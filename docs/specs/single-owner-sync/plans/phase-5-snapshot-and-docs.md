@@ -270,69 +270,69 @@ Each phase was to update these in the same PR as its change (10 §1). P5-04 tick
 
 ### Phase 0
 
-- [ ] 0.1a: the new `patches/security/parameterise-user-queries.patch` (bound parameters in `getAvatarHistory`, `setFriendLogCurrentArray` and `getAllUserStats`) has a message recording intent: a plain security fix, offered upstream, dropped at the sync after upstream takes it; if upstream has taken it, the patch is gone and `patches/series` no longer lists it. `patches/README.md` lists the `security` topic ([13 §7](../13-access-control.md)). The header and messages of `server/src/rpc-db-policy.ts` describe the table-prefix rule (an id the server confirms, decision 0a-R2) and the type checks as a second layer; [appendix A §8](../appendix-a-database-methods.md) is reflected in code comments. AGENTS.md §6.2 says a new `${…}` in `src/services/database/` that reaches SQL text fails the contract scan and is bound in the `security` patch, and names the scan's reviewed table. The threat model of [13 §1.3](../13-access-control.md) (severity low, defence in depth) is what `server/README.md`'s security notes say, without calling these fixes urgent.
-- [ ] 0.1b: `server/README.md` "Environment" (`server/README.md:161`) has `VRCX_UPDATE_REPO` and `VRCX_ALLOW_CLIENT_UPDATE_REPO`; `docs/known-limitations.md` "The fork updater" says the repository is the operator's; README "Fork update checker" (`README.md:47`) no longer says the repository is configurable in Settings; the release notes of that MINOR carry the behaviour change ([13 §4.6](../13-access-control.md)).
-- [ ] 0.1c: AGENTS.md §1 diagram "VRChat REST (undici + tough-cookie)" (`AGENTS.md:25`) stays as it is (the global `fetch` is Node's undici; no `undici` dependency, decision 0a-R5); §1 Settings row (`AGENTS.md:79`) and `server/src/config-sync.ts:9-10` no longer mention a "device-local allowlist"; AGENTS.md §4 "VRChat HTTP" row names the `Execute`-only allow-list; `server/src/rpc.ts` header (`rpc.ts:1-35`) no longer says every `WebApi` method is reachable; `server/README.md` names no address policy (`VRCX_RPC_BLOCK_PRIVATE` and `VRCX_RPC_ALLOWED_PRIVATE_HOSTS` are gone), and its security note "`/api/rpc` exposes the full ... surface" (`server/README.md:250`) is rewritten ([13 §7](../13-access-control.md)).
-- [ ] 0.2: comments in `server/src/user-cache.ts`, `entity-cache.ts`, `shims/webapi.ts` state the VRChat-host rule.
-- [ ] 0.4: `server/README.md` has `VRCX_PUBLIC_ORIGIN` and the reverse-proxy note; the `server/src/http-auth.ts` header no longer says revocation is in memory only; AGENTS.md §6.3 expected schema differences (`AGENTS.md:315`) list `revoked_session`.
-- [ ] 0.5: AGENTS.md §6.3 coverage command still right.
-- [ ] 0.6: `docs/known-limitations.md` "The server's web client bundle" says an installed bundle of another MINOR is skipped.
-- [ ] 0.7, 0.10: AGENTS.md §1 `.githooks` row (`AGENTS.md:94`) lists the new checks; `scripts/git-hooks.mts` `CHECKS` has them.
-- [ ] 0.8: AGENTS.md §6.3 has `tsc -p tsconfig.upstream-contract.json`.
-- [ ] 0.11b: AGENTS.md §6.2 names the fourth alias map, `server/test/harness/client-aliases.ts`.
-- [ ] 0.12: AGENTS.md §6.2's seven items that became tests ([10 §6.2](../10-delivery-plan.md)) say so, naming the test; the boot test replaces the manual boot (`AGENTS.md:285`).
-- [ ] 0.13: AGENTS.md §6.2 has "re-run SP4's offline replay" with its command.
-- [ ] 0.14: `docs/release.md` "Server/Docker versioning" lists the new MINOR paths and the protocol-version bump.
-- [ ] 0.15: `docs/decisions/` exists, one MADR record per decided D-id; AGENTS.md §1 repository layout has a row for it.
-- [ ] 0.16: if SP8 adopted the position, the new `Dotnet/LogWatcher.cs` patch's message records intent ([10 §6.1](../10-delivery-plan.md)).
+- [x] 0.1a: the new `patches/security/parameterise-user-queries.patch` (bound parameters in `getAvatarHistory`, `setFriendLogCurrentArray` and `getAllUserStats`) has a message recording intent: a plain security fix, offered upstream, dropped at the sync after upstream takes it; if upstream has taken it, the patch is gone and `patches/series` no longer lists it. `patches/README.md` lists the `security` topic ([13 §7](../13-access-control.md)). The header and messages of `server/src/rpc-db-policy.ts` describe the table-prefix rule (an id the server confirms, decision 0a-R2) and the type checks as a second layer; [appendix A §8](../appendix-a-database-methods.md) is reflected in code comments. AGENTS.md §6.2 says a new `${…}` in `src/services/database/` that reaches SQL text fails the contract scan and is bound in the `security` patch, and names the scan's reviewed table. The threat model of [13 §1.3](../13-access-control.md) (severity low, defence in depth) is what `server/README.md`'s security notes say, without calling these fixes urgent.
+- [x] 0.1b: `server/README.md` "Environment" (`server/README.md:161`) has `VRCX_UPDATE_REPO` and `VRCX_ALLOW_CLIENT_UPDATE_REPO`; `docs/known-limitations.md` "The fork updater" says the repository is the operator's; README "Fork update checker" (`README.md:47`) no longer says the repository is configurable in Settings; the release notes of that MINOR carry the behaviour change ([13 §4.6](../13-access-control.md)). The release notes wait for that release.
+- [x] 0.1c: AGENTS.md §1 diagram "VRChat REST (undici + tough-cookie)" (`AGENTS.md:25`) stays as it is (the global `fetch` is Node's undici; no `undici` dependency, decision 0a-R5); §1 Settings row (`AGENTS.md:79`) and `server/src/config-sync.ts:9-10` no longer mention a "device-local allowlist"; AGENTS.md §4 "VRChat HTTP" row names the `Execute`-only allow-list; `server/src/rpc.ts` header (`rpc.ts:1-35`) no longer says every `WebApi` method is reachable; `server/README.md` names no address policy (`VRCX_RPC_BLOCK_PRIVATE` and `VRCX_RPC_ALLOWED_PRIVATE_HOSTS` are gone), and its security note "`/api/rpc` exposes the full ... surface" (`server/README.md:250`) is rewritten ([13 §7](../13-access-control.md)).
+- [x] 0.2: comments in `server/src/user-cache.ts`, `entity-cache.ts`, `shims/webapi.ts` state the VRChat-host rule.
+- [x] 0.4: `server/README.md` has `VRCX_PUBLIC_ORIGIN` and the reverse-proxy note; the `server/src/http-auth.ts` header no longer says revocation is in memory only; AGENTS.md §6.3 expected schema differences (`AGENTS.md:315`) list `revoked_session`.
+- [x] 0.5: AGENTS.md §6.3 coverage command still right.
+- [x] 0.6: `docs/known-limitations.md` "The server's web client bundle" says an installed bundle of another MINOR is skipped.
+- [ ] 0.7, 0.10: AGENTS.md §1 `.githooks` row (`AGENTS.md:94`) lists the new checks; `scripts/git-hooks.mts` `CHECKS` has them. Open in part: the 0.7 checks are listed (this pass added the missing ones to the row); the 0.10 tools, dependency-cruiser and knip, are deferred.
+- [x] 0.8: AGENTS.md §6.3 has `tsc -p tsconfig.upstream-contract.json`.
+- [x] 0.11b: AGENTS.md §6.2 names the fourth alias map, `server/test/harness/client-aliases.ts`.
+- [x] 0.12: AGENTS.md §6.2's seven items that became tests ([10 §6.2](../10-delivery-plan.md)) say so, naming the test; the boot test replaces the manual boot (`AGENTS.md:285`).
+- [x] 0.13: AGENTS.md §6.2 has "re-run SP4's offline replay" with its command.
+- [x] 0.14: `docs/release.md` "Server/Docker versioning" lists the new MINOR paths and the protocol-version bump.
+- [x] 0.15: `docs/decisions/` exists, one MADR record per decided D-id; AGENTS.md §1 repository layout has a row for it.
+- [x] 0.16: if SP8 adopted the position, the new `Dotnet/LogWatcher.cs` patch's message records intent ([10 §6.1](../10-delivery-plan.md)).
 
 ### Phase 1
 
-- [ ] AGENTS.md §3.3 (`AGENTS.md:138-150`): the pacer paragraph is replaced by the worker and gateway; `scopeDatabaseCalls` named in `server/src/db/`; `flushPacedSQLite` gone.
-- [ ] AGENTS.md §3.7 (`AGENTS.md:189`): the "synchronous work holding the event loop" note still accurate for the server's own code.
-- [ ] AGENTS.md §1 repository layout and [08 §1](../08-structure-and-tooling.md) folders (`server/src/db/`) as built.
-- [ ] D13's outcome in AGENTS.md §7 (`login` and the writer lock) and `server/README.md` "Commands".
+- [x] AGENTS.md §3.3 (`AGENTS.md:138-150`): the pacer paragraph is replaced by the worker and gateway; `scopeDatabaseCalls` named in `server/src/db/`; `flushPacedSQLite` gone.
+- [x] AGENTS.md §3.7 (`AGENTS.md:189`): the "synchronous work holding the event loop" note still accurate for the server's own code.
+- [x] AGENTS.md §1 repository layout and [08 §1](../08-structure-and-tooling.md) folders (`server/src/db/`) as built.
+- [x] D13's outcome in AGENTS.md §7 (`login` and the writer lock) and `server/README.md` "Commands".
 
 ### Phase 2
 
-- [ ] AGENTS.md §1 diagram (`AGENTS.md:30`): "client channel (RPC + state stream)" names `/api/sync`; the "Language" paragraph (`AGENTS.md:85`) and the repository layout include `shared/`.
-- [ ] AGENTS.md §4 "Pipeline WS" row (`AGENTS.md:207`): `/api/sync` and the link, not `/api/stream`, `client-desktop/shims/pipeline-relay.ts` or `src-electron/serverConnection.js`'s stream socket.
-- [ ] AGENTS.md §6.3 expected schema differences list `rpc_request`.
-- [ ] `server/README.md:118` ("`/api/stream` has no pipeline events") and its `/api/health` documentation (2.8).
-- [ ] `docs/release.md`: close code 4002 and the desktop's MINOR check before connecting (2.4).
-- [ ] `patches/split-seams/desktop-client-connects-to-server.patch` (and the other preload patches `vrcx:which src-electron/preload.js` lists) rewritten, not added to, for the sync entries ([10 §6.1](../10-delivery-plan.md)).
-- [ ] New `patches/fork-hooks/resync-alert-mute.patch`, its message recording intent; `patches/README.md` topic list mentions it.
-- [ ] README: "saved changes that are confirmed" bullet (2.7).
-- [ ] `soak.yaml` and (if D8) Playwright named in AGENTS.md §6.3 or `docs/development.md`.
+- [x] AGENTS.md §1 diagram (`AGENTS.md:30`): "client channel (RPC + state stream)" names `/api/sync`; the "Language" paragraph (`AGENTS.md:85`) and the repository layout include `shared/`.
+- [x] AGENTS.md §4 "Pipeline WS" row (`AGENTS.md:207`): `/api/sync` and the link, not `/api/stream`, `client-desktop/shims/pipeline-relay.ts` or `src-electron/serverConnection.js`'s stream socket.
+- [x] AGENTS.md §6.3 expected schema differences list `rpc_request`.
+- [x] `server/README.md:118` ("`/api/stream` has no pipeline events") and its `/api/health` documentation (2.8).
+- [x] `docs/release.md`: close code 4002 and the desktop's MINOR check before connecting (2.4).
+- [x] `patches/split-seams/desktop-client-connects-to-server.patch` (and the other preload patches `vrcx:which src-electron/preload.js` lists) rewritten, not added to, for the sync entries ([10 §6.1](../10-delivery-plan.md)).
+- [x] New `patches/fork-hooks/resync-alert-mute.patch`, its message recording intent; `patches/README.md` topic list mentions it.
+- [x] README: "saved changes that are confirmed" bullet (2.7).
+- [x] `soak.yaml` and (if D8) Playwright named in AGENTS.md §6.3 or `docs/development.md`. The soak is a local script (`pnpm run soak`, no workflow), in `docs/development.md`.
 
 ### Phase 3
 
-- [ ] AGENTS.md §4 "DB repository" row (`AGENTS.md:204`): no `feed-dedup.ts` after 3.6; the manifest named.
-- [ ] AGENTS.md §4 "Config KV" row (`AGENTS.md:205`): `{value, version}` and `base`.
-- [ ] AGENTS.md §6.2: "`handlePipeline` gained event types" (`AGENTS.md:283`) points at the relay-policy test; the judgement items of [10 §6.2](../10-delivery-plan.md) are listed.
-- [ ] AGENTS.md §6.3: `config_version` in the expected schema differences.
-- [ ] AGENTS.md §7: `dedupe-group-changes` kept, with "for rows stored before 3.6".
-- [ ] `docs/known-limitations.md` "Settings sync prompts a reload instead of applying live" rewritten for the key-to-field table (3.5).
-- [ ] New `patches/fork-hooks/` old-print hook for `src/stores/gallery.js`, its message recording intent (3.4, D9).
-- [ ] README: "settings that apply at once" (3.5); "Temporary auto-accept" bullet (`README.md:59`) matches D4.
-- [ ] `client-desktop/README.md` names `temp-auto-accept-dispatch.ts` if it lists the dispatchers.
+- [x] AGENTS.md §4 "DB repository" row (`AGENTS.md:204`): no `feed-dedup.ts` after 3.6; the manifest named. As built, `server/src/feed-dedup.ts` stays above the commit gate (it collapses a client's fetched writes onto the pipeline's), and the row says so.
+- [x] AGENTS.md §4 "Config KV" row (`AGENTS.md:205`): `{value, version}` and `base`.
+- [x] AGENTS.md §6.2: "`handlePipeline` gained event types" (`AGENTS.md:283`) points at the relay-policy test; the judgement items of [10 §6.2](../10-delivery-plan.md) are listed.
+- [x] AGENTS.md §6.3: `config_version` in the expected schema differences.
+- [x] AGENTS.md §7: `dedupe-group-changes` kept, with "for rows stored before 3.6".
+- [x] `docs/known-limitations.md` "Settings sync prompts a reload instead of applying live" rewritten for the key-to-field table (3.5).
+- [x] New `patches/fork-hooks/` old-print hook for `src/stores/gallery.js`, its message recording intent (3.4, D9).
+- [x] README: "settings that apply at once" (3.5); "Temporary auto-accept" bullet (`README.md:59`) matches D4.
+- [x] `client-desktop/README.md` names `temp-auto-accept-dispatch.ts` if it lists the dispatchers. It lists none.
 
 ### Phase 4
 
-- [ ] AGENTS.md §1 diagram: "agent channel (logs up, commands down)" becomes the device channel; "Who owns what" row "Provided to the server over the agent channel" (`AGENTS.md:82`); the OS table's "agent channel" (`AGENTS.md:48`).
-- [ ] AGENTS.md §3.7 `AppApi` row (`AGENTS.md:183`): the native answer table, not a forwarding `Proxy`.
-- [ ] AGENTS.md §4 rows "Daemon" (`:208`), "Native globals" (`:209`), "Native capabilities → server" (`:210`); alias table clock row (`:230`) reads the device registry.
-- [ ] AGENTS.md §6.3: `device`, `device_dead_letter`, `device_api_location` in the expected schema differences.
-- [ ] AGENTS.md §7 (`:333`) and §8 (`:350`): no "agent".
-- [ ] AGENTS.md §1 repository layout, `client-desktop/**` row (`AGENTS.md:98`): "device reader and outbox", not "Desktop-agent shims".
-- [ ] `docs/known-limitations.md`: "One desktop agent at a time" (`:10`) becomes the seat rule; the `speechSynthesis` bullet no longer cites the agent channel.
-- [ ] `patches/other-features/automatic-vrchat-settings-backup.patch` message rewritten to the new intent (4.5); README "Automatic VRChat settings backup, stored server-side" (`README.md:45`) updated.
-- [ ] Any new `Dotnet/LogWatcher.cs` patch (a lock around `Update()`) has an intent message.
-- [ ] README: "live Game Log in the browser" and "game-log data that survives a restart" (release B); "Current Instance view" (`README.md:63`) still accurate after 4.7.
-- [ ] `server/README.md`: the device seat in `/api/health`, the four bearer-only `/api/device/*` routes, the desktop-only "release seat" and "forget device", and the environment variables of [06 §13](../06-device-channel.md) as decided (P4-Q3, P4-Q5).
+- [x] AGENTS.md §1 diagram: "agent channel (logs up, commands down)" becomes the device channel; "Who owns what" row "Provided to the server over the agent channel" (`AGENTS.md:82`); the OS table's "agent channel" (`AGENTS.md:48`).
+- [x] AGENTS.md §3.7 `AppApi` row (`AGENTS.md:183`): the native answer table, not a forwarding `Proxy`.
+- [x] AGENTS.md §4 rows "Daemon" (`:208`), "Native globals" (`:209`), "Native capabilities → server" (`:210`); alias table clock row (`:230`) reads the device registry.
+- [x] AGENTS.md §6.3: `device`, `device_dead_letter`, `device_api_location` in the expected schema differences.
+- [x] AGENTS.md §7 (`:333`) and §8 (`:350`): no "agent".
+- [x] AGENTS.md §1 repository layout, `client-desktop/**` row (`AGENTS.md:98`): "device reader and outbox", not "Desktop-agent shims".
+- [x] `docs/known-limitations.md`: "One desktop agent at a time" (`:10`) becomes the seat rule; the `speechSynthesis` bullet no longer cites the agent channel.
+- [x] `patches/other-features/automatic-vrchat-settings-backup.patch` message rewritten to the new intent (4.5); README "Automatic VRChat settings backup, stored server-side" (`README.md:45`) updated.
+- [x] Any new `Dotnet/LogWatcher.cs` patch (a lock around `Update()`) has an intent message.
+- [x] README: "live Game Log in the browser" and "game-log data that survives a restart" (release B); "Current Instance view" (`README.md:63`) still accurate after 4.7.
+- [x] `server/README.md`: the device seat in `/api/health`, the four bearer-only `/api/device/*` routes, the desktop-only "release seat" and "forget device", and the environment variables of [06 §13](../06-device-channel.md) as decided (P4-Q3, P4-Q5).
 
 ### Phase 5
 
-- [ ] P5-01: `server/src/rpc.ts` header; `server/README.md` security notes.
-- [ ] P5-02: AGENTS.md §4 "Config KV" row; both config shim headers; `docs/known-limitations.md` "Two settings stores".
-- [ ] P5-03: AGENTS.md `.githooks` row and §6.3.
+- [x] P5-01: `server/src/rpc.ts` header; `server/README.md` security notes.
+- [x] P5-02: AGENTS.md §4 "Config KV" row; both config shim headers; `docs/known-limitations.md` "Two settings stores".
+- [ ] P5-03: AGENTS.md `.githooks` row and §6.3. Open: P5-03 is not done (dependency-cruiser and knip are deferred), so neither names them yet.

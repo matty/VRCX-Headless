@@ -96,15 +96,17 @@ This is headless mode. The Electron client also has a **local mode** (`VRCX_Desk
 | `vrcx/` | upstream, submodule | **Upstream at the pinned commit, never committed to.** `pnpm run vrcx:apply` builds the app there: branch `fork/patched` = the pin + `patches/`, with `overlay/` copied in. Upstream paths in this guide (`src/**`, `src-electron/**`, `Dotnet/**`) are inside it. Run `vrcx:apply` after every pull; the dev, build and test scripts refuse a stale `vrcx/`. |
 | `patches/` | ours | The fork's edits to upstream files, one labelled patch per change, in topic folders (§5). The last resort: prefer an alias or an overlay file. |
 | `overlay/` | ours | Fork-owned files that must sit inside upstream's tree (modules, `*.fork.test.js`, `.cs` files, icons, the desktop setup and splash pages), at the same path. |
-| `.githooks/`, `scripts/git-hooks.mts` | ours | Local pre-commit / pre-push hooks that run the same checks CI does (format, lint, upstream-line format, patch queue, `vrcx:stale`, then the tests on push), only the ones the staged or pushed files call for. `pnpm install` sets `core.hooksPath` to `.githooks` (`pnpm run hooks:install` does it by hand). Add a check to the `CHECKS` list there when CI gains one. |
+| `.githooks/`, `scripts/git-hooks.mts` | ours | Local pre-commit / pre-push hooks that run the same checks CI does (`vrcx:stale`, format, lint, typecheck, the facade check, upstream-line format, patch queue, fixtures, C# format, then the tests on push), only the ones the staged or pushed files call for. `pnpm install` sets `core.hooksPath` to `.githooks` (`pnpm run hooks:install` does it by hand). Add a check to the `CHECKS` list there when CI gains one. |
 | `scripts/vrcx-patches.mts` | ours | The patch queue: `vrcx:apply`, `export`, `bump`, `check`, `which`, `status` (root `package.json`). |
 | `server/**` | ours | The headless server. Setup: `server/README.md`. |
 | `server/test/harness/` | ours | Test harness: a fake VRChat, a launcher that runs the real `serve` against a scratch database, a scripted client and a headless client. Never opens a real database or reaches the internet; see its `README.md`. |
-| `shared/**` | ours | Code the server and both clients load: the wire contract in `shared/protocol` (message schemas, the RPC codec, the RPC method lists the server enforces, the protocol version, the pipeline relay policy), and the clients' end of the sync channel in `shared/link` (connect, resume, dispatch, RPC, and the stand-in socket upstream's `websocket.js` is given), which reaches upstream only through actions the client shims pass in. Imports nothing from `vrcx/` or `server/`; `shared/protocol` imports only `zod/v4`. The resolve hook loads it as ESM. |
+| `shared/**` | ours | Code the server and both clients load: the wire contract in `shared/protocol` (message schemas, the RPC codec, the RPC method lists the server enforces, the protocol version, the pipeline relay policy, the database manifest, the settings-key table, the device channel's schemas), and the clients' end of the sync channel in `shared/link` (connect, resume, dispatch, RPC, the row router, the settings cache, and the stand-in socket upstream's `websocket.js` is given), which reaches upstream only through actions the client shims pass in. Imports nothing from `vrcx/` or `server/`; `shared/protocol` imports only `zod/v4`. The resolve hook loads it as ESM. |
 | `client-web/**` | ours | Browser-client shims. |
-| `client-desktop/**` | ours | Desktop-agent shims + server-connection gate. Build: `client-desktop/README.md`. |
+| `client-desktop/**` | ours | Desktop shims, the device reader and outbox (`client-desktop/device/`), and the server-connection gate. Build: `client-desktop/README.md`. |
 | `server/src/sync/**` | ours | The sync hub behind `/api/sync`: sequence numbers, the replay buffer, per-connection flow control, the upgrade's checks and the tap on the server's VRChat pipeline. |
 | `server/src/db/**` | ours | The only fork code that opens a SQLite connection (`node:sqlite`, enforced by lint outside tests): the `window.SQLite` shim, the writer worker and its gateway, `openDatabase`/`migrate`, the start-up backup, the database import and the SQLite version floor. |
+| `server/src/device/**` | ours | The device channel's server end: the `/api/device/*` routes, the desktop registry and game seat, each desktop's session, and the restore of an open session after a restart. |
+| `server/src/ingest/**` | ours | What the server applies from outside its own pipeline: desktops' game-log lines run through upstream's game-log flow, and VRChat answers a client fetched. |
 | `tests/fixtures/` | ours | Synthetic or anonymised recordings, such as VRChat logs for the LogWatcher test (`scripts/anonymise-vrchat-log.mts` makes them). Never real ids or names: `scripts/check-fixtures.mts` guards them in CI and the pre-commit hook. |
 | `server/src/upstream/` | ours | Typed facades (`.d.ts`) of the upstream functions the fork calls, each tagged with its module and export. `server/test/contract/upstream-functions.test.ts` checks each exists. |
 | `tsconfig.upstream-contract.json` | ours | The facade check (`pnpm run typecheck:upstream`): types upstream's JavaScript from its JSDoc, with `@/` mapped, and checks it against the facades. A separate project, because the root one types every upstream export as `any`. |
@@ -359,7 +361,7 @@ pnpm run server -- migrate [--user=usr_...]  # run the JS migration layer
 pnpm run server -- tables                    # row counts per table
 pnpm run server -- query "SELECT ..."        # read-only, positional rows
 pnpm run server -- reset-activity-cache      # rebuild cached Activity/Overlap tables
-pnpm run server -- dedupe-group-changes [--apply]  # duplicate groupChange notifications (dry run by default)
+pnpm run server -- dedupe-group-changes [--apply]  # duplicate groupChange rows stored before the server was their only writer (dry run by default)
 pnpm run server -- login                     # VRChat login, prompts for 2FA
 pnpm run server -- whoami                    # check the stored session
 pnpm run server -- pipeline                  # stream VRChat events
@@ -369,6 +371,8 @@ pnpm run server -- check-update              # is upstream ahead of our last syn
 ```
 
 `login`/`whoami`/`pipeline`/`serve` can only be verified against a real account outside CI (`api.vrchat.cloud` is unreachable from CI).
+
+`serve` and `pipeline` hold the database's write lock (`<database>.lock`), so a second one refuses to start; `login` runs its database work on a worker thread as `serve` does, but takes no lock (`server/README.md`, "Commands").
 
 Every command but `check-update` refuses to start on a Node whose bundled SQLite is older than 3.51.3 (`server/src/db/sqlite-version.ts`).
 

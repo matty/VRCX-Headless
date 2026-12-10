@@ -3,7 +3,7 @@ From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 00:00:00 +0000
 Subject: LogWatcher runs one Update() pass at a time
 
-The desktop client will read the game log by calling Reset() and then Get()
+The desktop client reads the game log by calling Reset() and then Get()
 while LogWatcher's own thread keeps polling. Get() runs Update() on the
 caller's thread and the watcher thread runs it on its own, with no lock, so
 two passes can run at once. A test that calls Reset() and Get() in a loop

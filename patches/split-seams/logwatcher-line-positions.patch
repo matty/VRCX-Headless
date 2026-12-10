@@ -3,8 +3,8 @@ From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 00:00:00 +0000
 Subject: LogWatcher reports where each line ends, and can replay from there
 
-The desktop client will forward game-log lines to the server and, after a
-restart or a lost connection, replay the log from the last line the server
+The desktop client forwards game-log lines to the server and, after a
+restart or a lost connection, replays the log from the last line the server
 has. Today the only way to say where to start is a time: SetDateTill()
 skips every line at or before it. A time cannot name a line exactly. When
 summer time ends the log's local times repeat for an hour, so lines after

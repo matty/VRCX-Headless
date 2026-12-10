@@ -118,9 +118,9 @@ Database:
   dedupe-group-changes [--apply] [--force]
                         Remove duplicate \`groupChange\` notifications (same
                         group + message within 10s, written once per connected
-                        client before the feed-dedup fix). Dry run unless
-                        --apply is given; --apply first writes a
-                        \`.pre-dedupe-<timestamp>.bak\` copy next to the
+                        client before the server became their only writer).
+                        Dry run unless --apply is given; --apply first writes
+                        a \`.pre-dedupe-<timestamp>.bak\` copy next to the
                         database. Refuses while \`serve\`/\`pipeline\` hold the
                         write lock, unless --force is given.
   import <file>         Replace this server's database with a VRCX.sqlite3 from
