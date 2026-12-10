@@ -171,6 +171,12 @@ describe('saved logins and the primary password', () => {
     });
 });
 
+/**
+ * Writes of whatever key they find, which add no key of their own: the start-up removal of values stored as
+ * "[object Object]" (`config-repair.ts`), which no key can mean. By file and call.
+ */
+const ANY_KEY_REMOVALS = new Set(['config-repair.ts handle.configRepository.remove(key)']);
+
 /** `configRepository.set*(key, …)` and `.remove(key)` in the server's own code. */
 function serverWrittenKeys(): { keys: Set<string>; unresolved: string[] } {
     const keys = new Set<string>();
@@ -200,7 +206,9 @@ function serverWrittenKeys(): { keys: Set<string>; unresolved: string[] } {
                 node.expression.expression.getText(source).endsWith('configRepository')
             ) {
                 const [first] = node.arguments;
-                if (first && ts.isStringLiteralLike(first)) {
+                if (ANY_KEY_REMOVALS.has(`${path.basename(name)} ${node.getText(source)}`)) {
+                    // Not a key of its own; see ANY_KEY_REMOVALS.
+                } else if (first && ts.isStringLiteralLike(first)) {
                     keys.add(first.text);
                 } else if (first && ts.isIdentifier(first) && constants.has(first.text)) {
                     keys.add(constants.get(first.text));
@@ -477,6 +485,22 @@ describe('config versions over RPC', () => {
         const reply = await call(method, [key, value]);
         expect(reply.ok).toBe(false);
         expect(reply.error).toMatch(/must be an? (integer|boolean|number|json|JSON array|JSON object)/);
+        expect(await handle.configRepository.getString(key)).toBeNull();
+    });
+
+    // A client that misread a reply (a web bundle older than the server took each read's `{value, version}` as the
+    // value) wrote it back with setString, and the key then held "[object Object]" for every client: the language
+    // showed as that in Settings. Passing proves an object never reaches a setter that stores it as text, for any
+    // key, setting or not, and the stored value is left as it was.
+    it.each([
+        ['setString', 'VRCX_appLanguage', { value: 'ja', version: 2 }],
+        ['setString', 'VRCX_notASetting', { a: 1 }],
+        ['setInt', 'VRCX_navPanelWidth', { value: 240, version: 1 }],
+        ['setFloat', 'VRCX_profileBackgroundOpacity', { value: 0.5 }]
+    ])('refuses %s of %s with an object, which it would store as "[object Object]"', async (method, key, value) => {
+        const reply = await call(method, [key, value]);
+        expect(reply.ok).toBe(false);
+        expect(reply.error).toMatch(/must not be an object/);
         expect(await handle.configRepository.getString(key)).toBeNull();
     });
 

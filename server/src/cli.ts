@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { clearActivityCache, resetActivityCacheIfRulesChanged } from './activity-cache.ts';
+import { removeObjectStrings } from './config-repair.ts';
 import { mountHeadlessApp } from './app.ts';
 import { attachSettingsStores } from './commit/settings-apply.ts';
 import { useTrayDotSettingsStore } from '../../vrcx/src/stores/settings/trayDot.js';
@@ -90,6 +91,9 @@ import { watchState } from '../../vrcx/src/services/watchState.js';
 import { watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { closeWebSocket } from '../../vrcx/src/services/websocket.js';
+
+/** The minute health line goes to the info log once in this many minutes; every minute at debug. */
+const HEALTH_INFO_EVERY_TICKS = 60;
 
 const noop = () => {};
 
@@ -962,6 +966,8 @@ async function main() {
             // Before the stores load: a change to how sessions are counted
             // must not leave old cached numbers in place (`activity-cache.ts`).
             await resetActivityCacheIfRulesChanged(handle);
+            // Before the stores load, so none reads a value a misreading client stored.
+            await removeObjectStrings(handle);
             const bootstrapped = await bootstrapSession(handle);
             stores = bootstrapped.stores;
             await installRestObservation(stores, (message) => syncHub.publish(message));
@@ -1017,10 +1023,14 @@ async function main() {
             }
 
             markReady();
-            // The figures `/api/health` answers, for an operator reading the log rather than the endpoint.
+            // The figures `/api/health` answers, for an operator reading the log rather than the endpoint:
+            // every minute at debug (`VRCX_LOG_LEVEL=debug`), and once an hour at info, so a default
+            // log is not one line a minute.
+            let healthTicks = 0;
             const healthLog = setInterval(() => {
+                const atInfo = ++healthTicks % HEALTH_INFO_EVERY_TICKS === 0;
                 logHealthFields().then(
-                    (fields) => log.info('Health', fields),
+                    (fields) => (atInfo ? log.info('Health', fields) : log.debug('Health', fields)),
                     (err) => log.warn('Health figures not collected', { message: err.message })
                 );
             }, 60_000);

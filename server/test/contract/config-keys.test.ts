@@ -66,6 +66,12 @@ const KEPT_ON_SERVER: Record<string, string> = {
 
 type Found = { key: string; prefix: boolean; at: string };
 
+/**
+ * Writes of whatever key they find, which decide no key's fate: the start-up removal of values stored as
+ * "[object Object]" (`config-repair.ts`), which no key can mean. By file and call.
+ */
+const ANY_KEY_REMOVALS = new Set(['config-repair.ts handle.configRepository.remove(key)']);
+
 /** Writes whose key the scan cannot follow, by file and key expression, with the keys they write. */
 const BY_HAND: Record<string, string[]> = {
     // `src/shared/constants/dashboard.js`
@@ -116,7 +122,9 @@ function scanFile(filePath: string, found: Found[], unresolved: string[]) {
             const first = node.arguments[0];
             const key = first ? keyOf(first, constants) : null;
             const byHand = BY_HAND[`${path.basename(filePath)} ${first?.getText(source)}`];
-            if (key !== null) {
+            if (ANY_KEY_REMOVALS.has(`${path.basename(filePath)} ${node.getText(source)}`)) {
+                // Not a key of its own; see ANY_KEY_REMOVALS.
+            } else if (key !== null) {
                 found.push({ ...key, at });
             } else if (byHand !== undefined) {
                 found.push(

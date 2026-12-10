@@ -295,17 +295,25 @@ function storedHasType(stored: string, type: SettingsValueType): boolean {
     }
 }
 
+/** The setters that store their value as text (`String(value)`), as `src/services/config.js` does. */
+const TEXT_SETTERS = new Set(['setString', 'setInt', 'setFloat']);
+
 /**
  * Why a client's config write may not store `value`, or null when it may: a
  * JSON value, as an object or as a string holding one, may not name
- * `__proto__`, `constructor` or `prototype` at any depth, and a settings key
- * must store a value of its row's type.
+ * `__proto__`, `constructor` or `prototype` at any depth; a setter that stores
+ * text may not be given an object, which it would store as "[object Object]";
+ * and a settings key must store a value of its row's type.
  *
  * @param method A setter from {@link CONFIG_SETTERS}, or `remove`
  */
 export function checkConfigValue(method: string, key: unknown, value: unknown): string | null {
     if (method === 'remove') {
         return null;
+    }
+    if (TEXT_SETTERS.has(method) && isObject(value)) {
+        // Upstream never means it; a client that misread a `{value, version}` reply sends one back.
+        return `Config value for ${String(key)} must not be an object: ${method} stores text`;
     }
     const document = typeof value === 'string' ? parsedJson(value) : value;
     const found = prototypeKeyIn(document);
