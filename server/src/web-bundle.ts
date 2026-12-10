@@ -16,13 +16,17 @@
  * so an installed bundle survives a restart *and* a container recreation;
  * the image's own `build/html-web` stays the fallback and the floor.
  *
- * Which releases it accepts: only a strictly newer PATCH under the server's
- * own `<vrcx-date>.<minor>` (what `getUpdateInfo()` in `update-release.ts`
+ * Which releases it accepts: only a PATCH newer than the server's own under
+ * its `<vrcx-date>.<minor>` (what `getUpdateInfo()` in `update-release.ts`
  * already resolves), because that is the scheme's own definition of "no
  * server change needed". A MINOR release still means "redeploy me". For the
- * same reason an installed bundle is served only while it matches the
- * server's MINOR: after a redeploy to another MINOR (or a rollback) the
+ * same reason an installed bundle is served only while it is a newer PATCH of
+ * the server's MINOR: after a redeploy to another MINOR (or a rollback) the
  * image's bundle is served until the next check installs a matching one.
+ *
+ * Never the server's own version or older: the image's bundle was built with
+ * the server, and a server built from unreleased code still carries the last
+ * release's version, whose bundle speaks an older wire.
  *
  * Integrity: the GitHub release asset's `sha256:` digest is mandatory and
  * checked before anything is extracted or swapped into place. Extraction is
@@ -122,11 +126,15 @@ function runningServerVersion(): string {
 let servableCache: { key: string; servable: boolean } | null = null;
 
 /**
- * Whether the installed bundle was built for this server's MAJOR.MINOR. A
- * bundle of another MINOR (one left from before a redeploy, or the server
+ * Whether the installed bundle is a newer PATCH of this server's MAJOR.MINOR.
+ * A bundle of another MINOR (one left from before a redeploy, or the server
  * rolled back underneath it) may call RPC methods or expect stream frames
  * this server does not have; until the next update check replaces it, the
- * image's own bundle is served. An unreadable state counts as a mismatch.
+ * image's own bundle is served. So is the image's bundle in place of one at
+ * the server's own PATCH or older, which is built from the same code or older:
+ * a server built from unreleased code keeps the last release's version, and
+ * that release's bundle, left on the data volume, read every setting wrongly.
+ * An unreadable state counts as a mismatch.
  *
  * Asked on every request, so the answer is kept until the state file changes.
  *
@@ -148,10 +156,15 @@ function isInstalledBundleServable(serverVersion: string): boolean {
     const tag = readInstalledWebBundle()?.tag ?? null;
     const installed = tag === null ? null : parseForkTag(tag);
     const server = parseForkTag(serverVersion);
-    const servable = !!installed && !!server && installed.major === server.major && installed.minor === server.minor;
+    const servable =
+        !!installed &&
+        !!server &&
+        installed.major === server.major &&
+        installed.minor === server.minor &&
+        installed.patch > server.patch;
     if (!servable && existsSync(path.join(webBundleRoot(), 'current'))) {
         log.info(
-            `Not serving the installed web client (${tag ?? 'version unknown'}): it is not for this server's ${serverVersion}. Serving the image's until an update replaces it.`
+            `Not serving the installed web client (${tag ?? 'version unknown'}): it is not a newer release for this server's ${serverVersion}. Serving the image's until an update replaces it.`
         );
     }
     servableCache = { key, servable };
@@ -245,8 +258,10 @@ export function parseForkTag(tag: string): { major: number; minor: number; patch
 
 /**
  * Mirrors `update-release.ts`'s "same MAJOR.MINOR, highest PATCH" rule, and
- * additionally refuses anything older than what is already installed, so a
- * rollback of the GitHub release cannot silently downgrade a running bundle.
+ * additionally refuses the server's own PATCH or older, which the image's
+ * bundle already is (see {@link isInstalledBundleServable}), and anything
+ * older than what is already installed, so a rollback of the GitHub release
+ * cannot silently downgrade a running bundle.
  *
  * @param serverVersion `buildServerVersion()`, e.g. `20261114.10.0`
  */
@@ -260,7 +275,7 @@ export function shouldApplyWebBundle(
     if (!target || !server) {
         return false;
     }
-    if (target.major !== server.major || target.minor !== server.minor) {
+    if (target.major !== server.major || target.minor !== server.minor || target.patch <= server.patch) {
         return false;
     }
     const current = parseForkTag(installed?.tag);
