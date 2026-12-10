@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { clearActivityCache, resetActivityCacheIfRulesChanged } from './activity-cache.ts';
+import { removeObjectStrings } from './config-repair.ts';
 import { mountHeadlessApp } from './app.ts';
 import { attachSettingsStores } from './commit/settings-apply.ts';
 import { useTrayDotSettingsStore } from '../../vrcx/src/stores/settings/trayDot.js';
@@ -962,6 +963,8 @@ async function main() {
             // Before the stores load: a change to how sessions are counted
             // must not leave old cached numbers in place (`activity-cache.ts`).
             await resetActivityCacheIfRulesChanged(handle);
+            // Before the stores load, so none reads a value a misreading client stored.
+            await removeObjectStrings(handle);
             const bootstrapped = await bootstrapSession(handle);
             stores = bootstrapped.stores;
             await installRestObservation(stores, (message) => syncHub.publish(message));
