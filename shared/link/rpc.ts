@@ -10,6 +10,7 @@
  * channel is back. Upstream callers see the same `Error` rejections as
  * before; the toasts make a failure visible where a caller drops its promise.
  */
+import { randomId as newRandomId } from './random-id.ts';
 import { decodeRpcValue, rpcReplacer } from '../protocol/codec.ts';
 import { CONFIG_READS, DB_MAINTENANCE_METHODS } from '../protocol/access.ts';
 import { dbManifestEntry } from '../protocol/db-manifest.ts';
@@ -155,7 +156,7 @@ export function createLinkRpc({
     state,
     timers,
     now = () => Date.now(),
-    randomId = () => globalThis.crypto.randomUUID(),
+    randomId = () => newRandomId(),
     log = console
 }: {
     transport: LinkTransport;

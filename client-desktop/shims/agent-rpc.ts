@@ -12,6 +12,7 @@
  * reactive proxies, which Electron's structured clone cannot copy across
  * the context bridge ("An object could not be cloned").
  */
+import { randomId } from '../../shared/link/random-id.ts';
 import type { Link, RpcTarget } from '../../shared/link/link.ts';
 import { inertLinkActions } from '../../shared/link/actions.ts';
 import { createLink } from '../../shared/link/link.ts';
@@ -21,7 +22,7 @@ import { createElectronTransport } from '../../shared/link/transport-electron.ts
  * Names this renderer to the server, so settings sync does not echo its
  * own writes back to it. One per page load.
  */
-export const clientId = (globalThis.crypto?.randomUUID?.() ?? `c${Math.random().toString(36).slice(2)}${Date.now()}`)
+export const clientId = randomId()
     .replaceAll(/[^A-Za-z0-9_-]/g, '')
     .slice(0, 64);
 
