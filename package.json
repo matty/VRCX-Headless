@@ -28,6 +28,7 @@
         "test:coverage": "pnpm run vrcx:stale && pnpm --dir vrcx exec vitest run --coverage",
         "test:server": "pnpm run vrcx:stale && vitest run --config server/vitest.config.ts",
         "test:integration": "pnpm run vrcx:stale && vitest run --config server/vitest.integration.config.ts",
+        "test:browser": "pnpm run prod-web && playwright test",
         "soak": "pnpm run vrcx:stale && node --disable-warning=ExperimentalWarning --import ./server/register-hooks.mts server/test/soak/soak.ts",
         "server": "node --disable-warning=ExperimentalWarning --import ./server/register-hooks.mts server/src/cli.ts",
         "openapi": "node --disable-warning=ExperimentalWarning --import ./server/register-hooks.mts server/scripts/generate-openapi.ts",
@@ -42,6 +43,9 @@
         "typecheck:js": "pnpm --dir vrcx run typecheck:js",
         "hooks:install": "node scripts/git-hooks.mts install",
         "prepare": "node -e \"const f='scripts/git-hooks.mts';if(require('fs').existsSync(f))require('child_process').spawnSync(process.execPath,[f,'install'],{stdio:'inherit'})\""
+    },
+    "devDependencies": {
+        "@playwright/test": "^1.65.1"
     },
     "engines": {
         "node": ">=24.15.0",

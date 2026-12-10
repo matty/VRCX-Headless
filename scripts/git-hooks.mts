@@ -141,6 +141,21 @@ const PUSH_ONLY = [
         args: ['run', 'test:integration'],
         when: (files) =>
             files.some((f) => /^(server|shared|client-web|client-desktop|overlay|patches)\//.test(f) || f === 'vrcx')
+    },
+    {
+        // Builds the web client first. Needs the browsers once: `pnpm exec playwright install chromium firefox`.
+        name: 'web client in a browser (build, then Chromium and Firefox)',
+        cmd: 'pnpm',
+        args: ['run', 'test:browser'],
+        when: (files) =>
+            files.some(
+                (f) =>
+                    /^(server\/src|server\/test\/browser|server\/test\/harness|shared|client-web|overlay|patches)\//.test(
+                        f
+                    ) ||
+                    f === 'vrcx' ||
+                    f === 'playwright.config.ts'
+            )
     }
 ];
 
