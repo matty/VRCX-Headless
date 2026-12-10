@@ -20,6 +20,7 @@
  * with, the app loads with no page error, console error, failed request or
  * "Something went wrong" toast, and Settings names a real language.
  */
+import { INSECURE_HOST } from '../../../playwright.config.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -177,7 +178,7 @@ async function answerOffLoopbackRequests(page: Page, unexpected: string[]) {
         const body = route.request().postDataJSON();
         const url = body?.target === 'webapi' && body.method === 'Execute' ? body.args?.[0]?.url : undefined;
         const host = typeof url === 'string' ? new URL(url).hostname : null;
-        if (host === null || host === '127.0.0.1' || host === 'localhost') {
+        if (host === null || host === '127.0.0.1' || host === 'localhost' || host === INSECURE_HOST) {
             await route.continue();
             return;
         }
@@ -215,11 +216,15 @@ test.afterAll(async () => {
 });
 
 test('signs in, loads the app with no error, and shows a real language in Settings', async ({ page }) => {
-    const watch = watchForProblems(page, server.origin);
+    // The server as an owner opens it on their network: plain HTTP on a name that is not
+    // localhost, so the page is not a secure context and lacks APIs such as crypto.randomUUID.
+    const origin = server.origin.replace('127.0.0.1', INSECURE_HOST);
+    const watch = watchForProblems(page, origin);
     const unexpectedHosts: string[] = [];
     await answerOffLoopbackRequests(page, unexpectedHosts);
 
-    await page.goto(server.origin);
+    await page.goto(origin);
+    expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
     // The sign-in form of the bundle built with this server, not the stale one installed beside it.
     const code = page.locator('input[autocomplete="one-time-code"]');
     await expect(code).toBeVisible();
@@ -233,7 +238,7 @@ test('signs in, loads the app with no error, and shows a real language in Settin
     await expect(page.getByText(FRIEND.displayName).first()).toBeVisible({ timeout: 30_000 });
     await page.waitForLoadState('networkidle');
 
-    await page.goto(`${server.origin}/#/settings`);
+    await page.goto(`${origin}/#/settings`);
     await page.getByRole('tab', { name: 'Interface' }).click();
     const language = page.getByRole('combobox').first();
     await expect.soft(language).toHaveText(/^English \(en\)$/);

@@ -5,6 +5,9 @@
  */
 import { defineConfig, devices } from '@playwright/test';
 
+/** A name for the test server that is not localhost, so the page is not a secure context. */
+export const INSECURE_HOST = 'vrcx-headless.test';
+
 export default defineConfig({
     testDir: 'server/test/browser',
     testMatch: '**/*.browser.ts',
@@ -15,8 +18,23 @@ export default defineConfig({
     timeout: 120_000,
     reporter: process.env.CI ? [['list'], ['github']] : 'list',
     use: { trace: 'retain-on-failure' },
+    // The test opens the server as http://vrcx-headless.test, not 127.0.0.1: a browser treats
+    // localhost as a secure page and a LAN address over plain HTTP as not, and an owner opens a
+    // server on its LAN address. Each browser resolves the name to loopback itself.
     projects: [
-        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'firefox', use: { ...devices['Desktop Firefox'] } }
+        {
+            name: 'chromium',
+            use: {
+                ...devices['Desktop Chrome'],
+                launchOptions: { args: [`--host-resolver-rules=MAP ${INSECURE_HOST} 127.0.0.1`] }
+            }
+        },
+        {
+            name: 'firefox',
+            use: {
+                ...devices['Desktop Firefox'],
+                launchOptions: { firefoxUserPrefs: { 'network.dns.localDomains': INSECURE_HOST } }
+            }
+        }
     ]
 });

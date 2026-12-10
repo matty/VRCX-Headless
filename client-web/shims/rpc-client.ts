@@ -5,6 +5,7 @@
  * refuses them while the client and server speak different protocols.
  * Until the page installs its link, calls go through one of their own.
  */
+import { randomId } from '../../shared/link/random-id.ts';
 import type { Link, RpcTarget } from '../../shared/link/link.ts';
 import { inertLinkActions } from '../../shared/link/actions.ts';
 import { createLink } from '../../shared/link/link.ts';
@@ -15,7 +16,7 @@ import { createBrowserTransport } from '../../shared/link/transport-browser.ts';
  * not echo this client's own writes back to it. One per page load, so two tabs
  * count as two clients.
  */
-export const clientId = (globalThis.crypto?.randomUUID?.() ?? `c${Math.random().toString(36).slice(2)}${Date.now()}`)
+export const clientId = randomId()
     .replaceAll(/[^A-Za-z0-9_-]/g, '')
     .slice(0, 64);
 
