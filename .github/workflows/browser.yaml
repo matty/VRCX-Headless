@@ -1,7 +1,8 @@
-# Builds the web client and loads it in real browsers (Chromium and Firefox)
-# against the real `serve` and the fake VRChat: sign in, load the app, open
-# Settings (server/test/browser/). The only check that runs the built bundle
-# in a browser; it caught a page error no unit or scenario test could see.
+# Builds the web client and loads it in real browsers (Chromium and Firefox,
+# and phones: an Android phone in Chromium, an iPhone in WebKit) against the
+# real `serve` and the fake VRChat: sign in, load the app, open Settings
+# (server/test/browser/). The only check that runs the built bundle in a
+# browser; it caught a page error no unit or scenario test could see.
 # About a minute once the build is done.
 #
 # Locally: `pnpm run test:browser` (it builds the web client first).
@@ -61,8 +62,8 @@ jobs:
           cache: pnpm
       - uses: ./.github/actions/install-deps
       - name: Install the browsers
-        run: pnpm exec playwright install --with-deps chromium firefox
-      - name: Build the web client and load it in Chromium and Firefox
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - name: Build the web client and load it in Chromium, Firefox and on phones
         run: pnpm run test:browser
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: failure()
