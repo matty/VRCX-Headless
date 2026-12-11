@@ -1,6 +1,6 @@
 # Plan: mobile support for the browser client
 
-Status: phases 0 to 3 built, 11 December 2026 ([findings](#phase-0-findings); the shell as built is under part 2, the choice in [decision 0020](../decisions/0020-phone-layout-wraps-upstream-layout.md)); nothing else is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
+Status: phases 0 to 4 built, 11 December 2026 ([findings](#phase-0-findings); the shell as built is under part 2, the choice in [decision 0020](../decisions/0020-phone-layout-wraps-upstream-layout.md)); nothing else is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
 
 ## Goal
 
@@ -132,6 +132,10 @@ As built in phase 3: the baseline needed nothing, since upstream's `DataTableLay
 - tooltips and hover cards that hold information found nowhere else: open on tap;
 - drag and drop (nav editor, favourites, dashboard): confirm the `@dnd-kit` touch sensor is on, or leave the editor desktop-only and say so in the UI;
 - resize handles: not offered on a phone.
+
+As built in phase 4, after a second walk with phases 1 to 3 in place: what was left was layout, not touch. `mobile.css` wraps the first row of a page that is not a table's (an `x-container` page's, Search's tab row, Friends Locations' toolbar), keeps a page laid out as a grid to the screen's width (Friends Locations sizes its cards from it, and showed two columns half off the screen), lets a row of tabs scroll sideways, and stacks the Favourites pages' split, the groups above the favourites, with no resize handle. The Feed's toolbar, which sizes its filters and search box with inline styles, now wraps too. Reka's context menus already open on a long press, so no menu needed a touch route. Information held only in a tooltip, and drag and drop (nav editor, favourites, dashboard), stay desktop-only, in `docs/known-limitations.md`.
+
+The phone browser test checks every visible control on the Feed, Game Log, Friend List, Search, Favourites, Friends Locations and My Avatars, past the screen's edge and outside a box that scrolls sideways. Upstream saves the main layout's panel sizes when the Friend List hides the friends panel and the next page shows it again, on a desktop as on a phone; the test checks that such a write carries the stored sizes, not what the phone shows.
 
 **6. Server login gate.** `client-web/bootstrap.ts`: the form becomes `width: min(22rem, 100% - 2rem)`, the wrapper `100dvh`. `client-web/index.html`: drop `user-scalable=no`, add `viewport-fit=cover` and `interactive-widget=resizes-content` so the keyboard does not cover the focused field.
 

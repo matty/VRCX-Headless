@@ -79,21 +79,37 @@ test('the sign-in form fits on a phone screen', async ({ page, browserName }) =>
 });
 
 /**
- * The controls of a table page's toolbar (the filters and search above upstream's DataTableLayout) that are out
- * of reach: past the right edge of the screen, and not inside a row that scrolls sideways itself.
+ * The visible controls on the page that are out of reach: past the right edge of the screen, and not inside a box
+ * that scrolls sideways itself (a table, a row of tabs or filters), where a swipe brings them in.
  */
-function toolbarControlsOffScreen(page: Page) {
+function controlsOffScreen(page: Page) {
     return page.evaluate(() => {
-        const controls = document.querySelectorAll(
-            '.data-table > .mb-2:first-child :is(button, input, [role="combobox"])'
-        );
+        const scrollsSideways = (element: Element) => {
+            for (let box = element.parentElement; box; box = box.parentElement) {
+                const { overflowX } = getComputedStyle(box);
+                if ((overflowX === 'auto' || overflowX === 'scroll') && box.scrollWidth > box.clientWidth) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        const controls = document.querySelectorAll('#x-app :is(button, input, [role="combobox"], [role="tab"])');
         return [...controls]
-            .filter((control) => !control.closest('[data-slot="toggle-group"]'))
+            .filter((control) => control.getClientRects().length > 0)
             .filter((control) => control.getBoundingClientRect().right > window.innerWidth + 1)
-            .map(
-                (control) =>
-                    control.getAttribute('aria-label') || control.textContent.trim() || control.outerHTML.slice(0, 60)
-            );
+            .filter((control) => !scrollsSideways(control))
+            .map((control) => {
+                const name =
+                    control.getAttribute('aria-label') ||
+                    control.getAttribute('placeholder') ||
+                    control.textContent.trim() ||
+                    control.tagName.toLowerCase();
+                const within = control.closest('[data-slot]:not(button):not(input)');
+                const where = within
+                    ? `${within.getAttribute('data-slot')}${within.className ? `.${String(within.className).split(' ')[0]}` : ''}`
+                    : 'page';
+                return `${name} (in ${where}, right edge ${Math.round(control.getBoundingClientRect().right)} px)`;
+            });
     });
 }
 
@@ -103,24 +119,31 @@ const tab = (page: Page, key: string) => page.locator(`.vrcx-mobile-tab[data-tab
 /** Upstream's menu, open as a sheet (overlay/src/components/mobile/navSheet.js). */
 const OPEN_MENU_SHEET = '[data-slot="sidebar"][data-mobile="true"][data-state="open"]';
 
-/** The layout settings a desktop keeps: the panel sizes, and the menu's width and collapsed state. */
-const LAYOUT_SETTING = / (reka:|VRCX_nav)/;
-
 const PANELS = '[data-slot="sidebar-inset"] > [data-slot="resizable-panel-group"] > [data-slot="resizable-panel"]';
 
-/** Settings writes the page sends, by method and key: none may come from using the phone layout. */
+/**
+ * Settings writes the page sends, by method and key: none may come from using the phone layout. `layouts` has the
+ * panel sizes each write of a panel group's saved layout carries.
+ */
 function recordSettingWrites(page: Page) {
     const writes: string[] = [];
+    const layouts: number[][] = [];
     page.on('request', (request) => {
         if (!request.url().endsWith('/api/rpc') || request.method() !== 'POST') {
             return;
         }
         const body = request.postDataJSON();
         if (body?.target === 'config' && typeof body.method === 'string' && body.method.startsWith('set')) {
-            writes.push(`${body.method} ${body.args?.[0]}`);
+            const [key, value] = body.args ?? [];
+            writes.push(`${body.method} ${key}`);
+            if (typeof key === 'string' && key.startsWith('reka:') && typeof value === 'string') {
+                for (const saved of Object.values(JSON.parse(value) as Record<string, { layout: number[] }>)) {
+                    layouts.push(saved.layout);
+                }
+            }
         }
     });
-    return writes;
+    return Object.assign(writes, { layouts });
 }
 
 test('signs in to the phone layout, and moves between its tabs without writing a setting', async ({
@@ -148,7 +171,7 @@ test('signs in to the phone layout, and moves between its tabs without writing a
     expect(await horizontalOverflow(page)).toBe(0);
     // The Feed's toolbar wraps onto more lines rather than running off the screen.
     await expect(page.locator('.data-table').first()).toBeVisible();
-    expect(await toolbarControlsOffScreen(page)).toEqual([]);
+    expect(await controlsOffScreen(page)).toEqual([]);
 
     // Friends: the friends panel, full width, with the friend list read.
     await tab(page, 'friends').click();
@@ -186,7 +209,7 @@ test('signs in to the phone layout, and moves between its tabs without writing a
     await expect(friendsPanel).toBeHidden();
     await expect(pagePanel).toBeVisible();
 
-    expect(settingWrites).toEqual([]);
+    expect([...settingWrites]).toEqual([]);
 
     // More: upstream's menu as a sheet; choosing a page goes there and closes it.
     await tab(page, 'more').click();
@@ -197,16 +220,31 @@ test('signs in to the phone layout, and moves between its tabs without writing a
     await expect(sheet).toHaveCount(0);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('.data-table').first()).toBeVisible();
-    expect(await toolbarControlsOffScreen(page)).toEqual([]);
+    expect(await controlsOffScreen(page)).toEqual([]);
 
     // The Friend List, whose search box ran off the screen.
     await page.goto(`${origin}/#/social/friend-list`);
     await expect(page.locator('.data-table').first()).toBeVisible();
-    expect(await toolbarControlsOffScreen(page)).toEqual([]);
+    expect(await controlsOffScreen(page)).toEqual([]);
     expect(await horizontalOverflow(page)).toBe(0);
 
-    // The Game Log saves its own filters when it opens, as it does on a desktop; the layout is never saved.
-    expect(settingWrites.filter((write) => LAYOUT_SETTING.test(write))).toEqual([]);
+    // The pages whose toolbars and layouts are not a table's: their controls are all in reach too.
+    for (const route of ['search', 'favorites/friends', 'friends-locations', 'my-avatars']) {
+        await page.goto(`${origin}/#/${route}`);
+        await expect(page).toHaveURL(new RegExp(`#/${route}$`));
+        await page.waitForLoadState('networkidle');
+        expect.soft(await controlsOffScreen(page), route).toEqual([]);
+        expect.soft(await horizontalOverflow(page), route).toBe(0);
+    }
+
+    // The Game Log saves its own filters when it opens, and the Friend List its table's sorting, as they do on a
+    // desktop. Leaving the Friend List, which hides the friends panel, saves the panel sizes again, as on a desktop
+    // too: the sizes must be the ones stored (the defaults here), never what the phone shows. The menu's width
+    // and collapsed state are never saved.
+    expect(settingWrites.filter((write) => / VRCX_nav/.test(write))).toEqual([]);
+    for (const layout of settingWrites.layouts) {
+        expect(layout).toEqual([75, 25]);
+    }
     await expect.soft(page.getByText('Something went wrong')).toHaveCount(0);
     expect(watch.problems.filter((problem) => !SAFARI_VIEWPORT_NOTICE.test(problem))).toEqual([]);
     expect(unexpectedHosts).toEqual([]);
