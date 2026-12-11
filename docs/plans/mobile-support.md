@@ -1,6 +1,6 @@
 # Plan: mobile support for the browser client
 
-Status: proposed, 11 December 2026. Nothing here is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
+Status: phase 0 built, 11 December 2026 ([findings](#phase-0-findings)); nothing else is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
 
 ## Goal
 
@@ -26,6 +26,37 @@ Measured on `main` at upstream pin `3db5941`.
 | Install                  | No web manifest, icons or theme colour                                                                                                                                                         | Opens as a browser tab only                                                                     |
 | Sync after backgrounding | `shared/link` resumes a dropped `/api/sync` stream and rebuilds quietly after a gap it cannot resume                                                                                           | Already the right behaviour for a phone that suspends the tab; untested there                   |
 | Shared settings          | Appearance settings such as `VRCX_navPanelWidth`, the nav collapsed state, table page size and density are in `shared/protocol/settings-keys.ts`, so one device's change applies on the others | A phone that saved its own layout would change the desktop's                                    |
+
+## Phase 0 findings
+
+The screenshot walk (`server/test/browser/mobile-walk.browser.ts`, run with `VRCX_MOBILE_WALK=1`), 11 December 2026: every route and the user dialog on the `android` (Pixel 7, Chromium) and `iphone` (iPhone 14, WebKit) projects at 360, 390 and 768 px, with the sign-in fixes in place and nothing else. Both phones measured the same at every width, so one set of numbers is given. "Cut off" counts controls whose box ends past the right edge of the screen; "small" counts visible controls under 32 px either way.
+
+The page never scrolls sideways at any width: `#x-app` clips its content, so what does not fit is cut off silently rather than reachable by scrolling.
+
+| Screen                                            | Cut off at 360 / 768 | Small at 360 | Seen at 360 px                                                                                                                                |
+| ------------------------------------------------- | -------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every signed-in screen                            | —                    | —            | No menu and nothing to open it. The friends panel takes about 90 px, names cut to one letter; the status bar takes a row, the server name cut |
+| Sign-in                                           | 0 / 0                | 0–1          | Fits after the part 6 fixes                                                                                                                   |
+| Feed                                              | 8 / 1                | 2            | Filter buttons cut after "All, GPS"; table has two columns of four; the pagination row is under the welcome toast                             |
+| Friends Locations                                 | 5 / 1                | 5            | Readable: one card per row; filter tabs fit                                                                                                   |
+| Game Log, Friend Log, Moderation, Notifications   | 3–5 / 1              | 1–3          | Tables show Date and Type only; toolbar search cut                                                                                            |
+| Player List                                       | 5 / 1                | 1            | Third column cut mid-word                                                                                                                     |
+| Explore Instances, Current Instance, VRChat Store | 3 / 1                | 1            | Readable: empty states and short text                                                                                                         |
+| Search                                            | 5 / 1                | 8            | Entity tabs cut after "Group"                                                                                                                 |
+| Favourites (friends, worlds, avatars)             | 4 / 1                | 2–4          | Group list readable; the favourites themselves are beside it, off screen                                                                      |
+| Friend List                                       | 20 / 15              | 2            | Three of its columns show; the most cut-off controls of any page, still 15 at 768                                                             |
+| My Avatars                                        | 6 / 1                | 2            | Toolbar fits; the grid is cut ("No mat…")                                                                                                     |
+| Charts (instance, mutual, hot worlds)             | 6–7 / 6              | 1            | Toolbars cut at every width, 768 included; the mutual-friends prompt fits                                                                     |
+| Tools                                             | 3 / 1                | 27           | Cards in two narrow columns, descriptions cut; the most small targets of any page                                                             |
+| Tools: Gallery, Screenshot Metadata               | 3–6 / 1              | 1            | Tab rows cut; Screenshot Metadata asks for a drag and drop, though Browse works                                                               |
+| Settings                                          | 8 / 1                | 4            | Readable; the tab row scrolls with arrows                                                                                                     |
+| User dialog                                       | 19 / 5               | 5            | Opens, but not full screen; its tab row is cut off entirely, so only the Info tab can be reached                                              |
+
+The 768 px layout is the desktop one and mostly works, apart from Friend List and the Charts toolbars.
+
+Not phone problems, but seen in the walk: the fake VRChat has no routes for `infoPush` (Explore Instances), `files`, `inventory` and `prints` (Gallery), `economy/store/shelves` (VRChat Store) and a user's represented group (user dialog), so those pages log 404s in the walk; a real server answers them. Safari logs that it does not know the viewport's `interactive-widget` key, which is for Chrome on Android. The iPhone project also found that WebKit without a speech API failed the app at start, because upstream reads `speechSynthesis` when its notification settings load; Android's in-app WebViews lack it too, so the web client now installs a silent stand-in where the browser has none (`client-web/shims/speech-synthesis.ts`).
+
+What this changes in the phases: the shell (phase 1) unblocks every screen, and the user dialog's cut-off tab row makes phase 2 more than styling. For phase 3 the order by damage is Friend List, Feed, Player List, then the Date-and-Type tables. Phase 4 should start with Tools, Search and Favourites' side-by-side layout, and the Charts toolbars are a tablet problem as well.
 
 ## The open pull requests this must work with
 
