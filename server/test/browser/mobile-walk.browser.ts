@@ -1,5 +1,5 @@
 /**
- * The phone audit behind docs/plans/mobile-support.md: signs in on a phone,
+ * The phone audit (docs/phone-layout.md, "Tests"): signs in on a phone,
  * then screenshots every route and the user dialog at 360, 390 and 768 px,
  * and measures each screen. Not a check: it fails on nothing but a page that
  * cannot be opened, and is skipped unless asked for.

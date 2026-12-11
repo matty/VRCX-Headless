@@ -3,11 +3,11 @@
  * sign-in form fits a small screen, and the app signs in and loads with no
  * page error, console error or failed request at phone size.
  *
- * Then the phone shell (overlay/src/components/mobile/): one panel at a time with a bottom tab bar, the friends panel
- * full width behind the Friends tab, upstream's menu as a sheet behind More, an entity dialog as a sheet whose\n * tabs
- * can all be reached and which the back gesture closes, and no shared\n * setting written by any of it, since the panel
- * sizes and the menu state are the owner's other devices' too. docs/plans/mobile-support.md adds an assertion here with
- * each part it builds.
+ * Then the phone layout (docs/phone-layout.md): one panel at a time with a bottom tab bar, the friends panel full
+ * width behind the Friends tab, upstream's menu as a sheet behind More, an entity dialog as a sheet whose tabs can
+ * all be reached and which the back gesture closes, every control in reach on the pages a phone opens most, and no
+ * setting written but the ones upstream writes on a desktop too, since the panel sizes and the menu state are the
+ * owner's other devices' too.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -112,6 +112,39 @@ function controlsOffScreen(page: Page) {
             });
     });
 }
+
+test('offers a manifest and icons to install to the home screen', async ({ page, browserName }) => {
+    const origin = serverOrigin(server, browserName);
+    await page.goto(origin);
+    // Fetched from the page: the test's host name resolves only inside the browser.
+    const fetchFromPage = (url: string) =>
+        page.evaluate(async (address) => {
+            const reply = await fetch(address);
+            return { ok: reply.ok, type: reply.headers.get('content-type'), text: await reply.text() };
+        }, url);
+    const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+    const manifestUrl = new URL(href, page.url());
+    const reply = await fetchFromPage(manifestUrl.href);
+    expect(reply.ok).toBe(true);
+    const manifest = JSON.parse(reply.text);
+    expect(manifest).toMatchObject({ display: 'standalone', start_url: '../', scope: '../' });
+    expect(manifest.icons.map((icon: { purpose: string; sizes: string }) => `${icon.purpose} ${icon.sizes}`)).toEqual([
+        'any 192x192',
+        'any 512x512',
+        'maskable 512x512'
+    ]);
+    const icons = [
+        ...manifest.icons.map((icon: { src: string }) => new URL(icon.src, manifestUrl).href),
+        new URL(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href'), page.url()).href
+    ];
+    for (const icon of icons) {
+        const image = await fetchFromPage(icon);
+        expect(image.ok, icon).toBe(true);
+        expect(image.type, icon).toBe('image/png');
+    }
+    // The start address is the client itself, so the installed app opens where the browser tab did.
+    expect(new URL(manifest.start_url, manifestUrl).href).toBe(new URL('./', page.url()).href);
+});
 
 /** The phone shell's tab bar (overlay/src/components/mobile/MobileTabBar.vue). */
 const tab = (page: Page, key: string) => page.locator(`.vrcx-mobile-tab[data-tab="${key}"]`);
