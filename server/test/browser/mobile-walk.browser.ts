@@ -33,6 +33,10 @@ const FRIENDS = Array.from({ length: 8 }, (_, i) => fakeFriend(i + 1));
 
 const WIDTHS = [360, 390, 768];
 
+/** The phone shell's tab bar buttons (overlay/src/components/mobile/MobileTabBar.vue). */
+const FRIENDS_TAB = '.vrcx-mobile-tab[data-tab="friends"]';
+const MORE_TAB = '.vrcx-mobile-tab[data-tab="more"]';
+
 /** Every route a browser user reaches from the menu, by its path under `#/`. `dashboard/:id` needs a dashboard. */
 const ROUTES = [
     'feed',
@@ -152,7 +156,8 @@ test('walks every screen at phone and tablet widths', async ({ page, browserName
         await capture('sign-in', width);
     }
     await signIn(page, server, watch);
-    await expect(page.getByText(FRIENDS[0].displayName).first()).toBeAttached({ timeout: 30_000 });
+    await page.locator(FRIENDS_TAB).click({ timeout: 30_000 });
+    await expect(page.getByText(FRIENDS[0].displayName).first()).toBeVisible({ timeout: 30_000 });
     await page.waitForLoadState('networkidle');
 
     for (const width of WIDTHS) {
@@ -168,11 +173,21 @@ test('walks every screen at phone and tablet widths', async ({ page, browserName
             await capture(route, width);
         }
 
-        // The user dialog, opened from the friend list as a desktop user opens it. Reloaded first: a page above
-        // leaves its prompt open (Charts' "Mutual Friend Network"), which would cover the friend list.
+        // The phone shell's own screens: the menu sheet (More) and the friends panel (Friends). Reloaded first: a
+        // page above leaves its prompt open (Charts' "Mutual Friend Network"), which would cover them.
         await page.goto(`${origin}/#/feed`);
         await page.reload();
         await page.waitForLoadState('networkidle').catch(() => {});
+        await page.locator(MORE_TAB).click();
+        await page.waitForTimeout(500);
+        await capture('menu', width);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        await page.locator(FRIENDS_TAB).click();
+        await page.waitForTimeout(500);
+        await capture('friends', width);
+
+        // The user dialog, opened from the friend list as a desktop user opens it.
         const friend = page.getByText(FRIENDS[0].displayName).first();
         const opened = await friend
             .click()

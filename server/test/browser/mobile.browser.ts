@@ -3,8 +3,12 @@
  * sign-in form fits a small screen, and the app signs in and loads with no
  * page error, console error or failed request at phone size.
  *
- * The phone layout itself is not asserted yet; docs/plans/mobile-support.md
- * adds an assertion here with each part it builds.
+ * Then the phone shell (overlay/src/components/mobile/): one panel at a time
+ * with a bottom tab bar, the friends panel full width behind the Friends tab,
+ * upstream's menu as a sheet behind More, and no shared setting written by
+ * any of it, since the panel sizes and the menu state are the owner's other
+ * devices' too. docs/plans/mobile-support.md adds an assertion here with
+ * each part it builds.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -69,7 +73,36 @@ test('the sign-in form fits on a phone screen', async ({ page, browserName }) =>
     }
 });
 
-test('signs in and loads the app with no error', async ({ page, browserName }) => {
+/** The phone shell's tab bar (overlay/src/components/mobile/MobileTabBar.vue). */
+const tab = (page: Page, key: string) => page.locator(`.vrcx-mobile-tab[data-tab="${key}"]`);
+
+/** Upstream's menu, open as a sheet (overlay/src/components/mobile/navSheet.js). */
+const OPEN_MENU_SHEET = '[data-slot="sidebar"][data-mobile="true"][data-state="open"]';
+
+/** The layout settings a desktop keeps: the panel sizes, and the menu's width and collapsed state. */
+const LAYOUT_SETTING = / (reka:|VRCX_nav)/;
+
+const PANELS = '[data-slot="sidebar-inset"] > [data-slot="resizable-panel-group"] > [data-slot="resizable-panel"]';
+
+/** Settings writes the page sends, by method and key: none may come from using the phone layout. */
+function recordSettingWrites(page: Page) {
+    const writes: string[] = [];
+    page.on('request', (request) => {
+        if (!request.url().endsWith('/api/rpc') || request.method() !== 'POST') {
+            return;
+        }
+        const body = request.postDataJSON();
+        if (body?.target === 'config' && typeof body.method === 'string' && body.method.startsWith('set')) {
+            writes.push(`${body.method} ${body.args?.[0]}`);
+        }
+    });
+    return writes;
+}
+
+test('signs in to the phone layout, and moves between its tabs without writing a setting', async ({
+    page,
+    browserName
+}) => {
     const origin = serverOrigin(server, browserName);
     const watch = watchForProblems(page, origin);
     const unexpectedHosts: string[] = [];
@@ -78,11 +111,44 @@ test('signs in and loads the app with no error', async ({ page, browserName }) =
     await page.goto(origin);
     await signIn(page, server, watch);
 
-    // Loaded: signed in to VRChat through the server, with the friend list read. Attached rather than visible:
-    // where the friend list sits on a phone is the shell's to decide.
-    await expect(page.getByText(FRIEND.displayName).first()).toBeAttached({ timeout: 30_000 });
+    // Loaded: signed in to VRChat through the server, on the Feed, the friends panel out of sight.
+    await expect(tab(page, 'feed')).toHaveAttribute('aria-current', 'page', { timeout: 30_000 });
+    await page.waitForLoadState('networkidle');
+    const settingWrites = recordSettingWrites(page);
+    const width = page.viewportSize().width;
+
+    const pagePanel = page.locator(PANELS).first();
+    const friendsPanel = page.locator(PANELS).last();
+    expect((await pagePanel.boundingBox()).width).toBeGreaterThan(width - 2);
+    await expect(friendsPanel).toBeHidden();
+    expect(await horizontalOverflow(page)).toBe(0);
+
+    // Friends: the friends panel, full width, with the friend list read.
+    await tab(page, 'friends').click();
+    await expect(tab(page, 'friends')).toHaveAttribute('aria-current', 'page');
+    await expect(pagePanel).toBeHidden();
+    await expect(page.getByText(FRIEND.displayName).first()).toBeVisible();
+    expect((await friendsPanel.boundingBox()).width).toBeGreaterThan(width - 2);
+
+    // Back to a page, by a tab that changes the route.
+    await tab(page, 'notification').click();
+    await expect(page).toHaveURL(/#\/notification$/);
+    await expect(friendsPanel).toBeHidden();
+    await expect(pagePanel).toBeVisible();
+
+    expect(settingWrites).toEqual([]);
+
+    // More: upstream's menu as a sheet; choosing a page goes there and closes it.
+    await tab(page, 'more').click();
+    const sheet = page.locator(OPEN_MENU_SHEET);
+    await expect(sheet).toBeVisible();
+    await sheet.getByText('Game Log', { exact: true }).click();
+    await expect(page).toHaveURL(/#\/game-log$/);
+    await expect(sheet).toHaveCount(0);
     await page.waitForLoadState('networkidle');
 
+    // The Game Log saves its own filters when it opens, as it does on a desktop; the layout is never saved.
+    expect(settingWrites.filter((write) => LAYOUT_SETTING.test(write))).toEqual([]);
     await expect.soft(page.getByText('Something went wrong')).toHaveCount(0);
     expect(watch.problems.filter((problem) => !SAFARI_VIEWPORT_NOTICE.test(problem))).toEqual([]);
     expect(unexpectedHosts).toEqual([]);
