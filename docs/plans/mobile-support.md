@@ -1,6 +1,6 @@
 # Plan: mobile support for the browser client
 
-Status: phase 0 built, 11 December 2026 ([findings](#phase-0-findings)); nothing else is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
+Status: phases 0 and 1 built, 11 December 2026 ([findings](#phase-0-findings); the shell as built is under part 2, the choice in [decision 0020](../decisions/0020-phone-layout-wraps-upstream-layout.md)); nothing else is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
 
 ## Goal
 
@@ -109,6 +109,8 @@ A selector that no longer matches fails silently, so a contract test (`server/te
 - a Friends screen that shows upstream's `Sidebar.vue` (friends, groups, notifications list) full width.
 
 Upstream's `MainLayout` keeps mounting its dialogs and keeps its sign-in redirect, so none of that is copied. Upstream's `NavMenu` renders as a closed sheet at this width, and the status bar is hidden by the stylesheet. The alias is the smallest module that carries the layout (invariant 3); the wrapper imports upstream's file by a path the alias plugin exempts.
+
+As built in phase 1, the spike changed three things. The files are in `overlay/src/components/mobile/` (`MobileLayout.vue`, `MobileTabBar.vue`, `navSheet.js`, `mobile.css`), not `client-web/mobile/`: Tailwind scans only upstream's tree, and `@/` resolves only there. "More" opens upstream's own nav menu sheet, through its Ctrl+B shortcut, instead of a fork list: it already holds every entry of the user's nav layout, the settings and sign-out, and its "Collapse Menu" entry is hidden because it writes a shared setting. The status bar stays visible above the tab bar for now, so the server's connection state is still shown; whether it moves into More is left for phase 5. The Friends screen is the existing friends panel shown full width by CSS, so `Sidebar.vue` is mounted once. Its contract test is `overlay/src/components/mobile/__tests__/mobileSelectors.test.js`, beside the files it guards, rather than under `server/test/contract/`.
 
 Fallback, if the spike in phase 1 shows the wrapper cannot do this (for example `Sidebar.vue` cannot be mounted outside the resizable panel): one hook patch in `MainLayout.vue` (`patches/fork-hooks/mobile-shell.patch`) that mounts the fork component. Decide after the spike, and record the choice in a decision record.
 
