@@ -1,6 +1,6 @@
 # Plan: mobile support for the browser client
 
-Status: phases 0 to 2 built, 11 December 2026 ([findings](#phase-0-findings); the shell as built is under part 2, the choice in [decision 0020](../decisions/0020-phone-layout-wraps-upstream-layout.md)); nothing else is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
+Status: phases 0 to 3 built, 11 December 2026 ([findings](#phase-0-findings); the shell as built is under part 2, the choice in [decision 0020](../decisions/0020-phone-layout-wraps-upstream-layout.md)); nothing else is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
 
 ## Goal
 
@@ -123,6 +123,8 @@ As built in phase 2, in `overlay/src/components/mobile/backNavigation.js`, insta
 - baseline for all 53: the table scrolls sideways inside its page with the first column pinned (stylesheet only);
 - for the five pages a phone user opens most (Feed, Notifications, Friend List, Game Log, Favorites): a per-device default of hidden secondary columns at phone width, kept in `localStorage`, without writing the shared column settings. Needs a look at how each table stores column visibility before committing to a mechanism;
 - a card list per row is not planned; revisit after use.
+
+As built in phase 3: the baseline needed nothing, since upstream's `DataTableLayout` already scrolls its table sideways inside its own box. What phase 0 counted as cut off on the table pages was the toolbar above each table (filters, toggles, search), a single row that ran past the screen. `mobile.css` wraps the toolbar slot's content and its groups onto more lines, lets a search box take a line of its own, and lets a toggle group of filters scroll sideways within its line. The per-device hidden columns are not built: with every control reachable and the table scrolling, they are left until use shows a page that needs them.
 
 **5. Touch equivalents.** Audit each of the pointer-only interactions and give it a touch route:
 

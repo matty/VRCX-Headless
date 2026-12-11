@@ -78,6 +78,25 @@ test('the sign-in form fits on a phone screen', async ({ page, browserName }) =>
     }
 });
 
+/**
+ * The controls of a table page's toolbar (the filters and search above upstream's DataTableLayout) that are out
+ * of reach: past the right edge of the screen, and not inside a row that scrolls sideways itself.
+ */
+function toolbarControlsOffScreen(page: Page) {
+    return page.evaluate(() => {
+        const controls = document.querySelectorAll(
+            '.data-table > .mb-2:first-child :is(button, input, [role="combobox"])'
+        );
+        return [...controls]
+            .filter((control) => !control.closest('[data-slot="toggle-group"]'))
+            .filter((control) => control.getBoundingClientRect().right > window.innerWidth + 1)
+            .map(
+                (control) =>
+                    control.getAttribute('aria-label') || control.textContent.trim() || control.outerHTML.slice(0, 60)
+            );
+    });
+}
+
 /** The phone shell's tab bar (overlay/src/components/mobile/MobileTabBar.vue). */
 const tab = (page: Page, key: string) => page.locator(`.vrcx-mobile-tab[data-tab="${key}"]`);
 
@@ -127,6 +146,9 @@ test('signs in to the phone layout, and moves between its tabs without writing a
     expect((await pagePanel.boundingBox()).width).toBeGreaterThan(width - 2);
     await expect(friendsPanel).toBeHidden();
     expect(await horizontalOverflow(page)).toBe(0);
+    // The Feed's toolbar wraps onto more lines rather than running off the screen.
+    await expect(page.locator('.data-table').first()).toBeVisible();
+    expect(await toolbarControlsOffScreen(page)).toEqual([]);
 
     // Friends: the friends panel, full width, with the friend list read.
     await tab(page, 'friends').click();
@@ -174,6 +196,14 @@ test('signs in to the phone layout, and moves between its tabs without writing a
     await expect(page).toHaveURL(/#\/game-log$/);
     await expect(sheet).toHaveCount(0);
     await page.waitForLoadState('networkidle');
+    await expect(page.locator('.data-table').first()).toBeVisible();
+    expect(await toolbarControlsOffScreen(page)).toEqual([]);
+
+    // The Friend List, whose search box ran off the screen.
+    await page.goto(`${origin}/#/social/friend-list`);
+    await expect(page.locator('.data-table').first()).toBeVisible();
+    expect(await toolbarControlsOffScreen(page)).toEqual([]);
+    expect(await horizontalOverflow(page)).toBe(0);
 
     // The Game Log saves its own filters when it opens, as it does on a desktop; the layout is never saved.
     expect(settingWrites.filter((write) => LAYOUT_SETTING.test(write))).toEqual([]);
