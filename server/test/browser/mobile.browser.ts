@@ -3,11 +3,10 @@
  * sign-in form fits a small screen, and the app signs in and loads with no
  * page error, console error or failed request at phone size.
  *
- * Then the phone shell (overlay/src/components/mobile/): one panel at a time
- * with a bottom tab bar, the friends panel full width behind the Friends tab,
- * upstream's menu as a sheet behind More, and no shared setting written by
- * any of it, since the panel sizes and the menu state are the owner's other
- * devices' too. docs/plans/mobile-support.md adds an assertion here with
+ * Then the phone shell (overlay/src/components/mobile/): one panel at a time with a bottom tab bar, the friends panel
+ * full width behind the Friends tab, upstream's menu as a sheet behind More, an entity dialog as a sheet whose\n * tabs
+ * can all be reached and which the back gesture closes, and no shared\n * setting written by any of it, since the panel
+ * sizes and the menu state are the owner's other devices' too. docs/plans/mobile-support.md adds an assertion here with
  * each part it builds.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -25,6 +24,12 @@ import { answerOffLoopbackRequests, seedSettings, serverOrigin, signIn, watchFor
 
 const FRIEND = fakeFriend(1);
 
+/** What opening the friend's dialog asks VRChat beyond the profile: no represented group, and no mutuals. */
+const FRIEND_DIALOG_ROUTES = {
+    [`GET /users/${FRIEND.id}/groups/represented`]: { body: {} },
+    [`GET /users/${FRIEND.id}/mutuals`]: { body: { friends: 0, groups: 0 } }
+};
+
 /**
  * WebKit logs, as an error, that it does not know the viewport's `interactive-widget` key. The key is for Chrome on
  * Android, where it keeps the keyboard off the focused field; Safari already resizes for the keyboard.
@@ -40,7 +45,7 @@ let server: ServerUnderTest;
 
 test.beforeAll(async () => {
     test.setTimeout(240_000);
-    fake = await startFakeVRChat({ friends: [FRIEND] });
+    fake = await startFakeVRChat({ friends: [FRIEND], routes: FRIEND_DIALOG_ROUTES });
     template = await prepareTemplateDatabase(fake);
     // Seen once on the first start: a real install has dismissed it.
     seedSettings(template.scratch.databasePath, { VRCX_onboarding_welcome_seen: 'true' });
@@ -129,6 +134,29 @@ test('signs in to the phone layout, and moves between its tabs without writing a
     await expect(pagePanel).toBeHidden();
     await expect(page.getByText(FRIEND.displayName).first()).toBeVisible();
     expect((await friendsPanel.boundingBox()).width).toBeGreaterThan(width - 2);
+
+    // The friend's dialog: a sheet as wide as the screen, with the profile above the tabs, every tab in reach.
+    const address = page.url();
+    await page.getByText(FRIEND.displayName).first().click();
+    const dialog = page.locator('[data-slot="dialog-content"]');
+    await expect(dialog).toBeVisible();
+    // It opens with a zoom, so measure once that has finished.
+    await expect.poll(async () => (await dialog.boundingBox()).width).toBeGreaterThan(width - 2);
+    const dialogTabs = dialog.getByRole('tab');
+    expect(await dialogTabs.count()).toBeGreaterThan(1);
+    const lastTab = dialogTabs.last();
+    await lastTab.scrollIntoViewIfNeeded();
+    await lastTab.click();
+    await expect(lastTab).toHaveAttribute('aria-selected', 'true');
+    const tabBox = await lastTab.boundingBox();
+    expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(width + 1);
+    expect(await horizontalOverflow(page)).toBe(0);
+
+    // The back gesture closes it, and leaves the page and the Friends view where they were.
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    expect(page.url()).toBe(address);
+    await expect(tab(page, 'friends')).toHaveAttribute('aria-current', 'page');
 
     // Back to a page, by a tab that changes the route.
     await tab(page, 'notification').click();

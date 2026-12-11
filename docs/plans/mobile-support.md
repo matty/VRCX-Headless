@@ -1,6 +1,6 @@
 # Plan: mobile support for the browser client
 
-Status: phases 0 and 1 built, 11 December 2026 ([findings](#phase-0-findings); the shell as built is under part 2, the choice in [decision 0020](../decisions/0020-phone-layout-wraps-upstream-layout.md)); nothing else is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
+Status: phases 0 to 2 built, 11 December 2026 ([findings](#phase-0-findings); the shell as built is under part 2, the choice in [decision 0020](../decisions/0020-phone-layout-wraps-upstream-layout.md)); nothing else is built. This is a plan, not a description of the app; when the work is done it is replaced by the as-built documents and removed, as [decision 0019](../decisions/0019-document-the-implementation-not-the-spec.md) did for the sync spec.
 
 ## Goal
 
@@ -115,6 +115,8 @@ As built in phase 1, the spike changed three things. The files are in `overlay/s
 Fallback, if the spike in phase 1 shows the wrapper cannot do this (for example `Sidebar.vue` cannot be mounted outside the resizable panel): one hook patch in `MainLayout.vue` (`patches/fork-hooks/mobile-shell.patch`) that mounts the fork component. Decide after the spike, and record the choice in a decision record.
 
 **3. Android back and history** (`client-web/mobile/back-navigation.ts`). Opening an entity dialog pushes a history entry; the back gesture closes the top dialog (or steps back through `uiStore.dialogCrumbs`) instead of leaving the app. It watches the dialog stores from outside and patches nothing.
+
+As built in phase 2, in `overlay/src/components/mobile/backNavigation.js`, installed by `MobileLayout.vue` at phone width only: each level of `uiStore.dialogCrumbs` gets one history entry at the same address, and back steps one level through `jumpBackDialogCrumb`. A dialog closed another way (Escape, a crumb, a link) leaves its entries in place rather than calling `history.go()`, which is asynchronous and would undo a navigation started from the dialog; a back that lands on one goes on past it. Upstream's large dialogs (its `x-dialog` class) become a sheet from the bottom with a strip of the page above to tap closed, and the entity dialogs stack their profile column above their tabs, by `mobile.css`. Bottom toasts sit above the tab bar, which they otherwise covered.
 
 **4. Tables.** In order of cost:
 
