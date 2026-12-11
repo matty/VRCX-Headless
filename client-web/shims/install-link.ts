@@ -68,5 +68,11 @@ export function installLink({
     globalThis.WebSocket = standIn.WebSocket as unknown as typeof WebSocket;
     pinPipelineAddress(AppDebug);
     globalThis.addEventListener?.('online', () => link.nudge());
+    // A phone suspends a background tab: back in front, the link checks its connection at once.
+    globalThis.document?.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            link.resume();
+        }
+    });
     return link;
 }

@@ -222,6 +222,57 @@ describe('link state', () => {
         link.nudge();
         expect(transport.opens).toHaveLength(2);
     });
+
+    describe('back in front (resume)', () => {
+        // A suspended tab's clock moves on while its timers do not run: setSystemTime moves Date alone.
+        const suspendFor = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+        it('reconnects at once when nothing arrived while the tab was suspended', async () => {
+            const { transport, link } = setUp();
+            await link.start();
+            transport.hello();
+            suspendFor(5 * 60_000);
+            link.resume();
+            expect(transport.closes).toHaveLength(1);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(transport.opens).toHaveLength(2);
+        });
+
+        it('leaves a connection that is still receiving alone', async () => {
+            const { transport, link } = setUp();
+            await link.start();
+            transport.hello();
+            suspendFor(10_000);
+            link.resume();
+            expect(transport.closes).toHaveLength(0);
+            expect(transport.opens).toHaveLength(1);
+        });
+
+        it('skips the back-off when the link is waiting to reconnect', async () => {
+            const { transport, link } = setUp();
+            await link.start();
+            transport.hello();
+            for (let i = 0; i < 4; i++) {
+                transport.closeFromServer(1006);
+                await vi.advanceTimersByTimeAsync(10_000);
+            }
+            transport.closeFromServer(1006);
+            const opens = transport.opens.length;
+            link.resume();
+            expect(transport.opens).toHaveLength(opens + 1);
+        });
+
+        it('does nothing once stopped', async () => {
+            const { transport, link } = setUp();
+            await link.start();
+            transport.hello();
+            link.stop();
+            suspendFor(5 * 60_000);
+            link.resume();
+            await vi.advanceTimersByTimeAsync(20_000);
+            expect(transport.opens).toHaveLength(1);
+        });
+    });
 });
 
 describe('link rpc', () => {

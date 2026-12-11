@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-11
 decision-makers: owner
 ---
@@ -8,7 +8,7 @@ decision-makers: owner
 
 ## Context and Problem Statement
 
-The browser client has no phone layout: below 768 px upstream's nav menu becomes an off-canvas sheet with nothing to open it, and the friends panel shrinks to a 90 px column beside the page ([the phase 0 findings](../plans/mobile-support.md#phase-0-findings)). A phone needs a bottom tab bar, one panel at a time, and a way to open the menu. Upstream takes no UI pull requests and moves its layout with most releases, so whatever the fork adds is maintained by the fork at every sync (AGENTS.md §2). How should the phone layout reach upstream's `src/views/Layout/MainLayout.vue`?
+The browser client has no phone layout: below 768 px upstream's nav menu becomes an off-canvas sheet with nothing to open it, and the friends panel shrinks to a 90 px column beside the page (the phase 0 screenshot walk, `server/test/browser/mobile-walk.browser.ts`). A phone needs a bottom tab bar, one panel at a time, and a way to open the menu. Upstream takes no UI pull requests and moves its layout with most releases, so whatever the fork adds is maintained by the fork at every sync (AGENTS.md §2). How should the phone layout reach upstream's `src/views/Layout/MainLayout.vue`?
 
 ## Considered Options
 

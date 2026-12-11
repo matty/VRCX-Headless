@@ -32,6 +32,18 @@
 - **Upstream's data-layer tests are thin.** One test covers ~190 repository methods; `server/test/db.test.ts` is the closest thing to a migration regression test.
 - **Node version.** Root `package.json` requires Node ≥24.15; the server also needs the SQLite bundled with Node to be 3.51.3 or later (Node 24.21.0 bundles 3.53.4) and refuses to start otherwise. Whether every Node from 24.15 meets that is not checked, so `engines` stays at 24.15 and the start-up check is the guard.
 
+### The browser client on a phone
+
+How the phone layout works is in [phone-layout.md](phone-layout.md). These stay desktop-only, or work differently on a phone:
+
+- **Drag and drop.** Reordering the nav menu, favourites and the dashboard, and the screenshot metadata tool's drop zone (its Browse button works), need a mouse.
+- **Hover-only information.** What upstream shows only in a tooltip or hover card is not reachable by tap. Context menus do open on a long press.
+- **Resizing panels.** The main layout's panels, the nav menu's width and the favourites split are not offered on a phone, so a phone never changes the sizes the desktop saved.
+- **Installing needs HTTPS.** A browser offers "Add to Home screen" as an app only over HTTPS or on `localhost`; over plain HTTP on a LAN address the client works as a browser tab. There is no service worker and no offline mode.
+- **The status bar stays.** It takes a row above the tab bar, with the server name cut short at phone width.
+- **Alerts after a short sleep.** A phone that wakes within the server's 60-second replay window gets the missed events as they happened, with their alerts; after a longer sleep it rebuilds quietly, with alerts muted. A notification sound the browser refuses before the first tap falls back to upstream's chime, which a suspended audio context leaves silent.
+- **The theme colour is fixed.** The browser's address bar takes the dark theme's colour whatever theme is chosen.
+
 ### Game log from the desktop
 
 The server stores the game log from the lines a desktop sends over the device channel (`server/src/ingest/device-ingest.ts`). What that cannot do exactly:
