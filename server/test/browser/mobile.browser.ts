@@ -262,13 +262,42 @@ test('signs in to the phone layout, and moves between its tabs without writing a
     expect(await horizontalOverflow(page)).toBe(0);
 
     // The pages whose toolbars and layouts are not a table's: their controls are all in reach too.
-    for (const route of ['search', 'favorites/friends', 'friends-locations', 'my-avatars']) {
+    for (const route of [
+        'search',
+        'favorites/friends',
+        'friends-locations',
+        'my-avatars',
+        'tools',
+        'charts/instance'
+    ]) {
         await page.goto(`${origin}/#/${route}`);
         await expect(page).toHaveURL(new RegExp(`#/${route}$`));
         await page.waitForLoadState('networkidle');
         expect.soft(await controlsOffScreen(page), route).toEqual([]);
         expect.soft(await horizontalOverflow(page), route).toBe(0);
     }
+
+    // Upstream's unread dots: something new in the Friend Log marks More until that page is opened, and a new
+    // notification marks the Notification tab until it is.
+    const notifyMenu = (menu: string, type: string) =>
+        page.evaluate(
+            ([m, t]) => {
+                const root: any = document.querySelector('#root');
+                root.__vue_app__.config.globalProperties.$pinia._s.get('Ui').notifyMenu(m, t);
+            },
+            [menu, type]
+        );
+    const dot = (key: string) => tab(page, key).getByTestId('tab-dot');
+    await notifyMenu('friend-log', 'Friend');
+    await expect(dot('more')).toBeVisible();
+    await expect(dot('notification')).toHaveCount(0);
+    await page.goto(`${origin}/#/social/friend-log`);
+    await expect(dot('more')).toHaveCount(0);
+    await notifyMenu('notification', 'invite');
+    await expect(dot('notification')).toBeVisible();
+    await tab(page, 'notification').click();
+    await expect(page).toHaveURL(/#\/notification$/);
+    await expect(dot('notification')).toHaveCount(0);
 
     // The Game Log saves its own filters when it opens, and the Friend List its table's sorting, as they do on a
     // desktop. Leaving the Friend List, which hides the friends panel, saves the panel sizes again, as on a desktop
