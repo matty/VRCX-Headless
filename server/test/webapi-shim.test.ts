@@ -616,6 +616,26 @@ describe("WebApiShim and the server's session when a client logs in", () => {
         }
     });
 
+    it('marks a login that switched accounts through a second factor as switched', async () => {
+        const signedIn = vi.fn();
+        const stop = onClientSignedIn(signedIn);
+        try {
+            const shim = await serverSignedIn();
+            twoFactor = true;
+            await runAsRpcClient('client-aaaa', async () => {
+                await authUser(shim, { Authorization: basic(PASSWORD) });
+                await verifyCode(shim);
+                expect(signedIn).not.toHaveBeenCalled();
+                await authUser(shim);
+                expect(signedIn).toHaveBeenLastCalledWith({ origin: apiOrigin, id: 'usr_fixture', switched: true });
+                await authUser(shim);
+                expect(signedIn).toHaveBeenLastCalledWith({ origin: apiOrigin, id: 'usr_fixture' });
+            });
+        } finally {
+            stop();
+        }
+    });
+
     it('adds an account that asks for a second factor', async () => {
         const shim = await serverSignedIn();
         twoFactor = true;

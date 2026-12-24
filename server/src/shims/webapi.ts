@@ -86,8 +86,6 @@ type SendOutcome = {
     stayedOnOrigin: boolean;
     /** Whether the request went without the jar's `auth` cookie and no response set a new one. */
     sessionNotSent: boolean;
-    /** Whether a hop changed the jar's `auth` cookie, as a login or logout does. */
-    sessionChanged: boolean;
 };
 
 /**
@@ -293,6 +291,12 @@ export class WebApiShim {
      * switched accounts.
      */
     #lastSignedInUser: { origin: string; id: string } | null = null;
+    /**
+     * Set when the auth cookie changes, until an `auth/user` answer names the
+     * session's user: with a second factor that is a later request, which no
+     * longer changes the cookie.
+     */
+    #sessionChangePending = false;
     /** Identical `GET`s in flight, by {@link sharedRequestKey}; each leaves when it settles. */
     #inFlight: Map<string, SharedRequest> = new Map();
 
@@ -385,13 +389,9 @@ export class WebApiShim {
                     Item2: `${upload} is not supported by the headless server yet`
                 };
             }
-            const { result, finalUrl, stayedOnOrigin, sessionNotSent, sessionChanged } = await this.#send(
-                options,
-                rpcPolicy,
-                shared
-            );
+            const { result, finalUrl, stayedOnOrigin, sessionNotSent } = await this.#send(options, rpcPolicy, shared);
             if (!sessionNotSent) {
-                this.#noteSessionUser(options, result, finalUrl, sessionChanged);
+                this.#noteSessionUser(options, result, finalUrl);
             }
             const apiOrigin = vrchatApiOrigin();
             const trusted = stayedOnOrigin && apiOrigin !== null && URL.parse(finalUrl)?.origin === apiOrigin;
@@ -411,7 +411,7 @@ export class WebApiShim {
      * Remembers whose session the jar holds from a `GET auth/user` that
      * answered with a user id.
      */
-    #noteSessionUser(options: Record<string, any>, result: ExecuteResult, finalUrl: string, sessionChanged: boolean) {
+    #noteSessionUser(options: Record<string, any>, result: ExecuteResult, finalUrl: string) {
         const origin = URL.parse(finalUrl)?.origin;
         if (!origin || !isAuthUserGet({ ...options, url: finalUrl })) {
             return;
@@ -431,7 +431,10 @@ export class WebApiShim {
                 this.#sessionUser = { origin, id };
                 const previous = this.#lastSignedInUser;
                 const switched =
-                    sessionChanged && previous !== null && (previous.origin !== origin || previous.id !== id);
+                    this.#sessionChangePending &&
+                    previous !== null &&
+                    (previous.origin !== origin || previous.id !== id);
+                this.#sessionChangePending = false;
                 this.#lastSignedInUser = { origin, id };
                 if (currentCaller() !== SERVER_CALLER) {
                     const user: SessionUser = switched ? { origin, id, switched: true } : { origin, id };
@@ -507,8 +510,7 @@ export class WebApiShim {
             result,
             finalUrl: String(options.url),
             stayedOnOrigin: false,
-            sessionNotSent: true,
-            sessionChanged: false
+            sessionNotSent: true
         });
         const method = String(options.method ?? 'GET').toUpperCase();
         const headers = parseHeaders(options.headers);
@@ -579,7 +581,6 @@ export class WebApiShim {
             }
         }
         let sessionNotSent = omittedCookies.includes('auth');
-        let sessionChanged = false;
 
         const apiOrigin = vrchatApiOrigin();
         let stayedOnOrigin = true;
@@ -637,7 +638,7 @@ export class WebApiShim {
                 // A new session, perhaps waiting for a second factor: its user is known once `auth/user` names it.
                 this.#sessionUser = null;
                 sessionNotSent = false;
-                sessionChanged = true;
+                this.#sessionChangePending = true;
             }
 
             const location = response.headers.get('location');
@@ -650,7 +651,7 @@ export class WebApiShim {
 
             // oxlint-disable-next-line eslint/no-await-in-loop -- redirects are followed one hop at a time
             const result = await this.#readBody(response, maxBytes);
-            return { result, finalUrl: url, stayedOnOrigin, sessionNotSent, sessionChanged };
+            return { result, finalUrl: url, stayedOnOrigin, sessionNotSent };
         }
     }
 

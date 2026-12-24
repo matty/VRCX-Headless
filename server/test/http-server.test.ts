@@ -122,9 +122,9 @@ describe('LoginThrottle', () => {
     it('lets sign-ins through again once the oldest wrong code leaves the window', () => {
         let now = 0;
         const throttle = new LoginThrottle({ maxFailures: 2, windowMs: 1000, now: () => now });
-        throttle.noteFailure();
+        throttle.beginAttempt();
         now = 400;
-        throttle.noteFailure();
+        throttle.beginAttempt();
         expect(throttle.retryAfterMs()).toBe(600);
         now = 1000;
         expect(throttle.retryAfterMs()).toBe(0);

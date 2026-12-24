@@ -532,6 +532,31 @@ describe('the device sender', () => {
         await eventually(() => expect(server.received('stream-2').some((event) => event.kind === 'log')).toBe(true));
         expect(server.all().some((event) => event.kind === 'log' && event.item[3] === payload)).toBe(false);
     });
+
+    // The server's cursor stays behind a refused line, so the replay reads that line from the log again.
+    it('does not queue a refused line again when the replay reads it, and delivers the lines after it', async () => {
+        const server = fakeServer(CURSOR);
+        server.maxBodyBytes = 450;
+        const huge = { ...logLine(1), item: [...logLine(1).item, 'x'.repeat(400)] };
+        const later = logLine(2, 'player-joined');
+        const { sender } = await setup({
+            server,
+            sender: {
+                replay: async () => {
+                    await sender.append({ ...huge, replay: true });
+                    await sender.append({ ...later, replay: true });
+                    return { newestAt: later.item[1] };
+                }
+            }
+        });
+        sender.start();
+        await eventually(() => expect(server.received('stream-1')).toHaveLength(1));
+        await sender.append(huge);
+        await eventually(() =>
+            expect(server.all().some((event) => event.kind === 'log' && event.item[2] === 'player-joined')).toBe(true)
+        );
+        expect(sender.state().stream).toBe('stream-2');
+    });
 });
 
 // A durable write whose fsync failed is written again, marked as a copy, in the next segment: a reopen keeps the copy

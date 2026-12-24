@@ -129,23 +129,28 @@ export async function handleSyncUpgrade(
             refuseTooMany(socket, deps.hub);
             return;
         }
+        if (socket.destroyed) {
+            // Gone while its session was checked: its `close` may have passed already.
+            return;
+        }
         const mismatched = mismatchedFor(deps.hub);
         mismatched.total += 1;
         mismatched.byJti.set(claims.jti, (mismatched.byJti.get(claims.jti) ?? 0) + 1);
+        // On the raw socket: `ws` refuses a bad handshake without calling back, and that must free the place too.
+        socket.once('close', () => {
+            mismatched.total -= 1;
+            const left = (mismatched.byJti.get(claims.jti) ?? 1) - 1;
+            if (left > 0) {
+                mismatched.byJti.set(claims.jti, left);
+            } else {
+                mismatched.byJti.delete(claims.jti);
+            }
+        });
         deps.wss.handleUpgrade(req, socket, head, (ws) => {
             socket.off('error', onSocketError);
             // Never handed to a ClientSession, whose handler it would otherwise have: a bad frame while the close
             // completes is an `error` event.
             ws.on('error', (err) => log.debug('Sync socket closed for its protocol failed', { message: err.message }));
-            ws.once('close', () => {
-                mismatched.total -= 1;
-                const left = (mismatched.byJti.get(claims.jti) ?? 1) - 1;
-                if (left > 0) {
-                    mismatched.byJti.set(claims.jti, left);
-                } else {
-                    mismatched.byJti.delete(claims.jti);
-                }
-            });
             const reason = JSON.stringify({
                 client: query.protocol > PROTOCOL ? 'newer' : 'older',
                 serverVersion: deps.serverVersion

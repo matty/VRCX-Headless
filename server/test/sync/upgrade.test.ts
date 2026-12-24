@@ -3,6 +3,7 @@
  * with what, and the close codes a connected client can see.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -146,6 +147,35 @@ describe('/api/sync upgrade', () => {
             expect(closed.code).toBe(4002);
             expect(JSON.parse(closed.reason)).toEqual({ client, serverVersion: SERVER_VERSION });
         }
+    });
+
+    it('frees the place of a mismatched client whose handshake is refused', async () => {
+        const { token } = await login();
+        for (let i = 0; i < 8; i++) {
+            const status = await new Promise<number>((resolve, reject) => {
+                const req = http.request(`${origin}/api/sync?protocol=${P + 1}&client=abcdefgh`, {
+                    headers: {
+                        ...bearer(token),
+                        Connection: 'Upgrade',
+                        Upgrade: 'websocket',
+                        'Sec-WebSocket-Version': '13',
+                        'Sec-WebSocket-Key': 'not-a-key'
+                    }
+                });
+                req.once('response', (res) => {
+                    res.resume();
+                    res.once('close', () => resolve(res.statusCode));
+                });
+                req.once('error', reject);
+                req.end();
+            });
+            expect(status).toBe(400);
+        }
+        await vi.waitFor(async () => {
+            const outcome = await connect(`protocol=${P}&client=abcdefgh`, bearer(token));
+            expect(outcome.status).toBe(101);
+            outcome.socket.close();
+        });
     });
 
     it('refuses a ninth connection for one session and a thirty-third in all with 503', async () => {
