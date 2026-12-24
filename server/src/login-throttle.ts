@@ -15,7 +15,7 @@ export const LOGIN_MAX_FAILURES = 10;
 export const LOGIN_FAILURE_WINDOW_MS = 5 * 60_000;
 
 export class LoginThrottle {
-    #failures: number[] = [];
+    #failures: { at: number }[] = [];
     readonly #maxFailures: number;
     readonly #windowMs: number;
     readonly #now: () => number;
@@ -33,14 +33,24 @@ export class LoginThrottle {
     /** Milliseconds until a sign-in may be tried again, or 0 when one may be tried now. */
     retryAfterMs(): number {
         const now = this.#now();
-        this.#failures = this.#failures.filter((at) => now - at < this.#windowMs);
+        this.#failures = this.#failures.filter(({ at }) => now - at < this.#windowMs);
         if (this.#failures.length < this.#maxFailures) {
             return 0;
         }
-        return this.#failures[0] + this.#windowMs - now;
+        return this.#failures[0].at + this.#windowMs - now;
     }
 
-    noteFailure() {
-        this.#failures.push(this.#now());
+    /**
+     * Counts an attempt as a wrong code before it is checked, so attempts sent
+     * together cannot all pass {@link retryAfterMs} before the first is counted.
+     *
+     * @returns Takes the count back: the code was right, or was never checked
+     */
+    beginAttempt(): () => void {
+        const attempt = { at: this.#now() };
+        this.#failures.push(attempt);
+        return () => {
+            this.#failures = this.#failures.filter((other) => other !== attempt);
+        };
     }
 }

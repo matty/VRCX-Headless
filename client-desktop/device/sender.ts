@@ -155,6 +155,9 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
     /** True while the reader replays into a new stream: replayed lines are numbered, kept events wait. */
     let replaying = false;
 
+    /** The log lines the server refused for good: a replay reads them again, and they must not be queued again. */
+    const refusedLines = new Set<string>();
+
     let wake: () => void = noop;
     function sleep(ms: number): Promise<void> {
         return new Promise((resolve) => {
@@ -235,6 +238,9 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
     }
 
     async function store(event: UnnumberedEvent, keep: boolean) {
+        if (event.kind === 'log' && refusedLines.has(JSON.stringify(event.item))) {
+            return;
+        }
         await ensureStream();
         const kept = isKept(event, keep);
         if (outbox.replayPending()) {
@@ -375,12 +381,15 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
         }
     }
 
-    /** The outbox event `n` is gone: drop it, then start a new stream so kept events are not carried back. */
-    async function discardAndRestart(n: number, what: string) {
-        log(`device ${what}: discarding event ${n} and starting a new stream`);
+    /** The outbox event is refused for good: drop it, then start a new stream so kept events are not carried back. */
+    async function discardAndRestart(event: OutboxEntry['event'], what: string) {
+        log(`device ${what}: discarding event ${event.n} and starting a new stream`);
         waiting = false;
+        if (event.kind === 'log') {
+            refusedLines.add(JSON.stringify(event.item));
+        }
         await serial(async () => {
-            await outbox.discard(n);
+            await outbox.discard(event.n);
             await newStream();
         });
     }
@@ -410,8 +419,7 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
                 return;
             }
             if (events.length === 1) {
-                const oversized = events[0];
-                await discardAndRestart(oversized.n, 'event too large for the server');
+                await discardAndRestart(events[0], 'event too large for the server');
                 return;
             }
             // An empty batch has no event to drop: treat it as any other failure.
@@ -435,7 +443,7 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
                 (refusal.index as number) >= 0 &&
                 (refusal.index as number) < events.length
             ) {
-                await discardAndRestart(events[refusal.index as number].n, 'event refused by the server');
+                await discardAndRestart(events[refusal.index as number], 'event refused by the server');
                 return;
             }
         }

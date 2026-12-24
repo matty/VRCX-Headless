@@ -381,11 +381,19 @@ async function checkLoginCode(
         );
         return false;
     }
-    if (!(await checkTotpCode(handle, code))) {
-        throttle.noteFailure();
+    const takeBack = throttle.beginAttempt();
+    let right: boolean;
+    try {
+        right = await checkTotpCode(handle, code);
+    } catch (err) {
+        takeBack();
+        throw err;
+    }
+    if (!right) {
         sendJson(res, 401, { ok: false, error: 'Invalid code' });
         return false;
     }
+    takeBack();
     return true;
 }
 
