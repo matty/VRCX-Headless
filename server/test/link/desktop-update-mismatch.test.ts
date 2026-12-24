@@ -1,55 +1,37 @@
+// @vitest-environment jsdom
 /**
- * An app older than its server finds its update while the link refuses
- * RPCs: the link closed with 4002 runs the desktop's mismatch action, and
- * the update check it starts (`window.updateService`, as the fork updater
- * and Settings' Retry call it) reads the server's update info through the
- * main process, sending no RPC.
+ * An app of another version than its server: the link that closed for it
+ * opens the update prompt, and the prompt and Settings' update check
+ * (`window.updateService`) both read the server's update info through the
+ * main process, sending no RPC. What a person sees and can do is tested on
+ * the built app (`../browser/desktop-upgrade.browser.ts`).
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createLink } from '../../../shared/link/link.ts';
 import { createElectronTransport, type SyncEvent } from '../../../shared/link/transport-electron.ts';
 import { CLOSE_CODES } from '../../../shared/protocol/version.ts';
 import { fakeActions, quietLog } from './fakes.ts';
 
-const mocks = vi.hoisted(() => ({
-    toast: { error: vi.fn() },
-    updateChecks: [] as Promise<unknown>[],
-    /** What the check leaves its status as; the real one installs, or returns early */
-    statusAfterCheck: 'installing',
-    store: null as null | Record<string, any>
-}));
-vi.mock('vue-sonner', () => ({ toast: mocks.toast }));
-// The store's check calls `updateService.getUpdateInfo({ force })` (`src/stores/vrcxUpdaterFork.js`); so does this.
-vi.mock('../../../vrcx-patched/src/stores/vrcxUpdater.js', () => ({
-    useVRCXUpdaterStore: () => {
-        mocks.store ??= {
-            appVersion: '',
-            canSelfUpdate: true,
-            forkUpdateStatus: 'idle',
-            checkForForkUpdate(options: { force?: boolean }) {
-                const check = (window as any).updateService.getUpdateInfo({ force: options.force });
-                mocks.updateChecks.push(check);
-                return check.then(
-                    () => {
-                        mocks.store.forkUpdateStatus = mocks.statusAfterCheck;
-                        return undefined;
-                    },
-                    () => {
-                        mocks.store.forkUpdateStatus = mocks.statusAfterCheck;
-                    }
-                );
-            }
-        };
-        return mocks.store;
-    }
-}));
-
 const { setRpcLink } = await import('../../../client-desktop/shims/agent-rpc.ts');
-const { onDesktopProtocolMismatch } = await import('../../../client-desktop/shims/link-actions.ts');
+const { buildDesktopLinkActions } = await import('../../../client-desktop/shims/link-actions.ts');
 const { updateService } = await import('../../../client-desktop/shims/update-service.ts');
 
-const INFO = { serverVersion: '20261114.11.0', release: { tag: 'v20261114.11.0' }, repo: 'a/b', repoLocked: false };
+const ASSET = 'https://github.com/WentTheFox/VRCX-Headless/releases/download/v20261114.11.0/VRCX';
+const INFO = {
+    serverVersion: '20261114.11.0',
+    release: {
+        tag: 'v20261114.11.0',
+        assets: ['x64.AppImage', 'win-x64.exe'].map((suffix) => ({
+            name: `VRCX-${suffix}`,
+            digest: `sha256:${'a'.repeat(64)}`,
+            size: 10,
+            downloadUrl: `${ASSET}-${suffix}`
+        }))
+    },
+    repo: 'a/b',
+    repoLocked: false
+};
 
 function fakeAgent() {
     let listener: ((event: SyncEvent) => void) | null = null;
@@ -62,7 +44,7 @@ function fakeAgent() {
             listener = callback;
         },
         rpc: vi.fn(async () => ({ httpStatus: 200, body: JSON.stringify({ ok: true, result: INFO }) })),
-        getServerUpdateInfo: vi.fn(async () => ({ ok: true, result: INFO })),
+        getServerUpdateInfo: vi.fn(async (): Promise<any> => ({ ok: true, result: INFO })),
         emit: (event: SyncEvent) => listener?.(event)
     };
     return agent;
@@ -70,10 +52,10 @@ function fakeAgent() {
 
 async function linkOn(agent: ReturnType<typeof fakeAgent>) {
     (window as any).vrcxDesktopAgent = agent;
-    (window as any).updateService = updateService;
+    const { onProtocolMismatch } = buildDesktopLinkActions({ standIn: {} as any });
     const link = createLink({
         transport: createElectronTransport(agent),
-        actions: fakeActions({ onProtocolMismatch: (reason) => void onDesktopProtocolMismatch(reason) }),
+        actions: fakeActions({ onProtocolMismatch }),
         clientId: 'client-aaaa',
         log: quietLog
     });
@@ -82,19 +64,29 @@ async function linkOn(agent: ReturnType<typeof fakeAgent>) {
     return link;
 }
 
+const prompt = () => document.querySelector('[role="alertdialog"]');
+const mismatch = (agent: ReturnType<typeof fakeAgent>, client: 'older' | 'newer') =>
+    agent.emit({
+        type: 'versionMismatch',
+        query: agent.connects.at(-1),
+        client,
+        serverVersion: client === 'older' ? INFO.serverVersion : '20261114.9.0'
+    });
+
+beforeEach(() => {
+    vi.stubGlobal('AppApi', { GetVersion: vi.fn(async () => 'VRCX 20261114.10.0') });
+    (window as any).electron = { getCanSelfUpdate: async () => true, getArch: async () => 'x64' };
+});
+
 afterEach(() => {
-    vi.clearAllMocks();
-    mocks.updateChecks.length = 0;
-    mocks.store = null;
-    mocks.statusAfterCheck = 'installing';
-    delete (globalThis as any).AppApi;
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
     delete (window as any).electron;
     delete (window as any).vrcxDesktopAgent;
-    delete (window as any).updateService;
 });
 
 describe('an app older than its server', () => {
-    it('reads the update info through the main process once the link refuses RPCs', async () => {
+    it('is asked to update, reading the update info through the main process', async () => {
         const agent = fakeAgent();
         const link = await linkOn(agent);
         const query = agent.connects.at(-1);
@@ -106,9 +98,8 @@ describe('an app older than its server', () => {
             reason: JSON.stringify({ client: 'older', serverVersion: INFO.serverVersion })
         });
 
-        await vi.waitFor(() => expect(mocks.updateChecks).toHaveLength(1));
+        await vi.waitFor(() => expect(prompt()?.textContent).toContain('Version 20261114.11.0 is ready to install.'));
         expect(link.state).toBe('versionMismatch');
-        expect(await mocks.updateChecks[0]).toEqual(INFO);
         // Settings' Retry takes the same path.
         expect(await updateService.getUpdateInfo({ force: true })).toEqual(INFO);
         expect(agent.getServerUpdateInfo).toHaveBeenCalledTimes(2);
@@ -116,47 +107,53 @@ describe('an app older than its server', () => {
         await expect(link.rpc('db', 'anything')).rejects.toThrow(/versionMismatch/);
     });
 
-    it('reports a failed read as the check failing', async () => {
+    it('is told when the update info cannot be read', async () => {
         const agent = fakeAgent();
-        agent.getServerUpdateInfo.mockResolvedValue({ ok: false, error: 'The server answered 500' } as any);
-        const link = await linkOn(agent);
-        const query = agent.connects.at(-1);
-        agent.emit({ type: 'versionMismatch', query, client: 'older', serverVersion: INFO.serverVersion });
-
-        await vi.waitFor(() => expect(mocks.updateChecks).toHaveLength(1));
-        expect(link.state).toBe('versionMismatch');
-        await expect(mocks.updateChecks[0]).rejects.toThrow(/update info: The server answered 500/);
+        agent.getServerUpdateInfo.mockResolvedValue({ ok: false, error: 'The server answered 500' });
+        await linkOn(agent);
+        mismatch(agent, 'older');
+        await vi.waitFor(() => expect(prompt()?.textContent).toContain('The server answered 500'));
+        await expect(updateService.getUpdateInfo()).rejects.toThrow(/update info: The server answered 500/);
         expect(agent.rpc).not.toHaveBeenCalled();
     });
 
-    it('loads the app version first, and says to update by hand when the updater cannot', async () => {
-        (globalThis as any).AppApi = { GetVersion: async () => 'VRCX 20261114.10.0' };
-        (window as any).electron = { getCanSelfUpdate: async () => false };
-        mocks.statusAfterCheck = 'unsupported';
+    it.each([
+        ['no newer release', { release: { ...INFO.release, tag: 'v20261114.10.0' } }, 'is not newer than this app'],
+        ['no file for this computer', { release: { ...INFO.release, assets: [] } }, 'has no installer'],
+        [
+            'a file whose hash cannot be checked',
+            { release: { ...INFO.release, assets: INFO.release.assets.map((asset) => ({ ...asset, digest: '' })) } },
+            'no verifiable sha256 digest'
+        ]
+    ])('is not offered %s', async (_name, change, why) => {
         const agent = fakeAgent();
-        const link = await linkOn(agent);
-        agent.emit({
-            type: 'versionMismatch',
-            query: agent.connects.at(-1),
-            client: 'older',
-            serverVersion: '20261114.11.0'
-        });
-
-        await vi.waitFor(() => expect(mocks.toast.error).toHaveBeenCalled());
-        expect(mocks.store.appVersion).toBe('VRCX 20261114.10.0');
-        expect(mocks.store.canSelfUpdate).toBe(false);
-        expect(link.state).toBe('versionMismatch');
-        expect(mocks.toast.error).toHaveBeenCalledWith(expect.stringContaining('install the matching version'), {
-            id: 'vrcx-sync-version-mismatch',
-            duration: Infinity
-        });
-    });
-
-    it('asks the server over RPC while the link is not in a mismatch', async () => {
-        const agent = fakeAgent();
+        agent.getServerUpdateInfo.mockResolvedValue({ ok: true, result: { ...INFO, ...change } });
         await linkOn(agent);
-        expect(await updateService.getUpdateInfo({ force: true })).toEqual(INFO);
-        expect(agent.rpc).toHaveBeenCalledTimes(1);
-        expect(agent.getServerUpdateInfo).not.toHaveBeenCalled();
+        mismatch(agent, 'older');
+        await vi.waitFor(() => expect(prompt()?.textContent).toContain(why));
+        expect(prompt()?.textContent).not.toContain('Update and restart');
     });
+});
+
+it('shows one prompt however often the mismatch is reported, with the app behind it inert', async () => {
+    document.body.innerHTML = '<div id="root"></div>';
+    const agent = fakeAgent();
+    await linkOn(agent);
+    mismatch(agent, 'newer');
+    buildDesktopLinkActions({ standIn: {} as any }).onProtocolMismatch({
+        client: 'newer',
+        serverVersion: '20261114.9.0'
+    });
+    await vi.waitFor(() => expect(prompt()?.textContent).toContain('Restart VRCX'));
+    expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+    expect(document.getElementById('root')?.hasAttribute('inert')).toBe(true);
+});
+
+it('asks the server over RPC while the link is not in a mismatch', async () => {
+    const agent = fakeAgent();
+    await linkOn(agent);
+    expect(await updateService.getUpdateInfo({ force: true })).toEqual(INFO);
+    expect(agent.rpc).toHaveBeenCalledTimes(1);
+    expect(agent.getServerUpdateInfo).not.toHaveBeenCalled();
+    expect(prompt()).toBeNull();
 });

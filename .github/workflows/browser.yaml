@@ -2,9 +2,11 @@
 # against the real `serve` and the fake VRChat: sign in, load the app, open
 # Settings (server/test/browser/). The only check that runs the built bundle
 # in a browser; it caught a page error no unit or scenario test could see.
+# Also loads the built desktop renderer in Chromium as an app older or newer
+# than its server, which must ask for the update.
 # About a minute once the build is done.
 #
-# Locally: `pnpm run test:browser` (it builds the web client first).
+# Locally: `pnpm run test:browser` (it builds both clients first).
 name: Browser
 
 on:
@@ -15,6 +17,7 @@ on:
       - 'server/**'
       - 'shared/**'
       - 'client-web/**'
+      - 'client-desktop/**'
       - 'vrcx'
       - 'patches/**'
       - 'overlay/**'
@@ -30,6 +33,7 @@ on:
       - 'server/**'
       - 'shared/**'
       - 'client-web/**'
+      - 'client-desktop/**'
       - 'vrcx'
       - 'patches/**'
       - 'overlay/**'
@@ -62,7 +66,7 @@ jobs:
       - uses: ./.github/actions/install-deps
       - name: Install the browsers
         run: pnpm exec playwright install --with-deps chromium firefox
-      - name: Build the web client and load it in Chromium and Firefox
+      - name: Build the clients and load them in Chromium and Firefox
         run: pnpm run test:browser
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: failure()
