@@ -124,6 +124,16 @@ export type DeviceSender = {
 
 const noop = () => undefined;
 
+/** A short stand-in for a log line, which may be over a megabyte: its time, its length and a 32-bit FNV-1a hash. */
+function lineFingerprint(item: string[]): string {
+    const text = JSON.stringify(item);
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+        hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    }
+    return `${String(item[1]).slice(0, 40)}|${text.length}|${hash >>> 0}`;
+}
+
 const isKept = (event: { kind: string }, keep: boolean) => event.kind === 'state' || keep;
 
 /** Doubles from the first delay up to the cap; a server's `Retry-After` is followed, within the cap. */
@@ -155,7 +165,10 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
     /** True while the reader replays into a new stream: replayed lines are numbered, kept events wait. */
     let replaying = false;
 
-    /** The log lines the server refused for good: a replay reads them again, and they must not be queued again. */
+    /**
+     * Fingerprints of the log lines the server refused for good: a replay reads them again, and they must not be queued
+     * again.
+     */
     const refusedLines = new Set<string>();
 
     let wake: () => void = noop;
@@ -238,7 +251,7 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
     }
 
     async function store(event: UnnumberedEvent, keep: boolean) {
-        if (event.kind === 'log' && refusedLines.has(JSON.stringify(event.item))) {
+        if (event.kind === 'log' && refusedLines.size > 0 && refusedLines.has(lineFingerprint(event.item))) {
             return;
         }
         await ensureStream();
@@ -386,7 +399,7 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
         log(`device ${what}: discarding event ${event.n} and starting a new stream`);
         waiting = false;
         if (event.kind === 'log') {
-            refusedLines.add(JSON.stringify(event.item));
+            refusedLines.add(lineFingerprint(event.item));
         }
         await serial(async () => {
             await outbox.discard(event.n);
