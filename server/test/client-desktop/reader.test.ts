@@ -200,6 +200,44 @@ describe('the device reader', () => {
         expect(summary(server.all())).toEqual(['state:initial', 'p1', 'p1', 'p2']);
     });
 
+    // The first pass never reaches the live queue, and a line read while it is drained reaches both: each copy of a
+    // line logged again in that second is stored once, at a start and after a replay.
+    it('stores a line logged again in the second the first pass ended in', async () => {
+        const { native, reader, server, online, sender } = await setup({ cursor: at(0), items: [line(1)] });
+        const get = native.Get;
+        let during = true;
+        native.Get = async () => {
+            if (during) {
+                during = false;
+                native.write([line(1)]);
+            }
+            return get();
+        };
+        await online();
+        await reader.tick();
+        const copies = (stream: string) => summary(server.received(stream)).filter((name) => name === 'p1').length;
+        expect(copies('stream-1')).toBe(2);
+        native.write([line(1)]);
+        native.pass();
+        await reader.tick();
+        await eventually(() => expect(copies('stream-1')).toBe(3));
+
+        server.restartNext = true;
+        during = true;
+        await sender.append({ kind: 'log', replay: false, item: line(0, 'player-left') });
+        await eventually(() => expect(copies('stream-2')).toBe(4));
+        await reader.tick();
+        native.write([line(1), line(2)]);
+        native.pass();
+        await reader.tick();
+        await eventually(() => expect(summary(server.received('stream-2'))).toContain('p2'));
+        expect(copies('stream-2')).toBe(5);
+        // `Get()` reads the live copy again; it is not stored again.
+        await reader.Get();
+        await reader.tick();
+        expect(copies('stream-2')).toBe(5);
+    });
+
     // The night clocks go back, LogWatcher stamps the first run of the repeated hour an hour ahead; the second run's
     // lines, earlier than those, must still be stored.
     it('stores live lines earlier than a run stamped ahead of the clock', async () => {
