@@ -79,13 +79,20 @@ function element(tag: string, style: string, text = '') {
     return node;
 }
 
-function button(text: string, primary: boolean, onClick: () => void) {
+const BUTTON_STYLES = {
+    /** The one thing to do: a row of its own. */
+    primary:
+        'flex:1 0 100%;padding:10px 16px;background:#fafafa;color:#18181b;border:1px solid #fafafa;font-weight:600',
+    /** The alternative, below it. */
+    secondary: 'flex:1 0 100%;padding:8px 16px;background:transparent;color:#fafafa;border:1px solid #52525b',
+    /** The way out: kept quiet, below the rest. */
+    link: 'flex:1 0 100%;padding:4px;background:transparent;color:#a1a1aa;border:0;text-decoration:underline'
+};
+
+function button(text: string, style: keyof typeof BUTTON_STYLES, onClick: () => void) {
     const node = element(
         'button',
-        'padding:8px 16px;border-radius:6px;font:inherit;cursor:pointer;' +
-            (primary
-                ? 'background:#fafafa;color:#18181b;border:1px solid #fafafa'
-                : 'background:transparent;color:#fafafa;border:1px solid #52525b'),
+        `border-radius:6px;font:inherit;cursor:pointer;white-space:nowrap;${BUTTON_STYLES[style]}`,
         text
     ) as HTMLButtonElement;
     node.type = 'button';
@@ -122,7 +129,7 @@ export async function showVersionMismatchPrompt(
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', `${MISMATCH_PROMPT_ID}-title`);
     overlay.setAttribute('aria-describedby', `${MISMATCH_PROMPT_ID}-text`);
-    const panel = element('div', 'max-width:480px;display:flex;flex-direction:column;gap:16px');
+    const panel = element('div', 'width:100%;max-width:440px;display:flex;flex-direction:column;gap:16px');
     const title = element(
         'h1',
         'margin:0;font-size:20px;font-weight:600',
@@ -156,9 +163,9 @@ export async function showVersionMismatchPrompt(
     };
     describe('');
 
-    const openReleases = (primary: boolean) =>
-        button('Open the downloads page', primary, () => void AppApi.OpenLink(RELEASES_URL));
-    const useAnotherServer = button('Sign out of this server', false, () => {
+    const openReleases = (style: 'primary' | 'secondary') =>
+        button('Open the downloads page', style, () => void AppApi.OpenLink(RELEASES_URL));
+    const useAnotherServer = button('Sign out of this server', 'link', () => {
         leaveServer().catch((err) => {
             status.textContent = `Could not sign out: ${messageOf(err)}`;
         });
@@ -169,18 +176,18 @@ export async function showVersionMismatchPrompt(
 
     if (!older) {
         // Restarted, not reloaded: the main process remembers the server's version for a while.
-        const restart = button('Restart VRCX', true, () => void window.electron.restartApp());
-        actions.append(restart, openReleases(false), useAnotherServer);
+        const restart = button('Restart VRCX', 'primary', () => void window.electron.restartApp());
+        actions.append(restart, openReleases('secondary'), useAnotherServer);
         restart.focus();
         return;
     }
 
     const offerByHand = (why: string) => {
         status.textContent = why;
-        const releases = openReleases(true);
+        const releases = openReleases('primary');
         actions.replaceChildren(
             releases,
-            button('Try again', false, () => void offerUpdate()),
+            button('Try again', 'secondary', () => void offerUpdate()),
             useAnotherServer
         );
         releases.focus();
@@ -197,14 +204,14 @@ export async function showVersionMismatchPrompt(
             return;
         }
         status.textContent = `Version ${update.version} is ready to install.`;
-        const install = button('Update and restart', true, () => {
+        const install = button('Update and restart', 'primary', () => {
             actions.replaceChildren();
             status.textContent = `Downloading version ${update.version}…`;
             installUpdate(update, (percent) => {
                 status.textContent = `Downloading version ${update.version}… ${percent}%`;
             }).catch((err) => offerByHand(`The update failed: ${messageOf(err)}`));
         });
-        actions.replaceChildren(install, openReleases(false), useAnotherServer);
+        actions.replaceChildren(install, openReleases('secondary'), useAnotherServer);
         install.focus();
     }
     await offerUpdate();
