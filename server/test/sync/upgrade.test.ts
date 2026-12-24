@@ -3,6 +3,7 @@
  * with what, and the close codes a connected client can see.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -148,6 +149,35 @@ describe('/api/sync upgrade', () => {
         }
     });
 
+    it('frees the place of a mismatched client whose handshake is refused', async () => {
+        const { token } = await login();
+        for (let i = 0; i < 8; i++) {
+            const status = await new Promise<number>((resolve, reject) => {
+                const req = http.request(`${origin}/api/sync?protocol=${P + 1}&client=abcdefgh`, {
+                    headers: {
+                        ...bearer(token),
+                        Connection: 'Upgrade',
+                        Upgrade: 'websocket',
+                        'Sec-WebSocket-Version': '13',
+                        'Sec-WebSocket-Key': 'not-a-key'
+                    }
+                });
+                req.once('response', (res) => {
+                    res.resume();
+                    res.once('close', () => resolve(res.statusCode));
+                });
+                req.once('error', reject);
+                req.end();
+            });
+            expect(status).toBe(400);
+        }
+        await vi.waitFor(async () => {
+            const outcome = await connect(`protocol=${P}&client=abcdefgh`, bearer(token));
+            expect(outcome.status).toBe(101);
+            outcome.socket.close();
+        });
+    });
+
     it('refuses a ninth connection for one session and a thirty-third in all with 503', async () => {
         const tokens = await Promise.all(Array.from({ length: 5 }, () => login().then((l) => l.token)));
         const sockets: WebSocket[] = [];
@@ -157,6 +187,12 @@ describe('/api/sync upgrade', () => {
             sockets.push(outcome.socket);
         }
         expect((await connect(`protocol=${P}&client=caps-a-90000`, bearer(tokens[0]))).status).toBe(503);
+        // A client speaking another protocol counts against the caps too.
+        expect((await connect(`protocol=${P + 1}&client=caps-a-90000`, bearer(tokens[0]))).status).toBe(503);
+        // A reconnect of a client the hub holds replaces its connection, so it passes the cap.
+        const again = await connect(`protocol=${P}&client=caps-a-00000`, bearer(tokens[0]));
+        expect(again.status).toBe(101);
+        sockets.push(again.socket);
         for (let t = 1; t < 4; t++) {
             for (let i = 0; i < 8; i++) {
                 const outcome = await connect(`protocol=${P}&client=caps-${t}-${i}0000`, bearer(tokens[t]));
@@ -166,14 +202,19 @@ describe('/api/sync upgrade', () => {
         }
         expect(hub.stats().sessions).toBe(32);
         expect((await connect(`protocol=${P}&client=caps-last-0000`, bearer(tokens[4]))).status).toBe(503);
+        const replacing = await connect(`protocol=${P}&client=caps-3-00000`, bearer(tokens[3]));
+        expect(replacing.status).toBe(101);
+        sockets.push(replacing.socket);
         await Promise.all(
-            sockets.map(
-                (socket) =>
-                    new Promise((resolve) => {
-                        socket.once('close', resolve);
-                        socket.terminate();
-                    })
-            )
+            sockets
+                .filter((socket) => socket.readyState !== WebSocket.CLOSED)
+                .map(
+                    (socket) =>
+                        new Promise((resolve) => {
+                            socket.once('close', resolve);
+                            socket.terminate();
+                        })
+                )
         );
         await expect.poll(() => hub.stats().sessions).toBe(0);
     });

@@ -24,6 +24,7 @@ import {
     warnPrimaryPasswordStored
 } from '../src/rpc-access.ts';
 import { PASSWORD_PLACEHOLDER } from '../src/saved-credentials.ts';
+import { asText } from '../../shared/protocol/text.ts';
 
 /**
  * Keys the server writes that clients may also read. The last game session's
@@ -151,7 +152,7 @@ describe('saved logins and the primary password', () => {
 
     it('still offers the placeholder while the primary password is on, so a click is not taken for an expired session', async () => {
         const copy = JSON.parse(
-            String(await readConfigForClient(repositoryWith(true), 'getString', 'savedCredentials', '{}'))
+            asText(await readConfigForClient(repositoryWith(true), 'getString', 'savedCredentials', '{}'))
         );
         expect(copy.usr_a.loginParams.password).toBe(PASSWORD_PLACEHOLDER);
         expect(JSON.stringify(copy)).not.toContain('fixture-pw');
@@ -249,6 +250,9 @@ describe('the pipeline token route', () => {
         'https://api.vrchat.cloud//api/1/auth',
         'https://api.vrchat.cloud/api/1/users/../auth',
         'https://api.vrchat.cloud/api/1/users/%2e%2e/auth',
+        'https://api.vrchat.cloud/api/1/auth;x',
+        'https://api.vrchat.cloud/api/1/auth%3bx',
+        'https://api.vrchat.cloud/api;v/1/auth',
         'https://other.example.test/api/1/auth'
     ])('matches %s', (url) => {
         expect(isAuthRoute(url, endpoint)).toBe(true);
@@ -256,6 +260,7 @@ describe('the pipeline token route', () => {
 
     it.each([
         'https://api.vrchat.cloud/api/1/auth/user',
+        'https://api.vrchat.cloud/api/1/auth;x/user',
         'https://api.vrchat.cloud/api/1/authx',
         'https://api.vrchat.cloud/api/2/auth',
         'not a url'
@@ -490,17 +495,20 @@ describe('config versions over RPC', () => {
 
     // A client that misread a reply (a web bundle older than the server took each read's `{value, version}` as the
     // value) wrote it back with setString, and the key then held "[object Object]" for every client: the language
-    // showed as that in Settings. Passing proves an object never reaches a setter that stores it as text, for any
-    // key, setting or not, and the stored value is left as it was.
+    // showed as that in Settings. An array would become "a,b" just as silently. Passing proves neither reaches a
+    // setter that stores its value as text, for any key, setting or not, and the stored value is left as it was.
     it.each([
         ['setString', 'VRCX_appLanguage', { value: 'ja', version: 2 }],
         ['setString', 'VRCX_notASetting', { a: 1 }],
         ['setInt', 'VRCX_navPanelWidth', { value: 240, version: 1 }],
-        ['setFloat', 'VRCX_profileBackgroundOpacity', { value: 0.5 }]
-    ])('refuses %s of %s with an object, which it would store as "[object Object]"', async (method, key, value) => {
+        ['setFloat', 'VRCX_profileBackgroundOpacity', { value: 0.5 }],
+        ['setString', 'VRCX_notASetting', ['a', 'b']],
+        ['setInt', 'VRCX_notASetting', ['240']],
+        ['setFloat', 'VRCX_profileBackgroundOpacity', [0.5]]
+    ])('refuses %s of %s with an object or array, which it would store as text', async (method, key, value) => {
         const reply = await call(method, [key, value]);
         expect(reply.ok).toBe(false);
-        expect(reply.error).toMatch(/must not be an object/);
+        expect(reply.error).toMatch(/must not be an object or array/);
         expect(await handle.configRepository.getString(key)).toBeNull();
     });
 

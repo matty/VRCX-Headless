@@ -44,15 +44,15 @@
  */
 import { defineStore } from 'pinia';
 
-import { runUpdateIsGameRunningFlow } from '../../vrcx/src/coordinators/gameCoordinator.js';
-import { addGameLogEvent } from '../../vrcx/src/coordinators/gameLogCoordinator.js';
-import { useDiscordPresenceSettingsStore } from '../../vrcx/src/stores/settings/discordPresence.js';
-import { useVrStore } from '../../vrcx/src/stores/vr.js';
-import { useVrcxStore } from '../../vrcx/src/stores/vrcx.js';
+import { runUpdateIsGameRunningFlow } from '../../vrcx-patched/src/coordinators/gameCoordinator.js';
+import { addGameLogEvent } from '../../vrcx-patched/src/coordinators/gameLogCoordinator.js';
+import { useDiscordPresenceSettingsStore } from '../../vrcx-patched/src/stores/settings/discordPresence.js';
+import { useVrStore } from '../../vrcx-patched/src/stores/vr.js';
+import { useVrcxStore } from '../../vrcx-patched/src/stores/vrcx.js';
 import { createGameRunningRecorder, maybeAutoBackup } from '../device/backup-gate.ts';
 import { currentDeviceChannel } from '../device/reader.ts';
 import { installCurrentInstanceSync } from '../../client-web/shims/current-instance-sync.ts';
-import { watchState } from '../../vrcx/src/services/watchState.js';
+import { watchState } from '../../vrcx-patched/src/services/watchState.js';
 
 function setIpcTimeout() {}
 function setNextCurrentUserRefresh() {}
@@ -68,6 +68,9 @@ export const useUpdateLoopStore = defineStore('UpdateLoop', () => {
     // Ticks until each runs, as upstream's loop counts them.
     let nextDiscordUpdate = 0;
     let nextAutoBackup = 3600;
+    // Whether the last Discord update ran with presence on: turned off on another device, only the setting changes
+    // here, so one more update runs to take the presence down.
+    let discordWasActive = false;
     const playRecord = createGameRunningRecorder();
 
     async function localMachineLoop() {
@@ -87,9 +90,11 @@ export const useUpdateLoopStore = defineStore('UpdateLoop', () => {
                 vrStore.vrInit(); // TODO: make this event based
                 if (--nextDiscordUpdate <= 0) {
                     nextDiscordUpdate = 3;
-                    if (discordPresenceSettingsStore.discordActive) {
+                    const discordActive = Boolean(discordPresenceSettingsStore.discordActive);
+                    if (discordActive || discordWasActive) {
                         discordPresenceSettingsStore.updateDiscord();
                     }
+                    discordWasActive = discordActive;
                 }
                 if (--nextAutoBackup <= 0) {
                     nextAutoBackup = 3600;

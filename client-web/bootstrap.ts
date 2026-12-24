@@ -6,7 +6,7 @@
  * `initPlugins()`/`initPiniaPlugins()` and creates the real Vue app the
  * moment it's imported — there is no hook inside it to gate on. So instead,
  * this file gates *whether `src/app.js` gets imported at all*: render a
- * minimal TOTP form, and only `import('../vrcx/src/app.js')` once `/api/login`
+ * minimal TOTP form, and only `import('../vrcx-patched/src/app.js')` once `/api/login`
  * has set a valid session cookie. Everything the real app needs
  * (stores, `App.vue`, the router) stays completely untouched.
  *
@@ -35,13 +35,16 @@ const root = document.getElementById('root');
 
 const syncLink = installLink({ validate: Boolean(import.meta.env?.DEV) });
 
-// 26rem wide with its padding, as it always was on a desktop, and never wider than the screen less 1rem a side.
+// 26rem wide with its padding, as it always was on a desktop, and never wider than the space the wrapper gives it.
 const FORM_STYLE =
-    'display:flex;flex-direction:column;gap:0.75rem;box-sizing:border-box;width:min(26rem, 100% - 2rem);padding:2rem;border-radius:0.5rem;background:#25252b;';
+    'display:flex;flex-direction:column;gap:0.75rem;box-sizing:border-box;width:min(26rem, 100%);padding:2rem;border-radius:0.5rem;background:#25252b;';
 // At least the visible height (dvh: without the area a phone's address bar covers), and scrolled when the form is
-// taller, as the setup form with its QR code is on a small phone.
+// taller, as the setup form with its QR code is on a small phone. The padding includes the safe-area insets: with
+// viewport-fit=cover the page reaches under a notch and the home indicator, and this page sits outside the app's shell.
 const WRAPPER_STYLE =
-    'display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:100vh;min-height:100dvh;padding:1rem 0;';
+    'display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:100vh;min-height:100dvh;' +
+    'padding:calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) ' +
+    'calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));';
 const TITLE_STYLE = 'margin:0 0 0.5rem;font-size:1.25rem;';
 const BUTTON_STYLE = 'padding:0.5rem;border-radius:0.25rem;border:none;background:#4a4af0;color:#fff;cursor:pointer;';
 const ERROR_STYLE = 'margin:0;color:#f87171;font-size:0.875rem;';
@@ -287,7 +290,7 @@ async function refreshSession(): Promise<boolean> {
 
 function startApp() {
     void syncLink.start();
-    import('../vrcx/src/app.js').catch((err) => {
+    import('../vrcx-patched/src/app.js').catch((err) => {
         console.error('Could not load the app:', err);
     });
 }

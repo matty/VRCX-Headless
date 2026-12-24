@@ -4,6 +4,7 @@
  * dispatch/auth logic in isolation, this is what actually wires them
  * together correctly over real HTTP.
  */
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -21,6 +22,7 @@ import { createHttpServer } from '../src/http-server.ts';
 import { createSyncHub } from '../src/sync/hub.ts';
 import { PASSWORD_PLACEHOLDER } from '../src/saved-credentials.ts';
 import { generateTotpCode, generateTotpSecret } from '../src/totp.ts';
+import { LOGIN_MAX_FAILURES, LoginThrottle } from '../src/login-throttle.ts';
 
 async function startServer(
     suffix: string,
@@ -97,6 +99,35 @@ describe('/api/login', () => {
         expect(status).toBe(200);
         expect(body.ok).toBe(true);
         expect(typeof body.token).toBe('string');
+    });
+
+    // Last: it leaves the sign-in refused for the rest of the window.
+    it('refuses every sign-in, the right code too, once too many codes were wrong', async () => {
+        // One wrong code came before, in 'rejects a wrong code'.
+        for (let tried = 1; tried < LOGIN_MAX_FAILURES; tried += 1) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- one wrong code after another
+            expect((await post(ctx.origin, '/api/web/login', { code: '000000' })).status).toBe(401);
+        }
+        const response = await fetch(`${ctx.origin}/api/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: generateTotpCode(ctx.secret) })
+        });
+        expect(response.status).toBe(429);
+        expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(0);
+    });
+});
+
+describe('LoginThrottle', () => {
+    it('lets sign-ins through again once the oldest wrong code leaves the window', () => {
+        let now = 0;
+        const throttle = new LoginThrottle({ maxFailures: 2, windowMs: 1000, now: () => now });
+        throttle.beginAttempt();
+        now = 400;
+        throttle.beginAttempt();
+        expect(throttle.retryAfterMs()).toBe(600);
+        now = 1000;
+        expect(throttle.retryAfterMs()).toBe(0);
     });
 });
 
@@ -614,7 +645,8 @@ describe('/api/rpc — saved logins stay on the server', () => {
             headers: {
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${token}`,
-                'X-Vrcx-Client': clientId
+                'X-Vrcx-Client': clientId,
+                'X-Vrcx-Request': randomUUID()
             },
             body: JSON.stringify({ target: 'config', method, args })
         });
@@ -1091,5 +1123,56 @@ describe('sockets follow their session', () => {
             expiring.handle.close();
             rmSync(expiring.dir, { recursive: true, force: true });
         }
+    });
+});
+
+// An installed client older than the server must be able to reach a newer one: these are what it relies on.
+describe('clients older than the server', () => {
+    let ctx: Awaited<ReturnType<typeof startServer>>;
+    let token: string;
+
+    beforeAll(async () => {
+        ctx = await startServer('old-client');
+        token = (await post(ctx.origin, '/api/login', { code: generateTotpCode(ctx.secret) })).body.token;
+        await ctx.handle.configRepository.setBool('VRCX_old_client', true);
+    });
+
+    afterAll(async () => {
+        await new Promise((resolve) => ctx.server.close(resolve));
+        await ctx.handle.close();
+        rmSync(ctx.dir, { recursive: true, force: true });
+    });
+
+    async function read(headers: Record<string, string>) {
+        const call = { target: 'config', method: 'getBool', args: ['VRCX_old_client', null] };
+        return (await post(ctx.origin, '/api/rpc', call, { Authorization: `Bearer ${token}`, ...headers })).body;
+    }
+
+    it('answers /api/update-info without a session', async () => {
+        const response = await fetch(`${ctx.origin}/api/update-info`);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ serverVersion: expect.any(String), release: null });
+    });
+
+    it('gives a client that sends no request id the value alone', async () => {
+        expect(await read({ 'X-Vrcx-Client': 'old-client-0001' })).toEqual({ ok: true, result: true });
+    });
+
+    it('lets the old update button save an unchanged repository field, and nothing else there', async () => {
+        const save = async (value: string, headers: Record<string, string>) => {
+            const call = { target: 'config', method: 'setString', args: ['VRCX_forkUpdateRepo', value] };
+            const auth = { Authorization: `Bearer ${token}`, ...headers };
+            return (await post(ctx.origin, '/api/rpc', call, auth)).body.ok;
+        };
+        const old = { 'X-Vrcx-Client': 'old-client-0001' };
+        expect(await save('', old)).toBe(true);
+        expect(await save('someone/else', old)).toBe(false);
+        expect(await save('', { 'X-Vrcx-Client': 'new-client-0001', 'X-Vrcx-Request': randomUUID() })).toBe(false);
+        expect(await ctx.handle.configRepository.getString('VRCX_forkUpdateRepo', null)).toBeNull();
+    });
+
+    it('gives a client that sends a request id the value and its version', async () => {
+        const headers = { 'X-Vrcx-Client': 'new-client-0001', 'X-Vrcx-Request': randomUUID() };
+        expect(await read(headers)).toEqual({ ok: true, result: { value: true, version: expect.any(Number) } });
     });
 });

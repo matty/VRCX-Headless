@@ -4,37 +4,13 @@
  * a protocol mismatch and an ended session, and the resync's desktop form
  * while its game is running.
  */
-import { toast } from 'vue-sonner';
-
 import type { LinkActions, LinkState } from '../../shared/link/actions.ts';
 import type { PipelineStandIn } from '../../shared/link/stand-in.ts';
-import type { ProtocolCloseReasonType } from '../../shared/protocol/messages.ts';
 import { buildWebLinkActions } from '../../client-web/shims/link-actions.ts';
 import { clientId } from './agent-rpc.ts';
 import { rowRouter } from './database.ts';
 import { serverTempAutoAccept } from './temp-auto-accept.ts';
-
-const MISMATCH_TOAST_ID = 'vrcx-sync-version-mismatch';
-
-/**
- * An older app updates through the fork updater, which installs the
- * server's release. A newer one cannot: the server has no release that old
- * to offer, so the user installs the matching version by hand.
- */
-export async function onDesktopProtocolMismatch(reason: ProtocolCloseReasonType | null) {
-    if (reason?.client === 'older') {
-        const { useVRCXUpdaterStore } = await import('../../vrcx/src/stores/vrcxUpdater.js');
-        await useVRCXUpdaterStore().checkForForkUpdate({ force: true });
-        return;
-    }
-    const server = reason?.serverVersion ? ` (${reason.serverVersion})` : '';
-    toast.error(
-        reason?.client === 'newer'
-            ? `This app is newer than the VRCX server${server}: install the matching version by hand.`
-            : 'This app and the VRCX server speak different versions; install the matching version.',
-        { id: MISMATCH_TOAST_ID, duration: Infinity }
-    );
-}
+import { showVersionMismatchPrompt } from './version-mismatch-prompt.ts';
 
 /** As logging out of the server does: the setup page opens on its sign-in form. */
 export async function onDesktopSessionEnded() {
@@ -60,11 +36,11 @@ export function buildDesktopLinkActions({
         tempAutoAccept: serverTempAutoAccept,
         // The resync's desktop form keeps the instance state a running game's log built.
         isGameRunning: async () => {
-            const { useGameStore } = await import('../../vrcx/src/stores/game.js');
+            const { useGameStore } = await import('../../vrcx-patched/src/stores/game.js');
             return Boolean(useGameStore().isGameRunning);
         },
         onProtocolMismatch: (reason) => {
-            void onDesktopProtocolMismatch(reason).catch((err) =>
+            void showVersionMismatchPrompt(reason, onDesktopSessionEnded).catch((err) =>
                 console.error('Version mismatch handling failed:', err)
             );
         },

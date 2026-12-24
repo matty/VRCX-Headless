@@ -23,12 +23,6 @@ const REPLICATED = new Set(['vrc', 'observed', 'row', 'changed', 'notification',
 export const LINK_TIMINGS = {
     /** Reconnect when nothing at all has arrived for this long (the server sends a heartbeat after 15 s). */
     silenceMs: 45_000,
-    /**
-     * On `resume()`, a connection with nothing received for this long is taken as dead: one heartbeat
-     * interval and some slack. A phone suspends a background tab, timers included, so the silence timer
-     * cannot be relied on to have run.
-     */
-    resumeQuietMs: 20_000,
     backoffFirstMs: 1_000,
     backoffMaxMs: 10_000,
     /** Each back-off delay is moved by up to this fraction either way, so clients do not reconnect in step. */
@@ -90,9 +84,6 @@ export function createLink({
     let started = false;
     let reconnectTimer: unknown = null;
     let silenceTimer: unknown = null;
-    /** When the last frame arrived, by `clock`. */
-    let lastFrameAt = 0;
-    const clock = now ?? (() => Date.now());
     let parseServerMessage: ((value: unknown) => { success: boolean; error?: unknown }) | null = null;
     const resync = createResync({
         actions,
@@ -241,6 +232,11 @@ export function createLink({
                     )
                 );
                 return;
+            case CLOSE_CODES.accountSwitched:
+                // The server rotated its epoch; reconnecting with the old one is answered `resumed: false`.
+                log.warn('Sync channel closed: the server changed account; reconnecting to rebuild');
+                scheduleConnect(0);
+                return;
             default:
                 scheduleConnect(null);
         }
@@ -306,7 +302,6 @@ export function createLink({
         if (stopped()) {
             return;
         }
-        lastFrameAt = clock();
         armSilence();
         let message: Record<string, any>;
         try {
@@ -384,26 +379,6 @@ export function createLink({
         }
     }
 
-    /**
-     * The page is in front again (`visibilitychange`). A phone suspends a background tab within seconds, and
-     * its socket can be dead while it still reads as open, with the silence timer paused: reconnect at once
-     * if the link is waiting to, or if nothing has arrived for longer than a heartbeat allows. The resume or
-     * quiet rebuild then runs as after any reconnect.
-     */
-    function resume() {
-        if (stopped()) {
-            return;
-        }
-        if (reconnectTimer !== null) {
-            nudge();
-            return;
-        }
-        if (state === 'connected' && clock() - lastFrameAt > LINK_TIMINGS.resumeQuietMs) {
-            log.warn('Sync channel quiet while the page was in the background; reconnecting');
-            reconnectForMissed();
-        }
-    }
-
     /** Asks for a resync from outside the channel, such as when the stand-in had to drop held frames. */
     function requestResync() {
         resync.start();
@@ -422,7 +397,6 @@ export function createLink({
     return {
         start,
         nudge,
-        resume,
         requestResync,
         rpc,
         stop: () => stop(),

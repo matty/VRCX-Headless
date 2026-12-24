@@ -39,6 +39,7 @@ import {
     setServerTotp,
     validateSession
 } from './http-auth.ts';
+import { LoginThrottle } from './login-throttle.ts';
 import { log } from './log.ts';
 import { publicOriginFromEnv, refuseCookieRequest, type OriginContext } from './request-origin.ts';
 import {
@@ -350,6 +351,52 @@ function expiredSessionCookieHeader(secure: boolean): string {
  *   discards — an `HttpOnly` cookie is worthless against XSS if the same
  *   response that sets it also hands the value back in a JS-readable body.
  */
+/** One throttle per database: in practice one per server process. */
+const loginThrottles = new WeakMap<object, LoginThrottle>();
+
+/**
+ * Checks a sign-in's TOTP code under the server's attempt limit
+ * (`login-throttle.ts`). Answers the request itself when the code is not taken.
+ *
+ * @returns Whether the code is right and may be taken
+ */
+async function checkLoginCode(
+    handle: import('./db/database.ts').DatabaseHandle,
+    res: http.ServerResponse,
+    code: string
+): Promise<boolean> {
+    let throttle = loginThrottles.get(handle);
+    if (throttle === undefined) {
+        throttle = new LoginThrottle();
+        loginThrottles.set(handle, throttle);
+    }
+    const waitMs = throttle.retryAfterMs();
+    if (waitMs > 0) {
+        const seconds = Math.ceil(waitMs / 1000);
+        sendJson(
+            res,
+            429,
+            { ok: false, error: `Too many wrong codes; try again in ${seconds} s` },
+            { 'Retry-After': String(seconds) }
+        );
+        return false;
+    }
+    const takeBack = throttle.beginAttempt();
+    let right: boolean;
+    try {
+        right = await checkTotpCode(handle, code);
+    } catch (err) {
+        takeBack();
+        throw err;
+    }
+    if (!right) {
+        sendJson(res, 401, { ok: false, error: 'Invalid code' });
+        return false;
+    }
+    takeBack();
+    return true;
+}
+
 async function sendNewSession(
     handle: import('./db/database.ts').DatabaseHandle,
     res: http.ServerResponse,
@@ -953,8 +1000,7 @@ async function handleRequest(
             sendJson(res, 400, { ok: false, error: 'code is required' });
             return;
         }
-        if (!(await checkTotpCode(handle, body.code))) {
-            sendJson(res, 401, { ok: false, error: 'Invalid code' });
+        if (!(await checkLoginCode(handle, res, body.code))) {
             return;
         }
         await sendNewSession(handle, res, secure, true);
@@ -972,8 +1018,7 @@ async function handleRequest(
             sendJson(res, 400, { ok: false, error: 'code is required' });
             return;
         }
-        if (!(await checkTotpCode(handle, body.code))) {
-            sendJson(res, 401, { ok: false, error: 'Invalid code' });
+        if (!(await checkLoginCode(handle, res, body.code))) {
             return;
         }
         await sendNewSession(handle, res, secure, false);
@@ -1131,9 +1176,12 @@ async function handleRequest(
         const body = await readJsonBody(req, MAX_RPC_BODY_BYTES);
         const clientId = normalizeClientId(req.headers['x-vrcx-client']);
         const reliability: RpcReliability = options.reliability ?? new RpcReliability(handle);
+        // Clients up to 20261114.18 name themselves but send no request id, and take a setting's reply for
+        // its value: given `{value, version}` their Settings, and the update button in it, will not open.
+        const oldClient = clientId !== null && req.headers['x-vrcx-request'] === undefined;
         // A config write is published once it commits (`db/config-versions.ts`), never by a repeat.
         const { httpStatus, body: reply } = await runAsRpcClient(clientId, () =>
-            reliability.handle(body, req.headers['x-vrcx-request'], options)
+            reliability.handle(body, req.headers['x-vrcx-request'], { ...options, oldClient })
         );
         sendJson(res, httpStatus, reply);
         return;

@@ -13,7 +13,15 @@ import { callScope, runInScope, Scope } from '../src/db/scopes.ts';
 import { AUTH_ROUTE_REFUSAL, buildExecutePolicy, SCHEME_REFUSAL } from '../src/rpc-access.ts';
 import { NO_SAVED_PASSWORD, PASSWORD_PLACEHOLDER, redactSavedCredentials } from '../src/saved-credentials.ts';
 import { runAsRpcClient } from '../src/rpc-caller.ts';
-import { describeFetchError, onClientSignedIn, SHARED_REQUEST_TIMEOUT_MS, WebApiShim } from '../src/shims/webapi.ts';
+import {
+    describeFetchError,
+    MAX_CLIENT_RESPONSE_BYTES,
+    onClientSignedIn,
+    RESPONSE_TOO_LARGE,
+    SHARED_REQUEST_TIMEOUT_MS,
+    WebApiShim
+} from '../src/shims/webapi.ts';
+import { asText } from '../../shared/protocol/text.ts';
 
 const recorders = vi.hoisted(() => ({
     users: vi.fn(),
@@ -85,6 +93,12 @@ beforeAll(async () => {
                 res.end();
                 return;
             }
+            if (req.url === '/large') {
+                // Sent without a length, so only counting the body as it arrives can stop it.
+                res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+                res.end(Buffer.alloc(MAX_CLIENT_RESPONSE_BYTES + 1));
+                return;
+            }
             if (req.url === '/boom') {
                 res.writeHead(500, { 'Content-Type': 'application/json' });
                 res.end('{"error":"nope"}');
@@ -141,7 +155,7 @@ describe('WebApiShim', () => {
         const seen = [];
         vi.stubEnv('AVTRDB_CONTACT', 'https://went.tf#contact');
         const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-            seen.push([String(url), init.headers['User-Agent']]);
+            seen.push([asText(url), init.headers['User-Agent']]);
             return new Response('[]');
         });
         try {
@@ -270,6 +284,20 @@ describe('WebApiShim', () => {
             status: 200,
             message: '{"ok":true}'
         });
+    });
+});
+
+describe("the size of a client's answer", () => {
+    const clientPolicy = () => ({ checkUrl: () => null, substitutePassword: async () => null });
+
+    it("refuses a client's answer past the limit, without holding all of it", async () => {
+        const result = await createShim().Execute({ url: `${origin}/large`, method: 'POST' }, clientPolicy());
+        expect(result).toEqual({ Item1: -1, Item2: RESPONSE_TOO_LARGE });
+    });
+
+    it("reads the server's own answer whole", async () => {
+        const result = await createShim().Execute({ url: `${origin}/large`, method: 'POST' });
+        expect(result.Item1).toBe(200);
     });
 });
 
@@ -561,6 +589,48 @@ describe("WebApiShim and the server's session when a client logs in", () => {
             expect(signedIn).not.toHaveBeenCalled();
             await runAsRpcClient('client-aaaa', () => authUser(shim, { Authorization: basic(PASSWORD) }));
             expect(signedIn).toHaveBeenCalledTimes(1);
+            // The jar was the owner's session, so this login switched accounts.
+            expect(signedIn).toHaveBeenCalledWith({ origin: apiOrigin, id: 'usr_fixture', switched: true });
+        } finally {
+            stop();
+        }
+    });
+
+    it('marks a login that changes the session cookie to another account as switched, but not an ordinary read', async () => {
+        const signedIn = vi.fn();
+        const stop = onClientSignedIn(signedIn);
+        try {
+            const shim = await serverSignedIn();
+            // A read with the session cookie intact is not an account switch.
+            await runAsRpcClient('client-aaaa', () => authUser(shim));
+            expect(signedIn).toHaveBeenLastCalledWith({ origin: apiOrigin, id: 'usr_owner' });
+            // A saved-account click drops the session cookie, gets a new one and answers with another account.
+            await runAsRpcClient('client-aaaa', () => authUser(shim, { Authorization: basic(PASSWORD_PLACEHOLDER) }));
+            expect(signedIn).toHaveBeenLastCalledWith({
+                origin: apiOrigin,
+                id: 'usr_fixture',
+                switched: true
+            });
+        } finally {
+            stop();
+        }
+    });
+
+    it('marks a login that switched accounts through a second factor as switched', async () => {
+        const signedIn = vi.fn();
+        const stop = onClientSignedIn(signedIn);
+        try {
+            const shim = await serverSignedIn();
+            twoFactor = true;
+            await runAsRpcClient('client-aaaa', async () => {
+                await authUser(shim, { Authorization: basic(PASSWORD) });
+                await verifyCode(shim);
+                expect(signedIn).not.toHaveBeenCalled();
+                await authUser(shim);
+                expect(signedIn).toHaveBeenLastCalledWith({ origin: apiOrigin, id: 'usr_fixture', switched: true });
+                await authUser(shim);
+                expect(signedIn).toHaveBeenLastCalledWith({ origin: apiOrigin, id: 'usr_fixture' });
+            });
         } finally {
             stop();
         }

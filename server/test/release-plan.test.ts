@@ -119,7 +119,9 @@ describe('classifyFile', () => {
             'src/stores/__tests__/activity.test.js',
             'src/views/PlayerList/__tests__/columns.test.js',
             '.github/workflows/release-plan.yaml',
-            'build-scripts/rename-builds.js'
+            'build-scripts/rename-builds.js',
+            'packaging/arch/PKGBUILD',
+            'packaging/arch/release-assets'
         ]) {
             expect(classifyFile(file), file).toBe('none');
         }
@@ -133,6 +135,7 @@ describe('classifyFile', () => {
             'client-desktop/shims/agent-rpc.ts',
             'client-web/shims/database.ts',
             'client-desktop/shims/database.ts',
+            'client-web/shims/settings-helpers.ts',
             'client-desktop/device/outbox.ts',
             'src-electron/serverConnection.js'
         ]) {

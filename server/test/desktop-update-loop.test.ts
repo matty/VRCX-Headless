@@ -19,19 +19,21 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../client-desktop/device/reader.ts', () => ({
     currentDeviceChannel: () => (mocks.channel ? Promise.resolve(mocks.channel) : null)
 }));
-vi.mock('../../vrcx/src/coordinators/gameCoordinator.js', () => ({
+vi.mock('../../vrcx-patched/src/coordinators/gameCoordinator.js', () => ({
     runUpdateIsGameRunningFlow: mocks.runUpdateIsGameRunningFlow
 }));
-vi.mock('../../vrcx/src/coordinators/gameLogCoordinator.js', () => ({ addGameLogEvent: mocks.addGameLogEvent }));
-vi.mock('../../vrcx/src/stores/vr.js', () => ({ useVrStore: () => ({ vrInit: mocks.vrInit }) }));
+vi.mock('../../vrcx-patched/src/coordinators/gameLogCoordinator.js', () => ({
+    addGameLogEvent: mocks.addGameLogEvent
+}));
+vi.mock('../../vrcx-patched/src/stores/vr.js', () => ({ useVrStore: () => ({ vrInit: mocks.vrInit }) }));
 vi.mock('../../client-web/shims/current-instance-sync.ts', () => ({
     installCurrentInstanceSync: mocks.installCurrentInstanceSync
 }));
-vi.mock('../../vrcx/src/services/watchState.js', () => ({ watchState: mocks.watchState }));
-vi.mock('../../vrcx/src/stores/settings/discordPresence.js', () => ({
+vi.mock('../../vrcx-patched/src/services/watchState.js', () => ({ watchState: mocks.watchState }));
+vi.mock('../../vrcx-patched/src/stores/settings/discordPresence.js', () => ({
     useDiscordPresenceSettingsStore: () => mocks.discord
 }));
-vi.mock('../../vrcx/src/stores/vrcx.js', () => ({
+vi.mock('../../vrcx-patched/src/stores/vrcx.js', () => ({
     useVrcxStore: () => ({ tryAutoBackupVrcRegistry: mocks.tryAutoBackupVrcRegistry })
 }));
 
@@ -89,7 +91,7 @@ describe('desktop update loop', () => {
 
     // Upstream's loop updates Discord presence every third one-second tick; a count after exactly three and
     // six seconds fails for any other period.
-    it('updates Discord every three ticks while it is active, and never while it is not', async () => {
+    it('updates Discord every three ticks while it is active, once more when it is turned off, then never', async () => {
         mocks.discord.discordActive = true;
         const store = useUpdateLoopStore();
         store.updateLoop();
@@ -102,9 +104,10 @@ describe('desktop update loop', () => {
         await vi.advanceTimersByTimeAsync(3000);
         expect(mocks.discord.updateDiscord).toHaveBeenCalledTimes(3);
 
+        // Turned off on another device: one more update, whose disabled branch takes the presence down.
         mocks.discord.discordActive = false;
         await vi.advanceTimersByTimeAsync(9000);
-        expect(mocks.discord.updateDiscord).toHaveBeenCalledTimes(3);
+        expect(mocks.discord.updateDiscord).toHaveBeenCalledTimes(4);
     });
 
     it('records recent play and tries the backup once an hour', async () => {

@@ -13,17 +13,21 @@
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { clearActivityCache, resetActivityCacheIfRulesChanged } from './activity-cache.ts';
 import { removeObjectStrings } from './config-repair.ts';
 import { mountHeadlessApp } from './app.ts';
 import { attachSettingsStores } from './commit/settings-apply.ts';
-import { useTrayDotSettingsStore } from '../../vrcx/src/stores/settings/trayDot.js';
+import { useTrayDotSettingsStore } from '../../vrcx-patched/src/stores/settings/trayDot.js';
 import {
     clampTempAutoAcceptHours,
     useTempAutoAcceptSettingsStore
-} from '../../vrcx/src/stores/settings/tempAutoAccept.js';
-import { setTempAutoAcceptEnabled, setTempAutoAcceptUserIds } from '../../vrcx/src/shared/utils/tempAutoAccept.js';
+} from '../../vrcx-patched/src/stores/settings/tempAutoAccept.js';
+import {
+    setTempAutoAcceptEnabled,
+    setTempAutoAcceptUserIds
+} from '../../vrcx-patched/src/shared/utils/tempAutoAccept.js';
 import { setNoticePublisher, watchDialogNotices } from './commit/notices.ts';
 import { createTempAutoAccept, installTempAutoAccept } from './features/temp-auto-accept.ts';
 import { installNotificationRelay } from './sync/notification-relay.ts';
@@ -74,7 +78,7 @@ import {
 } from './session.ts';
 import { onClientSignedIn } from './shims/webapi.ts';
 import { createSyncHub } from './sync/hub.ts';
-import { installPipelineTap } from './sync/pipeline-tap.ts';
+import { installPipelineTap, isPipelineUrl } from './sync/pipeline-tap.ts';
 import { parseMajorMinor } from '../../shared/protocol/version.ts';
 import { fenceSQLite } from './db/connection.ts';
 import { FENCE_MESSAGE, fenceFlag } from './db/fence.ts';
@@ -83,14 +87,14 @@ import { checkForUpdate } from './update-check.ts';
 import { publicOriginFromEnv } from './request-origin.ts';
 import { assertUpdateRepoEnv, warnIgnoredUpdateRepo } from './update-release.ts';
 import { checkForWebBundleUpdate } from './web-bundle.ts';
-import { installWebApi } from './webapi-init.ts';
-import { userRequest } from '../../vrcx/src/api';
+import { flushCookies, installWebApi } from './webapi-init.ts';
+import { userRequest } from '../../vrcx-patched/src/api';
 
-import { AppDebug } from '../../vrcx/src/services/appConfig.js';
-import { watchState } from '../../vrcx/src/services/watchState.js';
+import { AppDebug } from '../../vrcx-patched/src/services/appConfig.js';
+import { watchState } from '../../vrcx-patched/src/services/watchState.js';
 import { watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { closeWebSocket } from '../../vrcx/src/services/websocket.js';
+import { closeWebSocket } from '../../vrcx-patched/src/services/websocket.js';
 
 /** The minute health line goes to the info log once in this many minutes; every minute at debug. */
 const HEALTH_INFO_EVERY_TICKS = 60;
@@ -412,6 +416,14 @@ function waitForShutdown(
     });
 }
 
+/** The file `openDatabase` would open for `--db`, so a command can check its lock before opening it. */
+function targetDatabasePath(databasePath: string | undefined): string {
+    return databasePath ? path.resolve(databasePath) : resolveDatabasePath().databasePath;
+}
+
+/** How long shutdown waits for the cookie jar's last save. */
+const COOKIE_FLUSH_MS = 1000;
+
 async function main() {
     const { flags, positional } = parseArgs(process.argv.slice(2));
     const command = positional[0];
@@ -455,16 +467,18 @@ async function main() {
     }
 
     if (command === 'migrate') {
-        const handle = await openDatabase(openOptions);
-        const lockState = isLocked(handle.databasePath);
+        // Before the database opens: opening it runs DDL of its own (the server's tables), a second writer beside a
+        // live one on the first run after an upgrade.
+        const databasePath = targetDatabasePath(openOptions.databasePath);
+        const lockState = isLocked(databasePath);
         if (lockState.locked && flags.force !== true) {
-            await handle.close();
             throw new Error(
-                `${handle.databasePath} is currently held by pid ${lockState.pid} (serve/pipeline). ` +
+                `${databasePath} is currently held by pid ${lockState.pid} (serve/pipeline). ` +
                     'Migrating a live database is the riskiest way to corrupt it — stop that process first, ' +
                     'or pass --force if you are certain it is safe.'
             );
         }
+        const handle = await openDatabase(openOptions);
         const result = await migrate(handle, {
             userId: typeof flags.user === 'string' ? flags.user : undefined
         });
@@ -491,16 +505,16 @@ async function main() {
     }
 
     if (command === 'reset-activity-cache') {
-        const handle = await openDatabase({ ...openOptions, create: false });
-        const lockState = isLocked(handle.databasePath);
+        const databasePath = targetDatabasePath(openOptions.databasePath);
+        const lockState = isLocked(databasePath);
         if (lockState.locked && flags.force !== true) {
-            await handle.close();
             throw new Error(
-                `${handle.databasePath} is currently held by pid ${lockState.pid} (serve/pipeline). ` +
+                `${databasePath} is currently held by pid ${lockState.pid} (serve/pipeline). ` +
                     'That process caches these tables in memory and would just overwrite the reset on its next write — ' +
                     'stop it first (it will rebuild correctly on restart), or pass --force to reset anyway.'
             );
         }
+        const handle = await openDatabase({ ...openOptions, create: false });
         const cleared = await clearActivityCache(handle.sql);
         for (const { name, cleared: count } of cleared) {
             console.log(`cleared ${String(count).padStart(9)} row(s) from ${name}`);
@@ -518,15 +532,15 @@ async function main() {
     }
 
     if (command === 'dedupe-group-changes') {
-        const handle = await openDatabase({ ...openOptions, create: false });
-        const lockState = isLocked(handle.databasePath);
+        const databasePath = targetDatabasePath(openOptions.databasePath);
+        const lockState = isLocked(databasePath);
         if (lockState.locked && flags.force !== true) {
-            await handle.close();
             throw new Error(
-                `${handle.databasePath} is currently held by pid ${lockState.pid} (serve/pipeline) — ` +
+                `${databasePath} is currently held by pid ${lockState.pid} (serve/pipeline) — ` +
                     'stop it first, or pass --force to run anyway.'
             );
         }
+        const handle = await openDatabase({ ...openOptions, create: false });
         const windowMs = 10_000;
         const tableNames = handle.sqlite
             .Execute(
@@ -873,6 +887,8 @@ async function main() {
 
         const serverVersion = parseMajorMinor(buildServerVersion(readForkVersion(), readVersion())) ?? '0.0';
         const syncHub = createSyncHub({ serverVersion });
+        /** The account the server's VRChat session (or a client's login) last named; used to rotate the sync epoch. */
+        let syncAccountId: string | null = null;
         // Lines from desktops, whose game-log rows the server stores; their sessions drive the game state.
         const deviceIngest = startDeviceIngest(() => handle.sql, {
             sessionMinor: serverVersion,
@@ -880,10 +896,25 @@ async function main() {
             gamelogChanged: () => handle.publishChanged?.('gamelog')
         });
         // Wraps the User-Agent polyfill's constructor, before anything opens the pipeline.
-        installPipelineTap(syncHub);
+        // Only the pipeline's socket: a socket opened to anywhere else is not VRChat's event stream.
+        installPipelineTap(syncHub, globalThis, (url) => isPipelineUrl(url, AppDebug.websocketDomain));
         void whenAccountInitialised();
         // A client that signs the server's cookie jar in is not left waiting for the restore loop's next try.
-        onClientSignedIn(() => {
+        onClientSignedIn((user) => {
+            // The stores may name an account restored after boot, before any client sign-in set `syncAccountId`.
+            // Only a login that changed the auth cookie to another account switches it; an ordinary `auth/user`
+            // read can name any user (a profile lookup) while the session stays this one.
+            const knownAccountId = syncAccountId ?? stores?.user.currentUser?.id ?? null;
+            if (user.switched === true && knownAccountId !== null && knownAccountId !== user.id) {
+                log.warn('VRChat account switched; rotating the sync epoch so clients rebuild', {
+                    from: knownAccountId,
+                    to: user.id
+                });
+                syncHub.rotateEpoch('Account changed');
+            }
+            if (syncAccountId === null || user.switched === true) {
+                syncAccountId = user.id;
+            }
             void restoreNow();
         });
 
@@ -999,6 +1030,9 @@ async function main() {
             stopSupervisor = superviseSession(stores, handle);
 
             const user = await restoreSession(stores).catch(() => null);
+            if (user?.id) {
+                syncAccountId = user.id;
+            }
             // Device requests wait for it; it waits for the friends list when signed in.
             void deviceIngest.rebuildAfterSignIn(Boolean(user?.id));
             if (user?.id) {
@@ -1119,6 +1153,10 @@ async function main() {
         setNoticePublisher(null);
         (await stoppingRetries)();
         quietShutdownErrors();
+        // Before the database stops taking writes: the pipeline and clients are gone, so the jar changes no more.
+        if (!lostLock) {
+            await Promise.race([flushCookies(), delay(COOKIE_FLUSH_MS, undefined, { ref: false })]);
+        }
         // Writes what is still queued, for at most a few seconds, unless the
         // lock is gone: the fence fails it all at once. The lock goes only
         // after the writer has closed or been terminated.

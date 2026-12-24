@@ -14,9 +14,18 @@ where any signed-in client can call these methods. Some of them quoted by
 hand (doubling ') and some not at all.
 
 Each value is now a bound parameter; the SQL text holds only the table
-prefix and parameter names. No signature or result changes. The friend
+prefix and parameter names. No argument or result changes. The friend
 log rows go in statements of 250, as activityV2's multi-row insert does,
-to stay under SQLite's host-parameter limit.
+to stay under SQLite's host-parameter limit, inside one transaction, as
+activityV2's replace does: upstream's single INSERT wrote all of them or
+none, and a failed chunk must not leave half a friend list.
+setFriendLogCurrentArray now returns a promise; its one caller does not
+await it.
+
+Where the bound values are a third argument to sqliteService.execute,
+the row callback moves into a variable, so upstream's lines in it keep
+their indentation: a third argument after an inline callback makes the
+formatter re-indent the whole callback.
 
 A bound parameter is the only fix inside the method: an alias or overlay
 file cannot reach the SQL text, and the server's RPC type checks are a
@@ -29,53 +38,33 @@ new argument that reaches SQL text.
 Patch-Topic: security
 Patch-Name: parameterise-user-queries
 ---
- src/services/database/avatarFavorites.js  | 39 ++++++++++--------
- src/services/database/friendLogCurrent.js | 36 ++++++++++-------
- src/services/database/gameLog.js          | 44 ++++++++++++---------
- src/services/database/notifications.js    | 48 +++++++++++++----------
- 4 files changed, 98 insertions(+), 69 deletions(-)
+ src/services/database/avatarFavorites.js  | 12 +++++-
+ src/services/database/friendLogCurrent.js | 45 +++++++++++++++--------
+ src/services/database/gameLog.js          | 44 +++++++++++++---------
+ src/services/database/notifications.js    | 11 +++++-
+ 4 files changed, 75 insertions(+), 37 deletions(-)
 
 diff --git a/src/services/database/avatarFavorites.js b/src/services/database/avatarFavorites.js
-index 37ee2705a9242ede4b0ca1f1ff20a4862d635bbe..e90f3bb3d7a182ed471d31ebf38335d76e1a0da2 100644
+index 37ee2705a9242ede4b0ca1f1ff20a4862d635bbe..56c9c51595e5fddad5e82e765cca03b96d686bd7 100644
 --- a/src/services/database/avatarFavorites.js
 +++ b/src/services/database/avatarFavorites.js
-@@ -74,22 +74,29 @@ const avatarFavorites = {
+@@ -74,7 +74,7 @@ const avatarFavorites = {
  
      async getAvatarHistory(currentUserId, limit = 100) {
          var data = [];
 -        await sqliteService.execute((dbRow) => {
--            var row = {
--                id: dbRow[0],
--                authorId: dbRow[5],
--                authorName: dbRow[6],
--                created_at: dbRow[7],
--                description: dbRow[8],
--                imageUrl: dbRow[9],
--                name: dbRow[10],
--                releaseStatus: dbRow[11],
--                thumbnailImageUrl: dbRow[12],
--                updated_at: dbRow[13],
--                version: dbRow[14]
--            };
--            data.push(row);
++        var onRow = (dbRow) => {
+             var row = {
+                 id: dbRow[0],
+                 authorId: dbRow[5],
+@@ -89,7 +89,15 @@ const avatarFavorites = {
+                 version: dbRow[14]
+             };
+             data.push(row);
 -        }, `SELECT * FROM ${dbVars.userPrefix}_avatar_history INNER JOIN cache_avatar ON cache_avatar.id = ${dbVars.userPrefix}_avatar_history.avatar_id WHERE author_id != '${currentUserId}' ORDER BY ${dbVars.userPrefix}_avatar_history.created_at DESC LIMIT ${limit}`);
++        };
 +        await sqliteService.execute(
-+            (dbRow) => {
-+                var row = {
-+                    id: dbRow[0],
-+                    authorId: dbRow[5],
-+                    authorName: dbRow[6],
-+                    created_at: dbRow[7],
-+                    description: dbRow[8],
-+                    imageUrl: dbRow[9],
-+                    name: dbRow[10],
-+                    releaseStatus: dbRow[11],
-+                    thumbnailImageUrl: dbRow[12],
-+                    updated_at: dbRow[13],
-+                    version: dbRow[14]
-+                };
-+                data.push(row);
-+            },
++            onRow,
 +            `SELECT * FROM ${dbVars.userPrefix}_avatar_history INNER JOIN cache_avatar ON cache_avatar.id = ${dbVars.userPrefix}_avatar_history.avatar_id WHERE author_id != @currentUserId ORDER BY ${dbVars.userPrefix}_avatar_history.created_at DESC LIMIT @limit`,
 +            {
 +                '@currentUserId': currentUserId,
@@ -86,10 +75,15 @@ index 37ee2705a9242ede4b0ca1f1ff20a4862d635bbe..e90f3bb3d7a182ed471d31ebf38335d7
      },
  
 diff --git a/src/services/database/friendLogCurrent.js b/src/services/database/friendLogCurrent.js
-index cd260153deb5cdb2bf0e00d34434c23bfd68c5bd..2a54a806825fc75d22c67fe8762305a209f6f2b4 100644
+index cd260153deb5cdb2bf0e00d34434c23bfd68c5bd..ffa849e549ee8fa6c7c21aacadb9df4500aab4b6 100644
 --- a/src/services/database/friendLogCurrent.js
 +++ b/src/services/database/friendLogCurrent.js
-@@ -33,23 +33,31 @@ const friendLogCurrent = {
+@@ -29,27 +29,42 @@ const friendLogCurrent = {
+         );
+     },
+ 
+-    setFriendLogCurrentArray(inputData) {
++    async setFriendLogCurrentArray(inputData) {
          if (inputData.length === 0) {
              return;
          }
@@ -102,31 +96,38 @@ index cd260153deb5cdb2bf0e00d34434c23bfd68c5bd..2a54a806825fc75d22c67fe8762305a2
 -                    field[item] = line[item].replace(/'/g, "''");
 -                } else {
 -                    field[item] = '';
+-                }
 +        var chunkSize = 250;
-+        for (var chunkStart = 0; chunkStart < inputData.length; chunkStart += chunkSize) {
-+            var chunk = inputData.slice(chunkStart, chunkStart + chunkSize);
-+            var args = {};
-+            var sqlValues = chunk.map((line, i) => {
-+                var field = {};
-+                for (var item of items) {
-+                    if (typeof line[item] === 'string') {
-+                        field[item] = line[item];
-+                    } else {
-+                        field[item] = '';
++        await sqliteService.executeNonQuery('BEGIN');
++        try {
++            for (var chunkStart = 0; chunkStart < inputData.length; chunkStart += chunkSize) {
++                var chunk = inputData.slice(chunkStart, chunkStart + chunkSize);
++                var args = {};
++                var sqlValues = chunk.map((line, i) => {
++                    var field = {};
++                    for (var item of items) {
++                        if (typeof line[item] === 'string') {
++                            field[item] = line[item];
++                        } else {
++                            field[item] = '';
++                        }
 +                    }
-                 }
--            }
++                    args[`@u${i}`] = field.userId;
++                    args[`@d${i}`] = field.displayName;
++                    args[`@t${i}`] = field.trustLevel;
++                    args[`@n${i}`] = line.friendNumber;
++                    return `(@u${i}, @d${i}, @t${i}, @n${i})`;
++                });
++                await sqliteService.executeNonQuery(
++                    `INSERT OR REPLACE INTO ${dbVars.userPrefix}_friend_log_current (user_id, display_name, trust_level, friend_number) VALUES ${sqlValues.join(', ')}`,
++                    args
++                );
+             }
 -            sqlValues += `('${field.userId}', '${field.displayName}', '${field.trustLevel}', ${line.friendNumber}), `;
-+                args[`@u${i}`] = field.userId;
-+                args[`@d${i}`] = field.displayName;
-+                args[`@t${i}`] = field.trustLevel;
-+                args[`@n${i}`] = line.friendNumber;
-+                return `(@u${i}, @d${i}, @t${i}, @n${i})`;
-+            });
-+            sqliteService.executeNonQuery(
-+                `INSERT OR REPLACE INTO ${dbVars.userPrefix}_friend_log_current (user_id, display_name, trust_level, friend_number) VALUES ${sqlValues.join(', ')}`,
-+                args
-+            );
++            await sqliteService.executeNonQuery('COMMIT');
++        } catch (error) {
++            await sqliteService.executeNonQuery('ROLLBACK');
++            throw error;
          }
 -        sqlValues = sqlValues.slice(0, -2);
 -        sqliteService.executeNonQuery(
@@ -206,56 +207,26 @@ index 63a2b777a659da7e632ba1719acd90341309f3f2..cfa7b35e6fd39ea8a2da431cbb13a5a9
      },
  
 diff --git a/src/services/database/notifications.js b/src/services/database/notifications.js
-index a7c07536450eb8ae4d01aa835240a47cfff3b4f2..e789510f9c26c4e4d378080f913e24afe1e9aacd 100644
+index a7c07536450eb8ae4d01aa835240a47cfff3b4f2..289f2d4f77cd875ee227f3c007e8e2caa9a417fa 100644
 --- a/src/services/database/notifications.js
 +++ b/src/services/database/notifications.js
-@@ -45,27 +45,33 @@ const notifications = {
+@@ -45,7 +45,7 @@ const notifications = {
              filterQuery = `AND type IN (${filterTypes.join(',')})`;
          }
  
 -        await sqliteService.execute((dbRow) => {
--            let row = {
--                id: dbRow[0],
--                created_at: dbRow[1],
--                type: dbRow[2],
--                senderUserId: dbRow[3],
--                senderUsername: dbRow[4],
--                receiverUserId: dbRow[5],
--                message: dbRow[6],
--                details: {
--                    worldId: dbRow[7],
--                    worldName: dbRow[8],
--                    imageUrl: dbRow[9],
--                    inviteMessage: dbRow[10],
--                    requestMessage: dbRow[11],
--                    responseMessage: dbRow[12]
--                },
--                $isExpired: dbRow[13] === 1
--            };
--            notifications.unshift(row);
++        let onRow = (dbRow) => {
+             let row = {
+                 id: dbRow[0],
+                 created_at: dbRow[1],
+@@ -65,7 +65,14 @@ const notifications = {
+                 $isExpired: dbRow[13] === 1
+             };
+             notifications.unshift(row);
 -        }, `SELECT * FROM ${dbVars.userPrefix}_notifications WHERE (sender_username LIKE '%${search}%' OR message LIKE '%${search}%' OR world_name LIKE '%${search}%') ${vipQuery} ${filterQuery} ORDER BY created_at DESC LIMIT ${maxEntries}`);
++        };
 +        await sqliteService.execute(
-+            (dbRow) => {
-+                let row = {
-+                    id: dbRow[0],
-+                    created_at: dbRow[1],
-+                    type: dbRow[2],
-+                    senderUserId: dbRow[3],
-+                    senderUsername: dbRow[4],
-+                    receiverUserId: dbRow[5],
-+                    message: dbRow[6],
-+                    details: {
-+                        worldId: dbRow[7],
-+                        worldName: dbRow[8],
-+                        imageUrl: dbRow[9],
-+                        inviteMessage: dbRow[10],
-+                        requestMessage: dbRow[11],
-+                        responseMessage: dbRow[12]
-+                    },
-+                    $isExpired: dbRow[13] === 1
-+                };
-+                notifications.unshift(row);
-+            },
++            onRow,
 +            `SELECT * FROM ${dbVars.userPrefix}_notifications WHERE (sender_username LIKE '%${search}%' OR message LIKE '%${search}%' OR world_name LIKE '%${search}%') ${vipQuery} ${filterQuery} ORDER BY created_at DESC LIMIT @maxEntries`,
 +            {
 +                '@maxEntries': maxEntries

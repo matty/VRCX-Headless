@@ -1,5 +1,5 @@
 # Apply order of the fork's patches on top of the vrcx submodule (scripts/vrcx-patches.mts).
-# Written by `pnpm run vrcx:export`; to reorder, reorder the commits in vrcx/ and export.
+# Written by `pnpm run vrcx:export`; to reorder, reorder the commits in vrcx-patched/ and export.
 build-and-packaging/package-json-fork-identity.patch
 build-and-packaging/electron-builder-fork-branding.patch
 build-and-packaging/fork-version-in-installers.patch
@@ -74,8 +74,12 @@ split-seams/desktop-server-logout-wiring.patch
 split-seams/unavailable-entity-notice.patch
 security/parameterise-user-queries.patch
 split-seams/logwatcher-update-lock.patch
+split-seams/logwatcher-whole-lines.patch
+split-seams/now-playing-line-memory.patch
 fork-hooks/resync-alert-mute.patch
 fork-hooks/resync-request-toasts.patch
 fork-hooks/old-print-cleanup-on-server.patch
-split-seams/logwatcher-whole-lines.patch
-split-seams/now-playing-line-memory.patch
+split-seams/request-merge-by-auth.patch
+notifications/group-deleted-notice.patch
+startup-and-host-os/device-setting-overrides.patch
+split-seams/graceful-quit-seen-by-appapi.patch

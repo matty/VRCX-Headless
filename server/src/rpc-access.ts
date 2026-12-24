@@ -22,6 +22,7 @@ import { storedFormOf } from '../../shared/protocol/config-stored-form.ts';
 import { log } from './log.ts';
 import { findStoredLogin, redactSavedCredentials } from './saved-credentials.ts';
 import { isClientUpdateRepoAllowed, REPO_CONFIG_KEY } from './update-release.ts';
+import { asText } from '../../shared/protocol/text.ts';
 
 // The shared lists themselves, typed as plain strings for the checks below.
 export const WEBAPI_METHODS: readonly string[] = access.WEBAPI_METHODS;
@@ -109,7 +110,7 @@ export function isMethodAllowed(target: string, method: string): boolean {
 
 /** The form `configRepository` stores a key in (`src/services/config.js`). */
 export function normalizeConfigKey(key: unknown): string {
-    return String(key).toLowerCase();
+    return asText(key).toLowerCase();
 }
 
 /**
@@ -302,8 +303,9 @@ const TEXT_SETTERS = new Set(['setString', 'setInt', 'setFloat']);
  * Why a client's config write may not store `value`, or null when it may: a
  * JSON value, as an object or as a string holding one, may not name
  * `__proto__`, `constructor` or `prototype` at any depth; a setter that stores
- * text may not be given an object, which it would store as "[object Object]";
- * and a settings key must store a value of its row's type.
+ * text may not be given an object or array, which it would store as
+ * "[object Object]" or "a,b"; and a settings key must store a value of its
+ * row's type.
  *
  * @param method A setter from {@link CONFIG_SETTERS}, or `remove`
  */
@@ -311,14 +313,14 @@ export function checkConfigValue(method: string, key: unknown, value: unknown): 
     if (method === 'remove') {
         return null;
     }
-    if (TEXT_SETTERS.has(method) && isObject(value)) {
+    if (TEXT_SETTERS.has(method) && typeof value === 'object' && value !== null) {
         // Upstream never means it; a client that misread a `{value, version}` reply sends one back.
-        return `Config value for ${String(key)} must not be an object: ${method} stores text`;
+        return `Config value for ${asText(key)} must not be an object or array: ${method} stores text`;
     }
     const document = typeof value === 'string' ? parsedJson(value) : value;
     const found = prototypeKeyIn(document);
     if (found !== null) {
-        return `Config value for ${String(key)} may not hold the property ${found}`;
+        return `Config value for ${asText(key)} may not hold the property ${found}`;
     }
     const row = SETTINGS_KEYS_BY_KEY.get(normalizeConfigKey(key));
     const stored = row === undefined ? null : storedFormOf(method, value);
@@ -355,7 +357,7 @@ export function configWriteRefusal(key: unknown): string {
     if (isSavedCredentialsKey(key)) {
         return `Config key ${SAVED_CREDENTIALS_KEY} is written only with setString`;
     }
-    return `Config key is server-only: ${String(key)}`;
+    return `Config key is server-only: ${asText(key)}`;
 }
 
 const warnedIgnoredKeys = new Set<string>();
@@ -364,7 +366,7 @@ const warnedIgnoredKeys = new Set<string>();
 export function noteIgnoredConfigWrite(method: string, key: unknown): void {
     if (isServerWrittenKey(key)) {
         // Every client writes these in the ordinary course of upstream's sign-in.
-        log.debug('Ignored a client write to a config key only the server writes', { key: String(key), method });
+        log.debug('Ignored a client write to a config key only the server writes', { key: asText(key), method });
         return;
     }
     const normalized = normalizeConfigKey(key);
@@ -372,7 +374,7 @@ export function noteIgnoredConfigWrite(method: string, key: unknown): void {
         return;
     }
     warnedIgnoredKeys.add(normalized);
-    log.warn('Ignored a client write to a config key the server keeps', { key: String(key), method });
+    log.warn('Ignored a client write to a config key the server keeps', { key: asText(key), method });
 }
 
 /** The `Execute` reply the server gives a client's pipeline token request. */
@@ -380,8 +382,10 @@ export const LOCAL_AUTH_REPLY = { Item1: 200, Item2: '{"ok":true,"token":"headle
 
 /**
  * A URL path in the form a server would route it: percent-encoding decoded
- * once, dot segments resolved, case folded, repeated and trailing slashes
- * dropped. So `/api/1//AUTH/` and `/api/1/%61uth` compare equal to `/api/1/auth`.
+ * once, `;` parameters dropped from each segment, dot segments resolved, case
+ * folded, repeated and trailing slashes dropped. So `/api/1//AUTH/`,
+ * `/api/1/%61uth` and `/api/1/auth;x` compare equal to `/api/1/auth`: some
+ * routers read a `;` as the end of the segment.
  */
 export function normalizeRoutePath(pathname: string): string {
     let decoded = pathname;
@@ -390,7 +394,8 @@ export function normalizeRoutePath(pathname: string): string {
     } catch {
         // malformed escapes: compare the path as it came
     }
-    const resolved = URL.parse(decoded.replace(/^\/*/, '/'), 'http://path.invalid')?.pathname ?? decoded;
+    const segments = decoded.replace(/;[^/]*/g, '');
+    const resolved = URL.parse(segments.replace(/^\/*/, '/'), 'http://path.invalid')?.pathname ?? segments;
     return (
         resolved
             .toLowerCase()
@@ -433,7 +438,7 @@ export function isAuthRoute(url: unknown, endpointDomain: string): boolean {
  */
 export function isLocalAuthRequest(options: unknown, endpointDomain: string): boolean {
     const { url, method } = (options ?? {}) as { url?: unknown; method?: unknown };
-    return String(method ?? 'GET').toUpperCase() === 'GET' && isAuthRoute(url, endpointDomain);
+    return asText(method ?? 'GET').toUpperCase() === 'GET' && isAuthRoute(url, endpointDomain);
 }
 
 /**

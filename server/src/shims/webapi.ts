@@ -42,6 +42,7 @@ import { currentCaller, SERVER_CALLER } from '../rpc-caller.ts';
 import type { ExecutePolicy } from '../rpc-access.ts';
 import { NO_SAVED_PASSWORD, PASSWORD_PLACEHOLDER } from '../saved-credentials.ts';
 import { vrchatApiOrigin } from '../vrchat-origin.ts';
+import { asText } from '../../../shared/protocol/text.ts';
 
 type ExecuteResult = { Item1: number; Item2: string };
 
@@ -51,6 +52,18 @@ type ExecuteResult = { Item1: number; Item2: string };
  */
 /** How long a shared `GET` may take, redirects and body included, before every caller gets a failure. */
 export const SHARED_REQUEST_TIMEOUT_MS = 30_000;
+
+/** How long a client's request that is not shared may take, redirects and body included. */
+export const CLIENT_REQUEST_TIMEOUT_MS = 120_000;
+
+/**
+ * The largest answer a client's request may bring back. It is held whole in
+ * the server's memory (and as base64 for binary), so a client must not be able
+ * to make it read without end.
+ */
+export const MAX_CLIENT_RESPONSE_BYTES = 64 * 1024 * 1024;
+
+export const RESPONSE_TOO_LARGE = `Refused: the answer is larger than ${MAX_CLIENT_RESPONSE_BYTES / 1024 / 1024} MiB`;
 
 /** What a shared `GET` did, for the callers that joined it. */
 type SharedTrace = {
@@ -94,6 +107,40 @@ const SWITCH_LOGIN_OMITTED_COOKIES = ['auth'];
 
 /** Matches Dotnet/WebApi.cs:86. */
 const MAX_REDIRECTS = 20;
+
+/**
+ * A response's body, or null once it passes `maxBytes`: then the rest is not
+ * read, and the connection is cancelled.
+ */
+async function readLimited(response: Response, maxBytes: number): Promise<Buffer | null> {
+    if (!Number.isFinite(maxBytes)) {
+        return Buffer.from(await response.arrayBuffer());
+    }
+    if (Number(response.headers.get('content-length') ?? 0) > maxBytes) {
+        await response.body?.cancel().catch(() => {});
+        return null;
+    }
+    if (response.body === null) {
+        return Buffer.alloc(0);
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const reader = response.body.getReader();
+    for (;;) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- the body arrives one chunk at a time
+        const { done, value } = await reader.read();
+        if (done) {
+            return Buffer.concat(chunks, total);
+        }
+        total += value.byteLength;
+        if (total > maxBytes) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- leaves the loop
+            await reader.cancel().catch(() => {});
+            return null;
+        }
+        chunks.push(value);
+    }
+}
 
 /**
  * Upload variants of the request. `Dotnet/WebApi.cs` builds multipart bodies
@@ -208,16 +255,24 @@ export function describeFetchError(err: any): string {
     return detail && !base.includes(detail) ? `${base} (${detail})` : base;
 }
 
-const clientSignInListeners: Set<() => void> = new Set();
+/**
+ * The account a session's `auth/user` named: the VRChat API origin and the
+ * user id. `switched` is set when a new login cookie changed the session to
+ * another account.
+ */
+export type SessionUser = { origin: string; id: string; switched?: true };
+
+const clientSignInListeners: Set<(user: SessionUser) => void> = new Set();
 
 /**
  * Called when a client's proxied `GET auth/user` succeeds: the jar now holds
  * a working session, which the server, if it is signed out, can restore at
- * once (`restoreNow` in session.ts) instead of on its next retry.
+ * once (`restoreNow` in session.ts) instead of on its next retry. A login as
+ * another account also closes the sync sessions so clients rebuild.
  *
  * @returns Removes the listener
  */
-export function onClientSignedIn(listener: () => void): () => void {
+export function onClientSignedIn(listener: (user: SessionUser) => void): () => void {
     clientSignInListeners.add(listener);
     return () => clientSignInListeners.delete(listener);
 }
@@ -230,6 +285,18 @@ export class WebApiShim {
      * answer that named one, or null once the session may have changed since.
      */
     #sessionUser: { origin: string; id: string } | null = null;
+    /**
+     * The last account any `auth/user` answer named, kept across a cookie
+     * reset so a later login that changes the auth cookie can tell whether it
+     * switched accounts.
+     */
+    #lastSignedInUser: { origin: string; id: string } | null = null;
+    /**
+     * Set when the auth cookie changes, until an `auth/user` answer names the
+     * session's user: with a second factor that is a later request, which no
+     * longer changes the cookie.
+     */
+    #sessionChangePending = false;
     /** Identical `GET`s in flight, by {@link sharedRequestKey}; each leaves when it settles. */
     #inFlight: Map<string, SharedRequest> = new Map();
 
@@ -362,9 +429,17 @@ export class WebApiShim {
             const id = JSON.parse(result.Item2)?.id;
             if (typeof id === 'string' && id) {
                 this.#sessionUser = { origin, id };
+                const previous = this.#lastSignedInUser;
+                const switched =
+                    this.#sessionChangePending &&
+                    previous !== null &&
+                    (previous.origin !== origin || previous.id !== id);
+                this.#sessionChangePending = false;
+                this.#lastSignedInUser = { origin, id };
                 if (currentCaller() !== SERVER_CALLER) {
+                    const user: SessionUser = switched ? { origin, id, switched: true } : { origin, id };
                     for (const listener of clientSignInListeners) {
-                        listener();
+                        listener(user);
                     }
                 }
             }
@@ -415,7 +490,7 @@ export class WebApiShim {
      */
     #userAgentFor(url: unknown): string | null {
         try {
-            const host = new URL(String(url)).hostname;
+            const host = new URL(asText(url)).hostname;
             if (host === 'avtrdb.com' || host.endsWith('.avtrdb.com')) {
                 const version = this.#userAgent.replace(/^VRCX (Nightly )?/, '');
                 const contact = (process.env.AVTRDB_CONTACT ?? '').trim();
@@ -510,7 +585,14 @@ export class WebApiShim {
         const apiOrigin = vrchatApiOrigin();
         let stayedOnOrigin = true;
         // Every caller of a shared request waits on it: none may wait for ever.
-        const signal = shared ? AbortSignal.timeout(SHARED_REQUEST_TIMEOUT_MS) : undefined;
+        // A client's request is bounded too, so it cannot hold a server connection open for ever.
+        const signal = shared
+            ? AbortSignal.timeout(SHARED_REQUEST_TIMEOUT_MS)
+            : rpcPolicy
+              ? AbortSignal.timeout(CLIENT_REQUEST_TIMEOUT_MS)
+              : undefined;
+        // Bounded when a client asked: a shared request started by one serves its joiners the same way.
+        const maxBytes = rpcPolicy ? MAX_CLIENT_RESPONSE_BYTES : Number.POSITIVE_INFINITY;
 
         for (;;) {
             shared?.trace.hops.push(url);
@@ -556,6 +638,7 @@ export class WebApiShim {
                 // A new session, perhaps waiting for a second factor: its user is known once `auth/user` names it.
                 this.#sessionUser = null;
                 sessionNotSent = false;
+                this.#sessionChangePending = true;
             }
 
             const location = response.headers.get('location');
@@ -567,24 +650,28 @@ export class WebApiShim {
             }
 
             // oxlint-disable-next-line eslint/no-await-in-loop -- redirects are followed one hop at a time
-            return { result: await this.#readBody(response), finalUrl: url, stayedOnOrigin, sessionNotSent };
+            const result = await this.#readBody(response, maxBytes);
+            return { result, finalUrl: url, stayedOnOrigin, sessionNotSent };
         }
     }
 
-    async #readBody(response: Response): Promise<ExecuteResult> {
+    async #readBody(response: Response, maxBytes: number): Promise<ExecuteResult> {
         const responseContentType = response.headers.get('content-type') ?? '';
+        const buffer = await readLimited(response, maxBytes);
+        if (buffer === null) {
+            return { Item1: -1, Item2: RESPONSE_TOO_LARGE };
+        }
 
         if (responseContentType.includes('image/') || responseContentType.includes('application/octet-stream')) {
             // Dotnet/WebApi.cs:468 hardcodes the `image/png` prefix regardless
             // of the real type. Callers depend on that exact shape.
-            const buffer = Buffer.from(await response.arrayBuffer());
             return {
                 Item1: response.status,
                 Item2: `data:image/png;base64,${buffer.toString('base64')}`
             };
         }
 
-        return { Item1: response.status, Item2: await response.text() };
+        return { Item1: response.status, Item2: new TextDecoder().decode(buffer) };
     }
 
     /**

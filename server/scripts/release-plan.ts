@@ -74,6 +74,7 @@ const IGNORED_PATTERNS = [
     /^docs\//,
     /^\.github\//,
     /^build-scripts\//, // builds images and installers; takes effect on the next release anyway
+    /^packaging\//, // the Arch package: repackages a finished release, built by WentTheFox/pacman-repo
     /^server\/scripts\//, // this planner and check-deps.ts: tooling, never imported by the server
     /^server\/VERSION$/, // release bookkeeping
     /^\.(?:gitignore|gitattributes|editorconfig|vscode|idea)\b/,
@@ -90,7 +91,11 @@ const IGNORED_PATTERNS = [
     /^\.githooks\//, // local pre-commit / pre-push hooks
     // The fork's typecheck configs. Upstream's tsconfig.app/node/checkjs.json
     // share these paths after patch expansion and feed Vite's transform, so
-    // they stay unmatched and count as a change.
+    // they stay unmatched and count as a change. Upstream's plain
+    // tsconfig.json matches too, on purpose: it holds only project references
+    // and `paths`, which neither Vite config nor the server's resolver reads
+    // (both alias through `server/aliases.ts` and Vite's `resolve.alias`), so a
+    // patch to it changes nothing that ships.
     /^tsconfig(?:\.(?!app\.|node\.|checkjs\.)[\w-]+)?\.json$/,
     /^knip\.(?:json|ts)$/, // unused-code checker config
     /^\.dependency-cruiser\.[cm]?js$/, // import-boundary checker config
@@ -107,6 +112,9 @@ const WIRE_PATTERNS = [
     /^shared\//, // the sync protocol and the client link
     /^client-(?:web|desktop)\/shims\/(?:rpc-client|agent-rpc)\.ts$/, // client half of the RPC codec
     /^client-(?:web|desktop)\/shims\/database\.ts$/, // the client's database gate
+    // Shipped in the server image for its settings handler (server/Dockerfile),
+    // so a change to it needs the server redeployed.
+    /^client-web\/shims\/settings-helpers\.ts$/,
     /^client-desktop\/device\//, // the device's log reader and outbox
     /^src-electron\/serverConnection\.js$/ // Electron half of the server connection
 ];

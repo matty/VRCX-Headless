@@ -13,7 +13,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { SETTINGS_KEYS_BY_KEY } from '../../shared/protocol/settings-keys.ts';
 import { applySetting, type SettingsApplyContext } from '../../shared/settings/apply.ts';
 import { UPSTREAM_SETTINGS_HELPERS } from '../../client-web/shims/settings-helpers.ts';
-import { database } from '../../vrcx/src/services/database/index.js';
+import { database } from '../../vrcx-patched/src/services/database/index.js';
 import { attachSettingsStores, detachSettingsStores } from '../src/commit/settings-apply.ts';
 import { migrate, openDatabase, type DatabaseHandle } from '../src/db/database.ts';
 import { runAsRpcClient } from '../src/rpc-caller.ts';
@@ -122,6 +122,9 @@ describe('applySetting', () => {
         expect(stores.notificationsSettings.notificationTimeout).toBe(4500);
         await apply('VRCX_searchLimit', '5');
         expect(stores.vrcx.searchLimit).toBe(UPSTREAM_SETTINGS_HELPERS.searchLimitMin);
+        // The table limits dialog's range, held for a value written by any client.
+        await apply('VRCX_maxTableSize_v2', '999999999');
+        expect(stores.vrcx.maxTableSize).toBe(UPSTREAM_SETTINGS_HELPERS.tableMaxSizeMax);
         // The temporary auto-accept list's hours: 1 to 72, 12 when unset.
         await apply('VRCXHeadless_tempAutoAcceptHours', '500');
         expect(stores.tempAutoAcceptSettings.hours).toBe(72);
@@ -227,6 +230,11 @@ describe('applyCommittedSetting', () => {
         await clientWrite('setInt', ['VRCX_maxTableSize_v2', 750]);
         expect(setMaxTableSize).toHaveBeenCalledExactlyOnceWith(750);
         expect(stores.vrcx.maxTableSize).toBe(750);
+        // Held to the range `db.setMaxTableSize` is held to over RPC.
+        setMaxTableSize.mockClear();
+        await clientWrite('setInt', ['VRCX_maxTableSize_v2', 5_000_000]);
+        expect(setMaxTableSize).toHaveBeenCalledExactlyOnceWith(UPSTREAM_SETTINGS_HELPERS.tableMaxSizeMax);
+        expect(stores.vrcx.maxTableSize).toBe(UPSTREAM_SETTINGS_HELPERS.tableMaxSizeMax);
     });
 
     it('applies nothing for a write of the stored value', async () => {
