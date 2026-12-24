@@ -234,6 +234,9 @@ function keepFor<T>(buffer: T[], items: T[], max: number): T[] {
     return kept.length > max ? kept.slice(kept.length - max) : kept;
 }
 
+/** How often a fresh read is drained again while live lines keep arriving; then they are numbered from one. */
+const MATCH_ROUNDS_MAX = 10;
+
 /** Lines kept as stored too far ahead of the clock to move the mark: an hour of a busy log. */
 const AHEAD_MAX = 5000;
 
@@ -374,7 +377,11 @@ export function createDeviceReader(options: ReaderOptions) {
     let ahead = new Map<string, { at: number; copies: number }>();
     /** The copies of each line read from `Get()` since its last fresh pass, and from the live queue. */
     let getCopies = copyCounter();
-    const liveCopies = copyCounter();
+    let liveCopies = copyCounter();
+    /** Live lines taken while a fresh read was being matched with the queue, for the next drain. */
+    let heldLive: string[] = [];
+    /** Numbers the live lines after `heldLive`: on from the copies the fresh read held. */
+    let nextLiveCopies: typeof liveCopies | null = null;
 
     const futureLimit = () => now().getTime() + FUTURE_TOLERANCE_MS;
 
@@ -550,6 +557,36 @@ export function createDeviceReader(options: ReaderOptions) {
         }
     }
 
+    /**
+     * Drains `Get()` after a first pass, and has the live lines after it
+     * numbered on from its copies. A first pass never reaches the live queue,
+     * so a line logged again in the same second would otherwise count as the
+     * first copy and be dropped. Every later line reaches both: an empty queue
+     * right after a drain means that `Get()` has returned all it ever held, so
+     * no line is counted twice.
+     */
+    async function drainFresh(): Promise<string[][]> {
+        const items: string[][] = [];
+        for (let round = 0; round < MATCH_ROUNDS_MAX; round++) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- the queue is checked after each drain
+            items.push(...(await drainGet()));
+            // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+            const lines = (await native.GetLogLines()) ?? [];
+            if (lines.length === 0) {
+                const copies = copyCounter();
+                for (const item of items) {
+                    if (isItem(item)) {
+                        copies(lineTime(item[1]), JSON.stringify(item));
+                    }
+                }
+                nextLiveCopies = copies;
+                break;
+            }
+            heldLive.push(...lines);
+        }
+        return items;
+    }
+
     /** A first pass's lines, for upstream: its start-up drain, or the live lines once that drain has been. */
     function forUpstream(items: string[][]) {
         if (upstreamGaveUp) {
@@ -570,7 +607,7 @@ export function createDeviceReader(options: ReaderOptions) {
         getCopies = copyCounter();
         await native.SetDateTill(secondBefore(from));
         await sleep(READ_PASS_WAIT_MS);
-        const items = await drainGet();
+        const items = await drainFresh();
         takeNew(items, true);
         await storeUnstored();
         forUpstream(items);
@@ -607,7 +644,7 @@ export function createDeviceReader(options: ReaderOptions) {
         await native.Reset();
         // Reset() only sets a flag; the watcher thread's next pass does it.
         await sleep(READ_PASS_WAIT_MS);
-        return drainGet();
+        return drainFresh();
     }
 
     /** The lines upstream has not seen: the first pass after `Reset()` never reaches the live queue. */
@@ -896,6 +933,19 @@ export function createDeviceReader(options: ReaderOptions) {
     async function drainLive() {
         const lines = (await native.GetLogLines()) ?? [];
         clampMarks();
+        const held = heldLive;
+        heldLive = [];
+        queueLive(held);
+        if (nextLiveCopies !== null) {
+            liveCopies = nextLiveCopies;
+            nextLiveCopies = null;
+        }
+        queueLive(lines);
+        await storeQueuedOrWait();
+    }
+
+    /** Queues the live lines not seen before, and hands them to upstream. */
+    function queueLive(lines: string[]) {
         for (const line of lines) {
             let item: unknown;
             try {
@@ -917,7 +967,6 @@ export function createDeviceReader(options: ReaderOptions) {
             liveBuffer = keepFor(liveBuffer, [line], LIVE_BUFFER_MAX);
             queueLine(item, key, time, false);
         }
-        await storeQueuedOrWait();
     }
 
     /** A failed append leaves the lines waiting for the next tick; upstream still gets them now. */
