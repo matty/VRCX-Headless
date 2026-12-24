@@ -25,6 +25,24 @@ import type { CarriedEntry, Outbox, OutboxEntry, UnnumberedEvent } from './outbo
 
 /** What the reader sends at most per request; the server accepts up to 1,000, leaving room for a later reader. */
 export const SENDER_BATCH_MAX = 500;
+/**
+ * What one request's events take at most, serialised. The server refuses a body over 1 MiB with a 413, which a count
+ * limit alone cannot prevent for long lines: the same batch would be refused on every retry. One event always goes,
+ * so the batch only ever shrinks to a single line.
+ */
+export const SENDER_BATCH_MAX_BYTES = 768 * 1024;
+
+/** The leading part of `events` that fits `maxBytes` once serialised, at least one event. */
+export function limitBatchBytes<T>(events: T[], maxBytes: number = SENDER_BATCH_MAX_BYTES): T[] {
+    let total = 2;
+    for (let i = 0; i < events.length; i += 1) {
+        total += JSON.stringify(events[i]).length + 1;
+        if (total > maxBytes && i > 0) {
+            return events.slice(0, i);
+        }
+    }
+    return events;
+}
 export const KEEP_ALIVE_MS = 15_000;
 export const WAIT_RETRY_MS = 30_000;
 export const BACKOFF_FIRST_MS = 1_000;
@@ -132,6 +150,8 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
     let cursor: string | null = null;
     let failures = 0;
     let retryAfter: number | null = null;
+    /** Shrunk after a 413 so the next batch fits what the server accepts; reset on a new stream. */
+    let batchBytes = SENDER_BATCH_MAX_BYTES;
     /** True while the reader replays into a new stream: replayed lines are numbered, kept events wait. */
     let replaying = false;
 
@@ -210,6 +230,7 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
         lastN = 0;
         nextN = 1;
         nextNumber = 1;
+        batchBytes = SENDER_BATCH_MAX_BYTES;
         needHello = true;
     }
 
@@ -354,6 +375,16 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
         }
     }
 
+    /** The outbox event `n` is gone: drop it, then start a new stream so kept events are not carried back. */
+    async function discardAndRestart(n: number, what: string) {
+        log(`device ${what}: discarding event ${n} and starting a new stream`);
+        waiting = false;
+        await serial(async () => {
+            await outbox.discard(n);
+            await newStream();
+        });
+    }
+
     async function send(events: OutboxEntry['event'][]) {
         const stream = outbox.stream();
         const body: DeviceBatchType = {
@@ -369,6 +400,44 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
         } catch (err) {
             noteFailure({ transportError: 'unknown', error: String(err) }, 'events');
             return;
+        }
+        if ('httpStatus' in reply && reply.httpStatus === 413) {
+            if (events.length > 1) {
+                // The server refuses a body over its limit before reading it: send a smaller batch.
+                const size = JSON.stringify(body).length;
+                batchBytes = Math.max(1, Math.floor(Math.min(batchBytes, size) / 2));
+                log('device batch too large: sending a smaller one', { events: events.length, batchBytes });
+                return;
+            }
+            if (events.length === 1) {
+                const oversized = events[0];
+                await discardAndRestart(oversized.n, 'event too large for the server');
+                return;
+            }
+            // An empty batch has no event to drop: treat it as any other failure.
+        }
+        if (
+            'httpStatus' in reply &&
+            reply.httpStatus === 400 &&
+            typeof reply.body === 'object' &&
+            reply.body !== null
+        ) {
+            const refusal = reply.body as { reason?: unknown; index?: unknown; error?: unknown };
+            if (refusal.reason === 'misnumbered') {
+                log('device batch numbering refused by the server: starting a new stream', refusal.error);
+                waiting = false;
+                await serial(newStream);
+                return;
+            }
+            if (
+                refusal.reason === 'invalid-event' &&
+                Number.isInteger(refusal.index) &&
+                (refusal.index as number) >= 0 &&
+                (refusal.index as number) < events.length
+            ) {
+                await discardAndRestart(events[refusal.index as number].n, 'event refused by the server');
+                return;
+            }
         }
         const parsed =
             'httpStatus' in reply && reply.httpStatus === 200 ? DeviceBatchReply.safeParse(reply.body) : null;
@@ -397,7 +466,10 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
                 await sleep(failureDelay(failures, retryAfter));
                 return;
             }
-            const batch = outbox.peek(SENDER_BATCH_MAX).filter((event) => event.n > lastN);
+            const batch = limitBatchBytes(
+                outbox.peek(SENDER_BATCH_MAX).filter((event) => event.n > lastN),
+                batchBytes
+            );
             if (batch.length > 0) {
                 await send(batch);
             } else {

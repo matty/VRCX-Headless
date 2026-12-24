@@ -9,7 +9,7 @@ import type { LinkActions } from '../../shared/link/actions.ts';
 import { createLink, type Link } from '../../shared/link/link.ts';
 import { createPipelineStandIn, pinPipelineAddress } from '../../shared/link/stand-in.ts';
 import { createBrowserTransport } from '../../shared/link/transport-browser.ts';
-import { AppDebug } from '../../vrcx/src/services/appConfig.js';
+import { AppDebug } from '../../vrcx-patched/src/services/appConfig.js';
 import { rowRouter } from './database.ts';
 import { buildWebLinkActions, loadGroupInstancesOnSignIn, setPipelineConnected } from './link-actions.ts';
 import { clientId, setRpcLink } from './rpc-client.ts';
@@ -18,11 +18,36 @@ import { serverTempAutoAccept } from './temp-auto-accept.ts';
 /** A reload at most this often on a protocol mismatch, so a server serving a stale bundle cannot loop the page. */
 const MISMATCH_RELOAD_INTERVAL_MS = 60_000;
 const MISMATCH_RELOAD_KEY = 'vrcx-sync-mismatch-reload';
+const MISMATCH_BANNER_ID = 'vrcx-sync-mismatch';
+
+export const MISMATCH_MESSAGE =
+    'This page and the VRCX server run different versions, and reloading did not load a matching page. ' +
+    'Nothing can be loaded or saved until they match: update the server, or clear the browser cache, then reload.';
+
+/**
+ * Says so on the page, for as long as the link refuses every request. Plain
+ * markup, not a toast: the mismatch can come before the app has mounted.
+ */
+function showMismatchBanner() {
+    const body = globalThis.document?.body;
+    if (!body || globalThis.document.getElementById(MISMATCH_BANNER_ID)) {
+        return;
+    }
+    const banner = globalThis.document.createElement('div');
+    banner.id = MISMATCH_BANNER_ID;
+    banner.setAttribute('role', 'alert');
+    banner.textContent = MISMATCH_MESSAGE;
+    banner.style.cssText =
+        'position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:12px 16px;' +
+        'background:#b91c1c;color:#fff;font:14px/1.4 system-ui,sans-serif;text-align:center';
+    body.append(banner);
+}
 
 function reloadForNewBundle() {
     const last = Number(globalThis.sessionStorage?.getItem(MISMATCH_RELOAD_KEY) ?? 0);
     if (Date.now() - last < MISMATCH_RELOAD_INTERVAL_MS) {
         console.error('The server speaks another sync protocol, and reloading did not fix it');
+        showMismatchBanner();
         return;
     }
     globalThis.sessionStorage?.setItem(MISMATCH_RELOAD_KEY, String(Date.now()));
@@ -68,11 +93,5 @@ export function installLink({
     globalThis.WebSocket = standIn.WebSocket as unknown as typeof WebSocket;
     pinPipelineAddress(AppDebug);
     globalThis.addEventListener?.('online', () => link.nudge());
-    // A phone suspends a background tab: back in front, the link checks its connection at once.
-    globalThis.document?.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-            link.resume();
-        }
-    });
     return link;
 }

@@ -51,7 +51,8 @@ export class StreamQueue {
 
 export type BatchResult =
     | { status: 200; body: DeviceBatchReplyType }
-    | { status: 400; body: { ok: false; error: string } };
+    | { status: 400; body: { ok: false; error: string; index?: number; reason?: 'invalid-event' | 'misnumbered' } }
+    | { status: 500; body: { ok: false; error: string; acked: number } };
 
 export type BatchDeps = {
     registry: DeviceRegistry;
@@ -68,7 +69,9 @@ export async function processBatch(batch: DeviceBatchType, deps: BatchDeps): Pro
             status: 400,
             body: {
                 ok: false,
-                error: `Event ${misnumbered} is numbered ${batch.events[misnumbered].n}, not ${batch.first + misnumbered}`
+                error: `Event ${misnumbered} is numbered ${batch.events[misnumbered].n}, not ${batch.first + misnumbered}`,
+                index: misnumbered,
+                reason: 'misnumbered'
             }
         };
     }
@@ -89,9 +92,10 @@ export async function processBatch(batch: DeviceBatchType, deps: BatchDeps): Pro
     }
     if (deps.seat.admit(device.id) === 'wait') {
         // Nothing is processed while another device plays, but its state is kept: it is the game state now.
+        // Only a time that goes with the game state the batch reports now: a replayed state event can be an earlier game's.
         const newestState = batch.events.findLast((event) => event.kind === 'state');
         if (newestState?.kind === 'state') {
-            device.stateAt = newestState.at;
+            device.stateAt = newestState.gameRunning === batch.gameRunning ? newestState.at : null;
         }
         await deps.registry.save(device);
         return { status: 200, body: { acked: device.lastN, wait: true } };
@@ -102,6 +106,7 @@ export async function processBatch(batch: DeviceBatchType, deps: BatchDeps): Pro
         return { status: 200, body: { acked: device.lastN } };
     }
     let waiting = false;
+    let failure: unknown = null;
     /** Whether the record has changes not saved yet: the contact, or an event that did not finish */
     let unsaved = true;
     try {
@@ -120,6 +125,8 @@ export async function processBatch(batch: DeviceBatchType, deps: BatchDeps): Pro
             await deps.registry.save(device);
             unsaved = false;
         }
+    } catch (err) {
+        failure = err;
     } finally {
         // What was processed stays acknowledged even when a later event failed.
         const nextN = Math.max(device.nextN, device.lastN + 1);
@@ -127,6 +134,11 @@ export async function processBatch(batch: DeviceBatchType, deps: BatchDeps): Pro
             device.nextN = nextN;
             await deps.registry.save(device);
         }
+    }
+    if (failure !== null) {
+        const error =
+            failure instanceof Error ? failure.message : typeof failure === 'string' ? failure : 'Device event failed';
+        return { status: 500, body: { ok: false, error, acked: device.lastN } };
     }
     return { status: 200, body: waiting ? { acked: device.lastN, wait: true } : { acked: device.lastN } };
 }

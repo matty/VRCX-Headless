@@ -20,11 +20,14 @@
  * with, the app loads with no page error, console error, failed request or
  * "Something went wrong" toast, and Settings names a real language.
  */
+import { INSECURE_HOST } from '../../../playwright.config.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type ConsoleMessage, type Page, type Request, type Response } from '@playwright/test';
 
+import { generateTotpCode } from '../../src/totp.ts';
 import {
     fakeFriend,
     prepareTemplateDatabase,
@@ -35,7 +38,6 @@ import {
     type ServerUnderTest,
     type Template
 } from '../harness/index.ts';
-import { answerOffLoopbackRequests, seedSettings, serverOrigin, signIn, watchForProblems } from './session.ts';
 
 const FRIEND = fakeFriend(1);
 
@@ -81,8 +83,24 @@ const STORED_SETTINGS: Record<string, string> = {
     VRCX_tablePageSizes: OBJECT_STRING
 };
 
+/** The requests the sign-in page makes whose refusal is its answer: no session yet, and TOTP already set up. */
+const SIGN_IN_PROBES: Record<string, number> = { '/api/web/session/refresh': 401, '/api/totp/setup': 403 };
+
+/**
+ * Hosts upstream reaches through the server's `webapi` target that are not VRChat's API, answered as they would
+ * be: the harness keeps every request on loopback, and a refused one is an upstream unhandled rejection.
+ */
+const OFF_LOOPBACK_REPLIES: Record<string, string> = {
+    'status.vrchat.com': JSON.stringify({
+        page: { updated_at: '2026-12-01T00:00:00.000Z' },
+        status: { description: 'All Systems Operational', indicator: 'none' }
+    }),
+    // Upstream's own release check (the fork's updater asks the server): no release named, so it offers nothing.
+    'api0.vrcx.app': '{}'
+};
+
 function serverVersion(): string {
-    const vrcx = readFileSync(path.join(repoRoot, 'vrcx', 'Version'), 'utf8').trim();
+    const vrcx = readFileSync(path.join(repoRoot, 'vrcx-patched', 'Version'), 'utf8').trim();
     const fork = readFileSync(path.join(repoRoot, 'server', 'VERSION'), 'utf8').trim();
     return `${vrcx.replaceAll('.', '')}.${fork}`;
 }
@@ -106,6 +124,77 @@ function installStaleBundle(dataDir: string) {
     );
 }
 
+function seedSettings(databasePath: string) {
+    const db = new DatabaseSync(databasePath);
+    try {
+        const insert = db.prepare('INSERT OR REPLACE INTO configs (key, value) VALUES (?, ?)');
+        for (const [key, value] of Object.entries(STORED_SETTINGS)) {
+            insert.run(`config:${key.toLowerCase()}`, value);
+        }
+    } finally {
+        db.close();
+    }
+}
+
+/** Everything that went wrong on the page, collected as it happens. */
+function watchForProblems(page: Page, origin: string) {
+    const problems: string[] = [];
+    let signedIn = false;
+    const isProbe = (url: string, status?: number) => {
+        const { origin: from, pathname } = new URL(url);
+        return !signedIn && from === origin && (status === undefined || SIGN_IN_PROBES[pathname] === status);
+    };
+    page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+    page.on('console', (message: ConsoleMessage) => {
+        if (message.type() !== 'error') {
+            return;
+        }
+        // The browser's own line for a probe's refusal, which it logs as an error.
+        const { url } = message.location();
+        if (url && isProbe(url) && /status of (401|403)/.test(message.text())) {
+            return;
+        }
+        problems.push(`console error: ${message.text()}`);
+    });
+    page.on('response', (response: Response) => {
+        if (response.status() >= 400 && !isProbe(response.url(), response.status())) {
+            problems.push(`${response.status()} ${response.request().method()} ${response.url()}`);
+        }
+    });
+    page.on('requestfailed', (request: Request) =>
+        problems.push(`failed ${request.method()} ${request.url()}: ${request.failure()?.errorText}`)
+    );
+    return {
+        problems,
+        signedIn: () => {
+            signedIn = true;
+        }
+    };
+}
+
+/** Answers `webapi.Execute` calls to the hosts above in the page, before they reach the server. */
+async function answerOffLoopbackRequests(page: Page, unexpected: string[]) {
+    await page.route('**/api/rpc', async (route) => {
+        const body = route.request().postDataJSON();
+        const url = body?.target === 'webapi' && body.method === 'Execute' ? body.args?.[0]?.url : undefined;
+        const host = typeof url === 'string' ? new URL(url).hostname : null;
+        if (host === null || host === '127.0.0.1' || host === 'localhost' || host === INSECURE_HOST) {
+            await route.continue();
+            return;
+        }
+        if (!(host in OFF_LOOPBACK_REPLIES)) {
+            unexpected.push(url);
+            await route.continue();
+            return;
+        }
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ ok: true, result: { Item1: 200, Item2: OFF_LOOPBACK_REPLIES[host] } })
+        });
+    });
+}
+
 let fake: FakeVRChat;
 let template: Template;
 let server: ServerUnderTest;
@@ -114,7 +203,7 @@ test.beforeAll(async () => {
     test.setTimeout(240_000);
     fake = await startFakeVRChat({ friends: [FRIEND] });
     template = await prepareTemplateDatabase(fake);
-    seedSettings(template.scratch.databasePath, STORED_SETTINGS);
+    seedSettings(template.scratch.databasePath);
     installStaleBundle(template.scratch.dataDir);
     server = await startServer({ template });
 });
@@ -126,8 +215,10 @@ test.afterAll(async () => {
     await fake?.close();
 });
 
-test('signs in, loads the app with no error, and shows a real language in Settings', async ({ page, browserName }) => {
-    const origin = serverOrigin(server, browserName);
+test('signs in, loads the app with no error, and shows a real language in Settings', async ({ page }) => {
+    // The server as an owner opens it on their network: plain HTTP on a name that is not
+    // localhost, so the page is not a secure context and lacks APIs such as crypto.randomUUID.
+    const origin = server.origin.replace('127.0.0.1', INSECURE_HOST);
     const watch = watchForProblems(page, origin);
     const unexpectedHosts: string[] = [];
     await answerOffLoopbackRequests(page, unexpectedHosts);
@@ -135,7 +226,13 @@ test('signs in, loads the app with no error, and shows a real language in Settin
     await page.goto(origin);
     expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
     // The sign-in form of the bundle built with this server, not the stale one installed beside it.
-    await signIn(page, server, watch);
+    const code = page.locator('input[autocomplete="one-time-code"]');
+    await expect(code).toBeVisible();
+    await code.fill(generateTotpCode(server.totpSecret));
+    const signedIn = page.waitForResponse((response) => response.url().endsWith('/api/web/login') && response.ok());
+    await page.getByRole('button', { name: 'Connect' }).click();
+    await signedIn;
+    watch.signedIn();
 
     // Loaded: signed in to VRChat through the server, with the friend list read.
     await expect(page.getByText(FRIEND.displayName).first()).toBeVisible({ timeout: 30_000 });

@@ -36,9 +36,10 @@
  * created here, not in upstream's `database/index.js`, and ignored by the
  * desktop app.
  */
-import sqliteService from '../../vrcx/src/services/sqlite.js';
+import sqliteService from '../../vrcx-patched/src/services/sqlite.js';
 import { createJsonCacheWriter } from './json-cache-writer.ts';
 import { log } from './log.ts';
+import { asText } from '../../shared/protocol/text.ts';
 
 export { WRITE_CHUNK } from './json-cache-writer.ts';
 
@@ -162,13 +163,13 @@ export function extractEntities(
     status: number,
     body: string
 ): { type: 'world' | 'avatar' | 'group'; entities: any[] } | null {
-    const method = String(options?.method ?? 'GET').toUpperCase();
+    const method = asText(options?.method ?? 'GET').toUpperCase();
     if (status !== 200 || (method !== 'GET' && method !== 'PUT')) {
         return null;
     }
     let pathname;
     try {
-        pathname = new URL(String(options.url)).pathname;
+        pathname = new URL(asText(options.url)).pathname;
     } catch {
         return null;
     }

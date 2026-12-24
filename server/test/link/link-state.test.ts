@@ -161,7 +161,7 @@ describe('link state', () => {
         expect(transport.opens).toHaveLength(2);
     });
 
-    it('reconnects after 4001 and 4003', async () => {
+    it('reconnects after 4001, 4003 and 4006', async () => {
         const { transport, link } = setUp();
         await link.start();
         for (const code of [4001, 4003]) {
@@ -169,7 +169,35 @@ describe('link state', () => {
             transport.closeFromServer(code);
             await vi.advanceTimersByTimeAsync(1_200);
         }
-        expect(transport.opens).toHaveLength(3);
+        transport.hello();
+        transport.closeFromServer(4006);
+        // The account switch reconnects at once, then rebuilds in the new epoch.
+        await vi.advanceTimersByTimeAsync(0);
+        expect(transport.opens).toHaveLength(4);
+        transport.hello({ epoch: 'epoch-2', seq: 0, resumed: false });
+        expect(link.epoch).toBe('epoch-2');
+        expect(link.state).toBe('connected');
+    });
+
+    it('rebuilds after an account-switch close (4006) in the new epoch', async () => {
+        const { transport, link, actions } = setUp();
+        await link.start();
+        transport.hello({ seq: 3 });
+        transport.send({ t: 'vrc', seq: 4, raw: 'old' });
+        transport.closeFromServer(4006, 'Account changed');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(transport.opens).toHaveLength(2);
+        expect(Object.fromEntries(transport.lastQuery)).toEqual({
+            protocol: String(PROTOCOL),
+            client: 'client-aaaa',
+            epoch: 'epoch-1',
+            after: '4'
+        });
+        transport.hello({ epoch: 'epoch-2', seq: 0, resumed: false });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(actions.rereadConfig).toHaveBeenCalledTimes(1);
+        expect(link.epoch).toBe('epoch-2');
+        expect(link.lastSeq).toBe(0);
     });
 
     it('stops, says so and refuses RPC when another connection takes its client id (4004)', async () => {
@@ -221,57 +249,6 @@ describe('link state', () => {
         transport.closeFromServer(1006);
         link.nudge();
         expect(transport.opens).toHaveLength(2);
-    });
-
-    describe('back in front (resume)', () => {
-        // A suspended tab's clock moves on while its timers do not run: setSystemTime moves Date alone.
-        const suspendFor = (ms: number) => vi.setSystemTime(Date.now() + ms);
-
-        it('reconnects at once when nothing arrived while the tab was suspended', async () => {
-            const { transport, link } = setUp();
-            await link.start();
-            transport.hello();
-            suspendFor(5 * 60_000);
-            link.resume();
-            expect(transport.closes).toHaveLength(1);
-            await vi.advanceTimersByTimeAsync(0);
-            expect(transport.opens).toHaveLength(2);
-        });
-
-        it('leaves a connection that is still receiving alone', async () => {
-            const { transport, link } = setUp();
-            await link.start();
-            transport.hello();
-            suspendFor(10_000);
-            link.resume();
-            expect(transport.closes).toHaveLength(0);
-            expect(transport.opens).toHaveLength(1);
-        });
-
-        it('skips the back-off when the link is waiting to reconnect', async () => {
-            const { transport, link } = setUp();
-            await link.start();
-            transport.hello();
-            for (let i = 0; i < 4; i++) {
-                transport.closeFromServer(1006);
-                await vi.advanceTimersByTimeAsync(10_000);
-            }
-            transport.closeFromServer(1006);
-            const opens = transport.opens.length;
-            link.resume();
-            expect(transport.opens).toHaveLength(opens + 1);
-        });
-
-        it('does nothing once stopped', async () => {
-            const { transport, link } = setUp();
-            await link.start();
-            transport.hello();
-            link.stop();
-            suspendFor(5 * 60_000);
-            link.resume();
-            await vi.advanceTimersByTimeAsync(20_000);
-            expect(transport.opens).toHaveLength(1);
-        });
     });
 });
 

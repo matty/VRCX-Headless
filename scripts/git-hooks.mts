@@ -7,6 +7,10 @@
  * Node scripts/git-hooks.mts install     point core.hooksPath at .githooks
  * node scripts/git-hooks.mts pre-commit  what `.githooks/pre-commit` runs
  * node scripts/git-hooks.mts pre-push    what `.githooks/pre-push` runs
+ * node scripts/git-hooks.mts rebuild <hook> <args>
+ * what the post-checkout, post-merge and
+ * post-rewrite hooks run: `vrcx:apply`
+ * when vrcx-patched/ has gone stale
  *
  * `pnpm install` runs `install` (root `prepare`), so a fresh checkout has the
  * hooks without a step to remember. Skip once with `git commit --no-verify` /
@@ -15,7 +19,9 @@
  * Pre-commit looks only at what is staged and runs just the matching checks
  * (a few seconds). pre-push repeats the quick ones, which also catches commits
  * made with `--no-verify`, and adds the test suites when the pushed files can
- * affect them.
+ * affect them. The test suites take minutes, so they are opt-in with
+ * `VRCX_PUSH_TESTS=1` and otherwise left to CI. The browser tests are also
+ * skipped, with a note, until Playwright's browsers are installed.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -33,20 +39,27 @@ process.chdir(root);
 
 const JS = /\.(m?js|cjs|m?ts|vue)$/;
 const FORMATTED = /\.(m?js|cjs|m?ts|vue|jsonc?|css|scss|html|md|ya?ml)$/;
-const outsideUpstream = (file) => !file.startsWith('vrcx/');
+const outsideUpstream = (file) => !file.startsWith('vrcx-patched/');
 
 /**
  * A check: a name, the command CI runs, and the reason to run it. `pnpm` is a
  * .cmd shim on Windows, which needs a shell.
  */
-export type Check = { name: string; cmd: string; args: string[]; when: (files: string[]) => boolean };
+export type Check = {
+    name: string;
+    cmd: string;
+    args: string[];
+    when: (files: string[]) => boolean;
+    /** Why the check cannot run here, or null when it can: it is then skipped with that note, not failed. */
+    skip?: () => string | null;
+};
 
 const CHECKS: Check[] = [
     {
-        // First: the rest assume `vrcx/` matches `patches/` and `overlay/`.
-        // Also what catches an overlay file edited without its `vrcx/` copy,
+        // First: the rest assume `vrcx-patched/` matches `patches/` and `overlay/`.
+        // Also what catches an overlay file edited without its `vrcx-patched/` copy,
         // which `vrcx:export` would then overwrite.
-        name: 'vrcx/ is up to date',
+        name: 'vrcx-patched/ is up to date',
         cmd: 'node',
         args: ['scripts/vrcx-patches.mts', 'stale'],
         when: (files) => files.some((f) => /^(overlay|patches)\//.test(f) || f === 'vrcx')
@@ -120,18 +133,47 @@ const CHECKS: Check[] = [
     }
 ];
 
+/** The test suites take minutes, so they run on push only with `VRCX_PUSH_TESTS=1`; CI always runs them. */
+function slowSkipped(): string | null {
+    return process.env.VRCX_PUSH_TESTS === '1' ? null : 'opt in with VRCX_PUSH_TESTS=1, CI runs it';
+}
+
+/** Whether Playwright's Chromium and Firefox are installed, which the browser tests launch. */
+function browsersMissing(): string | null {
+    const probe = spawnSync(
+        'node',
+        [
+            '-e',
+            "const fs = require('node:fs'); const { chromium, firefox } = require('@playwright/test');" +
+                'process.exit([chromium, firefox].every((b) => { try { return fs.existsSync(b.executablePath()); }' +
+                ' catch { return false; } }) ? 0 : 1);'
+        ],
+        { stdio: 'ignore', env: cleanEnv() }
+    );
+    return probe.status === 0
+        ? null
+        : "Playwright's browsers are not installed (`pnpm exec playwright install chromium firefox`), CI runs it";
+}
+
 /** Slower, so pre-push only. */
-const PUSH_ONLY = [
+const PUSH_ONLY: Check[] = [
     {
         name: 'server tests',
         cmd: 'pnpm',
         args: ['run', 'test:server'],
-        when: (files) => files.some((f) => /^(server|shared)\//.test(f))
+        skip: slowSkipped,
+        // The server suite also tests the client shims, the root scripts and
+        // the patched upstream modules.
+        when: (files) =>
+            files.some(
+                (f) => /^(server|shared|client-web|client-desktop|scripts|overlay|patches)\//.test(f) || f === 'vrcx'
+            )
     },
     {
         name: 'app tests (~40s)',
         cmd: 'pnpm',
         args: ['test'],
+        skip: slowSkipped,
         when: (files) =>
             files.some((f) => /^(overlay|patches|shared|client-web|client-desktop)\//.test(f) || f === 'vrcx')
     },
@@ -139,6 +181,7 @@ const PUSH_ONLY = [
         name: 'integration tests (real server, fake VRChat)',
         cmd: 'pnpm',
         args: ['run', 'test:integration'],
+        skip: slowSkipped,
         when: (files) =>
             files.some((f) => /^(server|shared|client-web|client-desktop|overlay|patches)\//.test(f) || f === 'vrcx')
     },
@@ -147,6 +190,7 @@ const PUSH_ONLY = [
         name: 'web client in a browser (build, then Chromium and Firefox)',
         cmd: 'pnpm',
         args: ['run', 'test:browser'],
+        skip: () => slowSkipped() ?? browsersMissing(),
         when: (files) =>
             files.some(
                 (f) =>
@@ -161,7 +205,7 @@ const PUSH_ONLY = [
 
 /**
  * While a hook runs, git exports GIT_DIR / GIT_INDEX_FILE (relative paths)
- * for the repository being committed. A check that runs git inside `vrcx/`
+ * for the repository being committed. A check that runs git inside `vrcx-patched/`
  * (the patch queue does) would inherit them and fail with "index file open
  * failed: Not a directory", so the checks run without them.
  */
@@ -188,8 +232,8 @@ function missingSetup(): string | null {
     if (!existsSync(path.join(root, 'node_modules'))) {
         return 'node_modules is missing (run `pnpm install`)';
     }
-    if (!existsSync(path.join(root, 'vrcx', 'package.json'))) {
-        return 'vrcx/ is not checked out (run `pnpm run vrcx:apply`)';
+    if (!existsSync(path.join(root, 'vrcx-patched', 'package.json'))) {
+        return 'vrcx-patched/ is not checked out (run `pnpm run vrcx:apply`)';
     }
     return null;
 }
@@ -205,6 +249,11 @@ function run(checks: Check[], files: string[]): boolean {
     }
     const failed = [];
     for (const check of checks.filter((c) => c.when(files))) {
+        const skipped = check.skip?.() ?? null;
+        if (skipped !== null) {
+            console.log(`\n── ${check.name}: skipped, ${skipped}.`);
+            continue;
+        }
         console.log(`\n── ${check.name}: ${check.cmd} ${check.args.join(' ')}`);
         const result = spawnSync(check.cmd, check.args, {
             stdio: 'inherit',
@@ -225,7 +274,34 @@ function run(checks: Check[], files: string[]): boolean {
     return true;
 }
 
-const [mode] = process.argv.slice(2);
+/**
+ * Rebuilds a stale vrcx-patched/ after git changed the files it is built from.
+ * Only one that was built before: a fresh clone or worktree is set up by hand.
+ * Never fails the git command it follows.
+ */
+function rebuild(hook: string, args: string[]) {
+    // post-checkout's third argument is 0 for a checkout of single files; an
+    // amend rewrites a commit without changing any file.
+    const irrelevant =
+        (hook === 'post-checkout' && args[2] === '0') || (hook === 'post-rewrite' && args[0] === 'amend');
+    if (irrelevant || !existsSync(path.join(root, 'vrcx-patched', '.git'))) {
+        return;
+    }
+    const queue = (command: string, stdio: 'ignore' | 'inherit') =>
+        spawnSync(process.execPath, [path.join(root, 'scripts', 'vrcx-patches.mts'), command], {
+            env: cleanEnv(),
+            stdio
+        }).status;
+    if (queue('stale', 'ignore') === 0) {
+        return;
+    }
+    console.log('git hook: vrcx-patched/ is out of date, rebuilding it…');
+    if (queue('apply', 'inherit') !== 0) {
+        console.warn('git hook: vrcx-patched/ was not rebuilt. Deal with the above, then `pnpm run vrcx:apply`.');
+    }
+}
+
+const [mode, ...hookArgs] = process.argv.slice(2);
 
 if (mode === 'install') {
     // Not in CI, a tarball or a Docker build: only a real checkout gets hooks.
@@ -236,6 +312,8 @@ if (mode === 'install') {
         spawnSync('git', ['config', '--local', 'core.hooksPath', '.githooks']);
         console.log('git hooks: core.hooksPath = .githooks');
     }
+} else if (mode === 'rebuild') {
+    rebuild(hookArgs[0], hookArgs.slice(1));
 } else if (mode === 'pre-commit') {
     const staged = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR']).split('\n').filter(Boolean);
     // A staged submodule pointer shows up as the path `vrcx`.
@@ -260,6 +338,6 @@ if (mode === 'install') {
     }
     process.exit(run([...CHECKS, ...PUSH_ONLY], [...files]) ? 0 : 1);
 } else {
-    console.error('usage: node scripts/git-hooks.mts install|pre-commit|pre-push');
+    console.error('usage: node scripts/git-hooks.mts install|pre-commit|pre-push|rebuild');
     process.exit(2);
 }

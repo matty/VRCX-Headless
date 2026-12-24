@@ -23,11 +23,11 @@ let loading: Promise<Stores> | null = null;
 
 function load(): Promise<Stores> {
     loading ??= Promise.all([
-        import('../../vrcx/src/stores/feed.js'),
-        import('../../vrcx/src/stores/gameLog/index.js'),
-        import('../../vrcx/src/stores/notification/index.js'),
-        import('../../vrcx/src/stores/sharedFeed.js'),
-        import('../../vrcx/src/stores/friend.js'),
+        import('../../vrcx-patched/src/stores/feed.js'),
+        import('../../vrcx-patched/src/stores/gameLog/index.js'),
+        import('../../vrcx-patched/src/stores/notification/index.js'),
+        import('../../vrcx-patched/src/stores/sharedFeed.js'),
+        import('../../vrcx-patched/src/stores/friend.js'),
         import('./table-reload.ts')
     ]).then(([feed, gameLog, notification, sharedFeed, friend, reload]) => {
         stores = {
@@ -52,19 +52,28 @@ function withStores<T>(fn: (loaded: Stores) => T): T | Promise<T> {
     return stores ? fn(stores) : load().then(fn);
 }
 
+function holdsFilter(loaded: Stores, group: RowGroup, filter: unknown): boolean {
+    return group === 'feed'
+        ? loaded.feed().feedTable.filter === filter
+        : loaded.gameLog().gameLogTable.filter === filter;
+}
+
 /**
  * Whether `filter` is the filter array a table's store holds: the loaders
  * (`feedTableLookup`, `gameLogTableLookup`, `table-reload.ts`) pass that very
- * array. Until the stores are loaded every lookup counts, and the stores load.
+ * array. Until the stores are loaded the answer waits for them: a dashboard's
+ * or the wrist feed's lookup taken for the table's would mark rows shown that
+ * the table never got, and their pushes would be dropped.
  */
-export function isTableFilter(group: RowGroup, filter: unknown): boolean {
-    if (!stores) {
-        void load().catch(() => {});
-        return true;
+export function isTableFilter(group: RowGroup, filter: unknown): boolean | Promise<boolean> {
+    if (stores) {
+        return holdsFilter(stores, group, filter);
     }
-    return group === 'feed'
-        ? stores.feed().feedTable.filter === filter
-        : stores.gameLog().gameLogTable.filter === filter;
+    return load().then(
+        (loaded) => holdsFilter(loaded, group, filter),
+        // Without the stores there is no table to fill: a lookup that cannot be told apart is not the table's.
+        () => false
+    );
 }
 
 export function buildRowRouterActions(): RowRouterActions {

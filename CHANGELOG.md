@@ -2,6 +2,66 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.23.0 (2026-12-22)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Build the patched upstream tree outside the vrcx/ submodule ([#85](https://github.com/WentTheFox/VRCX-Headless/pull/85)) by [@WentTheFox](https://github.com/WentTheFox)
+- Mark the server CLI executable (7af6445)
+- Convert untyped values to text in one typed place (dc9d0bb)
+- Sync upstream VRCX to d3a4de58 ([#87](https://github.com/WentTheFox/VRCX-Headless/pull/87)) by [@WentTheFox](https://github.com/WentTheFox)
+
+## v20261114.22.0 (2026-12-21)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Allow overriding the "Start at startup" setting per device ([#80](https://github.com/WentTheFox/VRCX-Headless/pull/80)) by [@WentTheFox](https://github.com/WentTheFox)
+- Stop relaunching VRChat after a clean quit ([#83](https://github.com/WentTheFox/VRCX-Headless/pull/83)) by [@GNimrodG](https://github.com/GNimrodG)
+- File the clean-quit patch under split-seams (bead04b)
+
+## v20261114.21.0 (2026-12-15)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Let clients too old for their server update themselves ([#76](https://github.com/WentTheFox/VRCX-Headless/pull/76)) by [@WentTheFox](https://github.com/WentTheFox)
+- Log a deleted group as "Group deleted" ([#75](https://github.com/WentTheFox/VRCX-Headless/pull/75)) by [@WentTheFox](https://github.com/WentTheFox)
+
+## v20261114.20.0 (2026-12-14)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Fix remaining review items across device channel, sync, config and phone layout (f6c8441)
+- Keep Basic-auth GETs from merging with a resync's auth/user read (f932411)
+
+## v20261114.19.0 (2026-12-14)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Add the test harness, contract checks and CI tooling ([#60](https://github.com/WentTheFox/VRCX-Headless/pull/60)) by [@matty](https://github.com/matty)
+- Move the database onto a writer worker ([#61](https://github.com/WentTheFox/VRCX-Headless/pull/61)) by [@matty](https://github.com/matty)
+- Server commits event rows, with a resumable sync stream and access checks ([#62](https://github.com/WentTheFox/VRCX-Headless/pull/62)) by [@matty](https://github.com/matty)
+- Replace the desktop agent with a device channel ([#63](https://github.com/WentTheFox/VRCX-Headless/pull/63)) by [@matty](https://github.com/matty)
+- Connect the clients through a shared link ([#64](https://github.com/WentTheFox/VRCX-Headless/pull/64)) by [@matty](https://github.com/matty)
+- Give the browser client a phone layout ([#67](https://github.com/WentTheFox/VRCX-Headless/pull/67)) by [@matty](https://github.com/matty)
+- Polish the phone layout: unread dots on the tabs, toasts and toolbars that fit ([#72](https://github.com/WentTheFox/VRCX-Headless/pull/72)) by [@matty](https://github.com/matty)
+- Cap a device batch by size, so a replay of long lines cannot wedge the sender (d4b7fb4)
+
+### Client-only changes
+
+- Fit the sign-in page on a phone, and start without a speech API ([#66](https://github.com/WentTheFox/VRCX-Headless/pull/66)) by [@matty](https://github.com/matty)
+- Wrap the table pages' toolbars on a phone ([#69](https://github.com/WentTheFox/VRCX-Headless/pull/69)) by [@matty](https://github.com/matty)
+- Make the phone's back gesture follow the browser's history, and test the phone shell (7cde08c)
+
 ## v20261114.18.0 (2026-12-09)
 
 The server container must be redeployed for this release.

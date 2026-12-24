@@ -22,8 +22,8 @@ Everything here is on top of upstream VRCX, which keeps working as before. This 
 
 - **Headless server** (Node, Docker, multi-arch incl. Raspberry Pi). It owns the VRChat login, the pipeline WebSocket, the polling loop and `VRCX.sqlite3`, and is the only writer of the database. One instance runs 24/7, so nothing is missed while your PC is off.
 - **Browser client** (`PLATFORM=web`): the same Vue UI, served from any device, kept in sync with the server over one event stream that resumes after a short disconnect without reloading. Settings are shared across devices: a change made on one applies live on the others and on the server, and only a theme, language or font change asks for a reload. Two devices editing the same list (auto-accept groups, feed filters) cannot silently overwrite each other's change. What one device fetches from VRChat (a profile, a group, notifications) reaches the others too, and when the server reconnects to VRChat the changes it catches up on arrive without a burst of alerts. The Feed and Game Log update live in every client, and each event is stored once, by the server.
-- **Phone layout in the browser client** ([how it works](docs/phone-layout.md)): below 768 px the app shows one panel at a time, with a bottom tab bar for the Feed, your friends, notifications, search and the full menu, which shows the same unread dots as the desktop menu. Profiles and other large dialogs fill the screen, and the back gesture closes them a level at a time. Toolbars, filters and search boxes wrap onto more lines instead of running off the screen, and Favourites shows its groups above the favourites. Pinch zoom works, the sign-in page fits a small screen, it can be added to the home screen as an app (over HTTPS), and it reconnects as soon as you come back to it. It changes nothing on a desktop and never changes the layout your desktop saved.
 - **Quiet catch-up after a server restart or a long disconnect**: a client rebuilds what it shows while staying signed in, without a burst of old notifications or error toasts. A desktop with the game running keeps its current instance and player list.
+- **Phone layout in the browser client** ([how it works](docs/phone-layout.md)): below 768 px the app shows one panel at a time, with a bottom tab bar for the Feed, your friends, notifications, search and the full menu, which shows the same unread dots as the desktop menu. Profiles and other large dialogs fill the screen, and the back gesture closes them a level at a time. Toolbars, filters and search boxes wrap onto more lines instead of running off the screen, and Favourites shows its groups above the favourites. Pinch zoom works, the sign-in page fits a small screen and it can be added to the home screen as an app (over HTTPS). It changes nothing on a desktop and never changes the layout your desktop saved.
 - **Electron desktop client** for Linux and Windows. By default it is upstream's desktop app (local database, local VRChat login). Headless mode, where it connects to your server instead, is opt-in. A .NET sidecar provides the machine-local parts either way: game log tailing, VR overlay, Discord Rich Presence, registry access, screenshots and game launch. The CefSharp client is gone.
 - **Opt-in headless mode with a one-time transfer.** In the desktop client's status bar, "Local" offers to move your local database to a server (it replaces what that server has, after a backup there) or to join a server that already has your data. The server keeps its own login secrets and resumes your VRChat session from the imported cookies. Switching back is not built yet.
 - **Saved VRChat passwords stay on the server**; clients log in with a placeholder the server completes.
@@ -31,7 +31,7 @@ Everything here is on top of upstream VRCX, which keeps working as before. This 
 - **Optional single sign-on** (OpenID Connect, built for passkey-only providers like Pocket ID) that replaces the code login when `VRCX_OIDC_*` is set: a link in the browser, a device login in the desktop app. Details in [`server/README.md`](./server/README.md).
 - **Multiple servers** on the desktop client: a server switcher, a remembered default and a setup screen.
 - **Desktop and server versions kept in step**: a desktop app older than its server updates itself; one newer than its server (after a server rollback, say) says so and sends it nothing until the matching version is installed. The desktop follows the server's events over the same resumable stream as the browser.
-- **Changes you make survive a dropped connection**: they are retried and applied once, and if the server cannot confirm a change you are told, then told again once it is back whether it was saved.
+- **Changes you make survive a dropped connection**: they are retried and applied once, and if the server cannot confirm a change you are told, then told again once it is back whether it was saved. One case stays unknown: a change the server was passing on to VRChat when it stopped, which you are told it cannot confirm.
 - **Reuses your existing database.** The server runs upstream's own data layer unchanged, so a desktop VRCX `VRCX.sqlite3` can be moved over (see [`server/README.md`](./server/README.md)).
 
 ### Server features
@@ -61,16 +61,19 @@ Everything here is on top of upstream VRCX, which keeps working as before. This 
 
 - **Self-updater** for Windows (installer) and Linux (AppImage) with hash verification and a startup splash, driven by this fork's GitHub releases.
 - **Cross-platform release pipeline**: Windows (x64/arm64) and Linux (x64/arm64) builds, plus Docker images, tagged `<vrcx-date>.<minor>.<patch>`.
+- **Arch Linux package** of the desktop client, `vrcx-headless`, for x86_64 and aarch64, from the [pacman.went.tf](https://github.com/WentTheFox/pacman-repo#use-it) repository. It uses the system .NET runtime, and pacman updates it instead of the built-in updater.
+- **Winget package** of the Windows desktop client, `WentTheFox.VRCX-Headless` (`winget install WentTheFox.VRCX-Headless`), updated from the release assets.
 - **Windows support in the Electron client**: game launch, native registry backup/restore, clipboard, "open folder", open-instance-in-running-VRChat, auto-launch of helper apps with VRChat, and a SteamVR VR overlay.
 - **Linux support**: autostart `.desktop` entry, open instances in a running VRChat under Wine/Proton, VR overlay via OpenGL, Steam path autodetection.
 - **Start with SteamVR** option.
+- **Per-device setting overrides**: a setting shared across your devices can be overridden on one device only, kept on that device and falling back to the shared value if it goes stale. "Start at startup" is the first.
 - **Persistent invite notifications** that stay on screen until dismissed while the game is closed.
 - **Customizable tray and in-app notification dot colors** per notification type.
 - **Temporary auto-accept for specific friends** (Auto Change Status dialog): pick friends whose invite requests are accepted automatically, for example in case you fall asleep. It's off by default. With a VRCX server the server keeps the list and answers the requests, so it keeps working with every app closed, and it switches itself off after the hours you set (12 by default); a list that was on before you upgraded must be turned on again. In a desktop app in local mode it survives an app restart or update, but not a system restart.
 
 ### UI and behaviour changes
 
-- **Current Instance view** (Tools, optionally added to the sidebar): everyone in your current instance, shown on any connected device. The server keeps it from your desktop's game log, so it stays right with the desktop app closed. People who leave stay listed, faded, after everyone still there, with the time they spent in the instance. After the game closes it keeps showing the last instance you were in, with every timer frozen.
+- **Current Instance view** (Tools, optionally added to the sidebar): everyone in your current instance, shown on any connected device. The server keeps it from your desktop's game log, so other devices show it, but it updates only while the desktop app is running: with the app closed they show what it last sent, and it catches up when the app reopens. People who leave stay listed, faded, after everyone still there, with the time they spent in the instance. After the game closes it keeps showing the last instance you were in, with every timer frozen.
 - Headless server status indicator in the status bar, with a server switcher, a **Log out** that keeps the server saved so you can sign in to it again, a **Sign in** entry for a server you logged out of, and which desktop's game the server follows, with a **Release seat** button in the desktop app.
 - Option to show a friend's status instead of "Private" in the sidebar.
 - DeepL as a third bio translation provider.
@@ -82,18 +85,18 @@ Everything here is on top of upstream VRCX, which keeps working as before. This 
 
 ### Building from source
 
-Upstream VRCX is the `vrcx/` submodule, pinned to the release the fork is based on; the fork's edits to it are labelled patches in [`patches/`](patches/README.md), applied on checkout:
+Upstream VRCX is the `vrcx/` submodule, pinned to the release the fork is based on; the fork's edits to it are labelled patches in [`patches/`](patches/README.md), which `vrcx:apply` puts on top of it in `vrcx-patched/`:
 
 ```bash
 git clone --recursive https://github.com/WentTheFox/VRCX-Headless.git
 cd VRCX-Headless
-pnpm run vrcx:apply              # upstream + the fork's patches and files, in vrcx/
+pnpm run vrcx:apply              # upstream + the fork's patches and files, in vrcx-patched/
 pnpm install --frozen-lockfile
 ```
 
 The `--recursive` matters: without it `vrcx/` is an empty folder and nothing builds or runs. If you already cloned without it, run `git submodule update --init` first. GitHub's "Download ZIP" and the source archives of a release do not contain the submodule either, so use `git clone`.
 
-Run `pnpm run vrcx:apply` again after every pull. The server: [`server/README.md`](server/README.md). The desktop client: [`client-desktop/README.md`](client-desktop/README.md). Contributing and the day-to-day workflow: [`docs/development.md`](docs/development.md); the design rules: [`AGENTS.md`](AGENTS.md).
+Git hooks rebuild `vrcx-patched/` after later pulls. The server: [`server/README.md`](server/README.md). The desktop client: [`client-desktop/README.md`](client-desktop/README.md). Contributing and the day-to-day workflow: [`docs/development.md`](docs/development.md); the design rules: [`AGENTS.md`](AGENTS.md).
 
 ## About VRCX itself
 

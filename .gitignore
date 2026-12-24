@@ -1,5 +1,8 @@
+# upstream with patches/ and overlay/ applied (pnpm run vrcx:apply)
+vrcx-patched/
 node_modules/
 build/
+dist/
 coverage/
 # Playwright's output (pnpm run test:browser)
 test-results/

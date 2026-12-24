@@ -19,15 +19,34 @@ const MISMATCH_TOAST_ID = 'vrcx-sync-version-mismatch';
 /**
  * An older app updates through the fork updater, which installs the
  * server's release. A newer one cannot: the server has no release that old
- * to offer, so the user installs the matching version by hand.
+ * to offer, so the user installs the matching version by hand. So does an
+ * older one the updater cannot update (an unpacked or development run) or
+ * whose update did not start: the link stays stopped, so the message stays
+ * on screen.
  */
 export async function onDesktopProtocolMismatch(reason: ProtocolCloseReasonType | null) {
+    const server = reason?.serverVersion ? ` (${reason.serverVersion})` : '';
     if (reason?.client === 'older') {
-        const { useVRCXUpdaterStore } = await import('../../vrcx/src/stores/vrcxUpdater.js');
-        await useVRCXUpdaterStore().checkForForkUpdate({ force: true });
+        const { useVRCXUpdaterStore } = await import('../../vrcx-patched/src/stores/vrcxUpdater.js');
+        const updater = useVRCXUpdaterStore();
+        // The store reads both when it is created, without waiting: a mismatch at start-up can come first, and the
+        // check would then return without a word.
+        if (!updater.appVersion && typeof AppApi !== 'undefined') {
+            updater.appVersion = await AppApi.GetVersion();
+        }
+        const canSelfUpdate = await window.electron?.getCanSelfUpdate?.();
+        if (typeof canSelfUpdate === 'boolean') {
+            updater.canSelfUpdate = canSelfUpdate;
+        }
+        await updater.checkForForkUpdate({ force: true });
+        if (updater.forkUpdateStatus !== 'installing') {
+            toast.error(
+                `This app is older than the VRCX server${server} and could not update itself: install the matching version.`,
+                { id: MISMATCH_TOAST_ID, duration: Infinity }
+            );
+        }
         return;
     }
-    const server = reason?.serverVersion ? ` (${reason.serverVersion})` : '';
     toast.error(
         reason?.client === 'newer'
             ? `This app is newer than the VRCX server${server}: install the matching version by hand.`
@@ -60,7 +79,7 @@ export function buildDesktopLinkActions({
         tempAutoAccept: serverTempAutoAccept,
         // The resync's desktop form keeps the instance state a running game's log built.
         isGameRunning: async () => {
-            const { useGameStore } = await import('../../vrcx/src/stores/game.js');
+            const { useGameStore } = await import('../../vrcx-patched/src/stores/game.js');
             return Boolean(useGameStore().isGameRunning);
         },
         onProtocolMismatch: (reason) => {

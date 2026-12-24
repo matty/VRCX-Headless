@@ -312,6 +312,7 @@ export const SETTINGS_KEYS: readonly SettingsKeyRow[] = [
         effect: 'drops the loaded alarm audio (stopNotificationAlarm)'
     }),
     notifications('VRCX_notificationAlarmVolume', 'notificationAlarmVolume', int(100)),
+    notifications('VRCX_notificationAlarmRepeat', 'notificationAlarmRepeat', bool(false)),
     notifications('VRCX_notificationTTS', 'notificationTTS', str('Never')),
     notifications('VRCX_notificationTTSNickName', 'notificationTTSNickName', bool(false)),
     notifications('VRCX_inventoryBundleNotifications', 'inventoryBundleNotifications', bool(true), {
@@ -427,9 +428,15 @@ export const SETTINGS_KEYS: readonly SettingsKeyRow[] = [
     row('vrcx', 'VRCX_clearVRCXCacheFrequency', 'clearVRCXCacheFrequency', int(172800), {
         effect: 'updateLoopStore.setNextClearVRCXCacheCheck(value / 2)'
     }),
-    row('vrcx', 'VRCX_maxTableSize_v2', 'maxTableSize', int('DEFAULT_MAX_TABLE_SIZE'), {
-        effect: 'database.setMaxTableSize'
-    }),
+    row(
+        'vrcx',
+        'VRCX_maxTableSize_v2',
+        'maxTableSize',
+        int('DEFAULT_MAX_TABLE_SIZE', 'clamped to TABLE_MAX_SIZE_MIN..TABLE_MAX_SIZE_MAX'),
+        {
+            effect: 'database.setMaxTableSize'
+        }
+    ),
     row(
         'vrcx',
         'VRCX_searchLimit',

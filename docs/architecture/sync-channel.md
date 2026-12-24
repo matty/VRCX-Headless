@@ -88,6 +88,8 @@ A connection with the same client id as an open one replaces it: the older is cl
 
 The hub picks a random `epoch` when the process starts and keeps replicated messages in a replay buffer (`server/src/sync/replay-buffer.ts`) for 60 seconds, up to 5,000 messages or 16 MiB, whichever is reached first. A client resumes only when its `epoch` matches and the buffer still holds the message after its `after`. Recovery is whole or refused: the hub never sends a partial replay.
 
+The epoch also changes when the server's VRChat account changes without a restart: a client's login that changes the session's `auth` cookie to another account (its `GET auth/user` answer naming another user than the server last saw) rotates the epoch (`rotateEpoch` in `server/src/sync/hub.ts`). The replay buffer is cleared, numbering starts at 1 again for the new account's messages, and every sync session is closed with 4006 so each client reconnects and resyncs in the new epoch; replaying the old account's messages to it would show the wrong account's data. A plain `auth/user` read that names another user without changing the session cookie is not an account switch.
+
 **Why 60 seconds.** A replayed frame goes through upstream's handlers, which raise alerts stamped with the time of the replay, and upstream drops alerts for events more than a minute old. A longer replay would announce old events as new. A client away longer resyncs, which is quiet ([decision 0002](../decisions/0002-catch-up-quietly.md)); the Feed and the Game Log still show what happened.
 
 **Resume against the slow-consumer rule.** A replay can be large and the slow-consumer rule closes a client past 8 MiB buffered, so a resume could close itself and loop. `server/src/sync/client-session.ts` prevents it three ways: a resume whose replay is over 4 MiB, half the limit, is answered `resumed: false` and counted in `resumesRefusedForSize`; the replay is written only while the socket buffers less than 1 MiB; and the rule counts only what is buffered beyond the replay. Live messages published during a replay queue behind it, in order.
@@ -102,7 +104,7 @@ A client resyncs when `hello` says `resumed: false`, except on its first connect
 
 1. **Hold** every replicated message that arrives.
 2. **Wait for a sign-in in progress** to settle (signed out, or signed in with the friends list loaded), for at most 120 seconds, so the rebuild never runs upstream's friends-list flow beside the sign-in's own.
-3. **Mute** alerts and request-error toasts (below).
+3. **Mute** alerts, and share one toast among request errors (below).
 4. **Re-read the settings**: take the settings snapshot again and apply each difference as a `config` message would (below).
 5. **Reload from VRChat**, in one of two forms (below), then the login-time loaders the form needs (`client-web/shims/resync-loaders.ts`) and, while the friends list is loaded, the group instances.
 6. **Re-read the tables**: the feed and game-log tables through the row router's reload, which reads with the table's current filter and writes no filter setting (`client-web/shims/table-reload.ts`); then `initFriendLogHistoryTable` and `initNotifications`, whose game-log backfill skips itself while the resync flag is set (`overlay/src/stores/notification/gameLogNotifications.js`).
@@ -114,7 +116,7 @@ A client that is not signed in, or signs out on the way, only re-reads the setti
 
 **Login-time loaders.** A resync never changes `isLoggedIn`, so loaders keyed on it do not run by themselves; the full form toggles `isFriendsLoaded`, so loaders keyed on that run in that form only. `LOGIN_LOADERS` in `client-web/shims/resync-loaders.ts` records, for every upstream `watch` on `isLoggedIn`, `isFriendsLoaded` or `isFavoritesLoaded`, whether the resync calls its loader (and in which forms), another step covers it, or it is skipped and why. `server/test/contract/login-loaders.test.ts` parses upstream and fails on a watcher missing from the list, an entry whose watcher has gone, or no watchers found.
 
-**The mute.** `overlay/src/shared/utils/resyncState.js` holds one flag. While it is set, `playNoty` and `playNotyAlarm` return early (`patches/fork-hooks/resync-alert-mute.patch`) and `$throw` raises request errors without a toast (`patches/fork-hooks/resync-request-toasts.patch`). The resync and a `catchUp` apply each hold their own reason for it, so one ending does not unmute the other. A flag still set after 5 minutes clears itself, so a mute nobody ended cannot silence alerts until the next reload. That is longer than the resync's own 4-minute run limit, so it never unmutes a rebuild that is still applying what it held (`server/test/link/resync.test.ts`). `server/test/contract/alert-sinks.test.ts` fails on an alarm, flash, speech or toast call outside the two hooked functions. The server never sets the flag.
+**The mute.** `overlay/src/shared/utils/resyncState.js` holds one flag. While it is set, `playNoty` and `playNotyAlarm` return early (`patches/fork-hooks/resync-alert-mute.patch`), and `$throw` shows its request errors in one shared toast, each replacing the last, rather than one per failed request (`patches/fork-hooks/resync-request-toasts.patch`): the flag is global, so hiding them would also hide the failure of a request the user made meanwhile. The resync and a `catchUp` apply each hold their own reason for it, so one ending does not unmute the other. A notification delivered while muted keeps the mute until its store has handled it, which may be after the resync has ended (`applyServerNotification`, `client-web/shims/link-actions.ts`). A flag still set after 5 minutes clears itself, so a mute nobody ended cannot silence alerts until the next reload. That is longer than the resync's own 4-minute run limit, so it never unmutes a rebuild that is still applying what it held (`server/test/link/resync.test.ts`). `server/test/contract/alert-sinks.test.ts` fails on an alarm, flash, speech or toast call outside the two hooked functions. The server never sets the flag.
 
 **Settings on a resync.** `revalidateConfigCache` (`client-web/shims/config-sync.ts`) calls the config repository's `refreshSnapshot(epoch)` (`client-web/shims/config-repository.ts`), which loads a fresh `config.snapshot` into the config cache (`shared/link/config-cache.ts`):
 
@@ -143,13 +145,14 @@ The client's config shim takes the snapshot on its first read, which every read 
 
 Close codes are in `shared/protocol/version.ts`:
 
-| Code | Meaning                                                | The link                                                                      |
-| ---- | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| 4001 | slow consumer                                          | reconnects with back-off                                                      |
-| 4002 | unsupported protocol                                   | stops; see below                                                              |
-| 4003 | server shutting down                                   | reconnects with back-off                                                      |
-| 4004 | replaced by a newer connection with the same client id | stops, and asks the user to reload                                            |
-| 4005 | the session was revoked or expired                     | stops; the browser reloads to its sign-in, the desktop logs out of the server |
+| Code | Meaning                                                  | The link                                                                      |
+| ---- | -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 4001 | slow consumer                                            | reconnects with back-off                                                      |
+| 4002 | unsupported protocol                                     | stops; see below                                                              |
+| 4003 | server shutting down                                     | reconnects with back-off                                                      |
+| 4004 | replaced by a newer connection with the same client id   | stops, and asks the user to reload                                            |
+| 4005 | the session was revoked or expired                       | stops; the browser reloads to its sign-in, the desktop logs out of the server |
+| 4006 | the server switched VRChat account and rotated its epoch | reconnects at once and resyncs in the new epoch                               |
 
 A refused upgrade reaches the link as an ordinary failed connection, retried with back-off. Revocation and expiry: each sync socket is tagged with its session's `jti` and expiry; a revocation closes its sockets with 4005, an expiry sweep does the same, and a session refresh moves the sockets to the new session instead of closing them (`server/src/http-server.ts`).
 

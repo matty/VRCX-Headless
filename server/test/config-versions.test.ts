@@ -127,6 +127,15 @@ describe('config versions', () => {
         expect(published).toEqual([]);
     });
 
+    it('keeps the last of two writes of one key made without awaiting, when the last puts back the stored value', async () => {
+        await handle.configRepository.setString('VRCX_lostUpdate', 'X');
+        // Both would read X outside any transaction: the second, back to X, would skip, and A would land last.
+        const first = handle.configRepository.setString('vrcx_LostUpdate', 'A');
+        const second = handle.configRepository.setString('VRCX_lostUpdate', 'X');
+        await Promise.all([first, second]);
+        expect(await stored('VRCX_lostUpdate')).toBe('X');
+    });
+
     it('answers a read with the value and its version, and a write with the version after it', async () => {
         const read = await dispatchRpc(handle, { target: 'config', method: 'getString', args: ['VRCX_crash', ''] });
         expect(read).toEqual({ ok: true, result: { value: 'before', version: await version('VRCX_crash') } });
@@ -135,5 +144,54 @@ describe('config versions', () => {
         expect(
             await dispatchRpc(handle, { target: 'config', method: 'getString', args: ['VRCX_neverStored', 'd'] })
         ).toEqual({ ok: true, result: { value: 'd', version: 0 } });
+    });
+});
+
+describe('config versions on a direct connection', () => {
+    let directDir: string;
+    let direct: DatabaseHandle;
+    const directPublished: ConfigMessageBody[] = [];
+
+    beforeAll(async () => {
+        directDir = mkdtempSync(path.join(tmpdir(), 'vrcx-config-versions-direct-'));
+        direct = await openDatabase({
+            databasePath: path.join(directDir, 'VRCX.sqlite3'),
+            create: true,
+            connection: 'direct',
+            publish: (message) => void directPublished.push(message as ConfigMessageBody)
+        });
+        await migrate(direct);
+    });
+
+    afterAll(async () => {
+        await direct.close();
+        rmSync(directDir, { recursive: true, force: true });
+    });
+
+    it('stores neither the value nor its version, and publishes nothing, when the write fails after storing', async () => {
+        await direct.configRepository.setString('VRCX_directCrash', 'before');
+        const before = await direct.configVersions.getVersion('VRCX_directCrash');
+        directPublished.length = 0;
+        const execute = direct.sql.Execute.bind(direct.sql);
+        vi.spyOn(direct.sql, 'Execute').mockImplementation((sql, args) => {
+            if (sql.includes('config_version (key, version)')) {
+                throw new Error('injected failure after the write');
+            }
+            return execute(sql, args);
+        });
+        await expect(direct.configRepository.setString('VRCX_directCrash', 'after')).rejects.toThrow(
+            /injected failure/
+        );
+        vi.restoreAllMocks();
+        expect(await direct.configVersions.readStored('VRCX_directCrash')).toBe('before');
+        expect(await direct.configVersions.getVersion('VRCX_directCrash')).toBe(before);
+        expect(directPublished).toEqual([]);
+    });
+
+    it('commits concurrent writes one at a time, each with its own version', async () => {
+        const before = await direct.configVersions.getVersion('VRCX_directBurst');
+        await Promise.all(['a', 'b', 'c'].map((value) => direct.configRepository.setString('VRCX_directBurst', value)));
+        expect(await direct.configVersions.readStored('VRCX_directBurst')).toBe('c');
+        expect(await direct.configVersions.getVersion('VRCX_directBurst')).toBe(before + 3);
     });
 });

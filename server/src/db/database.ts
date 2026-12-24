@@ -27,7 +27,7 @@ import { createConfigVersionTable, installConfigVersions, type ConfigVersionRead
 import { setFence } from './fence.ts';
 import { Gateway, ShutdownError } from './gateway.ts';
 import { startCheckpoints } from './maintenance.ts';
-import { scopeDatabaseCalls } from './scopes.ts';
+import { currentLane, Scope, scopeDatabaseCalls } from './scopes.ts';
 import { startWriterWorker } from './writer-client.ts';
 
 /**
@@ -38,7 +38,7 @@ import { startWriterWorker } from './writer-client.ts';
 export function readTargetDatabaseVersion(): number {
     const fallback = 16;
     try {
-        const source = readFileSync(path.join(repoRoot, 'vrcx', 'src', 'stores', 'vrcx.js'), 'utf8');
+        const source = readFileSync(path.join(repoRoot, 'vrcx-patched', 'src', 'stores', 'vrcx.js'), 'utf8');
         const match = source.match(/const\s+databaseVersion\s*=\s*(\d+)\s*;/);
         if (match) {
             return Number(match[1]);
@@ -156,8 +156,8 @@ export async function openDatabase(
     // Imported *after* `window.SQLite` exists. These are the real upstream
     // modules; the alias map in server/aliases.ts swaps out their browser-only
     // dependencies at resolution time.
-    const { database, dbVars } = await import('../../../vrcx/src/services/database/index.js');
-    const { default: configRepository } = await import('../../../vrcx/src/services/config.js');
+    const { database, dbVars } = await import('../../../vrcx-patched/src/services/database/index.js');
+    const { default: configRepository } = await import('../../../vrcx-patched/src/services/config.js');
     let publishChanged: ((set: ChangedSet) => void) | undefined;
     if (options.readOnly !== true) {
         // Beneath `feed-dedup`, so a duplicate it collapses publishes nothing.
@@ -166,6 +166,12 @@ export async function openDatabase(
         const gate = installCommitGate(database, options.publish ?? (() => {}), {
             // A direct connection has stored each statement by the time it returns.
             afterCommit: gateway === null ? (fn) => fn() : (fn) => gateway.afterCommit(fn),
+            // A transaction of its own unless the call already runs in one.
+            atomic:
+                gateway === null
+                    ? undefined
+                    : (fn) =>
+                          gateway.inCallTransaction ? fn() : gateway.runInTransaction(new Scope(currentLane()), fn),
             afterWrite: apiRowRecorder(sql, () => dbVars.userId || null)
         });
         publishChanged = (set) => gate.publishChanged(set);

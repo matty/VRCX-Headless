@@ -16,6 +16,7 @@
  * apply function, with the initialiser's lines in {@link INITIALISER_LINES}.
  */
 import type { SettingsKeyRow, SettingsStoreName } from '../protocol/settings-keys.ts';
+import { asText } from '../protocol/text.ts';
 
 /** Upstream's exported constants and helpers the rules use. */
 export type SettingsHelpers = {
@@ -27,6 +28,8 @@ export type SettingsHelpers = {
     themeConfig: Readonly<Record<string, { isDark?: unknown }>>;
     searchLimitMin: number;
     searchLimitMax: number;
+    tableMaxSizeMin: number;
+    tableMaxSizeMax: number;
     defaultSearchLimit: number;
     defaultMaxTableSize: number;
     sharedFeedFiltersDefaults: unknown;
@@ -73,7 +76,7 @@ export const COPIED_CONSTANTS = {
 } as const;
 
 const clampInt = (value: unknown, min: number, max: number) => {
-    const n = parseInt(String(value), 10);
+    const n = parseInt(asText(value), 10);
     return Math.min(max, Math.max(min, n));
 };
 
@@ -93,7 +96,7 @@ function normalizeTableDensity(value: unknown): string {
 }
 
 function resolveLastDarkTheme(helpers: SettingsHelpers, value: unknown, fallback = 'dark'): string {
-    const normalized = String(value || '').trim();
+    const normalized = asText(value || '').trim();
     return helpers.themeConfig[normalized]?.isDark === true ? normalized : fallback;
 }
 
@@ -185,6 +188,10 @@ const RULES: Record<string, Rule> = {
     vrcx_overlayhand: (value) => String(value),
     vrcx_searchlimit: (value, _raw, { helpers }) =>
         Math.min(helpers.searchLimitMax, Math.max(helpers.searchLimitMin, value)),
+    // Not the initialiser's, which reads the key as stored: the range upstream's table limits dialog clamps it to
+    // before it writes, held here too so the store field and the database get the same value.
+    vrcx_maxtablesize_v2: (value, _raw, { helpers }) =>
+        Math.min(helpers.tableMaxSizeMax, Math.max(helpers.tableMaxSizeMin, value)),
     vrcx_traydotrules: (_value, raw, { helpers }) => helpers.normalizeTrayDotRules(raw),
     // As the store's clampTempAutoAcceptHours: anything that is not a number reads as the default.
     vrcxheadless_tempautoaccepthours: (value) =>

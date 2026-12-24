@@ -20,6 +20,7 @@ import {
     installAppApiPolyfill,
     installConnectAttemptTimeout,
     installDiscordPolyfill,
+    installDocumentPolyfill,
     installHistoryPolyfill,
     installLogWatcherPolyfill,
     installNarrowWindowPolyfill,
@@ -91,6 +92,33 @@ describe('installNarrowWindowPolyfill', () => {
             expect(electron.getTempAutoAccept).toBeUndefined();
         } finally {
             globalThis.window = savedWindow;
+        }
+    });
+
+    it('takes the focus listeners upstream adds at store setup', () => {
+        const savedWindow = globalThis.window;
+        delete globalThis.window;
+        try {
+            installNarrowWindowPolyfill();
+            const listener = () => {};
+            expect(() => globalThis.window.addEventListener('focus', listener)).not.toThrow();
+            expect(() => globalThis.window.removeEventListener('focus', listener)).not.toThrow();
+        } finally {
+            globalThis.window = savedWindow;
+        }
+    });
+});
+
+describe('installDocumentPolyfill', () => {
+    it('reports the server as always focused', () => {
+        const savedDocument = globalThis.document;
+        delete globalThis.document;
+        try {
+            installDocumentPolyfill();
+            expect(globalThis.document.hasFocus()).toBe(true);
+            expect(globalThis.document.querySelectorAll('style')).toEqual([]);
+        } finally {
+            globalThis.document = savedDocument;
         }
     });
 });
@@ -234,7 +262,7 @@ describe('the pipeline socket runs its message handler in the interactive lane',
         // The lane is applied through the onmessage setter only. If upstream
         // stops assigning `socket.onmessage`, frames silently lose the lane.
         const source = readFileSync(
-            path.join(import.meta.dirname, '..', '..', 'vrcx', 'src', 'services', 'websocket.js'),
+            path.join(import.meta.dirname, '..', '..', 'vrcx-patched', 'src', 'services', 'websocket.js'),
             'utf8'
         );
         expect(source).toMatch(/\bsocket\.onmessage\s*=/);

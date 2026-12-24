@@ -17,8 +17,10 @@ import { openOutbox, type DeviceEvent } from '../../../client-desktop/device/out
 import {
     BACKOFF_FIRST_MS,
     KEEP_ALIVE_MS,
+    SENDER_BATCH_MAX_BYTES,
     WAIT_RETRY_MS,
     createDeviceSender,
+    limitBatchBytes,
     type DeviceSender,
     type SenderOptions
 } from '../../../client-desktop/device/sender.ts';
@@ -455,10 +457,86 @@ describe('the device sender', () => {
         expect(server.helloCount()).toBe(3);
         expect(sender.state().failures).toBe(0);
     });
+
+    // The server names a schema-invalid event; the sender drops it, starts a new stream, and goes on.
+    it('discards an event the server refuses as schema-invalid, and continues on a new stream', async () => {
+        const server = fakeServer(CURSOR);
+        const { sender, outbox } = await setup({ server });
+        sender.start();
+        await eventually(() => expect(server.received('stream-1')).toHaveLength(1));
+        await sender.append({ kind: 'log', replay: false, item: ['too', 'short'] } as never);
+        await eventually(() => expect(sender.state().stream).toBe('stream-2'));
+        await eventually(() => expect(summary(server.received('stream-2'))).toEqual(['1:state:initial']));
+        expect(server.all().some((event) => event.kind === 'log' && event.item.length < 3)).toBe(false);
+        expect(outbox.peek(10)).toEqual([]);
+        await sender.append(logLine(2));
+        await eventually(() => expect(summary(server.received('stream-2'))).toEqual(['1:state:initial', '2:location']));
+    });
+
+    // A batch whose numbers do not follow one another is refused by the server; a new stream clears the bad numbering.
+    it('starts a new stream when the server refuses a batch as misnumbered', async () => {
+        const files = memoryFiles();
+        const storage = memoryStorage();
+        storage.values.set('VRCX_DeviceStreams', JSON.stringify({ [KEY]: 'stream-a' }));
+        const before = await openOutbox(files);
+        await before.useStream('stream-a');
+        await before.append({ ...logLine(1), n: 1 });
+        await before.append({ ...logLine(2), n: 3 });
+        const server = fakeServer(CURSOR);
+        server.streams.set('stream-a', { lastN: 0, received: [] });
+        const { sender } = await setup({ files, storage, server });
+        sender.start();
+        await eventually(() => expect(summary(server.received('stream-1'))).toEqual(['1:state:initial']));
+        expect(server.received('stream-a')).toEqual([]);
+        expect(sender.state().stream).toBe('stream-1');
+    });
+
+    // A 413 with more than one event shrinks the batch and delivers every event; one event over the limit is dropped.
+    it('shrinks a batch the server answers 413 to, and drops a single event too large for it', async () => {
+        const server = fakeServer(CURSOR);
+        // Room for one modest event, not two together, and not a huge one.
+        const payload = 'x'.repeat(400);
+        server.maxBodyBytes = 450;
+        const { sender, outbox } = await setup({ server });
+        sender.start();
+        await eventually(() => expect(server.received('stream-1')).toHaveLength(1));
+        const modest = (second: number, size = 100) => ({
+            kind: 'log' as const,
+            replay: false,
+            item: [
+                'output_log.txt',
+                `2026-12-10T10:00:${String(second).padStart(2, '0')}.000Z`,
+                'player-joined',
+                'x'.repeat(size)
+            ]
+        });
+        // Queue both events while the server is unreachable, then let them go together so the first batch is too large.
+        server.down = true;
+        await sender.append(modest(1));
+        await sender.append(modest(2));
+        expect(outbox.peek(10)).toHaveLength(2);
+        server.down = false;
+        sender.reconnect();
+        await eventually(() => expect(outbox.peek(10)).toEqual([]));
+        expect(server.batches().some((batch) => batch.events.length > 1)).toBe(true);
+
+        const huge = {
+            kind: 'log' as const,
+            replay: false,
+            item: ['output_log.txt', `2026-12-10T10:00:09.000Z`, 'player-joined', payload]
+        };
+        await sender.append(huge);
+        await eventually(() => expect(sender.state().stream).toBe('stream-2'));
+        await eventually(() => expect(summary(server.received('stream-2'))).toEqual(['1:state:initial']));
+        await sender.append(modest(10, 20));
+        await eventually(() => expect(server.received('stream-2').some((event) => event.kind === 'log')).toBe(true));
+        expect(server.all().some((event) => event.kind === 'log' && event.item[3] === payload)).toBe(false);
+    });
 });
 
-// A durable write whose bytes reached the file but whose fsync failed is read back by any reopen, so it counts as
-// stored: written again, the same game-state change would reach the server twice, once under each number.
+// A durable write whose fsync failed is written again, marked as a copy, in the next segment: a reopen keeps the copy
+// only when the record itself is not there, so the game-state change reaches the server once, whether a failed fsync
+// kept its bytes or dropped them (Linux can drop the dirty pages).
 describe('a write that reached the file but was not synced', () => {
     it('counts as stored: sent once, on one stream, and found once after a reopen', async () => {
         const { createOutboxFiles, serverKey } = createRequire(import.meta.url)(
@@ -516,6 +594,64 @@ describe('a write that reached the file but was not synced', () => {
             rmSync(root, { recursive: true, force: true });
         }
     });
+
+    it('keeps the copy when the failed fsync dropped the record', async () => {
+        const { createOutboxFiles, serverKey } = createRequire(import.meta.url)(
+            '../../../overlay/src-electron/deviceOutbox.js'
+        );
+        const root = mkdtempSync(path.join(os.tmpdir(), 'unsynced-'));
+        const key = serverKey('https://vrcx.example');
+        let failSync = false;
+        const fs = {
+            ...fsPromises,
+            open: async (...args: Parameters<typeof fsPromises.open>) => {
+                const handle = await fsPromises.open(...args);
+                const write = handle.write.bind(handle);
+                let lastWrite = 0;
+                handle.write = (async (buffer: Buffer) => {
+                    const result = await write(buffer);
+                    lastWrite = result.bytesWritten;
+                    return result;
+                }) as never;
+                handle.sync = async () => {
+                    if (failSync) {
+                        failSync = false;
+                        // The pages of the last record are gone, as a failed fsync on Linux can leave them.
+                        const file = String(args[0]);
+                        const { size } = await fsPromises.stat(file);
+                        await fsPromises.truncate(file, size - lastWrite);
+                        throw new Error('EIO');
+                    }
+                };
+                return handle;
+            }
+        };
+        const run = () => {
+            const files = createOutboxFiles({ root, fs, platform: 'win32', warn: () => undefined });
+            return {
+                files,
+                bridge: {
+                    read: async () => ({ key, ...(await files.read(key)) }),
+                    append: (k: string, record: unknown, durable: boolean) => files.append(k, record, durable),
+                    trim: (k: string, seqs: number[]) => files.trim(k, seqs)
+                }
+            };
+        };
+        try {
+            const first = run();
+            const { sender } = await setup({ files: first.bridge as never });
+            await sender.append(logLine(1));
+            failSync = true;
+            await sender.append(stateAt('2026-12-10T10:00:01.000Z', true));
+            await sender.append(stateAt('2026-12-10T10:00:02.000Z', false));
+            const reopened = await openOutbox(run().bridge);
+            expect(summary(reopened.peek(10))).toEqual(['1:location', '2:state', '3:state']);
+            await sender.stop();
+            await first.files.read(key);
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
+    });
 });
 
 // One device id per installation, one stream id per server, both kept in VRCX.json.
@@ -536,5 +672,28 @@ describe('the device identity', () => {
             'server-b': 'stream-b'
         });
         expect((await loadIdentity(storage, 'server-a')).stream()).toBe('stream-a');
+    });
+});
+
+describe('limitBatchBytes', () => {
+    const line = (size: number) => ({ text: 'x'.repeat(size) });
+
+    it('keeps a batch that fits whole', () => {
+        const events = [line(10), line(10), line(10)];
+        expect(limitBatchBytes(events)).toEqual(events);
+    });
+
+    it('cuts a batch at the byte limit, so the server never answers 413 to the same batch again', () => {
+        const events = Array.from({ length: 500 }, () => line(4 * 1024));
+        const cut = limitBatchBytes(events);
+        expect(cut.length).toBeGreaterThan(0);
+        expect(cut.length).toBeLessThan(events.length);
+        expect(JSON.stringify(cut).length).toBeLessThanOrEqual(SENDER_BATCH_MAX_BYTES);
+        expect(cut).toEqual(events.slice(0, cut.length));
+    });
+
+    it('always sends the first event, however long it is', () => {
+        const events = [line(SENDER_BATCH_MAX_BYTES * 2), line(1)];
+        expect(limitBatchBytes(events)).toEqual([events[0]]);
     });
 });

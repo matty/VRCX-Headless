@@ -28,6 +28,7 @@ import { currentCaller, SERVER_CALLER } from '../rpc-caller.ts';
 import type { SQLiteContract } from './database.ts';
 import { Gateway } from './gateway.ts';
 import { currentLane, Scope } from './scopes.ts';
+import { asText } from '../../../shared/protocol/text.ts';
 
 const CREATE_TABLE = 'CREATE TABLE IF NOT EXISTS `config_version` (`key` TEXT PRIMARY KEY, `version` INTEGER NOT NULL)';
 
@@ -98,8 +99,38 @@ export function installConfigVersions(
 ): ConfigVersionReader {
     const reader = configVersionReader(sql);
     const gateway = sql instanceof Gateway ? sql : null;
-    // A direct connection has stored each statement by the time it returns.
-    const afterCommit = gateway === null ? (fn: () => void) => fn() : (fn: () => void) => gateway.afterCommit(fn);
+    // A direct connection's write runs in a savepoint of its own (`inDirectSavepoint`), and what follows its commit
+    // waits for the release.
+    let directAfterRelease: (() => void)[] | null = null;
+    const afterCommit =
+        gateway === null
+            ? (fn: () => void) => (directAfterRelease === null ? fn() : directAfterRelease.push(fn))
+            : (fn: () => void) => gateway.afterCommit(fn);
+    // One direct write at a time: its statements await, and another's must not land inside its savepoint.
+    let directTail: Promise<unknown> = Promise.resolve();
+    const runDirectSavepoint = async (change: () => Promise<void>): Promise<void> => {
+        const after: (() => void)[] = [];
+        directAfterRelease = after;
+        await sql.ExecuteNonQuery('SAVEPOINT config_write');
+        try {
+            await change();
+        } catch (err) {
+            directAfterRelease = null;
+            await sql.ExecuteNonQuery('ROLLBACK TO config_write');
+            await sql.ExecuteNonQuery('RELEASE config_write');
+            throw err;
+        }
+        directAfterRelease = null;
+        await sql.ExecuteNonQuery('RELEASE config_write');
+        for (const callback of after) {
+            callback();
+        }
+    };
+    const inDirectSavepoint = (change: () => Promise<void>): Promise<void> => {
+        const run = directTail.then(() => runDirectSavepoint(change));
+        directTail = run.catch(() => {});
+        return run;
+    };
     // The class's own methods, not whatever an earlier open installed: every process shares the one repository.
     const prototype = Object.getPrototypeOf(configRepository);
     const setString: (key: unknown, value: string) => Promise<void> = prototype.setString;
@@ -145,17 +176,42 @@ export function installConfigVersions(
         });
     };
 
+    // Worker mode: one write of a key at a time, in the order they were made, outside a call's transaction. Each
+    // first reads whether its value is stored already, outside any transaction; two writes of one key made without
+    // awaiting would otherwise both read the old value, the second (back to it) skip, and the first land last.
+    const keyTails = new Map<string, Promise<void>>();
+    const inKeyOrder = (key: string, task: () => Promise<void>): Promise<void> => {
+        const normalized = normalizeConfigKey(key);
+        const run = (keyTails.get(normalized) ?? Promise.resolve()).then(task);
+        const tail = run.catch(() => {});
+        keyTails.set(normalized, tail);
+        void tail.then(() => {
+            if (keyTails.get(normalized) === tail) {
+                keyTails.delete(normalized);
+            }
+        });
+        return run;
+    };
+
     const write = async (method: string, key: unknown, stored: string | null): Promise<void> => {
-        const typedKey = String(key);
-        if (gateway === null || gateway.inCallTransaction) {
+        const typedKey = asText(key);
+        if (gateway === null) {
+            // The value and its version commit together here too, whatever the connection mode.
+            await inDirectSavepoint(() => changeAndRaise(method, typedKey, stored));
+            return;
+        }
+        if (gateway.inCallTransaction) {
             await changeAndRaise(method, typedKey, stored);
             return;
         }
-        // Most writes from the server's own stores change nothing: no transaction for those.
-        if ((await reader.readStored(typedKey)) === stored) {
-            return;
-        }
-        await gateway.runInTransaction(new Scope(currentLane()), () => changeAndRaise(method, typedKey, stored));
+        const lane = currentLane();
+        await inKeyOrder(typedKey, async () => {
+            // Most writes from the server's own stores change nothing: no transaction for those.
+            if ((await reader.readStored(typedKey)) === stored) {
+                return;
+            }
+            await gateway.runInTransaction(new Scope(lane), () => changeAndRaise(method, typedKey, stored));
+        });
     };
 
     for (const method of CONFIG_SETTER_METHODS) {
@@ -193,7 +249,7 @@ export async function checkBase(
     args: unknown[],
     base: unknown
 ): Promise<void> {
-    const key = String(args[0]);
+    const key = asText(args[0]);
     const row = SETTINGS_KEYS_BY_KEY.get(normalizeConfigKey(key));
     if (row?.wholeValue !== true) {
         return;

@@ -19,6 +19,9 @@
  *   marked `more`; nothing moves until the last is stored, so a crash between them leaves the outbox as it was. The
  *   segments holding them stay until every event they moved is acknowledged, so a reopen never reads those events with
  *   their old numbers.
+ * - `d`: event `n` of the current stream is discarded: the server refused it permanently (a body too large, or an event
+ *   outside the protocol) and it can never be delivered. The sender then starts a new stream, so a discarded kept event
+ *   is not carried into it, and a crash before that new stream still leaves it gone.
  *
  * Files are never rewritten: a segment is deleted whole once it holds no
  * unacknowledged event and nothing still waiting. The newest segment with a
@@ -51,7 +54,8 @@ type GapRecord = {
     gap?: string;
     more?: true;
 };
-type OutboxRecord = StreamRecord | EventRecord | CarryRecord | PlacedRecord | GapRecord;
+type DiscardRecord = { t: 'd'; s: string; n: number };
+type OutboxRecord = StreamRecord | EventRecord | CarryRecord | PlacedRecord | GapRecord | DiscardRecord;
 
 /** The main process's side (`vrcx-outbox-read`, `-append`, `-trim`). */
 export type OutboxFiles = {
@@ -86,6 +90,8 @@ export type Outbox = {
     peek(maxEvents: number): DeviceEvent[];
     /** Forgets events at or below `n` and deletes the segments that held only those. */
     ackThrough(n: number): Promise<void>;
+    /** Discards event `n` without acknowledging it: the server refused it permanently. Durable. */
+    discard(n: number): Promise<void>;
     /**
      * Discards every replayable event and moves the kept ones to `stream`,
      * where they wait for the replay of the log (`placeCarried`). `initial`
@@ -274,15 +280,28 @@ export async function openOutbox(
                     lastGapPart(seq, record);
                 }
                 break;
+            case 'd':
+                entries = entries.filter((entry) => entry.event.n !== record.n);
+                break;
         }
     }
 
+    // A record whose fsync failed is written again, marked `r: 1`, at the start of the next segment
+    // (`src-electron/deviceOutbox.js`). The copy is kept only when the record before it is not the same one.
+    let previous: string | null = null;
     for (const { seq, bytes, records } of stored) {
         segment(seq).bytes = bytes;
         for (const record of records) {
-            if (isRecord(record)) {
-                apply(seq, record);
+            if (!isRecord(record)) {
+                continue;
             }
+            const { r: copyMark, ...original } = record as OutboxRecord & { r?: unknown };
+            const encoded = JSON.stringify(original);
+            if (copyMark === 1 && encoded === previous) {
+                continue;
+            }
+            previous = encoded;
+            apply(seq, original);
         }
     }
 
@@ -390,6 +409,16 @@ export async function openOutbox(
                 entries = entries.filter((entry) => entry.event.n > n);
                 await trimDead();
             }),
+        discard: (n) =>
+            serial(async () => {
+                if (stream === null) {
+                    throw new Error('The outbox has no stream yet');
+                }
+                if (!entries.some((entry) => entry.event.n === n)) {
+                    return;
+                }
+                await write({ t: 'd', s: stream, n }, true);
+            }),
         dropReplayable: (next) =>
             serial(() =>
                 startStream(
@@ -476,6 +505,8 @@ function isRecord(value: unknown): value is OutboxRecord {
                 Array.isArray(record.events) &&
                 record.events.every((placed) => isEvent(placed?.e, true))
             );
+        case 'd':
+            return Number.isInteger(record.n) && (record.n as number) > 0;
         default:
             return false;
     }
