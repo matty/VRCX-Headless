@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -331,11 +332,19 @@ namespace VRCX
             var path = Path.Join(drive, name);
             try
             {
-                return action(path, @"C:\" + name);
+                try
+                {
+                    return action(path, @"C:\" + name);
+                }
+                finally
+                {
+                    File.Delete(path);
+                }
             }
-            finally
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                File.Delete(path);
+                logger.Error(ex, "Failed to use the VRC Wine prefix");
+                return false;
             }
         }
 
@@ -364,7 +373,10 @@ namespace VRCX
             startInfo.Environment["WINEFSYNC"] = "1";
             startInfo.Environment["WINEPREFIX"] = prefix;
 
-            using var process = Process.Start(startInfo);
+            using var process = Start(startInfo);
+            if (process == null)
+                return false;
+
             var output = process.StandardOutput.ReadToEndAsync();
             var error = process.StandardError.ReadToEnd();
             output.Wait();
@@ -374,6 +386,20 @@ namespace VRCX
 
             logger.Error($"Wine reg {arguments[0]} failed (exit {process.ExitCode}): {error}");
             return false;
+        }
+
+        /// <summary>Null when the file found for Wine cannot be run, which callers take as Wine not being there.</summary>
+        private static Process Start(ProcessStartInfo startInfo)
+        {
+            try
+            {
+                return Process.Start(startInfo);
+            }
+            catch (Win32Exception ex)
+            {
+                logger.Error(ex, "Failed to start Wine");
+                return null;
+            }
         }
     }
 }

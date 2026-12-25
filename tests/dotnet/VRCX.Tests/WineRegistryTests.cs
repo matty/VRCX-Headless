@@ -165,6 +165,20 @@ namespace VRCX.Tests
             Assert.Null(_store.GetValue("INT"));
         }
 
+        /// <summary>The callers that only ask take a Wine that cannot run as no Wine, as a missing one.</summary>
+        [Fact]
+        public void A_wine_that_cannot_be_started_is_a_failure_not_a_crash()
+        {
+            if (OperatingSystem.IsWindows())
+                return;
+
+            File.SetUnixFileMode(Path.Join(_prefix, "wine"), UnixFileMode.UserRead);
+            Assert.False(_store.Exists());
+            Assert.Null(_store.GetValue("INT"));
+            Assert.False(_store.SetValue("INT", 1, 4));
+            Assert.ThrowsAny<Exception>(() => _store.FromJson(Backup(("INT", 1, 4))));
+        }
+
         /// <summary>Until Wine saves user.reg a float and a round number look the same, so neither is guessed.</summary>
         [Fact]
         public void A_value_user_reg_does_not_have_yet_is_not_misread()

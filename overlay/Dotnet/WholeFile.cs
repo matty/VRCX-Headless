@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using NLog;
 
 namespace VRCX
@@ -26,7 +27,20 @@ namespace VRCX
             if (!OperatingSystem.IsWindows() && File.Exists(target))
                 File.SetUnixFileMode(temp, File.GetUnixFileMode(target));
 
-            File.Move(temp, target, true);
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temp, target, true);
+                    return;
+                }
+                // Windows refuses while another program, such as a virus scanner, has the old file open
+                catch (Exception ex) when (OperatingSystem.IsWindows() && attempt < 10 &&
+                                           (ex is IOException or UnauthorizedAccessException))
+                {
+                    Thread.Sleep(50);
+                }
+            }
         }
 
         /// <summary>

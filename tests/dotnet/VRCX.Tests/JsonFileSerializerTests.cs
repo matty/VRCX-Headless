@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Xunit;
 
@@ -62,6 +63,17 @@ namespace VRCX.Tests
             JsonFileSerializer.Serialize(_path, Settings("new"));
             Assert.Equal(contents, File.ReadAllText(_path + ".corrupt"));
             Assert.Equal(Settings("new"), Load());
+        }
+
+        [Fact]
+        public async Task A_save_waits_for_a_program_that_has_the_file_open()
+        {
+            JsonFileSerializer.Serialize(_path, Settings("one"));
+            var other = File.Open(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            var closing = Task.Delay(150).ContinueWith(_ => other.Dispose());
+            JsonFileSerializer.Serialize(_path, Settings("two"));
+            await closing;
+            Assert.Equal(Settings("two"), Load());
         }
 
         [Fact]
