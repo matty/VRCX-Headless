@@ -42,7 +42,7 @@ export function releaseAssets(version: string): FakeAsset[] {
     });
 }
 
-/** The environment that has the preload answer with these versions' releases. */
+/** The environment that has the preload answer with these versions' releases, their container images published too. */
 export function releasesEnv(versions: string[]): NodeJS.ProcessEnv {
     const releases = versions.map((version) => ({
         tag_name: `v${version}`,
@@ -57,5 +57,5 @@ export function releasesEnv(versions: string[]): NodeJS.ProcessEnv {
             browser_download_url: url
         }))
     }));
-    return { VRCX_TEST_RELEASES: JSON.stringify(releases) };
+    return { VRCX_TEST_RELEASES: JSON.stringify(releases), VRCX_TEST_IMAGES: JSON.stringify(versions) };
 }

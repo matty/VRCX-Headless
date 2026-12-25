@@ -178,7 +178,8 @@ describe('getUpdateInfo', () => {
 
         expect(result.release?.tag).toBe('v20260718.11.1');
         // Older MINORs follow it, so there is no need to read on to the end.
-        expect(https.get).toHaveBeenCalledTimes(2);
+        const listings = (https.get as any).mock.calls.filter(([address]) => address.includes('/releases?'));
+        expect(listings).toHaveLength(2);
     });
 
     it('caches the result and does not re-fetch within the TTL', async () => {

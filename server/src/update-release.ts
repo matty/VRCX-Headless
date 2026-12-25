@@ -25,11 +25,17 @@
  * MINOR — expected right after a version bump, before the draft release,
  * CLAUDE.md §10, has been published by hand) is expected and harmless; the
  * client just reports "can't check right now" rather than erroring.
+ *
+ * The same listing also answers "is this server itself behind": the newest
+ * release of any MAJOR or MINOR, offered as `serverUpdate` once its container
+ * image can be pulled (`findServerUpdate`).
  */
+import { imageOfRepo, isImagePublished, runningImage } from './container-image.ts';
 import { githubGet } from './github-api.ts';
 import { buildServerVersion, readForkMinorVersion, readForkVersion, readVersion } from './globals.ts';
 import { log } from './log.ts';
 import { asText } from '../../shared/protocol/text.ts';
+import type { ServerUpdate } from '../../shared/protocol/update-info.ts';
 
 // The server's own version only changes on a restart after a redeploy, so a
 // cached answer can live a while — this just needs to avoid a fresh GitHub
@@ -151,7 +157,14 @@ export async function ignoredUpdateRepo(configRepository: {
 }
 
 /** Keyed by `repo|prefix` */
-const cache: Map<string, { release: Record<string, any> | null; at: number }> = new Map();
+const cache: Map<string, CachedLookup> = new Map();
+
+type CachedLookup = {
+    release: ReturnType<typeof normalizeRelease> | null;
+    /** The newest release of any version. */
+    newest: ServerUpdate | null;
+    at: number;
+};
 
 /**
  * @param data Raw GitHub release object
@@ -181,10 +194,15 @@ function normalizeRelease(data: Record<string, any>): {
 /**
  * @param repo `owner/name`
  * @param prefix E.g. `v20260718.20.`
- * @returns The raw GitHub release object with the
- * highest PATCH matching `prefix`, or `null` if none do
+ * @returns `release`, the raw GitHub release object with the highest PATCH
+ *   matching `prefix`, or `null` if none do; and `newest`, the highest version
+ *   among the releases read
  */
-async function findLatestReleaseForMinor(repo: string, prefix: string): Promise<Record<string, any> | null> {
+async function findReleases(
+    repo: string,
+    prefix: string
+): Promise<{ release: Record<string, any> | null; newest: ServerUpdate | null }> {
+    let newest: ServerUpdate | null = null;
     // GitHub lists every MINOR's releases together, newest first, so a server
     // that is many releases behind finds its own MINOR on a later page.
     // An unauthenticated request can't see drafts, so an
@@ -193,12 +211,41 @@ async function findLatestReleaseForMinor(repo: string, prefix: string): Promise<
     for (let page = 1; page <= MAX_RELEASE_PAGES; page++) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- a page is asked for only when the last had no answer
         const releases = await githubGet(`/repos/${repo}/releases?per_page=${RELEASES_PER_PAGE}&page=${page}`);
+        newest = newestRelease(releases, newest);
         const best = highestPatch(releases, prefix);
         if (best || releases.length < RELEASES_PER_PAGE || isOlderMinor(releases.at(-1)?.tag_name, prefix)) {
-            return best;
+            return { release: best, newest };
         }
     }
-    return null;
+    return { release: null, newest };
+}
+
+/**
+ * The highest version among `releases` and `best`. A server with a GitHub token is shown drafts too, so they are
+ * skipped.
+ */
+function newestRelease(releases: Record<string, any>[], best: ServerUpdate | null): ServerUpdate | null {
+    for (const release of releases) {
+        const version = /^v(\d{8}\.\d+\.\d+)$/.exec(asText(release.tag_name))?.[1];
+        if (!version || release.draft || release.prerelease) {
+            continue;
+        }
+        if (!best || compareVersions(version, best.version) > 0) {
+            best = { version, url: release.html_url, publishedAt: release.published_at };
+        }
+    }
+    return best;
+}
+
+/** Positive when `a` (`20260718.20.3`) is newer than `b`, comparing only the first `parts` numbers. */
+function compareVersions(a: string, b: string, parts = 3): number {
+    const [theirs, ours] = [a, b].map((version) => version.split('.').map(Number));
+    for (let i = 0; i < parts; i++) {
+        if (theirs[i] !== ours[i]) {
+            return theirs[i] - ours[i];
+        }
+    }
+    return 0;
 }
 
 /** GitHub's largest page. */
@@ -232,6 +279,64 @@ function isOlderMinor(tag: unknown, prefix: string): boolean {
     return theirs[0] < ours[0] || (theirs[0] === ours[0] && theirs[1] < ours[1]);
 }
 
+/** When each image version (`image:version`) was last looked up, and whether it was there; null when GHCR could not say. */
+const imageAnswers: Map<string, { published: boolean | null; at: number }> = new Map();
+const imageLookups: Map<string, Promise<boolean | null>> = new Map();
+
+/**
+ * How long an answer waits for GHCR. The desktop asks for the update info before it opens its window and gives up
+ * after 5 s, so a slow registry only leaves `serverUpdate` out; the lookup goes on for the next request.
+ */
+export const IMAGE_WAIT_MS = 1500;
+
+/** Whether `image` is published at `version`, as last looked up; null when unknown. A published version stays so. */
+async function lookUpImage(image: string, version: string, force: boolean): Promise<boolean | null> {
+    const key = `${image}:${version}`;
+    const known = imageAnswers.get(key);
+    if (known && (known.published || (!force && Date.now() - known.at < CACHE_TTL_MS))) {
+        return known.published;
+    }
+    let lookup = imageLookups.get(key);
+    if (lookup === undefined) {
+        lookup = isImagePublished(image, version)
+            .catch((err) => {
+                log.debug('Could not check the container image', { image: key, message: err.message });
+                return null;
+            })
+            .then((published) => {
+                // One version is asked about at a time, so a new one replaces what was known of the last.
+                imageAnswers.clear();
+                imageAnswers.set(key, { published, at: Date.now() });
+                imageLookups.delete(key);
+                return published;
+            });
+        imageLookups.set(key, lookup);
+    }
+    const { promise: tooLate, resolve } = Promise.withResolvers<null>();
+    const timer = setTimeout(() => resolve(null), IMAGE_WAIT_MS);
+    return Promise.race([lookup, tooLate]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The release this server should be updated to: newer by MAJOR or MINOR (a PATCH is client-only), with its container
+ * image published. Undefined when there is none, or when it cannot be told.
+ *
+ * The image is the one this container runs, since that is what updating it pulls; without one (a checkout),
+ * the one the release's repository publishes.
+ */
+async function findServerUpdate(
+    newest: ServerUpdate | null,
+    serverVersion: string,
+    repo: string,
+    force: boolean
+): Promise<ServerUpdate | undefined> {
+    if (!newest || compareVersions(newest.version, serverVersion, 2) <= 0) {
+        return undefined;
+    }
+    const published = await lookUpImage(runningImage() ?? imageOfRepo(repo), newest.version, force);
+    return published ? newest : undefined;
+}
+
 /**
  * @param [options] `force` bypasses the cache — used
  *   by the Settings page's manual "Retry" action (CLAUDE.md's desktop
@@ -243,6 +348,7 @@ export async function getUpdateInfo({ force = false }: { force?: boolean } = {})
     release: ReturnType<typeof normalizeRelease> | null;
     repo: string;
     repoLocked: boolean;
+    serverUpdate?: ServerUpdate;
 }> {
     const { repo: repoSlug, locked } = await resolveRepo();
     const forkVersion = readForkVersion();
@@ -251,30 +357,30 @@ export async function getUpdateInfo({ force = false }: { force?: boolean } = {})
     const prefix = `v${vrcxVersion.replaceAll('.', '')}.${readForkMinorVersion(forkVersion)}.`;
 
     const cacheKey = `${repoSlug}|${prefix}`;
-    const hit = cache.get(cacheKey);
-    if (!force && hit && Date.now() - hit.at < CACHE_TTL_MS) {
-        return {
-            serverVersion,
-            release: hit.release as ReturnType<typeof normalizeRelease> | null,
-            repo: repoSlug,
-            repoLocked: locked
-        };
-    }
-
-    let release = null;
-    try {
-        const data = await findLatestReleaseForMinor(repoSlug, prefix);
-        if (data) {
-            release = normalizeRelease(data);
+    let found = cache.get(cacheKey);
+    if (force || !found || Date.now() - found.at >= CACHE_TTL_MS) {
+        found = { release: null, newest: null, at: 0 };
+        try {
+            const { release, newest } = await findReleases(repoSlug, prefix);
+            found.release = release && normalizeRelease(release);
+            found.newest = newest;
+        } catch {
+            // Network hiccup — "nothing to offer" rather than an error the
+            // caller has to special-case.
         }
-    } catch {
-        // Network hiccup — "nothing to offer" rather than an error the
-        // caller has to special-case.
+        found.at = Date.now();
+        if (cache.size >= MAX_CACHED_REPOS && !cache.has(cacheKey)) {
+            cache.delete(cache.keys().next().value);
+        }
+        cache.set(cacheKey, found);
     }
 
-    if (cache.size >= MAX_CACHED_REPOS && !cache.has(cacheKey)) {
-        cache.delete(cache.keys().next().value);
-    }
-    cache.set(cacheKey, { release, at: Date.now() });
-    return { serverVersion, release, repo: repoSlug, repoLocked: locked };
+    const serverUpdate = await findServerUpdate(found.newest, serverVersion, repoSlug, force);
+    return {
+        serverVersion,
+        release: found.release,
+        repo: repoSlug,
+        repoLocked: locked,
+        ...(serverUpdate && { serverUpdate })
+    };
 }

@@ -155,6 +155,11 @@ ENV NODE_ENV=production
 # Lets Node's global fetch honour HTTPS_PROXY, replacing the proxy handling in
 # Dotnet/WebApi.cs without taking an undici dependency.
 ENV NODE_USE_ENV_PROXY=1
+# The image as published, which only the release workflow passes: the server
+# then knows which image to look for when a release needs it updated. An image
+# built by hand leaves it empty (server/src/container-image.ts).
+ARG SERVER_IMAGE=
+ENV VRCX_SERVER_IMAGE=${SERVER_IMAGE}
 
 RUN mkdir -p /data && chown -R node:node /data /app
 VOLUME /data

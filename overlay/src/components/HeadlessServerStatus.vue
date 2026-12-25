@@ -14,6 +14,11 @@
                         class="vrcx-headless-status-label text-[10px] text-foreground max-w-[120px] truncate"
                         >{{ status.label }}</span
                     >
+                    <CircleArrowUp
+                        v-if="serverUpdate"
+                        class="size-3 shrink-0 text-foreground"
+                        data-testid="server-update-marker"
+                        aria-hidden="true" />
                 </div>
             </TooltipWrapper>
         </PopoverTrigger>
@@ -102,6 +107,11 @@
                     </p>
                     <p v-if="logoutError" class="text-[11px] text-destructive m-0">{{ logoutError }}</p>
                 </div>
+
+                <ServerUpdateNotice
+                    v-if="addStep === 'closed' && serverUpdate"
+                    :update="serverUpdate"
+                    :versions="serverUpdateVersions" />
 
                 <div
                     v-if="addStep === 'closed' && seat"
@@ -340,15 +350,18 @@
 
 <script setup>
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import { CircleArrowUp } from 'lucide-vue-next';
     import { useI18n } from 'vue-i18n';
     import qrcode from 'qrcode-generator';
 
     import HeadlessApiKeysDialog from '@/components/HeadlessApiKeysDialog.vue';
     import LocalModeStatus from '@/components/LocalModeStatus.vue';
+    import ServerUpdateNotice from '@/components/ServerUpdateNotice.vue';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
     import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
     import { TooltipWrapper } from '@/components/ui/tooltip';
+    import { shortServerVersions } from '@/shared/utils/serverUpdate';
     import { wsState } from '@/services/websocket';
 
     const { t } = useI18n();
@@ -444,6 +457,11 @@
     const seatError = ref('');
     const canReleaseSeat = isDesktop && typeof agent?.releaseSeat === 'function';
 
+    // The release the server should be updated to (`serverUpdate` in `/api/update-info`), null when it is up to date.
+    // A server older than the field never sends it. Not UpdateCheckStatus.vue's subject, which is upstream's releases.
+    const serverUpdate = ref(null);
+    const serverUpdateVersions = ref(null);
+
     const caCertImported = ref(false);
     const caCertRestartNeeded = ref(false);
     const caCertBusy = ref(false);
@@ -453,7 +471,10 @@
         const state = status.value.reachable
             ? t('status_bar.headless_reachable')
             : t('status_bar.headless_unreachable');
-        return status.value.label ? `${status.value.label}: ${state}` : state;
+        const text = status.value.label ? `${status.value.label}: ${state}` : state;
+        return serverUpdate.value
+            ? `${text}. ${t('status_bar.server_update_available', serverUpdateVersions.value)}`
+            : text;
     });
 
     let unsubscribeStatus = null;
@@ -473,25 +494,57 @@
     }
 
     /**
+     * @param {{ serverVersion?: string; serverUpdate?: { version: string; url: string; install: string } } | null} info
+     */
+    function showUpdateInfo(info) {
+        const update = info?.serverUpdate;
+        const known = typeof update?.version === 'string' && typeof info.serverVersion === 'string';
+        serverUpdateVersions.value = known ? shortServerVersions(info.serverVersion, update.version) : null;
+        serverUpdate.value = known ? update : null;
+    }
+
+    /** The web client reads this from `refreshWebStatus`'s request instead. */
+    async function refreshDesktopUpdateInfo() {
+        try {
+            const reply = await agent.getServerUpdateInfo();
+            if (reply?.ok) {
+                showUpdateInfo(reply.result);
+            }
+        } catch {
+            // Best-effort: the notice stays as it was.
+        }
+    }
+
+    /**
      * Reachability for the page's own server: a one-off check on mount, when
      * the popover opens, and when the browser reports a connectivity change
      * (event-driven, not a poll). `/api/update-info` is the server's
-     * unauthenticated, cheap endpoint. In between, the sync link's state
+     * unauthenticated, cheap endpoint, and also says whether the server
+     * itself has an update. In between, the sync link's state
      * decides (`followSyncLink`).
      */
     async function refreshWebStatus() {
         const check = ++webStatusCheck;
         const url = window.location.origin;
         let reachable = navigator.onLine;
+        let response = null;
         if (reachable) {
             try {
-                reachable = (await fetch('/api/update-info', { cache: 'no-store' })).ok;
+                response = await fetch('/api/update-info', { cache: 'no-store' });
+                reachable = response.ok;
             } catch {
                 reachable = false;
             }
         }
         if (check === webStatusCheck) {
             status.value = { url, label: hostOf(url), reachable };
+        }
+        if (reachable) {
+            try {
+                showUpdateInfo(await response.json());
+            } catch {
+                // Best-effort: the notice stays as it was.
+            }
         }
     }
 
@@ -508,6 +561,10 @@
             label: hostOf(window.location.origin),
             reachable: connected
         };
+        // It may be back because it was updated, which ends the notice.
+        if (connected && serverUpdate.value) {
+            refreshWebStatus();
+        }
     }
 
     async function refreshSeat() {
@@ -572,7 +629,8 @@
         refreshServers();
         refreshSeat();
         refreshCaCertStatus();
-        if (!isDesktop) refreshWebStatus();
+        if (isDesktop) refreshDesktopUpdateInfo();
+        else refreshWebStatus();
     });
 
     async function refreshCaCertStatus() {
@@ -854,7 +912,12 @@
             return;
         }
         refreshCaCertStatus();
+        refreshDesktopUpdateInfo();
         unsubscribeStatus = agent.onServerStatusChanged((next) => {
+            // Back again, perhaps because it was updated, which ends the notice.
+            if (next?.reachable && !status.value.reachable && serverUpdate.value) {
+                refreshDesktopUpdateInfo();
+            }
             status.value = { ...status.value, ...next };
         });
     });

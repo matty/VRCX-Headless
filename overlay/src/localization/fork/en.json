@@ -324,6 +324,8 @@
         "local_mode_oidc_wait": "Approve the sign-in in your browser (it should have opened). The page shows this code:",
         "local_mode_oidc_expired": "The sign-in link expired.",
         "local_mode_failed": "That did not work.",
+        "server_update_available": "Server update available: {from} → {to}",
+        "server_update_changes": "What changed",
         "update_check": "VRCX Update",
         "update_check_available": "VRCX {version} is out.",
         "update_check_fork_ready": "This fork already has a build for it: {tag}. Redeploy your server to pick it up.",
