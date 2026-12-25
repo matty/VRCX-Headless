@@ -12,9 +12,11 @@ import { Readable } from 'node:stream';
 
 import { DatabaseSync } from 'node:sqlite';
 
+import { gunzipSync } from 'node:zlib';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { backupDirectoryFor } from '../src/db/backup.ts';
+import { backupDatabaseBeforeStartup, backupDirectoryFor } from '../src/db/backup.ts';
 import {
     SERVER_OWNED_CONFIG_KEYS,
     configRowKey,
@@ -200,6 +202,32 @@ describe('applyPendingImport', () => {
         expect(readConfig(serverDb, 'VRCX_ServerApiKeys')).toBe('[{"id":1}]');
         // `keep: 0` (backups disabled) still backs up, because an import replaces everything.
         expect(readdirSync(backupDirectoryFor(serverDb))).toHaveLength(1);
+    });
+
+    it.each([1, 2])('keeps the replaced database through the startup backup that follows, keeping %i', async (keep) => {
+        makeDatabase(serverDb, { VRCX_databaseVersion: '18', lastUserLoggedIn: 'usr_server' });
+        const incoming = path.join(dir, 'desktop.sqlite3');
+        makeDatabase(incoming, { VRCX_databaseVersion: '17', lastUserLoggedIn: 'usr_desktop' });
+        stageImportFile(incoming, serverDb);
+        expect(await applyPendingImport(serverDb, { keep })).toBe(true);
+        for (let start = 0; start < 3; start += 1) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- one server start after another
+            await backupDatabaseBeforeStartup(serverDb, { keep });
+        }
+        const backups = readdirSync(backupDirectoryFor(serverDb)).map((file) => {
+            const copy = path.join(dir, 'restored.sqlite3');
+            writeFileSync(copy, gunzipSync(readFileSync(path.join(backupDirectoryFor(serverDb), file))));
+            return readConfig(copy, 'lastUserLoggedIn');
+        });
+        expect(backups).toContain('usr_server');
+    });
+
+    it('stages a file for a server whose data directory does not exist yet', () => {
+        const incoming = path.join(dir, 'desktop.sqlite3');
+        makeDatabase(incoming, { VRCX_databaseVersion: '17' });
+        const target = path.join(dir, 'new', 'install', 'VRCX.sqlite3');
+        stageImportFile(incoming, target);
+        expect(hasPendingImport(target)).toBe(true);
     });
 
     it('still backs up and applies the import when the request record cannot be emptied', async () => {
