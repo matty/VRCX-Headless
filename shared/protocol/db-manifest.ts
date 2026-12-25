@@ -329,7 +329,7 @@ export const FRIEND_LOG_TYPES_FROM_CLIENT: readonly string[] = [
  * themselves: anything else they are asked for is a method, so a constant
  * missing here would be read as a function.
  */
-export const DB_CONSTANTS: Readonly<Record<string, unknown>> = Object.freeze({
+export const DB_CONSTANTS: { readonly ACTIVITY_VIEW_KIND: Readonly<Record<string, string>> } = Object.freeze({
     ACTIVITY_VIEW_KIND: Object.freeze({ ACTIVITY: 'activity', OVERLAP: 'overlap' })
 });
 
