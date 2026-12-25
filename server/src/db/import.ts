@@ -241,7 +241,7 @@ export function stageImportFile(file: string, databasePath: string): { bytes: nu
     }
 }
 
-function readConfigKeys(file: string, keys: readonly string[]): Map<string, string> {
+export function readConfigKeys(file: string, keys: readonly string[]): Map<string, string> {
     const found = new Map();
     const sqlite = new SQLiteShim();
     try {

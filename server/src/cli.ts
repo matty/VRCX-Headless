@@ -44,6 +44,7 @@ import {
     settleWrites,
     shutdownDatabase
 } from './db/database.ts';
+import { assertDatabaseNotNewer } from './db/newer-schema.ts';
 import { assertSqliteVersion } from './db/sqlite-version.ts';
 import { startDevicePruning } from './device/store.ts';
 import { buildServerVersion, buildUserAgent, readForkVersion, readVersion } from './globals.ts';
@@ -663,6 +664,9 @@ async function main() {
     if (command === 'login') {
         // On the writer worker like the long-running commands, but without
         // the write lock: a login beside a running `serve` is allowed.
+        if (existsSync(targetDatabasePath(openOptions.databasePath))) {
+            assertDatabaseNotNewer(targetDatabasePath(openOptions.databasePath));
+        }
         const handle = await openDatabase({ ...openOptions, create: false, connection: 'worker' });
         try {
             return await runLogin(handle, flags);
@@ -719,6 +723,7 @@ async function main() {
         installLockReleaseOnExit(databasePath);
         let handle: import('./db/database.ts').DatabaseHandle;
         try {
+            assertDatabaseNotNewer(databasePath);
             handle = await openDatabase({
                 ...openOptions,
                 create: false,
@@ -984,6 +989,8 @@ async function main() {
             // A database staged by `PUT /api/import` or the `import` command
             // replaces the current one before anything opens it.
             await stop.during(() => applyPendingImport(databasePath, { keep: resolveBackupCount({ flags }) }));
+            // After it, since an import is one way out, and before the safety copy, which deletes older ones.
+            assertDatabaseNotNewer(databasePath);
 
             // Before `openDatabase`: mounting the app below runs the migration
             // layer, so this is the last point where the database is untouched.

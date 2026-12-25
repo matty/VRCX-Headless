@@ -64,7 +64,7 @@ services:
 
 Releases are `<vrcx-date-no-dots>.<minor>.<patch>`: `20260718.1.0` is the first release built on VRCX `2026.07.18`. MINOR bumps when the server must be redeployed (server code, data layer, schema); PATCH bumps for client-only changes and resets on the next MINOR. A newer VRCX base restarts at `<date>.1.0`.
 
-- `main`: latest build of the default branch, before it is released
+- `main`: latest build of the default branch, before it is released. If it upgraded the database, `latest` refuses that database until the release is out
 - `sha-<short>`: one commit
 - `20260718.1.0`: one exact, immutable release
 - `20260718.1`: latest PATCH under that MINOR
@@ -89,7 +89,7 @@ To do the same every day at 05:00, add this to the crontab (`crontab -e`) of a u
 0 5 * * * cd /path/to/folder && docker compose pull -q && docker compose up -d
 ```
 
-A new version may migrate the database, and **a migration can't be undone**: to go back to an older version you must also restore a copy from before the update. `serve` takes one at each start (see [Startup database backups](#startup-database-backups)).
+A new version may migrate the database, and **a migration can't be undone**: to go back to an older version you must also restore a copy from before the update. `serve` takes one at each start (see [Startup database backups](#startup-database-backups)); an older server refuses to start on the migrated one.
 
 What updates without the server being touched:
 
@@ -241,6 +241,8 @@ Before opening the database (and so before migrations), `serve` writes a gzip-co
 - The write lock is taken first, so nothing writes during the copy.
 - The HTTP listener starts before the copy and holds requests until the database is open, so clients wait instead of failing.
 - An old copy is deleted only after the new one is on disk. Copies stay on the same volume; they are not off-machine backups.
+
+A database that a newer server has migrated is refused: an older `serve`, `pipeline` or `login` exits with code 1, changing neither the database nor `backups/`. Update the server, or restore a copy made before the newer one first ran. This compares upstream VRCX's schema version only. The fork's own tables have no version, so going back to an older server whose fork tables differ is not noticed.
 
 To restore: stop the server, delete `-wal`/`-shm` (or SQLite replays the old WAL over the restored file), and decompress a snapshot:
 
