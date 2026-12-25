@@ -129,7 +129,9 @@ describe('device ingest', () => {
     // replayed lines after it dropped as read.
     it("does not move the cursor to a line ahead of the device's clock", async () => {
         world = await ingestWorld();
-        const time = (ms: number) => new Date(Math.floor(Date.now() / 1000) * 1000 + ms).toJSON();
+        // Read the clock once: a second that passes during the test must not move the expected times.
+        const start = Math.floor(Date.now() / 1000) * 1000;
+        const time = (ms: number) => new Date(start + ms).toJSON();
         await world.channel.hello({ ...world.device, at: time(0) });
         await world.send([line(time(-60_000), 'event', 'before'), line(time(3_600_000), 'event', 'ahead')]);
         expect(world.channel.registry.get(world.device.deviceId).cursorSecond).toBe(time(-60_000));
