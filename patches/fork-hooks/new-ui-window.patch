@@ -22,7 +22,7 @@ Patch-Name: new-ui-window
  2 files changed, 7 insertions(+)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 4b42928456c71ee2b5e49cf83fd599274d6a2260..21a80bbc329bc50148671a245ff2f40f4b614a2a 100644
+index 4b42928456c71ee2b5e49cf83fd599274d6a2260..416bcc71bff071287583002d158cee0de68d2648 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -287,6 +287,8 @@ const serverConnection = require('./serverConnection').install({
@@ -30,7 +30,7 @@ index 4b42928456c71ee2b5e49cf83fd599274d6a2260..21a80bbc329bc50148671a245ff2f40f
  // Fork: opt-in headless mode (desktopMode.js) and the one-time move of the local database to a server.
  const desktopMode = require('./desktopMode');
 +const { installTitleBar, registerWindowFrame, windowFrameOptions } = require('./windowFrame');
-+registerWindowFrame({ ipcMain, storage: VRCXStorage, getMainWindow: () => mainWindow });
++registerWindowFrame({ ipcMain, getVRCXStorage: () => VRCXStorage, getMainWindow: () => mainWindow });
  require('./headlessTransfer').install(
      {
          getMainWindow: () => mainWindow,

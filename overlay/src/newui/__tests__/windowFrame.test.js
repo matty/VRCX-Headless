@@ -64,7 +64,7 @@ describe('the window in the main process', () => {
         };
         registerWindowFrame({
             ipcMain: { handle: (channel, handler) => (handlers[channel] = handler) },
-            storage,
+            getVRCXStorage: () => storage,
             getMainWindow: () => window
         });
         handlers['vrcx-window-frame-set']({}, true);
