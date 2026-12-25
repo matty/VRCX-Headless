@@ -12,6 +12,7 @@ import { migrate, openDatabase } from '../src/db/database.ts';
 import { ShutdownError } from '../src/db/gateway.ts';
 import { createReadIndexes, installReadIndexes, READ_INDEXES, readIndexName } from '../src/db/read-indexes.ts';
 import { log } from '../src/log.ts';
+import { recordStatementScopes } from './helpers/statement-scopes.ts';
 import { gameLog } from '../../vrcx-patched/src/services/database/gameLog.js';
 
 const USER_ID = 'usr_12345678-1234-1234-1234-123456789abc';
@@ -121,6 +122,43 @@ describe('read indexes', () => {
                 ['usr_c', { type: 'Offline', created_at: '2026-01-02T00:00:00.000Z' }]
             ])
         );
+    });
+
+    it('finds them in a database without the server indexes, reading no table once per friend', async () => {
+        const ids = ['usr_a', 'usr_b', 'usr_c', 'usr_none'];
+        const read = async () => [
+            await handle.database.getLatestLocationForUsers(ids),
+            await handle.database.getLatestOnlineOfflineForUsers(ids)
+        ];
+        const indexed = await read();
+        // The desktop's local mode, and the server until its first sign-in has built them.
+        for (const name of names()) {
+            handle.sqlite.ExecuteNonQuery(`DROP INDEX ${name}`);
+        }
+        const recorded = recordStatementScopes();
+        try {
+            expect(await read()).toEqual(indexed);
+        } finally {
+            recorded.restore();
+        }
+        const statements = recorded.statements.filter(({ sql }) => sql.includes('@userIds'));
+        expect(statements).toHaveLength(2);
+        for (const { sql } of statements) {
+            const steps = new Map(
+                handle.sqlite
+                    .Execute(`EXPLAIN QUERY PLAN ${sql}`)
+                    .map((row) => [row[0], { parent: row[1], text: row[3] }])
+            );
+            for (const step of steps.values()) {
+                if (!/^SCAN .*_feed_/.test(step.text)) {
+                    continue;
+                }
+                for (let above = steps.get(step.parent); above; above = steps.get(above.parent)) {
+                    expect(above.text, sql).not.toContain('CORRELATED');
+                }
+            }
+        }
+        await createReadIndexes(prefix);
     });
 
     it("answers the instance activity of a day as upstream's own function does", async () => {

@@ -12,9 +12,9 @@ friends without upstream's login flow, can run it too.
 Patch-Topic: friends-and-users
 Patch-Name: online-since-from-feed
 ---
- src/coordinators/friendSyncCoordinator.js | 63 +++++++++++++++++++++
- src/services/database/feed.js             | 68 +++++++++++++++++++++++
- 2 files changed, 131 insertions(+)
+ src/coordinators/friendSyncCoordinator.js | 63 ++++++++++++++++++++
+ src/services/database/feed.js             | 70 +++++++++++++++++++++++
+ 2 files changed, 133 insertions(+)
 
 diff --git a/src/coordinators/friendSyncCoordinator.js b/src/coordinators/friendSyncCoordinator.js
 index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..09f2d210f89ca86d93b36562b3b4805cdd081026 100644
@@ -98,10 +98,10 @@ index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..09f2d210f89ca86d93b36562b3b4805c
      // remove old data from json file and migrate to SQLite (July 2021)
      if (await VRCXStorage.Get(`${userId}_friendLogUpdatedAt`)) {
 diff --git a/src/services/database/feed.js b/src/services/database/feed.js
-index 9f89d1565a9c0b1771d24cc0593b5321515575cd..09cc098a0c0036e1cb984f6c1aa141b71570c388 100644
+index 9f89d1565a9c0b1771d24cc0593b5321515575cd..a8b0c1a34444e18d0d92309e8f9aa1ca00c554b1 100644
 --- a/src/services/database/feed.js
 +++ b/src/services/database/feed.js
-@@ -126,6 +126,74 @@ const feed = {
+@@ -126,6 +126,76 @@ const feed = {
          return rowId ? { ...entry, rowId } : undefined;
      },
  
@@ -147,6 +147,9 @@ index 9f89d1565a9c0b1771d24cc0593b5321515575cd..09cc098a0c0036e1cb984f6c1aa141b7
 +        if (!userIds?.length) {
 +            return result;
 +        }
++        // One pass over GPS, not a lookup per user: only the headless server
++        // indexes it by user, and in the desktop's own database each lookup
++        // would read the table again.
 +        await sqliteService.execute(
 +            (dbRow) => {
 +                const prev = result.get(dbRow[0]);
@@ -154,11 +157,10 @@ index 9f89d1565a9c0b1771d24cc0593b5321515575cd..09cc098a0c0036e1cb984f6c1aa141b7
 +                    result.set(dbRow[0], { location: dbRow[1], created_at: dbRow[2] });
 +                }
 +            },
-+            `SELECT f.user_id, f.location, f.created_at
-+            FROM json_each(@userIds) u
-+            CROSS JOIN ${dbVars.userPrefix}_feed_gps f ON f.id = (
-+                SELECT id FROM ${dbVars.userPrefix}_feed_gps
-+                WHERE user_id = u.value ORDER BY id DESC LIMIT 1
++            `SELECT user_id, location, created_at FROM ${dbVars.userPrefix}_feed_gps
++            WHERE id IN (
++                SELECT MAX(id) FROM ${dbVars.userPrefix}_feed_gps
++                WHERE user_id IN (SELECT value FROM json_each(@userIds)) GROUP BY user_id
 +            )
 +            UNION ALL
 +            SELECT f.user_id, f.location, f.created_at

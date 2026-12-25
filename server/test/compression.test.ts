@@ -80,6 +80,18 @@ describe('CompressedFiles', () => {
         expect(files.bytes).toBe(0);
     });
 
+    it('serves many files asked for at once, an unreadable one among them', async () => {
+        const files = new CompressedFiles();
+        const names = Array.from({ length: 12 }, (_, i) => `many${i}.js`);
+        const targets = names.map((name, i) => (i === 1 ? path.join(dir, 'gone.js') : file(name, `${name};${text}`)));
+        const results = await Promise.all(targets.map((target) => files.get(target, text.length, '1', 'br')));
+        results.forEach((result, i) => {
+            expect(result && brotliDecompressSync(result.body).toString()).toBe(i === 1 ? null : `${names[i]};${text}`);
+        });
+        // The places were given back: another file still gets its turn.
+        expect(await files.get(file('later.js'), text.length, '1', 'br')).not.toBeNull();
+    });
+
     it('keeps to its bound, dropping the least recently used', async () => {
         const probe = await new CompressedFiles().get(file('e0.js'), text.length, '1', 'br');
         const size = probe.body.length;

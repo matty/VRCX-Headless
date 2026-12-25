@@ -43,6 +43,12 @@ const FILE_MAX_BYTES = 16 * 1024 * 1024;
 const FILE_CACHE_BYTES = 6 * 1024 * 1024;
 const FILE_ENCODINGS: readonly Encoding[] = ['br', 'gzip'];
 
+/**
+ * Files read and compressed at once; the rest wait their turn. A cold page load
+ * asks for dozens together, and each holds its whole text until it is done.
+ */
+const FILES_AT_ONCE = 2;
+
 type CachedFile = { tag: string; bytes: number; body: Promise<Buffer | null> };
 
 /** Compressed copies of served files, least recently used dropped first. */
@@ -50,6 +56,8 @@ export class CompressedFiles {
     readonly #maxBytes: number;
     readonly #entries = new Map<string, CachedFile>();
     #bytes = 0;
+    #running = 0;
+    readonly #waiting: (() => void)[] = [];
 
     constructor(maxBytes = FILE_CACHE_BYTES) {
         this.#maxBytes = maxBytes;
@@ -92,19 +100,33 @@ export class CompressedFiles {
         return body === null ? null : { body, encoding };
     }
 
-    #compress(filePath: string, encoding: Encoding): Promise<Buffer | null> {
-        return readFile(filePath)
-            .then((raw) =>
-                encoding === 'br'
-                    ? brotliAsync(raw, {
-                          params: {
-                              [constants.BROTLI_PARAM_QUALITY]: 5,
-                              [constants.BROTLI_PARAM_SIZE_HINT]: raw.length
-                          }
-                      })
-                    : gzipAsync(raw)
-            )
-            .catch(() => null);
+    async #compress(filePath: string, encoding: Encoding): Promise<Buffer | null> {
+        if (this.#running >= FILES_AT_ONCE) {
+            // Resolved by a file that is done, which passes its place on.
+            await new Promise<void>((resolve) => this.#waiting.push(resolve));
+        } else {
+            this.#running++;
+        }
+        try {
+            const raw = await readFile(filePath);
+            return await (encoding === 'br'
+                ? brotliAsync(raw, {
+                      params: {
+                          [constants.BROTLI_PARAM_QUALITY]: 5,
+                          [constants.BROTLI_PARAM_SIZE_HINT]: raw.length
+                      }
+                  })
+                : gzipAsync(raw));
+        } catch {
+            return null;
+        } finally {
+            const next = this.#waiting.shift();
+            if (next) {
+                next();
+            } else {
+                this.#running--;
+            }
+        }
     }
 
     #account(key: string, entry: CachedFile): void {
