@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Remove the folders older AppImages left in /tmp
+
+Most launches relaunch with --appimage-extract-and-run, which unpacks about
+440 MB to /tmp/appimage_extracted_<hash>. The folder outlives the app and each
+version has its own, so every update left another. The rules for what may be
+removed are in the overlay's extractedAppImages.js.
+
+It has to run in Electron's main process, which has no alias layer.
+
+Patch-Topic: fork-hooks
+Patch-Name: remove-old-appimage-extractions
+---
+ src-electron/main.js | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src-electron/main.js b/src-electron/main.js
+index c22ba26d13fca4fe26206beec389a47cd2931a1a..2d1a56fb152f3c3115fa30a06b63ccda417935a9 100644
+--- a/src-electron/main.js
++++ b/src-electron/main.js
+@@ -125,6 +125,9 @@ if (app.isPackaged && process.defaultApp && process.platform !== 'win32') {
+ const version = getVersion();
+ const homePath = getHomePath();
+ tryRelaunchWithArgs(args);
++if (process.platform === 'linux') {
++    require('./extractedAppImages').removeOldExtractions();
++}
+ tryCopyFromWinePrefix();
+ const userDataPath = getElectronUserDataPath();
+ console.log('Electron userData path:', userDataPath);

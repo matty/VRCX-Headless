@@ -83,3 +83,7 @@ split-seams/request-merge-by-auth.patch
 notifications/group-deleted-notice.patch
 startup-and-host-os/device-setting-overrides.patch
 split-seams/graceful-quit-seen-by-appapi.patch
+fork-hooks/proton-wine-from-prefix.patch
+other-features/registry-text-utf8.patch
+fork-hooks/remove-old-appimage-extractions.patch
+fork-hooks/launcher-entry-ca-cert.patch

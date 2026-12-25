@@ -77,7 +77,8 @@ describe('tempAutoAccept persistence (web client, sessionStorage)', () => {
 
 describe('tempAutoAccept persistence (desktop client, main process)', () => {
     it('restores from and saves to the main process', async () => {
-        const setTempAutoAccept = vi.fn(() => Promise.resolve());
+        // Electron clones what crosses to the main process, and throws on a reactive array
+        const setTempAutoAccept = vi.fn(async (state) => structuredClone(state));
         window.electron = {
             getTempAutoAccept: vi.fn(() => Promise.resolve({ enabled: true, userIds: ['usr_d'] })),
             setTempAutoAccept
@@ -87,7 +88,7 @@ describe('tempAutoAccept persistence (desktop client, main process)', () => {
             expect(isTempAutoAcceptSender('usr_d')).toBe(true);
             setTempAutoAcceptUserIds(['usr_e']);
             await vi.waitFor(() => {
-                expect(setTempAutoAccept).toHaveBeenLastCalledWith({ enabled: true, userIds: ['usr_e'] });
+                expect(setTempAutoAccept).toHaveLastResolvedWith({ enabled: true, userIds: ['usr_e'] });
             });
         } finally {
             delete window.electron;

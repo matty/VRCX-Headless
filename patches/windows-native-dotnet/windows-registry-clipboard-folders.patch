@@ -20,7 +20,7 @@ Patch-Name: windows-registry-clipboard-folders
  4 files changed, 92 insertions(+)
 
 diff --git a/Dotnet/AppApi/Electron/AppApiElectron.cs b/Dotnet/AppApi/Electron/AppApiElectron.cs
-index bbc0e7d3665a7e4c5ac2602bff661aeefd132b32..a901cbce937126ce2ea6a36bb9eb09d4a8a38c16 100644
+index 8e789cf0b6aeac989fc9786ba48aa08bd42949b2..4f77da8978e495114c984aa121ff8543ad24b753 100644
 --- a/Dotnet/AppApi/Electron/AppApiElectron.cs
 +++ b/Dotnet/AppApi/Electron/AppApiElectron.cs
 @@ -62,6 +62,9 @@ namespace VRCX
@@ -33,7 +33,7 @@ index bbc0e7d3665a7e4c5ac2602bff661aeefd132b32..a901cbce937126ce2ea6a36bb9eb09d4
              var process = new Process
              {
                  StartInfo = new ProcessStartInfo
-@@ -322,6 +325,12 @@ namespace VRCX
+@@ -334,6 +337,12 @@ namespace VRCX
                   !path.EndsWith(".webp")))
                  return;
  
