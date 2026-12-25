@@ -146,6 +146,12 @@ describe('database shim', () => {
         expect(rpcCall).not.toHaveBeenCalled();
     });
 
+    it("answers the facade's constants as values, not as methods", () => {
+        const { database, rpcCall } = setup();
+        expect(database.ACTIVITY_VIEW_KIND).toEqual({ ACTIVITY: 'activity', OVERLAP: 'overlap' });
+        expect(rpcCall).not.toHaveBeenCalled();
+    });
+
     it('uses its overrides first, and answers no symbol property', () => {
         const { database, overrides } = setup();
         database.setMaxTableSize(100);

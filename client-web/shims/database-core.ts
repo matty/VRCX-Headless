@@ -8,12 +8,13 @@
  *   (`shared/link/row-router.ts`). The call resolves to the method's empty value, still a promise, since callers chain
  *   on it. By-argument methods apply the manifest's rule, which the server applies again.
  * - `server` methods (migrations, raw transactions) reject: the server has run them before any client connects.
+ * - The facade's constants (`DB_CONSTANTS`) are answered as they are.
  *
  * The row router hears of every table lookup, so it can hold the pushes that
  * race their replies.
  */
 import { LOOKUP_GROUPS, type RowGroup, type RowRouter } from '../../shared/link/row-router.ts';
-import { classifyDbCall, dbManifestEntry, emptyDbValue } from '../../shared/protocol/db-manifest.ts';
+import { classifyDbCall, DB_CONSTANTS, dbManifestEntry, emptyDbValue } from '../../shared/protocol/db-manifest.ts';
 
 /**
  * The filter argument of a lookup: the table loaders pass their store's own
@@ -110,6 +111,9 @@ export function createDatabaseShim<T extends object>({
             }
             if (prop in target) {
                 return (target as Record<string, unknown>)[prop];
+            }
+            if (Object.hasOwn(DB_CONSTANTS, prop)) {
+                return DB_CONSTANTS[prop];
             }
             return method(prop);
         }
