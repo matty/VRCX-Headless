@@ -160,5 +160,7 @@ RUN mkdir -p /data && chown -R node:node /data /app
 VOLUME /data
 USER node
 
-ENTRYPOINT ["node", "--disable-warning=ExperimentalWarning", "--import", "./server/register-hooks.mts", "server/src/cli.ts"]
+# The heap's young generation, for each thread: V8's default of 16 MiB keeps
+# about 100 MB more resident for no measurable speed here.
+ENTRYPOINT ["node", "--max-semi-space-size=8", "--disable-warning=ExperimentalWarning", "--import", "./server/register-hooks.mts", "server/src/cli.ts"]
 CMD ["info"]
