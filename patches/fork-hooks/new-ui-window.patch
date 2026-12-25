@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Give the New UI's window a title bar of its own
+
+The system's title bar is a light or grey strip in a style of its own over
+the New UI's near-black page. While the New UI is on, the desktop client opens
+its window without one and draws a bar in the menu's colour in each page, with
+minimise, maximise and close buttons in the same style. A window's frame is
+fixed when it is created, so the switch takes effect at the next start. With
+the New UI off the window is upstream's.
+
+The options belong to the window that main.js creates, and the page can reach
+the main process only through the preload script, so both need a hook; the
+rest is in src-electron/windowFrame.js (overlay).
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-window
+---
+ src-electron/main.js    | 4 ++++
+ src-electron/preload.js | 3 +++
+ 2 files changed, 7 insertions(+)
+
+diff --git a/src-electron/main.js b/src-electron/main.js
+index 4b42928456c71ee2b5e49cf83fd599274d6a2260..21a80bbc329bc50148671a245ff2f40f4b614a2a 100644
+--- a/src-electron/main.js
++++ b/src-electron/main.js
+@@ -287,6 +287,8 @@ const serverConnection = require('./serverConnection').install({
+ });
+ // Fork: opt-in headless mode (desktopMode.js) and the one-time move of the local database to a server.
+ const desktopMode = require('./desktopMode');
++const { installTitleBar, registerWindowFrame, windowFrameOptions } = require('./windowFrame');
++registerWindowFrame({ ipcMain, storage: VRCXStorage, getMainWindow: () => mainWindow });
+ require('./headlessTransfer').install(
+     {
+         getMainWindow: () => mainWindow,
+@@ -638,6 +640,7 @@ function createWindow() {
+         icon: path.join(rootDir, 'images/VRCX.png'),
+         autoHideMenuBar: true,
+         titleBarStyle: 'hiddenInset',
++        ...windowFrameOptions(VRCXStorage), // fork
+         title: 'VRCX Headless Desktop',
+         webPreferences: {
+             backgroundThrottling: false,
+@@ -652,6 +655,7 @@ function createWindow() {
+     // Pinning it here, rather than editing that upstream file, keeps this
+     // purely a fork-side concern.
+     mainWindow.on('page-title-updated', (titleEvent) => titleEvent.preventDefault());
++    installTitleBar(mainWindow, VRCXStorage); // fork
+     // Windows log-off/shutdown (Fast Startup keeps os.uptime() running across it)
+     mainWindow.on('session-end', () => tempAutoAcceptStore.clear());
+     applyWindowState();
+diff --git a/src-electron/preload.js b/src-electron/preload.js
+index 98b8550f3da830a766583bcee97fe16e8b5ecd16..0c1a4963bbbd00f9a78779b7a98c2ab29c80ade8 100644
+--- a/src-electron/preload.js
++++ b/src-electron/preload.js
+@@ -118,6 +118,9 @@ contextBridge.exposeInMainWorld('electron', {
+     getCanSelfUpdate: () => ipcRenderer.invoke('app:getCanSelfUpdate'),
+     setTrayIconNotification: (color) => ipcRenderer.invoke('app:setTrayIconNotification', color),
+     flashWindow: () => ipcRenderer.invoke('app:flashWindow'),
++    // Fork: the New UI's own title bar (windowFrame.js)
++    setWindowFrame: (custom) => ipcRenderer.invoke('vrcx-window-frame-set', custom),
++    windowAction: (action) => ipcRenderer.invoke('vrcx-window-action', action),
+     setThemeSource: (source) => ipcRenderer.invoke('app:setThemeSource', source),
+     onSystemThemeChanged: (callback) => registerManagedListener('systemThemeChanged', callback),
+     openFileDialog: () => ipcRenderer.invoke('dialog:openFile'),

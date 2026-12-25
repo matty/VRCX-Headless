@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Let the New UI's profile dialogs be closed with a button
+
+The user, world, group and avatar dialogs have no close button: they close
+with Escape or a click outside, which nothing on them says. With the New UI
+on they show the one upstream's other dialogs have. With the switch off they
+are upstream's.
+
+Upstream turns its own button off with a prop on the dialog, which neither a
+stylesheet nor an alias can change without replacing the whole container.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-dialog-close
+---
+ src/components/dialogs/MainDialogContainer.vue | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/components/dialogs/MainDialogContainer.vue b/src/components/dialogs/MainDialogContainer.vue
+index defbd72737dde2c0b2885872a5b10d3140664033..dc20c841d2ae0cd882326712abf74f6abb77ba90 100644
+--- a/src/components/dialogs/MainDialogContainer.vue
++++ b/src/components/dialogs/MainDialogContainer.vue
+@@ -40,6 +40,7 @@
+     import GroupRolesDialog from './GroupDialog/GroupRolesDialog.vue';
+     import { getReadableProfileThemeColor } from '@/shared/utils/user';
+     import { profileBackgrounds } from '@/shared/constants/backgrounds';
++    import { isNewUi } from '../../newui/newUi'; // fork
+ 
+     const avatarStore = useAvatarStore();
+     const groupStore = useGroupStore();
+@@ -236,7 +237,7 @@
+ 
+ <template>
+     <Dialog v-if="isOpen" v-model:open="isOpen">
+-        <DialogContent :class="dialogClass" style="top: 10vh" :show-close-button="false" :style="dialogStyle">
++        <DialogContent :class="dialogClass" style="top: 10vh" :show-close-button="isNewUi" :style="dialogStyle">
+             <Breadcrumb
+                 v-if="shouldShowBreadcrumbs"
+                 class="mb-2 flex-shrink-0 rounded-xl bg-(--profile-card) w-fit pr-4">

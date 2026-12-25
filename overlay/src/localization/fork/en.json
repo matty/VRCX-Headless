@@ -13,6 +13,7 @@
     "new_ui": {
         "toggle": "New UI",
         "toggle_description": "Try the redesigned look on this device. Turn it off to get every page back as it was.",
+        "toggle_restart": "Restart VRCX to change the window's title bar as well.",
         "page_style": {
             "label": "Page style",
             "description": "How the page stands apart from the menu and the friends panel. Kept on this device.",

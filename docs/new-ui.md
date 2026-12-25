@@ -70,11 +70,15 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 - **Table:** a panel with a quieter heading row and no lines; the row under the pointer has a ground. What kind of row it is, is a muted word, not a badge.
 - **Fields, lists and secondary buttons:** a tint of what they stand on, without an outline. One that cannot be used fades.
 - **Settings:** the sections in a list at the left, the open one's groups in a single column: a heading, then a panel with one row per setting, its name at the left and its control at the right.
-- **Dialogs:** a side column with the picture and the facts, beside a page of panels. What is behind is dimmed.
+- **Dialogs:** a side column with the picture and the facts, beside a page of panels. What is behind is dimmed. A close button stands at the right, level with the tabs.
 - **Filters:** a `ToggleGroup` with every choice visible, before a dropdown.
 - **People:** square picture with a status dot, name, one line of detail. Someone who has left is faded.
 - **Empty states** say what would fill the page or how to undo the filter, in one sentence.
 - **Avoid:** gradients, glows, blurred glass, emoji as icons, cards inside cards, and a caption that repeats what the control already says. Icons are Lucide, 16 px, with a label or an `aria-label`.
+
+**The window.** On the desktop client the window has no system title bar. `src-electron/windowFrame.js` draws one in each page the window loads, 36 px in the menu's colour, with its own minimise, maximise and close buttons: thin icons, a tint under the pointer, red for close. A window's frame is fixed when it is created, so turning the New UI on or off changes it at the next start.
+
+**Switches.** A 14 px knob in a 36 by 20 px track. On, the track is the accent, darkened if need be so that the white knob shows; off, both are grey.
 
 ## Accessibility
 
@@ -84,15 +88,15 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 
 ## How it is built
 
-| File                                      | What it does                                                                                                                                                                      |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `overlay/src/newui/newUi.js`              | The switch. Kept in this device's `localStorage`, read before the first paint, and set as `<html data-ui="new">`                                                                  |
-| `overlay/src/newui/newui.css`             | The variables above and the rules that reshape upstream's components, all under `[data-ui='new']`                                                                                 |
-| `overlay/src/newui/routes.js`             | `NEW_UI_PAGES`: the pages that have a rebuilt version, loaded the first time one is opened. `FRAMED_PAGES`: upstream's pages shown under the page header (`views/FramedPage.vue`) |
-| `overlay/src/newui/views/`, `components/` | The rebuilt pages and their parts                                                                                                                                                 |
-| `overlay/src/newui/pageStyle.js`          | The page style, raised or flush, set as `<html data-new-ui-page-style>`                                                                                                           |
-| `overlay/src/newui/accent.js`             | The accent colour: the named ones, the custom one, and the shade of each that can be read                                                                                         |
-| `patches/fork-hooks/new-ui-*.patch`       | The only edits to upstream, a patch for each: the switch (the router and Settings), the world pictures of rooms, the left menu, and the accent colour                             |
+| File                                      | What it does                                                                                                                                                                                                               |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overlay/src/newui/newUi.js`              | The switch. Kept in this device's `localStorage`, read before the first paint, and set as `<html data-ui="new">`                                                                                                           |
+| `overlay/src/newui/newui.css`             | The variables above and the rules that reshape upstream's components, all under `[data-ui='new']`                                                                                                                          |
+| `overlay/src/newui/routes.js`             | `NEW_UI_PAGES`: the pages that have a rebuilt version, loaded the first time one is opened. `FRAMED_PAGES`: upstream's pages shown under the page header (`views/FramedPage.vue`)                                          |
+| `overlay/src/newui/views/`, `components/` | The rebuilt pages and their parts                                                                                                                                                                                          |
+| `overlay/src/newui/pageStyle.js`          | The page style, raised or flush, set as `<html data-new-ui-page-style>`                                                                                                                                                    |
+| `overlay/src/newui/accent.js`             | The accent colour: the named ones, the custom one, and the shade of each that can be read                                                                                                                                  |
+| `patches/fork-hooks/new-ui-*.patch`       | The only edits to upstream, a patch for each: the switch (the router and Settings), the world pictures of rooms, the left menu, the accent colour, the close button of the profile dialogs, and the window's own title bar |
 
 The choice stays on the device on purpose: trying the design on a phone must not change the desktop, and nothing has to change on the server.
 

@@ -1291,6 +1291,44 @@ html[data-ui='new'].dark .x-container {
     font-weight: 500;
 }
 
+/* --- Switches: a small knob with room around it, white on the accent however light the accent is. --- */
+
+[data-ui='new'] button[data-slot='switch'][role='switch'] {
+    width: 36px;
+    height: 20px;
+    padding: 0 3px;
+    border: 0;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--foreground) 18%, transparent);
+    box-shadow: none;
+}
+
+[data-ui='new'] [data-slot='switch']:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--foreground) 26%, transparent);
+}
+
+[data-ui='new'] [data-slot='switch'][data-state='checked'] {
+    background: var(--primary);
+    background: oklch(from var(--primary) min(l, 0.6) c h);
+}
+
+[data-ui='new'] [data-slot='switch'][data-state='checked']:hover:not(:disabled) {
+    background: oklch(from var(--primary) min(l, 0.65) c h);
+}
+
+[data-ui='new'] [data-slot='switch-thumb'] {
+    width: 14px;
+    height: 14px;
+    background: color-mix(in srgb, var(--foreground) 65%, var(--background));
+    translate: 0;
+    transition-property: translate, background-color;
+}
+
+[data-ui='new'] [data-slot='switch-thumb'][data-state='checked'] {
+    background: #fff;
+    translate: 16px;
+}
+
 /* --- Dialogs about a user, world, group or avatar: a side column, and a page of panels. --- */
 
 [data-ui='new'] .x-dialog .bg-\(--profile-card\) {
@@ -1334,7 +1372,73 @@ html[data-ui='new'].dark .x-container {
     object-fit: cover;
 }
 
+/* The people start where the text above them does, here and under each of a world's or a group's instances. */
+[data-ui='new'] .x-dialog .grid:has(> [data-user-id]) {
+    grid-template-columns: repeat(auto-fill, minmax(min(168px, 100%), 1fr));
+    margin: 8px -6px -4px;
+    padding: 0;
+}
+
+[data-ui='new'] .x-dialog .grid > [data-user-id]:hover {
+    border-radius: 4px;
+    background: var(--secondary);
+}
+
+/* The way out, level with the tabs. Upstream's entity dialogs have none, so there it is a hook that shows it. */
+[data-ui='new'] .x-dialog > [data-slot='dialog-close'] {
+    top: 12px;
+    right: 12px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    color: var(--muted-foreground);
+    opacity: 1;
+}
+
+[data-ui='new'] .x-dialog > [data-slot='dialog-close']:hover {
+    background: var(--secondary);
+    color: var(--foreground);
+}
+
+/* Group moderation has a column of controls up to its corner, which the button would cover. */
+[data-ui='new'] .x-dialog:has(aside) {
+    padding-top: 48px;
+}
+
+[data-ui='new'] .x-dialog > [data-slot='breadcrumb'] {
+    max-width: calc(100% - 56px);
+}
+
 @media (min-width: 769px) {
+    /* The picture stands beside the people as well, so it opens no gap over them. */
+    [data-ui='new'] .x-dialog .instance-card__body:has(> .instance-card__world) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto 1fr;
+        column-gap: 12px;
+    }
+
+    [data-ui='new'] .x-dialog .instance-card__world {
+        display: contents;
+    }
+
+    [data-ui='new'] .x-dialog .instance-card__picture {
+        grid-area: 1 / 2 / 3;
+    }
+
+    /* Under a trail of dialogs, the tabs are below the button. */
+    [data-ui='new']
+        .x-dialog:not(:has(> [data-slot='breadcrumb']))
+        .flex-none.w-77
+        ~ .flex-1
+        > div
+        > .border-b:has(> .tabs-underline-viewport) {
+        padding-right: 40px;
+    }
+
     [data-ui='new'] .x-dialog:has(.flex-none.w-77) {
         padding: 0;
         gap: 0;
@@ -1441,5 +1545,17 @@ html[data-ui='new'].dark .x-container {
     /* A dialog on a phone is a sheet; its corners are square too. */
     [data-ui='new'] [data-slot='dialog-content'].x-dialog {
         border-radius: 0;
+    }
+}
+
+/* On a phone the dialog is a sheet that scrolls as one (mobile.css), so its way out stays put, over what scrolls. */
+@media (max-width: 768px) {
+    [data-ui='new'] body:has(.vrcx-mobile-shell) .x-dialog > [data-slot='dialog-close'] {
+        position: fixed;
+        top: calc(3rem + env(safe-area-inset-top) + 8px);
+        width: 36px;
+        height: 36px;
+        background: var(--secondary);
+        color: var(--foreground);
     }
 }

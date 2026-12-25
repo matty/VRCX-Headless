@@ -97,3 +97,5 @@ split-seams/logwatcher-skips-bad-lines.patch
 security/vrchat-settings-through-wine-files.patch
 split-seams/no-desktop-toast-in-browser.patch
 other-features/launch-arguments-null.patch
+fork-hooks/new-ui-dialog-close.patch
+fork-hooks/new-ui-window.patch

@@ -30,7 +30,24 @@ function markPage() {
     }
 }
 
+/** Whether the desktop client's window has the title bar the choice asks for: its frame follows at the next start. */
+export function isFramePending() {
+    return (
+        Boolean(desktop()?.setWindowFrame) && document.documentElement.hasAttribute('data-own-frame') !== enabled.value
+    );
+}
+
+function desktop() {
+    return /** @type {any} */ (globalThis).electron;
+}
+
+/** Tells the desktop client which frame to open its window with next time (src-electron/windowFrame.js). */
+function rememberFrame() {
+    desktop()?.setWindowFrame?.(enabled.value);
+}
+
 markPage();
+rememberFrame();
 
 export const isNewUi = readonly(enabled);
 
@@ -38,6 +55,7 @@ export const isNewUi = readonly(enabled);
 export function setNewUi(value) {
     enabled.value = value === true;
     markPage();
+    rememberFrame();
     try {
         localStorage.setItem(NEW_UI_STORAGE_KEY, String(enabled.value));
     } catch {
