@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createLink } from '../../../shared/link/link.ts';
-import { RPC_TIMINGS, RPC_TOASTS, type RpcTarget } from '../../../shared/link/rpc.ts';
+import { LOST_REPLY, RPC_TIMINGS, RPC_TOASTS, type RpcTarget } from '../../../shared/link/rpc.ts';
 import type { RpcTransportResult } from '../../../shared/link/transport.ts';
 import { fakeActions, FakeTransport, quietLog } from './fakes.ts';
 
@@ -188,7 +188,7 @@ describe('the end of the retry window', () => {
                 entry.target === 'request' ? ok({ state: 'none' }) : failure
             );
             const { error } = await settle(link.rpc('config', 'snapshot', []));
-            expect(error?.code).toBeUndefined();
+            expect(error?.code).toBe(failure.kind === 'unknown' ? LOST_REPLY : undefined);
             expect(error?.message).toMatch(/config\.snapshot/);
             await link.start();
             transport.hello();

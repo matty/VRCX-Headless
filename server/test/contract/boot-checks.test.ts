@@ -74,10 +74,12 @@ describe('viewModuleProblems', () => {
         const records = [
             record('./feed.js', url('server', 'src', 'app.ts'), store),
             record('../views/Feed/Feed.vue', store, url('vrcx-patched', 'src', 'views', 'Feed', 'Feed.vue')),
+            record('../newui/newUi.js', store, url('vrcx-patched', 'src', 'newui', 'newUi.js')),
             record('../components/Thing.js', store, url('vrcx-patched', 'src', 'components', 'Thing.js'))
         ];
         expect(viewModuleProblems(records, upstreamSrc)).toEqual([
             'loaded vrcx-patched/src/components/Thing.js',
+            'loaded vrcx-patched/src/newui/newUi.js',
             'loaded vrcx-patched/src/views/Feed/Feed.vue'
         ]);
     });

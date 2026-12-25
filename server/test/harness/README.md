@@ -27,7 +27,7 @@ await fake.close();
 - The scripted client always sends `Origin` (the server's) and `Sec-Fetch-Site: same-origin`, as a browser does from a page the server served. A test of a foreign-origin or header-less request builds that request itself.
 - `startServer({ preloads: [LOOP_MONITOR] })` adds a test-only preload that reports the server's longest event-loop block per quarter second, and runs `burst <n>` (written to the child's stdin) as n un-awaited inserts through `window.SQLite` in one turn, and `statement <n>` as one statement that runs for as long as a recursive count to n takes (`long-statement.ts` sizes n for a given time); `longestLoopBlock(server.logs())` reads the reports.
 - `startServer({ preloads: [MODULE_RECORDER], env: { VRCX_MODULE_RECORD: file } })` (`one-copy.ts`) records every module the server resolves, one JSON line each; `assertOneCopy` and `assertNoSplitCopies` check the record for a second copy of a package. `node server/test/harness/one-copy.ts <file>` runs the same check in the server image.
-- `startServer({ preloads: [GITHUB_RELEASES], env: releasesEnv([version, …]) })` (`fake-releases.ts`) answers the server's GitHub release lookup with those versions' releases; `checkoutVersion()` is the server's own version and `versionAt(-1)` one MINOR older.
+- `startServer({ preloads: [GITHUB_RELEASES], env: releasesEnv([version, …]) })` (`fake-releases.ts`) answers the server's GitHub release lookup with those versions' releases, and GHCR with their container images; `checkoutVersion()` is the server's own version and `versionAt(-1)` one MINOR older.
 - `startFakeVRChat({ friends: [fakeFriend(1), …] })` gives the account friends: the current user lists their ids, the friend list answers them by page and state, and each has `users/{id}` and `friendStatus` routes. `fake.addFriend` and `fake.updateFriend` change them later (send the pipeline frame separately), and `fake.dropSockets()` cuts the pipeline as a dropped connection does.
 - `restartServer(server)` kills a server and starts `serve` again on its database, port and TOTP secret, so clients keep their address and sessions.
 - A headless client's `callFunction('coordinators.gameLog.addGameLogEntry', [entry, location])` feeds it a game-log line as the desktop's LogWatcher does.
@@ -56,7 +56,7 @@ await client.stop();
 
 ## Scenarios
 
-`server/test/scenarios/` holds S1 to S44 (S28 is a release-candidate checklist in `docs/release.md`, not a test), grouped by what they test: `access-control`, `database`, `sync`, `gate` and `device`. Each file calls `scenario(id, title, body)`; `setup.ts`'s `scenarioServer()` starts the file's fake, template and server when a scenario first asks, so a file whose scenarios are all skipped starts nothing.
+`server/test/scenarios/` holds S1 to S45 (S28 is a release-candidate checklist in `docs/release.md`, not a test), grouped by what they test: `access-control`, `database`, `sync`, `gate` and `device`. Each file calls `scenario(id, title, body)`; `setup.ts`'s `scenarioServer()` starts the file's fake, template and server when a scenario first asks, so a file whose scenarios are all skipped starts nothing.
 
 `status.ts` has a row for each scenario, marking the three that need the large database; those run nightly, the rest on every pull request. `status.test.ts` checks every row is registered once, in one file. A pull request labelled `scenarios:all` runs every scenario. Scenarios that need a long wait use the feature's own times (close rule 1's 60 s); anything longer belongs in the soak or the benchmarks, not here.
 

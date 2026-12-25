@@ -17,10 +17,12 @@
  * stubbed speculatively.
  */
 import { installUnhandledRejectionReporting } from '../../vrcx-patched/src/shared/utils/unhandledRejectionReporting.js';
+import { createServerUpdateService } from '../../shared/link/server-update.ts';
 import { appApiTarget } from './app-api.ts';
 import { assetBundleManagerTarget } from './asset-bundle-manager.ts';
 import { entityCacheTarget } from './entity-cache-target.ts';
 import { logWatcherTarget } from './log-watcher.ts';
+import { rpcCall, rpcLinkState } from './rpc-client.ts';
 import { installSpeechSynthesisFallback } from './speech-synthesis.ts';
 import { userCacheTarget } from './user-cache-target.ts';
 import { vrcxStorageTarget } from './vrcx-storage.ts';
@@ -34,6 +36,10 @@ export function installWebGlobals() {
     window.VRCXStorage = vrcxStorageTarget;
     window.LogWatcher = logWatcherTarget;
     window.AssetBundleManager = assetBundleManagerTarget;
+    window.serverUpdateService = createServerUpdateService(
+        () => rpcCall('update', 'requestServerUpdate'),
+        rpcLinkState
+    );
     installSpeechSynthesisFallback();
     installUnhandledRejectionReporting();
 }

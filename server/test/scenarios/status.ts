@@ -68,7 +68,8 @@ export const SCENARIOS = {
     S41: {},
     S42: {},
     S43: {},
-    S44: {}
+    S44: {},
+    S45: {}
 } satisfies Record<string, ScenarioRow>;
 
 export type ScenarioId = keyof typeof SCENARIOS;

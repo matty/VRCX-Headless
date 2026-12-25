@@ -5,7 +5,7 @@
  * generic dispatcher possible instead of per-method wiring. Beside them sit
  * `webapi` (the server's `globalThis.WebApi`, so clients reach VRChat with the
  * server's cookie jar and never talk to `api.vrchat.cloud` themselves),
- * `update` (the server-driven desktop updater), the user and entity caches,
+ * `update` (the server-driven desktop updater, and the server's own update), the user and entity caches,
  * `apikeys` when the external API is enabled, `tempAutoAccept` (the list
  * the server answers invite requests from), and `request`, which tells a
  * client that lost a reply what became of its request
@@ -64,6 +64,7 @@ import { decodeRpcValue } from '../../shared/protocol/codec.ts';
 import { classifyDbCall, dbManifestEntry, emptyDbValue } from '../../shared/protocol/db-manifest.ts';
 import { checkDbArguments, limitDbArguments, refuseDbMethod, resolveInitUserTables } from './http/rpc-db-policy.ts';
 import { isSavedCredentialsJson, mergeSavedCredentials } from './saved-credentials.ts';
+import { requestServerUpdate } from './server-update.ts';
 import { getUpdateInfo } from './update-release.ts';
 import { getStoredUser } from './user-cache.ts';
 import { REPO_CONFIG_KEY } from './update-release.ts';
@@ -102,7 +103,7 @@ const targets: Record<string, (handle: import('./db/database.ts').DatabaseHandle
     db: (handle) => handle.database,
     config: (handle) => handle.configRepository,
     webapi: () => globalThis.WebApi,
-    update: () => ({
+    update: (handle) => ({
         async getUpdateInfo(options) {
             // Same trigger as GET /api/update-info, for the Settings page's
             // manual "Retry" — it bypasses the release cache, so this is also
@@ -119,6 +120,13 @@ const targets: Record<string, (handle: import('./db/database.ts').DatabaseHandle
                 });
             });
             return info;
+        },
+        /** Takes nothing from the client: which webhook, and whether there is anything to update to, is the server's. */
+        requestServerUpdate(...args: unknown[]) {
+            if (args.length > 0) {
+                throw new Error('update.requestServerUpdate takes no arguments');
+            }
+            return requestServerUpdate(handle.configRepository);
         }
     }),
     // Persistent user cache (`user-cache.ts`): lets a client ask "does the

@@ -133,7 +133,8 @@ export const SERVER_ONLY_CONFIG_KEYS: readonly string[] = [
     ...SERVER_SECRET_CONFIG_KEYS,
     'VRCXHeadless_ActivitySessionRules',
     'seen_avatars_backfill_cursor',
-    'VRCXHeadless_TempAutoAccept'
+    'VRCXHeadless_TempAutoAccept',
+    'VRCXHeadless_ServerUpdateAskedAt'
 ];
 
 const SERVER_ONLY = new Set(SERVER_ONLY_CONFIG_KEYS.map(normalizeConfigKey));

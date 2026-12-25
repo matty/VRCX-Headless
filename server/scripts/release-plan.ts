@@ -25,7 +25,9 @@
  * Classification defaults to **server** for anything not on the explicit
  * client or ignored list. That asymmetry is deliberate: an unnecessary MINOR
  * bump only costs a redeploy, while a wrong PATCH publishes a web bundle and a
- * desktop client that expect server code nobody is running. New client-only
+ * desktop client that expect server code nobody is running. The fork's English
+ * strings are the one file judged by its content (`release-strings.ts`): the
+ * server reads it, but most changes to it only word a page. New client-only
  * directories must be added to `CLIENT_ONLY_PATTERNS`; they must never be
  * added speculatively, because if the server imports a file marked client-only
  * the release would ship without the server it needs.
@@ -57,6 +59,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { changedStrings, FORK_STRINGS, serverStringNames, usesString } from './release-strings.ts';
 
 const REPO_ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 
@@ -113,6 +117,8 @@ const IGNORED_PATTERNS = [
  */
 const WIRE_PATTERNS = [
     /^shared\//, // the sync protocol and the client link
+    // The one module under src/views/ the server loads (its game log store does).
+    /^src\/views\/GameLog\/sessions\/buildGameLogSessions\.js$/,
     /^client-(?:web|desktop)\/shims\/(?:rpc-client|agent-rpc)\.ts$/, // client half of the RPC codec
     /^client-(?:web|desktop)\/shims\/database\.ts$/, // the client's database gate
     // Shipped in the server image for its settings handler (server/Dockerfile),
@@ -134,6 +140,9 @@ const WIRE_PATTERNS = [
 const CLIENT_ONLY_PATTERNS = [
     /^src\/components\//,
     /^src\/views\//,
+    // Reached only through views, components and the router, which the server
+    // replaces; the boot test fails if it loads one.
+    /^src\/newui\//,
     /^src\/styles\//,
     /^src\/assets\//,
     /^src\/types\//,
@@ -202,6 +211,34 @@ export function expandPatchFiles(
         }
     }
     return out;
+}
+
+const stringsFile = `overlay/${FORK_STRINGS}`;
+let namesUsedByServer: Set<string> | null | undefined;
+
+/**
+ * Whether a commit's change to the fork's English strings is to ones no code the server may load names. Anything that
+ * cannot be told, such as a file that does not parse, is not.
+ */
+export function onlyPageStrings(
+    commit: string,
+    readRev: (rev: string) => string | null = readRevision,
+    names: () => Set<string> | null = () =>
+        (namesUsedByServer ??= serverStringNames(REPO_ROOT, (file) => classifyFile(file) === 'server'))
+): boolean {
+    const before = readRev(`${commit}^:${stringsFile}`);
+    const after = readRev(`${commit}:${stringsFile}`);
+    if (before === null || after === null) {
+        return false;
+    }
+    let changed: string[];
+    try {
+        changed = changedStrings(before, after);
+    } catch {
+        return false;
+    }
+    const used = names();
+    return used !== null && !changed.some((key) => usesString(used, key));
 }
 
 function readRevision(rev: string): string | null {
@@ -650,7 +687,11 @@ export async function planRelease({
         const files = gitOutput(['diff-tree', '--no-commit-id', '--name-only', '-r', '-z', '--root', hash])
             .split('\0')
             .filter(Boolean);
-        const level = classifyFiles(expandPatchFiles(hash, files));
+        const pageStrings = files.includes(stringsFile) && onlyPageStrings(hash);
+        const level = strongest(
+            classifyFiles(expandPatchFiles(hash, pageStrings ? files.filter((file) => file !== stringsFile) : files)),
+            pageStrings ? 'client' : 'none'
+        );
         if (level === 'none') {
             continue;
         }

@@ -3,12 +3,16 @@
  * `serve`: the RPC allow-lists and the one config read path (S36), the
  * origin check and session revocation (S37), the SQL injection guards on the
  * `db` target (S42), saved logins whose password stays on the server (S43),
- * and the update repository only the operator chooses (S44).
+ * the update repository only the operator chooses (S44), and the "Update
+ * server" button, whose webhook no client learns (S45).
  *
  * One server serves S36, S42 and S44's refusal; S37 restarts its own, S43
- * switches its server's account, and S44 starts two more with the operator's
- * settings.
+ * switches its server's account, and S44 and S45 start their own with the
+ * operator's settings.
  */
+import { once } from 'node:events';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 
 import { expect } from 'vitest';
@@ -16,9 +20,13 @@ import { expect } from 'vitest';
 import { DEFAULT_FORK_REPO } from '../../src/update-release.ts';
 import { PASSWORD_PLACEHOLDER } from '../../src/saved-credentials.ts';
 import {
+    checkoutVersion,
     fakeFriend,
+    GITHUB_RELEASES,
     nextLoginCode,
     rawRequest,
+    releasesEnv,
+    versionAt,
     waitFor,
     type FakeRequest,
     type ServerUnderTest
@@ -446,4 +454,74 @@ scenario('S44', 'A client writes the update repository', async () => {
         repo: stored,
         repoLocked: false
     });
+});
+
+scenario('S45', 'The app asks the server to update itself', async () => {
+    const { server: noWebhook } = await world.get();
+    const posts: string[] = [];
+    // As Portainer does: the update it starts stops the server before the server is answered.
+    const webhook = http.createServer((req) => posts.push(`${req.method} ${req.url}`));
+    webhook.listen(0, '127.0.0.1');
+    await once(webhook, 'listening');
+    const secret = '/api/stacks/webhooks/scenario-secret';
+    const { port } = webhook.address() as AddressInfo;
+    const options = {
+        preloads: [GITHUB_RELEASES],
+        env: {
+            ...releasesEnv([versionAt(1), checkoutVersion()]),
+            VRCX_UPDATE_WEBHOOK_URL: `http://127.0.0.1:${port}${secret}`
+        }
+    };
+    try {
+        const server = await world.own(options);
+        const client = await world.client(server);
+        await waitForSignedIn(client);
+        const body = { target: 'update', method: 'requestServerUpdate', args: [] };
+        const press = (headers: Record<string, string>) =>
+            rawRequest(server.origin, 'POST', '/api/rpc', {
+                headers: { 'Content-Type': 'application/json', ...headers },
+                body
+            });
+
+        // Only a signed-in client's own page or app: no session, another site's page, or a key of the read-only API.
+        const { key } = await client.rpc('apikeys', 'create', [{ name: 'scenario', scopes: ['profile:read'] }]);
+        expect(key).toEqual(expect.any(String));
+        expect((await press({})).status).toBe(401);
+        expect((await press({ Authorization: `Bearer ${key}` })).status).toBe(401);
+        expect((await press(cookieHeaders(client.cookie, 'http://attacker.invalid', 'cross-site'))).status).toBe(403);
+        // Nothing of the client's reaches it.
+        await expect(client.rpc('update', 'requestServerUpdate', ['http://attacker.invalid/'])).rejects.toThrow(
+            /takes no arguments/
+        );
+        expect(posts).toEqual([]);
+
+        const info = (await rawRequest(server.origin, 'GET', '/api/update-info')).body;
+        expect(JSON.parse(info).serverUpdate).toMatchObject({ version: versionAt(1), canUpdateFromApp: true });
+        const pressed = [
+            client.rpc('update', 'requestServerUpdate').catch((err) => String(err)),
+            press({ Authorization: `Bearer ${await bearerToken(server)}` }).catch((err) => String(err))
+        ];
+        await waitFor(() => posts.length > 0);
+        const restarted = await world.restart(server, options);
+        const replies = await Promise.all(pressed);
+
+        // A client that lost the reply asks again, which starts nothing new.
+        const after = await world.client(restarted);
+        await waitForSignedIn(after);
+        expect(await after.rpc('update', 'requestServerUpdate')).toEqual({ state: 'alreadyAsked' });
+        expect(posts).toEqual([`POST ${secret}`]);
+
+        const settings = await after.rpc('config', 'snapshot');
+        const said = JSON.stringify([info, replies, settings]) + server.logs() + restarted.logs();
+        expect(said).not.toContain('scenario-secret');
+        expect(said).not.toContain(`:${port}`);
+        expect(said).not.toContain('ServerUpdateAskedAt');
+    } finally {
+        webhook.closeAllConnections();
+        webhook.close();
+    }
+
+    // A server without a webhook has nothing to press.
+    const plain = await world.client(noWebhook);
+    expect(await plain.rpc('update', 'requestServerUpdate')).toEqual({ state: 'notConfigured' });
 });

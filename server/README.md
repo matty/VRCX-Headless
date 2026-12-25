@@ -11,7 +11,7 @@ It runs VRCX's **real** data layer (`src/services/database/**` and `src/services
 Images are published to GHCR for `linux/amd64` and `linux/arm64` (64-bit Raspberry Pi OS on a Pi 3/4/5 works).
 
 ```bash
-docker pull ghcr.io/wentthefox/vrcx-headless-server:main
+docker pull ghcr.io/wentthefox/vrcx-headless-server:latest
 ```
 
 Create the database (or use an existing one, see _Using an existing VRCX install_):
@@ -19,21 +19,21 @@ Create the database (or use an existing one, see _Using an existing VRCX install
 ```bash
 mkdir -p ~/vrcx-data
 docker run --rm -v ~/vrcx-data:/data \
-  ghcr.io/wentthefox/vrcx-headless-server:main migrate --create
+  ghcr.io/wentthefox/vrcx-headless-server:latest migrate --create
 ```
 
 Log in to VRChat (`-it`: it prompts for your password and 2FA code):
 
 ```bash
 docker run --rm -it -v ~/vrcx-data:/data \
-  ghcr.io/wentthefox/vrcx-headless-server:main login
+  ghcr.io/wentthefox/vrcx-headless-server:latest login
 ```
 
 Check it worked, then watch live events:
 
 ```bash
-docker run --rm -v ~/vrcx-data:/data ghcr.io/wentthefox/vrcx-headless-server:main whoami
-docker run --rm -v ~/vrcx-data:/data ghcr.io/wentthefox/vrcx-headless-server:main pipeline
+docker run --rm -v ~/vrcx-data:/data ghcr.io/wentthefox/vrcx-headless-server:latest whoami
+docker run --rm -v ~/vrcx-data:/data ghcr.io/wentthefox/vrcx-headless-server:latest pipeline
 ```
 
 The VRChat session cookie is stored in `VRCX.sqlite3` on the volume, so later commands don't ask you to log in again.
@@ -43,7 +43,7 @@ The VRChat session cookie is stored in `VRCX.sqlite3` on the volume, so later co
 ```yaml
 services:
   vrcx:
-    image: ghcr.io/wentthefox/vrcx-headless-server:main
+    image: ghcr.io/wentthefox/vrcx-headless-server:latest
     volumes:
       - ./vrcx-data:/data
     ports:
@@ -64,7 +64,7 @@ services:
 
 Releases are `<vrcx-date-no-dots>.<minor>.<patch>`: `20260718.1.0` is the first release built on VRCX `2026.07.18`. MINOR bumps when the server must be redeployed (server code, data layer, schema); PATCH bumps for client-only changes and resets on the next MINOR. A newer VRCX base restarts at `<date>.1.0`.
 
-- `main`: latest build of the default branch
+- `main`: latest build of the default branch, before it is released. If it upgraded the database, `latest` refuses that database until the release is out
 - `sha-<short>`: one commit
 - `20260718.1.0`: one exact, immutable release
 - `20260718.1`: latest PATCH under that MINOR
@@ -73,9 +73,76 @@ Releases are `<vrcx-date-no-dots>.<minor>.<patch>`: `20260718.1.0` is the first 
 
 The image's `org.opencontainers.image.version` label and `info`'s `server version` line show the full version. Maintainers: [`docs/release.md`](../docs/release.md).
 
-### Updates
+### Updating
 
-The **server itself never updates itself**: pull the new image and recreate the container (e.g. `docker compose pull && docker compose up -d`). Only MINOR releases need this.
+The **server never updates itself**. When a release needs it updated (a newer MINOR or VRCX date), the app marks the Headless entry in its status bar, and the entry's panel shows the versions and a link to what changed. To update, run this in the folder with the compose file:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+If the compose file names a version instead of `latest`, change that first. The notice appears once the release's image is on GHCR; a server that cannot reach GitHub or GHCR shows nothing.
+
+To do the same every day at 05:00, add this to the crontab (`crontab -e`) of a user who may run Docker:
+
+```
+0 5 * * * cd /path/to/folder && docker compose pull -q && docker compose up -d
+```
+
+#### Updating from the app
+
+Give the server a webhook that updates it, and the notice gets an "Update server" button. The server calls the webhook when someone signed in presses it, so it needs no access to Docker. Any service that can redeploy a container on a web request works (see [Other services](#other-services)). With [Portainer](https://docs.portainer.io/user/docker/stacks/webhooks), whose stack webhooks need its Business Edition:
+
+1. Use the image's `:latest` tag in the stack. The webhook pulls the tag the stack names, so a fixed version never changes.
+2. In the stack's **Editor** tab, turn on **Create a stack webhook** and copy its link.
+3. Set `VRCX_UPDATE_WEBHOOK_URL` to it in the stack's environment, and redeploy the stack once.
+
+**Treat the URL as a password**: whoever has it can redeploy the stack. The app is only told that there is one, and the server never logs it. A press is refused when there is no update, and for 5 minutes after the last one. If the server is still on the old version after 5 minutes, the app says so: look in Portainer, or whichever service you use.
+
+If Portainer's certificate is self-signed, mount its CA certificate into the container and set `NODE_EXTRA_CA_CERTS` to that path, or use an address on an internal network, such as `http://portainer:9000/api/stacks/webhooks/<id>` with both containers on one Docker network. If the container uses `HTTPS_PROXY`, add Portainer's host to `NO_PROXY`.
+
+##### Other services
+
+The request is a `POST` with no body unless you set:
+
+- `VRCX_UPDATE_WEBHOOK_METHOD`: `POST`, `GET`, `PUT` or `PATCH`
+- `VRCX_UPDATE_WEBHOOK_HEADERS`: headers, such as a token, one `Name: value` per line
+- `VRCX_UPDATE_WEBHOOK_BODY`: a body, sent as JSON unless a `Content-Type` header says otherwise
+
+`{version}` in the URL or the body becomes the new version, such as `20261114.26.0`. A name and password can go in the URL (`https://name:password@…`). Any 2xx answer counts as accepted. For example, in a compose file:
+
+```yaml
+environment:
+  VRCX_UPDATE_WEBHOOK_URL: https://api.github.com/repos/you/homelab/actions/workflows/deploy.yml/dispatches
+  VRCX_UPDATE_WEBHOOK_HEADERS: |
+    Authorization: Bearer <token>
+    Accept: application/vnd.github+json
+  VRCX_UPDATE_WEBHOOK_BODY: '{"ref":"main","inputs":{"version":"{version}"}}'
+```
+
+| Service                                                                                                                                           | URL                                                 | Also set                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
+| [Watchtower](https://watchtower.nickfedor.com/latest/http-api/endpoints/update/) (the maintained fork), which also suits Portainer's free edition | `http://watchtower:8080/v1/update?container=<name>` | `Authorization: Bearer <WATCHTOWER_HTTP_API_TOKEN>`     |
+| [GitHub Actions](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)                                              | as above                                            | as above; the workflow must declare the `version` input |
+| [Home Assistant](https://www.home-assistant.io/triggers/webhook/)                                                                                 | `http://homeassistant:8123/api/webhook/<id>`        | nothing                                                 |
+| [webhook](https://github.com/adnanh/webhook), which runs a script of yours                                                                        | `http://<host>:9000/hooks/<id>`                     | what your hook's rules ask for                          |
+| [Coolify](https://coolify.io/docs/api-reference/api/operations/deploy-by-tag-or-uuid)                                                             | the deploy URL from its docs, with your `uuid`      | `Authorization: Bearer <token>`                         |
+
+Watchtower needs the Docker socket, which is full control of the host, so keep its port on an internal network.
+
+##### Without the button
+
+Cron can call the same URL every day at 05:00:
+
+```
+0 5 * * * curl -fsS -X POST 'https://portainer.example/api/stacks/webhooks/<id>'
+```
+
+#### Going back, and what else updates
+
+A new version may migrate the database, and **a migration can't be undone**: to go back to an older version you must also restore a copy from before the update. `serve` takes one at each start (see [Startup database backups](#startup-database-backups)); an older server refuses to start on the migrated one.
+
+What updates without the server being touched:
 
 - **Desktop clients** update themselves at every launch (and server switch) to the newest release **under the connected server's MINOR**, with no confirmation. PATCH releases are client-only, so clients get them without the server changing.
 - **The browser client** updates too, without a restart: when a desktop client checks for updates, and at `serve` startup, the server installs the newest release's `VRCX-Headless-Web_<version>.tar.gz` under its MINOR into `<VRCX_DATA_DIR>/web-client/` (SHA-256 verified, never downgrading) and serves it from the next page load, for as long as it is a newer PATCH of the server's MINOR (after a redeploy to another MINOR, or with a bundle no newer than the server, the image's bundle is served until a matching one is installed). The previous bundle is kept so a page loaded just before the swap still works. In Docker it lives on `/data` and survives restarts. `VRCX_WEB_BUNDLE_UPDATE=0` turns the automatic check off; `update-web-bundle [--force]` runs it by hand.
@@ -159,7 +226,7 @@ Each code signs in once (RFC 6238). To sign in a second device right after the f
 
 ```bash
 pnpm run server -- setup-totp
-docker run --rm -it -v ~/vrcx-data:/data ghcr.io/wentthefox/vrcx-headless-server:main setup-totp
+docker run --rm -it -v ~/vrcx-data:/data ghcr.io/wentthefox/vrcx-headless-server:latest setup-totp
 ```
 
 It prints the secret and an `otpauth://` URI and asks for the current code before saving. Or set `VRCX_SERVER_TOTP_SECRET` and skip enrollment.
@@ -204,6 +271,8 @@ Sessions from either flow are the same signed tokens as TOTP ones. Routes: `GET 
 - `VRCX_SERVER_HOST`, `VRCX_SERVER_PORT`: bind address and port (default `0.0.0.0:9000`)
 - `VRCX_UPDATE_REPO`: GitHub repo (`owner/name` or URL) desktop clients and the web bundle update from (default `WentTheFox/VRCX-Headless`). The way to choose a repository: unless `VRCX_ALLOW_CLIENT_UPDATE_REPO=1`, the repository field in clients' Settings is locked to it or the default
 - `VRCX_ALLOW_CLIENT_UPDATE_REPO`: `1` lets clients choose the update repository in Settings, as before (ignored while `VRCX_UPDATE_REPO` is set). Without it, a repository stored from Settings is kept but ignored, and `serve` logs a warning naming it
+- `VRCX_UPDATE_WEBHOOK_URL`: the http(s) URL that updates this server when it gets a `POST`; adds "Update server" to the app. A secret, see "Updating from the app"
+- `VRCX_UPDATE_WEBHOOK_METHOD`, `VRCX_UPDATE_WEBHOOK_HEADERS`, `VRCX_UPDATE_WEBHOOK_BODY`: for services that need more than a plain `POST`, see "Other services"
 - `VRCX_WEB_BUNDLE_UPDATE`: `0` disables the automatic web client update
 - `GITHUB_TOKEN` (or `GH_TOKEN`): optional, raises the GitHub API limit for `check-update` and update lookups from 60 to 5000/hour
 - `VRCX_SERVER_TLS_CERT`, `VRCX_SERVER_TLS_KEY`: PEM files, instead of `--tls-cert`/`--tls-key`
@@ -211,6 +280,7 @@ Sessions from either flow are the same signed tokens as TOTP ones. Routes: `GET 
 - `VRCX_PUBLIC_ORIGIN`: the URL browsers use to reach the server, such as `https://vrcx.example.org`. When set, a request that carries no `Sec-Fetch-Site` (from a plain-HTTP address other than `localhost`, or an old browser) must come from exactly this origin; `serve` refuses to start on a value that is not an `http` or `https` URL. See "Behind a reverse proxy"
 - `VRCX_OIDC_ISSUER`, `VRCX_OIDC_CLIENT_ID`, `VRCX_OIDC_REDIRECT_BASE`: turn on provider sign-in, which replaces the code login (all three, or none), see "Signing in with an identity provider"
 - `VRCX_OIDC_GROUP`, `VRCX_OIDC_NAME`: provider group allowed in (default: anyone the provider client allows); label on the sign-in button
+- `VRCX_SERVER_IMAGE`: the published image the container runs, for the update notice. Set in the image; don't set it yourself
 - `HTTPS_PROXY` (or `HTTP_PROXY`, with `NO_PROXY`): honoured with `NODE_USE_ENV_PROXY=1` (set in the image)
 
 ---
@@ -224,6 +294,8 @@ Before opening the database (and so before migrations), `serve` writes a gzip-co
 - The write lock is taken first, so nothing writes during the copy.
 - The HTTP listener starts before the copy and holds requests until the database is open, so clients wait instead of failing.
 - An old copy is deleted only after the new one is on disk. Copies stay on the same volume; they are not off-machine backups.
+
+A database that a newer server has migrated is refused: an older `serve`, `pipeline` or `login` exits with code 1, changing neither the database nor `backups/`. Update the server, or restore a copy made before the newer one first ran. This compares upstream VRCX's schema version only. The fork's own tables have no version, so going back to an older server whose fork tables differ is not noticed.
 
 To restore: stop the server, delete `-wal`/`-shm` (or SQLite replays the old WAL over the restored file), and decompress a snapshot:
 

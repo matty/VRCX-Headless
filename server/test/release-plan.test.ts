@@ -20,8 +20,10 @@ import {
     groupUnits,
     mergePullRequestNumber,
     nextVersion,
+    onlyPageStrings,
     parseForkTag
 } from '../scripts/release-plan.ts';
+import { namesInCode } from '../scripts/release-strings.ts';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../scripts/release-plan.ts');
 const temporaryDirs: string[] = [];
@@ -96,6 +98,8 @@ describe('classifyFile', () => {
         for (const file of [
             'src/components/StatusBar.vue',
             'src/views/Settings/components/Tabs/SystemTab.vue',
+            'src/newui/newui.css',
+            'src/newui/components/PanelHeading.vue',
             'src/styles/globals.css',
             'src/app.js',
             'src-electron/main.js',
@@ -198,6 +202,36 @@ describe('expandPatchFiles', () => {
     });
 });
 
+describe('the English strings', () => {
+    const strings = (error: string, label: string) => JSON.stringify({ api: { error }, new_ui: { label } });
+    const change = (after: string | null, names: string[] | null = ['api.error', 'message.saved.']) =>
+        onlyPageStrings(
+            'abc',
+            (rev) => (rev.startsWith('abc^:') ? strings('No answer', 'Page') : after),
+            () => names && new Set(names)
+        );
+
+    it('need no redeploy when only a page says them', () => {
+        expect(change(strings('No answer', 'Page style'))).toBe(true);
+    });
+
+    it('need one when code the server may load says them, whole or built from a start', () => {
+        expect(change(strings('No reply', 'Page'))).toBe(false);
+        expect(change(strings('No answer', 'Page style'), ['new_ui.'])).toBe(false);
+        expect(change(JSON.stringify({ new_ui: { label: 'Page' } }))).toBe(false);
+    });
+
+    it('need one when it cannot be told', () => {
+        expect(change('{')).toBe(false);
+        expect(change(null)).toBe(false);
+        expect(change(strings('No answer', 'Page style'), null)).toBe(false);
+    });
+
+    it('finds the names in code, and not plain words', () => {
+        expect(namesInCode("t('a.b'); t(`c.d.${x}`); t('e.' + y); on('message')")).toEqual(['a.b', 'c.d.', 'e.']);
+    });
+});
+
 describe('classifyFiles', () => {
     it('takes the strongest level a commit touches', () => {
         expect(classifyFiles(['src/components/A.vue', 'src/stores/a.js'])).toBe('server');
@@ -281,6 +315,25 @@ describe('planning against a repository', { timeout: 30_000 }, () => {
         expect(result.server).toEqual([]);
         expect(result.section).toContain('No server changes');
         expect(result.section).toContain('### Client-only changes');
+    });
+
+    it('plans a PATCH for a page and its strings, and a MINOR for a string the server says', () => {
+        const { dir, git, commit } = makeRepo();
+        const strings = (label: string, error: string) =>
+            write(dir, 'overlay/src/localization/fork/en.json', JSON.stringify({ new_ui: { label }, api: { error } }));
+        write(dir, 'vrcx/src/services/request.js', "t('api.error');\n");
+        strings('Page', 'No answer');
+        commit('Add the strings');
+        git('tag', 'v20261114.2.0');
+
+        strings('Page style', 'No answer');
+        write(dir, 'overlay/src/newui/views/Page.vue', '<template />\n');
+        commit('Name the page style');
+        expect(plan(dir).version).toBe('20261114.2.1');
+
+        strings('Page style', 'No reply');
+        commit('Reword the error');
+        expect(plan(dir).version).toBe('20261114.3.0');
     });
 
     it('plans a MINOR for anything the server executes, however it was written', () => {

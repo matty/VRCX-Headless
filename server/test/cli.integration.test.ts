@@ -1,6 +1,6 @@
 /** The real CLI process: which database it touches, prompts with no input, upgrades that fail, stops during start-up. */
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -220,6 +220,48 @@ describe('a database that needs its schema upgraded', () => {
         const numbers = edit(scratch.databasePath, (db) => db.prepare(`SELECT friend_number FROM ${table}`).all());
         expect(numbers).toEqual([{ friend_number: expect.any(Number) }]);
         expect(numbers[0].friend_number).toBeGreaterThan(0);
+    });
+});
+
+describe('a database a newer server has migrated', () => {
+    const NEWER = '999';
+    const backups = () => path.join(scratch.dataDir, 'backups');
+
+    beforeEach(() => {
+        edit(scratch.databasePath, (db) => {
+            db.prepare("UPDATE configs SET value = ? WHERE key = 'config:vrcx_databaseversion'").run(NEWER);
+            // What opening it to write would create.
+            db.exec('DROP TABLE IF EXISTS config_version');
+        });
+        mkdirSync(backups());
+        writeFileSync(path.join(backups(), 'VRCX-2026-01-01T00-00-00-000Z.sqlite3.gz'), 'the good copy');
+    });
+
+    it.each(['serve', 'pipeline', 'login'])('is refused by %s, untouched, its backups too', async (command) => {
+        const before = readFileSync(scratch.databasePath);
+        const env = {
+            VRCX_DB_BACKUPS: '1',
+            VRCX_SERVER_HOST: '127.0.0.1',
+            VRCX_SERVER_PORT: String(await freePort())
+        };
+        const result = await cli([command], env);
+        expect(result.code).toBe(1);
+        expect(result.stderr).toContain(`used by a newer server: it is at schema version ${NEWER}`);
+        expect(result.stderr).toContain('Update the server, or restore a start-up backup');
+        expect(result.stdout).not.toContain('Serving on');
+        expect(readFileSync(scratch.databasePath).equals(before)).toBe(true);
+        expect(readdirSync(backups())).toEqual(['VRCX-2026-01-01T00-00-00-000Z.sqlite3.gz']);
+        expect(existsSync(`${scratch.databasePath}.lock`)).toBe(false);
+    });
+
+    it('can still be looked at, and replaced by an import', async () => {
+        const info = await cli(['info']);
+        expect(info).toMatchObject({ code: 0, stdout: expect.stringContaining(NEWER) });
+        expect(await cli(['tables'])).toMatchObject({ code: 0 });
+        expect(await cli(['query', 'SELECT 1'])).toMatchObject({ code: 0 });
+        expect(await cli(['migrate'])).toMatchObject({ code: 0 });
+        expect(await cli(['import', template.scratch.databasePath])).toMatchObject({ code: 0 });
+        expect(configValue(scratch.databasePath, 'config:vrcx_databaseversion')).not.toBe(NEWER);
     });
 });
 

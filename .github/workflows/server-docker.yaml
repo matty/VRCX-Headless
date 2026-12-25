@@ -116,6 +116,7 @@ jobs:
           outputs: ${{ github.event_name == 'pull_request' && 'type=cacheonly' || format('type=image,name={0}/{1},push-by-digest=true,name-canonical=true,push=true', env.REGISTRY, env.IMAGE_NAME) }}
           build-args: |
             SERVER_VERSION=${{ steps.version.outputs.version }}
+            SERVER_IMAGE=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,scope=arm64,mode=max
 
@@ -210,6 +211,7 @@ jobs:
           tags: vrcx-headless-server:smoke
           build-args: |
             SERVER_VERSION=${{ steps.version.outputs.version }}
+            SERVER_IMAGE=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -355,6 +357,7 @@ jobs:
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           build-args: |
             SERVER_VERSION=${{ steps.version.outputs.version }}
+            SERVER_IMAGE=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
