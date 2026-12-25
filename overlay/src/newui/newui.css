@@ -426,6 +426,117 @@ html[data-ui='new'].dark .x-container {
     translate: none;
 }
 
+/* What Manage opens (NavManagePanel): each theme as a swatch of its ground, the accents, the densities as one switch. */
+[data-ui='new'] .manage-panel [data-slot='dropdown-menu-label'] {
+    padding: 10px 8px 6px;
+    color: var(--muted-foreground);
+    font-size: 12.5px;
+}
+
+[data-ui='new'] .manage-panel [role='menuitemradio'] {
+    cursor: pointer;
+    outline: none;
+}
+
+[data-ui='new'] .manage-panel__themes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0 8px;
+}
+
+[data-ui='new'] .manage-panel__theme {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+[data-ui='new'] .manage-panel__theme > i {
+    width: 100%;
+    height: 40px;
+    border: 1px solid var(--input);
+    border-radius: 7px;
+    background: #1c1c1c;
+}
+
+[data-ui='new'] .manage-panel__theme[data-theme-choice='system'] > i {
+    background: linear-gradient(110deg, #eeeeee 50%, #1c1c1c 50%);
+}
+
+[data-ui='new'] .manage-panel__theme[data-theme-choice='light'] > i {
+    background: #eeeeee;
+}
+
+[data-ui='new'] .manage-panel__theme[data-theme-choice='midnight'] > i {
+    background: #000000;
+}
+
+[data-ui='new'] .manage-panel__theme:is([data-highlighted], [data-state='checked']) {
+    color: var(--foreground);
+}
+
+[data-ui='new'] .manage-panel__theme[data-highlighted] > i {
+    border-color: var(--muted-foreground);
+}
+
+[data-ui='new'] .manage-panel__theme[data-state='checked'] > i,
+[data-ui='new'] .manage-panel__accent[data-state='checked'] {
+    box-shadow:
+        0 0 0 2px var(--popover),
+        0 0 0 4px var(--foreground);
+}
+
+[data-ui='new'] .manage-panel__accents {
+    display: flex;
+    justify-content: space-between;
+    padding: 14px 10px 4px;
+}
+
+[data-ui='new'] .manage-panel__accent {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+}
+
+[data-ui='new'] .manage-panel__accent[data-highlighted]:not([data-state='checked']) {
+    box-shadow:
+        0 0 0 2px var(--popover),
+        0 0 0 4px var(--muted-foreground);
+}
+
+[data-ui='new'] .manage-panel__densities {
+    display: flex;
+    margin: 0 8px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--secondary);
+}
+
+[data-ui='new'] .manage-panel__density {
+    flex: 1;
+    padding: 4px 2px;
+    border-radius: 6px;
+    color: var(--muted-foreground);
+    font-size: 12.5px;
+    text-align: center;
+}
+
+[data-ui='new'] .manage-panel__density[data-highlighted] {
+    color: var(--foreground);
+}
+
+[data-ui='new'] .manage-panel__density[data-state='checked'] {
+    background: var(--foreground);
+    color: var(--background);
+}
+
+[data-ui='new'] .manage-panel__density[data-state='checked'][data-highlighted] {
+    box-shadow: 0 0 0 2px var(--ring);
+}
+
 /* Fields, lists and the quieter buttons are a tint of whatever they are on, without an outline. By class, as a tooltip or
    a menu around one replaces its `data-slot`. */
 [data-ui='new']
