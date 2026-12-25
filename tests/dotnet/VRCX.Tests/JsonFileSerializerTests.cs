@@ -51,6 +51,40 @@ namespace VRCX.Tests
             JsonFileSerializer.Serialize(_path, Settings("kept"));
             JsonFileSerializer.Serialize(_path, new FailsHalfway());
             Assert.Equal(Settings("kept"), Load());
+            Assert.Equal(new[] { _path }, Directory.GetFiles(_root));
+        }
+
+        /// <summary>Records who may open the unfinished file while it is written.</summary>
+        private sealed class ReadsTheMode(string file)
+        {
+            [JsonIgnore] public UnixFileMode Seen;
+            public string Value
+            {
+                get
+                {
+                    if (!OperatingSystem.IsWindows())
+                        Seen = File.GetUnixFileMode(file);
+                    return "x";
+                }
+            }
+        }
+
+        [Fact]
+        public void Only_the_owner_can_open_a_save_while_it_is_written()
+        {
+            if (OperatingSystem.IsWindows())
+                return;
+
+            // What an app that was killed left behind
+            var temp = _path + ".tmp";
+            File.WriteAllText(temp, "old");
+            File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.OtherRead);
+
+            var settings = new ReadsTheMode(temp);
+            JsonFileSerializer.Serialize(_path, settings);
+
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, settings.Seen);
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(_path));
         }
 
         [Theory]
