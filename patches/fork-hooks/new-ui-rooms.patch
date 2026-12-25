@@ -4,13 +4,19 @@ Date: Wed, 9 Dec 2026 00:00:00 +0000
 Subject: Let the New UI draw instances as rooms on upstream's pages
 
 The New UI keeps upstream's Friends Locations and Game Log, so that every
-tab, setting and menu stays, and restyles them: an instance or a visit is one
-panel, headed by the world's picture. A stylesheet cannot say which world a
-heading is for, nor which rows of upstream's virtual list belong together, so
-the hooks render the picture while the New UI is on and name each row's panel.
-The New UI does not repeat the world on every card in a room, so the heading
-takes over the menu that the card's location had. With the switch off the
-pages look and work as upstream's.
+tab, setting and menu stays, and changes how they show an instance. On
+Friends Locations it is one panel, headed by the world's picture. A
+stylesheet cannot say which world a heading is for, nor which rows of
+upstream's virtual list belong together, so the hooks render the picture
+while the New UI is on and name each row's panel. The New UI does not repeat
+the world on every card in a room, so the heading takes over the menu that
+the card's location had.
+
+On the Game Log's Sessions tab the visits run down a timeline by day, a slim
+row each, where upstream's blocks fit only a handful in the window. A
+component of the fork draws the list in place of upstream's; the filters,
+the loading and the rows of what happened are still upstream's. With the
+switch off both pages look and work as upstream's.
 
 The rows and headings are drawn inside upstream's components, which have no
 slot to add to them through, and an alias would replace the whole page.
@@ -18,9 +24,9 @@ slot to add to them through, and an alias would replace the whole page.
 Patch-Topic: fork-hooks
 Patch-Name: new-ui-rooms
 ---
- src/views/FriendsLocations/FriendsLocations.vue         | 6 ++++++
- src/views/GameLog/components/GameLogSessionsSegment.vue | 2 ++
- 2 files changed, 8 insertions(+)
+ src/views/FriendsLocations/FriendsLocations.vue  | 6 ++++++
+ src/views/GameLog/components/GameLogSessions.vue | 7 +++++--
+ 2 files changed, 11 insertions(+), 2 deletions(-)
 
 diff --git a/src/views/FriendsLocations/FriendsLocations.vue b/src/views/FriendsLocations/FriendsLocations.vue
 index 770bd2265d3740260bfa59e02a6487cf4a935f70..7cdadcf6852d23a01536f81c382b34994bdf41a5 100644
@@ -53,23 +59,37 @@ index 770bd2265d3740260bfa59e02a6487cf4a935f70..7cdadcf6852d23a01536f81c382b3499
      import configRepository from '../../services/config.js';
  
      const { t } = useI18n();
-diff --git a/src/views/GameLog/components/GameLogSessionsSegment.vue b/src/views/GameLog/components/GameLogSessionsSegment.vue
-index c3990bcf189b12203e829cc42087880419761103..ba69735acdb6fdba50b4d21ce1dc5b42d8d66a36 100644
---- a/src/views/GameLog/components/GameLogSessionsSegment.vue
-+++ b/src/views/GameLog/components/GameLogSessionsSegment.vue
-@@ -5,6 +5,7 @@
-             type="button"
-             class="sticky top-0 z-[5] flex items-center gap-2 px-3 py-2 bg-muted/80 backdrop-blur-sm w-full text-left border-none cursor-pointer hover:bg-muted transition-colors border-b border-border"
-             @click="collapsed = !collapsed">
-+            <InstanceHeadingPicture :location="segment.location" /><!-- fork -->
-             <ChevronRight
-                 class="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150"
-                 :class="{
-@@ -65,6 +66,7 @@
-     import { formatDateFilter, timeToText } from '../../../shared/utils';
-     import GameLogSessionsEvent from './GameLogSessionsEvent.vue';
-     import Location from '../../../components/Location.vue';
-+    import InstanceHeadingPicture from '../../../newui/components/InstanceHeadingPicture.vue'; // fork
+diff --git a/src/views/GameLog/components/GameLogSessions.vue b/src/views/GameLog/components/GameLogSessions.vue
+index 91b997f8a0c3bdd3c59ef0bb8b8428119817921c..9192cce3f0d9d84881d517e415202d02cf06cb2a 100644
+--- a/src/views/GameLog/components/GameLogSessions.vue
++++ b/src/views/GameLog/components/GameLogSessions.vue
+@@ -105,8 +105,9 @@
+             </div>
  
-     const { t } = useI18n();
-     const gameStore = useGameStore();
+             <template v-else>
++                <GameLogTimeline v-if="isNewUi" :segments="segments" /><!-- fork -->
+                 <GameLogSessionsSegment
+-                    v-for="(segment, idx) in segments"
++                    v-for="(segment, idx) in isNewUi ? [] : segments"
+                     :key="segment.id"
+                     :segment="segment"
+                     :is-last="idx === segments.length - 1"
+@@ -129,7 +130,7 @@
+ </template>
+ 
+ <script setup>
+-    import { computed, nextTick, ref, watch } from 'vue';
++    import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue';
+     import { useInfiniteScroll, useIntersectionObserver, useResizeObserver } from '@vueuse/core';
+     import { storeToRefs } from 'pinia';
+     import { useI18n } from 'vue-i18n';
+@@ -150,7 +151,9 @@
+     import { TooltipWrapper } from '../../../components/ui/tooltip';
+     import { useAppearanceSettingsStore, useGameLogStore } from '../../../stores';
+     import GameLogSessionsSegment from './GameLogSessionsSegment.vue';
++    import { isNewUi } from '../../../newui/newUi'; // fork
+ 
++    const GameLogTimeline = defineAsyncComponent(() => import('../../../newui/components/GameLogTimeline.vue')); // fork
+     const { t, locale } = useI18n();
+ 
+     const gameLogStore = useGameLogStore();

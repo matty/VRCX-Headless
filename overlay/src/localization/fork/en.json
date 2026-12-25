@@ -27,7 +27,6 @@
             "default": "Mono"
         },
         "menu": {
-            "last_instance": "Last instance",
             "friends": "{count} friend | {count} friends",
             "friends_online": "friends online",
             "people_here": "people in your instance",
@@ -36,6 +35,29 @@
         "feed": {
             "friends_online": "{count} friends online",
             "unnamed_world": "World"
+        },
+        "game_log": {
+            "visits": "{count} visit | {count} visits"
+        },
+        "notifications": {
+            "title": "Notifications",
+            "answer": "Needs an answer",
+            "new": "New",
+            "earlier": "Last 24 hours",
+            "mark_all_read": "Mark all as read",
+            "open_all": "All notifications",
+            "join": "Join",
+            "reply": "Reply",
+            "people": "{count} person | {count} people",
+            "sentences": {
+                "invite": "invited you",
+                "request_invite": "wants to join you",
+                "invite_response": "answered your invite",
+                "request_invite_response": "answered your request to join",
+                "friend_request": "sent you a friend request",
+                "boop": "booped you",
+                "group_invite": "invites you to join"
+            }
         }
     },
     "side_panel": {

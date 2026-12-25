@@ -9,7 +9,8 @@ buttons at its foot, and did not lead to Current Instance at all. With the New
 UI on it opens with the instance you are in, shows a number beside the pages
 where one helps, lays folders out as headings under the single pages and
 remembers which are folded, and puts New Dashboard with the other icons at the
-foot. The order, hidden pages, pins and right-click menus the user set up are
+foot. Manage opened over the menu it belongs to and kept the theme and table
+density in submenus; it now opens above itself with both in view. The order, hidden pages, pins and right-click menus the user set up are
 upstream's, and with the switch off the menu is too.
 
 It is a set of hooks rather than an alias: a copy of the menu would miss every
@@ -20,8 +21,8 @@ Patch-Name: new-ui-menu
 ---
  src/components/nav-menu/NavMenu.vue           | 18 +++++++++++++++---
  src/components/nav-menu/NavMenuFolderItem.vue |  5 +++++
- src/components/nav-menu/NavMenuFooter.vue     |  1 +
- 3 files changed, 21 insertions(+), 3 deletions(-)
+ src/components/nav-menu/NavMenuFooter.vue     |  9 +++++++--
+ 3 files changed, 27 insertions(+), 5 deletions(-)
 
 diff --git a/src/components/nav-menu/NavMenu.vue b/src/components/nav-menu/NavMenu.vue
 index b2b86381fb82486aba511e0db857b3e3c15348fe..34f29f8a43e7e69d68f5f802ea7b28c20fff456c 100644
@@ -117,7 +118,7 @@ index 1cc38372ec5de13b9509b8aef75e8b2d562c99a1..52bd7092f850c22433c708e1dad4c9db
          item: {
              type: Object,
 diff --git a/src/components/nav-menu/NavMenuFooter.vue b/src/components/nav-menu/NavMenuFooter.vue
-index c105a73ed0fb760f848a9769711817068d64dcee..df90f75a510e5cda387fba29af37a1a8dccf882a 100644
+index c105a73ed0fb760f848a9769711817068d64dcee..ef281614d7fc8c4aa733e24f9961ced6edff2756 100644
 --- a/src/components/nav-menu/NavMenuFooter.vue
 +++ b/src/components/nav-menu/NavMenuFooter.vue
 @@ -1,6 +1,7 @@
@@ -128,3 +129,32 @@ index c105a73ed0fb760f848a9769711817068d64dcee..df90f75a510e5cda387fba29af37a1a8
              <SidebarMenuItem>
                  <DropdownMenu>
                      <DropdownMenuTrigger as-child>
+@@ -9,7 +10,7 @@
+                             <span v-show="!isCollapsed">{{ t('nav_tooltip.help_support') }}</span>
+                         </SidebarMenuButton>
+                     </DropdownMenuTrigger>
+-                    <DropdownMenuContent side="right" align="start" class="w-56">
++                    <DropdownMenuContent :side="isNewUi ? 'top' : 'right'" align="start" class="w-56">
+                         <DropdownMenuItem @click="emit('show-changelog')">
+                             <span>{{ t('nav_menu.changelog') }}</span>
+                         </DropdownMenuItem>
+@@ -40,7 +41,8 @@
+                             <span v-show="!isCollapsed">{{ t('nav_tooltip.manage') }}</span>
+                         </SidebarMenuButton>
+                     </DropdownMenuTrigger>
+-                    <DropdownMenuContent side="right" align="start" class="w-54">
++                    <NavManagePanel v-if="isNewUi" v-bind="$props" :act="emit" /><!-- fork -->
++                    <DropdownMenuContent v-else side="right" align="start" class="w-54">
+                         <div class="flex items-center gap-2 px-2 py-1.5">
+                             <img
+                                 class="h-6 w-6 cursor-pointer"
+@@ -182,6 +184,9 @@
+         DropdownMenuTrigger
+     } from '@/components/ui/dropdown-menu';
+     import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
++    import { isNewUi } from '@/newui/newUi';
++
++    import NavManagePanel from '@/newui/components/NavManagePanel.vue';
+ 
+     defineProps({
+         isCollapsed: {

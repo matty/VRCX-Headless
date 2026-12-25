@@ -1,0 +1,221 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Let the New UI redraw the Notification Center
+
+Every notification was the same grey box with tiny unlabelled icons for its
+answers, so an invite that waits for you looked like a boop from last night,
+and there was no way to join from it. With the New UI on, what needs an
+answer comes first, as a card with buttons that say what they do; an invite
+shows the world it goes to and can be joined. The rest are plain rows that
+say what happened in words. The panel can mark all as read and open the
+notifications page from its top. With the switch off it is upstream's.
+
+The stylesheet does the look. The hooks give it what upstream's markup does
+not hold: which rows wait for an answer, the world's picture, the sentence,
+the short labels and the join button. An alias would replace the whole
+panel, and with it upstream's answers to each kind of notification.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-notifications
+---
+ .../components/NotificationCenterSheet.vue    | 11 +++++--
+ .../Sidebar/components/NotificationItem.vue   | 31 ++++++++++++++++---
+ .../Sidebar/components/NotificationList.vue   |  8 +++--
+ 3 files changed, 42 insertions(+), 8 deletions(-)
+
+diff --git a/src/views/Sidebar/components/NotificationCenterSheet.vue b/src/views/Sidebar/components/NotificationCenterSheet.vue
+index 0d6f0496cf9004750db28fef3b6ab96e748661c4..368f31a24caaea2c8ee8473a20c089f5ba97987b 100644
+--- a/src/views/Sidebar/components/NotificationCenterSheet.vue
++++ b/src/views/Sidebar/components/NotificationCenterSheet.vue
+@@ -3,7 +3,10 @@
+         <SheetContent side="right" class="flex flex-col p-0 sm:max-w-md px-1" @open-auto-focus.prevent>
+             <SheetHeader class="border-b px-4 pt-4 pb-3">
+                 <div class="flex items-center pr-6">
+-                    <SheetTitle>{{ t('side_panel.notification_center.title') }}</SheetTitle>
++                    <SheetTitle>{{
++                        t(isNewUi ? 'new_ui.notifications.title' : 'side_panel.notification_center.title')
++                    }}</SheetTitle>
++                    <NotificationCenterActions v-if="isNewUi" @open-all="navigateToTable" /><!-- fork -->
+                 </div>
+             </SheetHeader>
+             <Tabs v-model="activeTab" class="flex min-h-0 flex-1 flex-col">
+@@ -74,7 +77,7 @@
+ <script setup>
+     import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+     import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+-    import { ref, watch } from 'vue';
++    import { defineAsyncComponent, ref, watch } from 'vue';
+     import { storeToRefs } from 'pinia';
+     import { useI18n } from 'vue-i18n';
+     import { useRouter } from 'vue-router';
+@@ -82,6 +85,7 @@
+     import { useGalleryStore, useInviteStore, useNotificationStore } from '../../../stores';
+ 
+     import NotificationList from './NotificationList.vue';
++    import { isNewUi } from '../../../newui/newUi'; // fork
+     import SendInviteRequestResponseDialog from '../../Notifications/dialogs/SendInviteRequestResponseDialog.vue';
+     import SendInviteResponseDialog from '../../Notifications/dialogs/SendInviteResponseDialog.vue';
+     import ToastHistoryList from './ToastHistoryList.vue';
+@@ -102,6 +106,9 @@
+         recentOtherNotifications
+     } = storeToRefs(useNotificationStore());
+ 
++    const NotificationCenterActions = defineAsyncComponent(
++        () => import('../../../newui/components/NotificationCenterActions.vue')
++    ); // fork
+     const activeTab = ref('friend');
+ 
+     const { unseenCount: unseenToastCount, markSeen: markToastsSeen } = useToastHistory();
+diff --git a/src/views/Sidebar/components/NotificationItem.vue b/src/views/Sidebar/components/NotificationItem.vue
+index 6179497d2b269f5bfad3f0752d882884d4f31b55..c08fcd0ba8668c754bc3b4e33f68624e62bfb76f 100644
+--- a/src/views/Sidebar/components/NotificationItem.vue
++++ b/src/views/Sidebar/components/NotificationItem.vue
+@@ -1,7 +1,11 @@
+ <template>
+     <HoverCard :open-delay="400" :close-delay="100">
+         <HoverCardTrigger as-child>
+-            <Item size="sm" variant="muted" class="mb-1.5">
++            <Item size="sm" variant="muted" class="mb-1.5" :data-notice="isCard ? 'card' : isNewUi ? 'row' : undefined">
++                <NotificationWorld
++                    v-if="isCard && isInvite"
++                    :location="notification.details.worldId"
++                    :world-name="notification.details.worldName" /><!-- fork -->
+                 <ItemMedia variant="image" class="cursor-pointer" @click.stop="openSender">
+                     <Avatar class="size-full">
+                         <AvatarImage v-if="avatarUrl" :src="avatarUrl" />
+@@ -10,11 +14,12 @@
+                         </AvatarFallback>
+                     </Avatar>
+                 </ItemMedia>
++                <span v-if="isNewUi" class="notice-kind"><component :is="typeIcon" /></span><!-- fork -->
+                 <ItemContent class="min-w-0">
+                     <ItemTitle class="min-w-0 w-full">
+                         <span class="truncate cursor-pointer" @click.stop="openSender">{{ senderName }}</span>
+                         <Badge variant="secondary" class="shrink-0 text-muted-foreground text-[10px]">
+-                            {{ typeLabel }}
++                            {{ notificationSentence(notification.type, typeLabel, t) }}
+                         </Badge>
+                         <span
+                             v-if="!isNotificationExpired(notification) && !isSeen"
+@@ -41,7 +46,7 @@
+                             :grouphint="notification.groupName || ''"
+                             link />
+                     </ItemDescription>
+-                    <ItemDescription v-if="displayMessage" class="text-xs select-none truncate">
++                    <ItemDescription v-if="displayMessage && !isWorldRepeated" class="text-xs select-none truncate">
+                         {{ displayMessage }}
+                     </ItemDescription>
+                 </ItemContent>
+@@ -54,6 +59,9 @@
+                     </TooltipWrapper>
+                     <div class="flex items-center gap-1">
+                         <template v-if="!isNotificationExpired(notification)">
++                            <NotificationJoin
++                                v-if="isCard && isInvite"
++                                :location="notification.details.worldId" /><!-- fork -->
+                             <TooltipWrapper
+                                 v-if="notification.type === 'friendRequest'"
+                                 side="top"
+@@ -75,6 +83,7 @@
+                                     type="button"
+                                     class="inline-flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                                     @click.stop="$emit('show-invite-response', notification)"
++                                    :data-label="t('new_ui.notifications.reply')"
+                                     :ariaLabel="t('view.notification.actions.decline_with_message')">
+                                     <MessageCircle class="size-3" />
+                                 </button>
+@@ -100,6 +109,7 @@
+                                         type="button"
+                                         class="inline-flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                                         @click.stop="$emit('show-invite-request-response', notification)"
++                                        :data-label="t('new_ui.notifications.reply')"
+                                         :ariaLabel="t('view.notification.actions.decline_with_message')">
+                                         <MessageCircle class="size-3" />
+                                     </button>
+@@ -266,7 +276,7 @@
+     import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item';
+     import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+     import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
+-    import { computed, onBeforeUnmount } from 'vue';
++    import { computed, defineAsyncComponent, onBeforeUnmount } from 'vue';
+     import { Badge } from '@/components/ui/badge';
+     import { Separator } from '@/components/ui/separator';
+     import { TooltipWrapper } from '@/components/ui/tooltip';
+@@ -282,9 +292,12 @@
+     import { useUserDisplay } from '../../../composables/useUserDisplay';
+ 
+     import Location from '../../../components/Location.vue';
++    import { isNewUi } from '../../../newui/newUi'; // fork
++    import { notificationSentence } from '../../../newui/notificationWords'; // fork
+ 
+     const props = defineProps({
+         notification: { type: Object, required: true },
++        isCard: { type: Boolean, default: false }, // fork
+         isUnseen: { type: Boolean, default: false }
+     });
+ 
+@@ -360,6 +373,16 @@
+         return '';
+     });
+ 
++    // fork: the New UI's card says the world itself
++    const NotificationJoin = defineAsyncComponent(() => import('../../../newui/components/NotificationJoin.vue'));
++    const NotificationWorld = defineAsyncComponent(() => import('../../../newui/components/NotificationWorld.vue'));
++    const isInvite = computed(
++        () => props.notification.type === 'invite' && Boolean(props.notification.details?.worldId)
++    );
++    const isWorldRepeated = computed(
++        () => isNewUi.value && isInvite.value && displayMessage.value === props.notification.details.worldName
++    );
++
+     const createdAtValue = computed(() => props.notification.created_at || props.notification.createdAt);
+ 
+     const relativeTime = computed(() => {
+diff --git a/src/views/Sidebar/components/NotificationList.vue b/src/views/Sidebar/components/NotificationList.vue
+index f880186283fb61051d6b73f1947086bb52026e19..d914e6970d898253cef0b1b0cb4bce78caf2e36c 100644
+--- a/src/views/Sidebar/components/NotificationList.vue
++++ b/src/views/Sidebar/components/NotificationList.vue
+@@ -14,6 +14,7 @@
+                             <span class="shrink-0 text-[10px] text-muted-foreground uppercase tracking-wider">
+                                 {{ item.row.label }}
+                             </span>
++                            <span v-if="item.row.count" class="notice-count">{{ item.row.count }}</span><!-- fork -->
+                             <Separator class="flex-1" />
+                         </div>
+ 
+@@ -22,6 +23,7 @@
+                             v-else-if="item.row.type === 'notification'"
+                             :notification="item.row.notification"
+                             :is-unseen="item.row.isUnseen"
++                            :is-card="item.row.isCard"
+                             @show-invite-response="$emit('show-invite-response', $event)"
+                             @show-invite-request-response="$emit('show-invite-request-response', $event)" />
+                     </div>
+@@ -32,7 +34,7 @@
+                 {{ t('side_panel.notification_center.no_new_notifications') }}
+             </div>
+ 
+-            <div class="flex justify-center py-3">
++            <div v-if="!isNewUi" class="flex justify-center py-3">
+                 <Button variant="secondary" size="sm" class="text-xs" @click="$emit('navigate-to-table')">
+                     {{ t('side_panel.notification_center.view_more') }}
+                 </Button>
+@@ -51,6 +53,8 @@
+     import dayjs from 'dayjs';
+ 
+     import NotificationItem from './NotificationItem.vue';
++    import { isNewUi } from '../../../newui/newUi'; // fork
++    import { sectionRows } from '../../../newui/notificationWords'; // fork
+ 
+     const props = defineProps({
+         notifications: { type: /** @type {import('vue').PropType<any[]>} */ (Array), required: true },
+@@ -99,7 +103,7 @@
+                 });
+             }
+         }
+-        return rows;
++        return sectionRows(rows, t); // fork
+     });
+ 
+     const virtualizer = useVirtualizer(

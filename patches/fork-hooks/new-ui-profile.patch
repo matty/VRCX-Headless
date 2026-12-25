@@ -1,0 +1,156 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Keep the person beside the tabs in the New UI's profile
+
+A profile had its bio in the Info tab, so it went away with every other tab,
+and its facts were spread over small boxes in two columns, while the card at
+the side ended with a second copy of the banner. With the New UI on, the
+card at the side is the person, as on a VRChat profile: the bio is in it,
+and one labelled button does what you would most likely do for them (go to
+their instance, ask for an invite, answer their friend request). The Info
+tab is left with where they are, VRCX's figures, the notes and the account,
+with the time online among the latter. An empty note says that a click adds
+one. With the switch off the dialog is upstream's.
+
+The stylesheet does the look, but cannot move a panel from one component
+into another, nor add a button. The bio and the time online are upstream's
+own lines, moved while the New UI is on, so upstream's changes to them still
+arrive; an alias would replace the whole tab.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-profile
+---
+ .../dialogs/UserDialog/UserActionDropdown.vue   |  6 +++++-
+ .../dialogs/UserDialog/UserDialogInfoTab.vue    | 17 +++++++++++++++--
+ .../dialogs/UserDialog/UserSummaryHeader.vue    |  3 +++
+ 3 files changed, 23 insertions(+), 3 deletions(-)
+
+diff --git a/src/components/dialogs/UserDialog/UserActionDropdown.vue b/src/components/dialogs/UserDialog/UserActionDropdown.vue
+index 1011a7ce2e60cda4a635cefc163bcac126e28554..7333e12c1680a694bd57b51b04bf1c1b5123fe88 100644
+--- a/src/components/dialogs/UserDialog/UserActionDropdown.vue
++++ b/src/components/dialogs/UserDialog/UserActionDropdown.vue
+@@ -1,5 +1,6 @@
+ <template>
+     <div style="flex: none" class="flex items-center">
++        <ProfileMainAction v-if="isNewUi" @command="onCommand" />
+         <template v-if="(currentUser.id !== userDialog.ref.id && userDialog.isFriend) || userDialog.isFavorite">
+             <TooltipWrapper
+                 v-if="userDialog.isFavorite"
+@@ -300,7 +301,7 @@
+         XCircle
+     } from 'lucide-vue-next';
+     import { Button } from '@/components/ui/button';
+-    import { computed } from 'vue';
++    import { computed, defineAsyncComponent } from 'vue';
+     import { storeToRefs } from 'pinia';
+     import { useI18n } from 'vue-i18n';
+ 
+@@ -319,6 +320,9 @@
+     import { useInviteChecks } from '../../../composables/useInviteChecks';
+     import { isActionRecent, isAnyActionRecent } from '../../../composables/useRecentActions';
+     import { invertHexColor } from '@/shared/utils';
++    import { isNewUi } from '../../../newui/newUi'; // fork
++
++    const ProfileMainAction = defineAsyncComponent(() => import('../../../newui/components/ProfileMainAction.vue')); // fork
+ 
+     const props = defineProps({
+         userDialogCommand: {
+diff --git a/src/components/dialogs/UserDialog/UserDialogInfoTab.vue b/src/components/dialogs/UserDialog/UserDialogInfoTab.vue
+index 29c703971d5ced32106967ae546d790b761a4633..28a0228627ac0238574bef40753d42a70d3a3efd 100644
+--- a/src/components/dialogs/UserDialog/UserDialogInfoTab.vue
++++ b/src/components/dialogs/UserDialog/UserDialogInfoTab.vue
+@@ -17,6 +17,7 @@
+     <div class="@container">
+         <div class="grid gap-2.5 grid-cols-1 @[560px]:grid-cols-[minmax(0,1fr)_230px]" style="align-items: start">
+             <div class="flex flex-col gap-2.5">
++                <Teleport defer to="#new-ui-profile-bio" :disabled="!isNewUi">
+                 <div class="rounded-xl bg-(--profile-card) p-3">
+                     <div class="flex items-center justify-between mb-2 pb-2 border-b border-muted-foreground/20">
+                         <span
+@@ -63,6 +64,7 @@
+                         </TooltipWrapper>
+                     </div>
+                 </div>
++                </Teleport>
+ 
+                 <div
+                     v-if="!hideUserNotes"
+@@ -83,7 +85,9 @@
+                         class="text-xs font-[inherit]"
+                         style="white-space: pre-wrap; max-height: 210px; overflow-y: auto"
+                         >{{ userDialog.note }}</pre>
+-                    <pre class="text-xs font-[inherit] text-muted-foreground" v-else>—</pre>
++                    <pre class="text-xs font-[inherit] text-muted-foreground" v-else>{{
++                        isNewUi ? t('dialog.user.info.note_placeholder') : '—'
++                    }}</pre>
+                 </div>
+ 
+                 <div
+@@ -105,7 +109,9 @@
+                         class="text-xs font-[inherit]"
+                         style="white-space: pre-wrap; max-height: 210px; overflow-y: auto"
+                         >{{ userDialog.memo }}</pre>
+-                    <pre class="text-xs font-[inherit] text-muted-foreground" v-else>—</pre>
++                    <pre class="text-xs font-[inherit] text-muted-foreground" v-else>{{
++                        isNewUi ? t('dialog.user.info.memo_placeholder') : '—'
++                    }}</pre>
+                 </div>
+             </div>
+ 
+@@ -125,6 +131,10 @@
+                         </span>
+                     </div>
+                     <div class="flex flex-col gap-1.5">
++                        <Teleport
++                            defer
++                            to="#new-ui-profile-online"
++                            :disabled="!isNewUi || currentUser.id === userDialog.id">
+                         <TooltipWrapper
+                             side="right"
+                             :content="formatDateFilter(userOnlineForTimestamp(userDialog), 'long')"
+@@ -145,6 +155,7 @@
+                                 }}</span>
+                             </div>
+                         </TooltipWrapper>
++                        </Teleport>
+ 
+                         <template v-if="currentUser.id !== userDialog.id">
+                             <TooltipWrapper
+@@ -235,6 +246,7 @@
+                         {{ t('dialog.user.info.header') }}
+                     </div>
+                     <div class="flex flex-col gap-1.5">
++                        <div v-if="isNewUi" id="new-ui-profile-online"></div>
+                         <TooltipWrapper side="right">
+                             <template #content>
+                                 <span
+@@ -372,6 +384,7 @@
+     import { queryRequest, userRequest } from '../../../api';
+ 
+     import InstanceCard from '../../InstanceCard.vue';
++    import { isNewUi } from '../../../newui/newUi'; // fork
+ 
+     import EditNoteAndMemoDialog from './EditNoteAndMemoDialog.vue';
+ 
+diff --git a/src/components/dialogs/UserDialog/UserSummaryHeader.vue b/src/components/dialogs/UserDialog/UserSummaryHeader.vue
+index 5aa07bae0bb01881b4a8258048cc5167510b3fab..9ea85159093384dd4b31cdbeeec1542139ed46d0 100644
+--- a/src/components/dialogs/UserDialog/UserSummaryHeader.vue
++++ b/src/components/dialogs/UserDialog/UserSummaryHeader.vue
+@@ -426,6 +426,8 @@
+         </div>
+     </div>
+ 
++    <div v-if="isNewUi" id="new-ui-profile-bio"></div>
++
+     <div class="rounded-xl bg-(--profile-card) p-3 flex flex-col mt-2">
+         <div
+             class="text-[10px] font-bold uppercase tracking-wide mb-2 pb-2 border-b border-muted-foreground/20"
+@@ -552,6 +554,7 @@
+     import UserActionDropdown from './UserActionDropdown.vue';
+     import { showGroupDialog } from '@/coordinators/groupCoordinator';
+     import { getAvatarName } from '@/coordinators/avatarCoordinator';
++    import { isNewUi } from '../../../newui/newUi'; // fork
+ 
+     const props = defineProps({
+         getUserStateText: {

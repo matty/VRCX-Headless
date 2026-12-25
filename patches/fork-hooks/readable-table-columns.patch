@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Keep a table's columns wide enough to read their headings
+
+A column could be dragged down to 20 px, which left headings as single
+letters over cells with nothing in them, and the width was saved, so the
+table stayed broken after a restart. Each column with a label now stops at
+the width its heading needs, a saved width included.
+
+The tables build their columns inside upstream's one composable, so there is
+no smaller module to alias.
+
+Patch-Topic: fork-hooks
+Patch-Name: readable-table-columns
+---
+ src/lib/table/useVrcxVueTable.js | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/lib/table/useVrcxVueTable.js b/src/lib/table/useVrcxVueTable.js
+index 9ef9689422a55bea7feeb12ae5170c444e2c8494..285601b9e45fb42b60d8d2b3eaba9e71e75585aa 100644
+--- a/src/lib/table/useVrcxVueTable.js
++++ b/src/lib/table/useVrcxVueTable.js
+@@ -25,6 +25,7 @@ import {
+ import { computed, ref, unref, watch } from 'vue';
+ 
+ import configRepository from '../../services/config';
++import { withReadableColumns } from './readableColumns'; // fork
+ 
+ const baseFeatures = {
+     rowSortingFeature,
+@@ -413,7 +414,7 @@ export function useVrcxVueTable(options) {
+ 
+             const stretchAfterId = findStretchColumnId(cols);
+ 
+-            return withSpacerColumn(cols, fillRemainingSpace, spacerColumnId, stretchAfterId);
++            return withSpacerColumn(withReadableColumns(cols), fillRemainingSpace, spacerColumnId, stretchAfterId);
+         },
+         getRowId,
+ 

@@ -16,7 +16,7 @@ const TITLE_BAR_CSS = `
     align-items: center;
     height: 36px;
     padding-left: 14px;
-    background: var(--sidebar, #1a1a1e);
+    background: var(--window-bar, var(--sidebar, #1a1a1e));
     color: var(--muted-foreground, #a6a6a6);
     font-size: 12px;
     user-select: none;
@@ -24,6 +24,15 @@ const TITLE_BAR_CSS = `
 }
 html[data-own-frame] #x-app {
     padding-top: 36px;
+}
+/* What fills the window's height starts below the bar: a panel that slides in from an edge, such as the notification
+   center, and the full-screen image, whose own buttons are in the corner of the window's. */
+html[data-own-frame] [data-slot='sheet-content']:is(.inset-y-0, .top-0),
+html[data-own-frame] [role='dialog'].fixed.inset-0 {
+    top: 36px;
+}
+html[data-own-frame] [data-slot='sheet-content'].inset-y-0 {
+    height: auto;
 }
 /* Apart from the bar, as a dialog dims the bar and still leaves the window's buttons to press: over every layer of
    src/lib/modalPortalLayers.js. */
@@ -56,6 +65,39 @@ html[data-own-frame] #x-app {
     background: #c42b1c;
     color: #fff;
 }
+/* Straight lines are borders, which are drawn on whole pixels at any zoom; in an SVG they blur between two. */
+.window-buttons i {
+    position: relative;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+}
+.window-buttons .is-line {
+    height: 0;
+    border-top: 1px solid;
+}
+.window-buttons .is-normal {
+    border: 1px solid;
+}
+.window-buttons .is-maximized::before,
+.window-buttons .is-maximized::after {
+    content: '';
+    position: absolute;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border: 1px solid;
+}
+.window-buttons .is-maximized::before {
+    bottom: 0;
+    left: 0;
+}
+.window-buttons .is-maximized::after {
+    top: 0;
+    right: 0;
+    border-bottom: 0;
+    border-left: 0;
+}
 .window-buttons svg {
     width: 10px;
     height: 10px;
@@ -74,12 +116,9 @@ function drawTitleBar() {
         return;
     }
     const icons = {
-        minimize: ['Minimize', '<path d="M0 5.5h10" />'],
-        maximize: [
-            'Maximize or restore',
-            '<path class="is-normal" d="M.5.5h9v9h-9z" /><path class="is-maximized" d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2" />'
-        ],
-        close: ['Close', '<path d="M.5.5l9 9M9.5.5l-9 9" />']
+        minimize: ['Minimize', '<i class="is-line"></i>'],
+        maximize: ['Maximize or restore', '<i class="is-normal"></i><i class="is-maximized"></i>'],
+        close: ['Close', '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9" /></svg>']
     };
     const bar = document.createElement('div');
     bar.className = 'window-title-bar';
@@ -92,7 +131,7 @@ function drawTitleBar() {
         button.tabIndex = -1;
         button.dataset.action = action;
         button.setAttribute('aria-label', label);
-        button.innerHTML = `<svg viewBox="0 0 10 10" aria-hidden="true">${icon}</svg>`;
+        button.innerHTML = icon;
         button.addEventListener('click', () => /** @type {any} */ (window).electron?.windowAction(action));
         buttons.append(button);
     }

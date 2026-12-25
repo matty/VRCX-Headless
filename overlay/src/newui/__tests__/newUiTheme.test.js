@@ -30,7 +30,23 @@ const themes = {
 };
 const flush = { ...themes.dark, ...variablesOf(`${ROOT}.dark[data-new-ui-page-style='flush']`) };
 const midnight = `${ROOT}.dark[data-theme='midnight'][data-new-ui-page-style]`;
-const surfaces = { ...themes, 'dark flush': flush, midnight: { ...flush, ...variablesOf(midnight) } };
+const midnightRaised = { ...themes.dark, ...variablesOf(midnight) };
+const midnightFlush = {
+    ...flush,
+    ...midnightRaised,
+    ...variablesOf(`${ROOT}.dark[data-theme='midnight'][data-new-ui-page-style='flush']`)
+};
+const midnightDialog = {
+    ...midnightRaised,
+    ...variablesOf(":is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='sheet-content'])")
+};
+const surfaces = {
+    ...themes,
+    'dark flush': flush,
+    'midnight raised': midnightRaised,
+    'midnight flush': midnightFlush,
+    'midnight dialog': midnightDialog
+};
 
 function luminance(hex) {
     const [r, g, b] = [1, 3, 5]
@@ -55,6 +71,8 @@ describe.each(Object.entries(surfaces))('the %s colours', (theme, colours) => {
         ['--muted-foreground', '--card'],
         ['--muted-foreground', '--popover'],
         ['--muted-foreground', '--secondary'],
+        ['--foreground', '--accent'],
+        ['--muted-foreground', '--accent'],
         ['--foreground', '--sidebar'],
         ['--foreground', '--sidebar-accent'],
         ['--muted-foreground', '--sidebar'],
@@ -66,14 +84,31 @@ describe.each(Object.entries(surfaces))('the %s colours', (theme, colours) => {
         expect(contrast(colours[text], colours[surface])).toBeGreaterThanOrEqual(4.5);
     });
 
-    it('are neutral greys, but for the online dot', () => {
-        for (const [name, hex] of Object.entries(colours).filter(([name]) => name !== '--status-online')) {
+    it('are neutral greys, but for the online dot and the red of what cannot be undone', () => {
+        const coloured = ['--status-online', '--destructive', '--destructive-foreground'];
+        for (const [name, hex] of Object.entries(colours).filter(([name]) => !coloured.includes(name))) {
             expect(hex, name).toMatch(/^#([0-9a-f]{2})\1\1$/);
         }
     });
 
+    // Midnight's flush page is as black as the panels, with a hairline between them instead.
     it('set the page apart from the panels beside it', () => {
-        expect(colours['--sidebar']).not.toBe(colours['--background']);
+        const edge = theme === 'midnight flush' ? '--sidebar-border' : '--background';
+        expect(colours['--sidebar']).not.toBe(colours[edge]);
+    });
+
+    it.runIf(theme.startsWith('midnight'))('have a red that reads', () => {
+        for (const surface of ['--background', '--card', '--popover', '--secondary']) {
+            expect(contrast(colours['--destructive'], colours[surface]), surface).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it.runIf(theme.startsWith('midnight'))('are a black frame under surfaces that only get lighter', () => {
+        expect(colours['--sidebar']).toBe('#000000');
+        expect(colours['--window-bar']).toBe('#000000');
+        const steps = ['--background', '--card', '--room-heading', '--secondary', '--accent', '--input'];
+        const levels = steps.map((name) => luminance(colours[name]));
+        expect(levels).toEqual([...new Set(levels)].sort((a, b) => a - b));
     });
 
     it.runIf(theme in themes)('are the ones the style guide lists', () => {
@@ -88,7 +123,7 @@ describe.each(Object.entries(surfaces))('the %s colours', (theme, colours) => {
 describe('the New UI against upstream', () => {
     it('scopes every rule to the switch', () => {
         const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g);
-        for (const rule of rules.map((selector) => selector.trim()).filter((s) => !s.startsWith('@media'))) {
+        for (const rule of rules.map((selector) => selector.trim()).filter((s) => !/^@(media|container)\b/.test(s))) {
             expect(rule).toMatch(/^((html|:root)?\[data-ui='new'\]|(:is\()?\[data-new-ui-page)/);
         }
     });
@@ -116,6 +151,12 @@ describe('the New UI against upstream', () => {
         ['components/ui/avatar/AvatarFallback.vue', 'data-slot="avatar-fallback"'],
         ['components/ui/badge/Badge.vue', 'data-slot="badge"'],
         ['components/ui/button/Button.vue', 'data-slot="button"'],
+        // Kept below the window's own title bar (src-electron/windowFrame.js)
+        ['components/ui/sheet/SheetContent.vue', 'data-slot="sheet-content"'],
+        ['components/ui/dialog/DialogContent.vue', 'data-slot="dialog-content"'],
+        ['components/ui/alert-dialog/AlertDialogContent.vue', 'data-slot="alert-dialog-content"'],
+        ['components/ui/sheet/SheetContent.vue', 'inset-y-0 right-0 h-full'],
+        ['components/FullscreenImagePreview.vue', 'class="fixed inset-0 p-6'],
         ['components/ui/switch/Switch.vue', 'data-slot="switch"'],
         ['components/ui/data-table/DataTableLayout.vue', 'data-table'],
         ['components/ui/data-table/DataTableLayout.vue', "'rounded-md border'"],
@@ -126,6 +167,28 @@ describe('the New UI against upstream', () => {
         ['components/dialogs/AvatarDialog/AvatarDialog.vue', 'flex-none w-77'],
         ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'rounded-xl bg-(--profile-card) p-3'],
         ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'size-24'],
+        ['components/dialogs/UserDialog/UserDialog.vue', 'class="user-dialog-scrollbars '],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'id="new-ui-profile-bio"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'relative aspect-17/6'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="w-full h-full overflow-hidden rounded-full"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'px-3 pb-3 pt-15'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="flex-1 min-w-0"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'gap-x-1 leading-snug'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="basis-full h-0"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', '<UserActionDropdown class="flex-none '],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="border-t border-muted-foreground/20'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'gap-1.5 text-xs text-muted-foreground"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="flex items-center gap-2.5 cursor-pointer"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', '<div class="mt-2">'],
+        ['components/dialogs/UserDialog/UserActionDropdown.vue', '<ProfileMainAction'],
+        ['components/dialogs/UserDialog/UserActionDropdown.vue', 'rounded-lg border-muted-foreground/30!'],
+        ['components/dialogs/UserDialog/UserActionDropdown.vue', '<div class="ml-2">'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'to="#new-ui-profile-bio"'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'to="#new-ui-profile-online"'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'id="new-ui-profile-online"'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', '<div class="@container">'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', '<div class="flex flex-col gap-1.5">'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'justify-between items-start gap-2 text-xs'],
         ['views/Sidebar/Sidebar.vue', 'x-aside-container'],
         ['views/Sidebar/components/FriendsSidebar.vue', 'px-1.5 py-2.5'],
         ['views/Sidebar/components/FriendsSidebar.vue', ':data-index='],
@@ -160,6 +223,44 @@ describe('the New UI against upstream', () => {
         ['components/ui/input-group/InputGroupInput.vue', 'data-slot="input-group-control"'],
         ['components/ui/select/SelectTrigger.vue', 'shadow-xs'],
         ['components/ui/button/index.js', "outline:\n                    'border bg-background shadow-xs"],
+        // Pop-ups
+        ['components/ui/dropdown-menu/DropdownMenuContent.vue', 'data-slot="dropdown-menu-content"'],
+        ['components/ui/dropdown-menu/DropdownMenuSubContent.vue', 'data-slot="dropdown-menu-sub-content"'],
+        ['components/ui/dropdown-menu/DropdownMenuItem.vue', 'data-slot="dropdown-menu-item"'],
+        ['components/ui/dropdown-menu/DropdownMenuCheckboxItem.vue', 'data-slot="dropdown-menu-checkbox-item"'],
+        ['components/ui/dropdown-menu/DropdownMenuRadioItem.vue', 'data-slot="dropdown-menu-radio-item"'],
+        ['components/ui/dropdown-menu/DropdownMenuSubTrigger.vue', 'data-slot="dropdown-menu-sub-trigger"'],
+        ['components/ui/dropdown-menu/DropdownMenuSeparator.vue', 'data-slot="dropdown-menu-separator"'],
+        ['components/ui/dropdown-menu/DropdownMenuLabel.vue', 'data-slot="dropdown-menu-label"'],
+        ['components/ui/dropdown-menu/DropdownMenuContent.vue', ' p-1 '],
+        ['components/ui/dropdown-menu/DropdownMenuSubContent.vue', ' p-1 '],
+        ['components/ui/dropdown-menu/DropdownMenuItem.vue', ':data-variant="variant"'],
+        ['components/ui/dropdown-menu/DropdownMenuCheckboxItem.vue', 'pointer-events-none absolute left-2'],
+        ['components/ui/context-menu/ContextMenuContent.vue', 'data-slot="context-menu-content"'],
+        ['components/ui/context-menu/ContextMenuSubContent.vue', 'data-slot="context-menu-sub-content"'],
+        ['components/ui/context-menu/ContextMenuItem.vue', 'data-slot="context-menu-item"'],
+        ['components/ui/context-menu/ContextMenuCheckboxItem.vue', 'data-slot="context-menu-checkbox-item"'],
+        ['components/ui/context-menu/ContextMenuRadioItem.vue', 'data-slot="context-menu-radio-item"'],
+        ['components/ui/context-menu/ContextMenuSubTrigger.vue', 'data-slot="context-menu-sub-trigger"'],
+        ['components/ui/context-menu/ContextMenuSeparator.vue', 'data-slot="context-menu-separator"'],
+        ['components/ui/context-menu/ContextMenuLabel.vue', 'data-slot="context-menu-label"'],
+        ['components/ui/context-menu/ContextMenuContent.vue', ' p-1 '],
+        ['components/ui/context-menu/ContextMenuSubContent.vue', ' p-1 '],
+        ['components/ui/context-menu/ContextMenuItem.vue', ':data-variant="variant"'],
+        ['components/ui/context-menu/ContextMenuCheckboxItem.vue', 'pointer-events-none absolute left-2'],
+        ['components/ui/select/SelectContent.vue', 'data-slot="select-content"'],
+        ['components/ui/select/SelectItem.vue', 'data-slot="select-item"'],
+        ['components/ui/select/SelectSeparator.vue', 'data-slot="select-separator"'],
+        ['components/ui/select/SelectLabel.vue', 'data-slot="select-label"'],
+        ['components/ui/select/SelectContent.vue', "'p-1'"],
+        ['components/ui/select/SelectItem.vue', '<span class="absolute right-2'],
+        ['components/ui/popover/PopoverContent.vue', 'data-slot="popover-content"'],
+        ['components/ui/separator/Separator.vue', 'data-slot="separator"'],
+        ['components/ui/hover-card/HoverCardContent.vue', 'data-slot="hover-card-content"'],
+        ['components/ui/tooltip/TooltipContent.vue', 'data-slot="tooltip-content"'],
+        ['components/ui/tooltip/TooltipContent.vue', 'bg-foreground fill-foreground'],
+        ['components/ui/virtual-combobox/VirtualCombobox.vue', 'class="overflow-auto rounded-md border"'],
+        ['components/dialogs/SortableTreeNode.vue', '<DropdownMenuItem class="text-destructive"'],
         ['components/ui/empty/EmptyMedia.vue', 'data-slot="empty-icon"'],
         ['components/ui/dialog/DialogOverlay.vue', 'data-slot="dialog-overlay"'],
         ['components/ui/card/CardContent.vue', 'data-slot="card-content"'],
@@ -222,10 +323,19 @@ describe('the New UI against upstream', () => {
         ['views/GameLog/components/GameLogSessions.vue', 'border-b border-border px-0 pb-4'],
         ['views/GameLog/components/GameLogSessions.vue', 'class="flex-1 overflow-y-auto"'],
         ['views/GameLog/components/GameLogSessions.vue', 'class="w-60 shrink-0"'],
-        ['views/GameLog/components/GameLogSessionsSegment.vue', 'class="sticky top-0'],
-        ['views/GameLog/components/GameLogSessionsSegment.vue', '<InstanceHeadingPicture'],
-        ['views/GameLog/components/GameLogSessionsSegment.vue', 'class="text-sm min-w-0"'],
-        ['views/GameLog/components/GameLogSessionsSegment.vue', 'ml-auto shrink-0'],
+        ['views/GameLog/components/GameLogSessions.vue', '<GameLogTimeline'],
+        ['views/Sidebar/components/NotificationItem.vue', ':data-notice='],
+        ['views/Sidebar/components/NotificationItem.vue', '<div class="flex h-full shrink-0 flex-col items-end'],
+        ['views/Sidebar/components/NotificationItem.vue', 'rounded-full bg-blue-500'],
+        ['views/Sidebar/components/NotificationItem.vue', '<Trash2'],
+        ['views/Sidebar/components/NotificationItem.vue', '<X class'],
+        ['views/Sidebar/components/NotificationList.vue', ':data-index='],
+        ['views/Sidebar/components/NotificationList.vue', '<Separator class="flex-1"'],
+        ['views/Sidebar/components/NotificationList.vue', 'uppercase'],
+        ['views/Sidebar/components/ToastHistoryList.vue', 'data-testid="toast-history-entry"'],
+        ['components/ui/empty/Empty.vue', 'data-slot="empty"'],
+        ['components/ui/data-table/DataTableLayout.vue', 'max-w-full overflow-auto relative'],
+        ['components/ui/data-table/DataTableLayout.vue', 'v-if="$slots.toolbar" class="mb-2"'],
         ['views/GameLog/components/GameLogSessionsEvent.vue', 'min-h-7'],
         ['views/GameLog/components/GameLogSessionsEvent.vue', 'class="min-w-28 shrink-0"'],
         ['views/CurrentInstance/CurrentInstance.vue', '<InstanceCard'],
@@ -235,6 +345,25 @@ describe('the New UI against upstream', () => {
         ['styles/status-icon.css', '.status-icon']
     ])('%s still has %s', (file, text) => {
         expect(read(file)).toContain(text);
+    });
+
+    it("has a profile's panels in the order the stylesheet counts on", () => {
+        const profile = read('components/dialogs/UserDialog/UserDialogInfoTab.vue').split('<script')[0];
+        const headings = [
+            ...profile.matchAll(/t\('dialog\.user\.info\.(bio|note|memo|vrcx_info|header|home_location)'\)/g)
+        ];
+        expect(headings.map(([, name]) => name)).toEqual([
+            'bio',
+            'note',
+            'memo',
+            'vrcx_info',
+            'header',
+            'home_location'
+        ]);
+        const figures = [
+            ...profile.matchAll(/t\('dialog\.user\.info\.(last_seen|friended|time_together|join_count)'\)/g)
+        ];
+        expect(figures.map(([, name]) => name)).toEqual(['last_seen', 'friended', 'time_together', 'join_count']);
     });
 
     it('has a route for every new page', () => {
