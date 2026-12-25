@@ -4,21 +4,23 @@ Date: Wed, 9 Dec 2026 00:00:00 +0000
 Subject: Log friend requests VRChat shows with no notification
 
 Requests VRChat reports with no live notification (hidden or ignored ones)
-are logged once as PendingFriendRequestImport. Accepting one accepts the
-imported notification instead of sending a new request (no misleading
-FriendRequest row); declining clears the profile's request dot at once and
-logs PendingFriendRequestDeclined. Both types are in the Friend Log filter.
+are logged once as PendingFriendRequestImport: the stored friend log is
+checked first, or every start and sign-in would add the same request again.
+Accepting one accepts the imported notification instead of sending a new
+request (no misleading FriendRequest row); declining clears the profile's
+request dot at once and logs PendingFriendRequestDeclined. Both types are in
+the Friend Log filter.
 
 Patch-Topic: friends-and-users
 Patch-Name: pending-friend-request-import
 ---
  .../dialogs/UserDialog/UserDialog.vue         |  7 +-
- .../UserDialog/useUserDialogCommands.js       | 93 ++++++++++++++-----
- .../friendRelationshipCoordinator.js          | 82 ++++++++++++++++
+ .../UserDialog/useUserDialogCommands.js       | 93 +++++++++++++-----
+ .../friendRelationshipCoordinator.js          | 96 +++++++++++++++++++
  src/coordinators/userCoordinator.js           |  3 +-
  src/stores/notification/index.js              |  4 +-
  src/views/FriendLog/FriendLog.vue             |  2 +
- 6 files changed, 165 insertions(+), 26 deletions(-)
+ 6 files changed, 179 insertions(+), 26 deletions(-)
 
 diff --git a/src/components/dialogs/UserDialog/UserDialog.vue b/src/components/dialogs/UserDialog/UserDialog.vue
 index 868d17a2cd3f795f6a8684a6612a584bd91e2cec..84ec806e21b00df6c0766ba20d3be6b5e4bd2680 100644
@@ -209,10 +211,10 @@ index e85979a6b3a0f6520b2458bbb3384aa1962ce736..63285019edba69cc4b4f4c29a2f1fb9e
                  }
              },
 diff --git a/src/coordinators/friendRelationshipCoordinator.js b/src/coordinators/friendRelationshipCoordinator.js
-index 1310861b68fe12e7d4945f7c5abf07aaa73aef82..8cd9dd5ea9e6b9f71a48804f5600edbc5862b169 100644
+index 1310861b68fe12e7d4945f7c5abf07aaa73aef82..b9291562d0fa6ea3362bc35afc85ffbbd7c73e0b 100644
 --- a/src/coordinators/friendRelationshipCoordinator.js
 +++ b/src/coordinators/friendRelationshipCoordinator.js
-@@ -75,6 +75,88 @@ export function getFriendRequest(userId) {
+@@ -75,6 +75,102 @@ export function getFriendRequest(userId) {
      return '';
  }
  
@@ -238,41 +240,55 @@ index 1310861b68fe12e7d4945f7c5abf07aaa73aef82..8cd9dd5ea9e6b9f71a48804f5600edbc
 +    return undefined;
 +}
 +
++/** One import at a time, so two calls for one request cannot both find it unlogged. */
++let pendingImportQueue = Promise.resolve();
++
 +/**
 + * Write a PendingFriendRequestImport friend-log entry for an incoming request that isn't a live
 + * `friendRequest` notification (an ignored one), so a later accept isn't mistaken for a
-+ * user-initiated request. Idempotent: an entry with the same sender and received time is never
-+ * added twice in memory, and the server's friend-log dedupe (`server/src/feed-dedup.js`) covers the
-+ * database across restarts and across the server and every connected client.
++ * user-initiated request. Written once per sender and received time: the stored log is checked first,
++ * because `friendLogTable` is only filled while the Friend Log is open, the table has no unique key,
++ * and the server's friend-log dedupe (`server/src/feed-dedup.ts`) forgets on a restart.
 + *
 + * @param {string} userId
 + * @param {string} displayName
 + * @param {string} [createdAt] When VRChat received the request; omit when unknown (logs now, once)
++ * @returns {Promise<void>} Settles once this request has been dealt with; never rejects
 + */
 +export function logPendingFriendRequestImport(userId, displayName, createdAt) {
 +    if (!userId) {
-+        return;
++        return Promise.resolve();
 +    }
++    const ownerId = useUserStore().currentUser.id;
++    pendingImportQueue = pendingImportQueue
++        .then(() => writePendingFriendRequestImport(ownerId, userId, displayName, createdAt))
++        .catch((err) => console.error('Could not log a pending friend request', err));
++    return pendingImportQueue;
++}
++
++/**
++ * @param {string} ownerId The account the request was sent to
++ * @param {string} userId
++ * @param {string} displayName
++ * @param {string} [createdAt]
++ */
++async function writePendingFriendRequestImport(ownerId, userId, displayName, createdAt) {
 +    const friendStore = useFriendStore();
-+    if (friendStore.friends.has(userId)) {
-+        // already a friend: the request is stale, nothing is pending
++    // Already a friend: the request is stale, nothing is pending. Another account: not its request.
++    const isStale = () => friendStore.friends.has(userId) || useUserStore().currentUser.id !== ownerId;
++    if (isStale()) {
 +        return;
 +    }
-+    const { friendLogTable } = storeToRefs(friendStore);
-+    const data = friendLogTable.value.data;
++    const logged = await database.getFriendLogHistoryForUserId(userId);
++    if (isStale()) {
++        return;
++    }
 +    if (createdAt) {
-+        if (data.some((e) => e.userId === userId && e.type === PENDING_IMPORT_TYPE && e.created_at === createdAt)) {
++        if (logged.some((e) => e.type === PENDING_IMPORT_TYPE && e.created_at === createdAt)) {
 +            return;
 +        }
-+    } else {
-+        for (let i = data.length - 1; i >= 0; i--) {
-+            if (data[i].userId === userId) {
-+                if (data[i].type === PENDING_IMPORT_TYPE) {
-+                    return;
-+                }
-+                break;
-+            }
-+        }
++    } else if (logged.at(-1)?.type === PENDING_IMPORT_TYPE) {
++        return;
 +    }
 +    const friendLogHistory = {
 +        created_at: createdAt || new Date().toJSON(),
@@ -280,8 +296,8 @@ index 1310861b68fe12e7d4945f7c5abf07aaa73aef82..8cd9dd5ea9e6b9f71a48804f5600edbc
 +        userId,
 +        displayName
 +    };
-+    data.push(friendLogHistory);
-+    database.addFriendLogHistory(friendLogHistory);
++    friendStore.friendLogTable.data.push(friendLogHistory);
++    await database.addFriendLogHistory(friendLogHistory);
 +}
 +
 +/**

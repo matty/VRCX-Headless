@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { flushPromises } from '@vue/test-utils';
 
 vi.mock('../../services/database', () => ({
     database: {
@@ -9,6 +10,7 @@ vi.mock('../../services/database', () => ({
         updateNotificationExpired: vi.fn(),
         seenNotificationV2: vi.fn(),
         addFriendLogHistory: vi.fn(),
+        getFriendLogHistoryForUserId: vi.fn(() => Promise.resolve([])),
         recordNotificationDelivery: vi.fn(() => Promise.resolve()),
         getAllUserMemos: vi.fn(() => Promise.resolve([])),
         upgradeDatabaseVersion: vi.fn(() => Promise.resolve())
@@ -182,8 +184,14 @@ describe('notification store - imported ignored friend requests', () => {
     });
 
     it('logs a PendingFriendRequestImport entry with the request received time, once', async () => {
+        // The friend log as the database keeps it.
+        const rows = [];
+        vi.mocked(database.addFriendLogHistory).mockImplementation((row) => void rows.push(row));
+        vi.mocked(database.getFriendLogHistoryForUserId).mockImplementation(async () => [...rows]);
         await notificationStore.refreshNotifications();
+        await flushPromises();
         await notificationStore.refreshNotifications();
+        await flushPromises();
         expect(database.addFriendLogHistory).toHaveBeenCalledTimes(1);
         expect(database.addFriendLogHistory).toHaveBeenCalledWith({
             created_at: '2024-12-05T19:20:11.291Z',
@@ -196,6 +204,7 @@ describe('notification store - imported ignored friend requests', () => {
     it('skips senders who are already friends', async () => {
         useFriendStore().friends.set('usr_sender', {});
         await notificationStore.refreshNotifications();
+        await flushPromises();
         expect(database.addFriendLogHistory).not.toHaveBeenCalled();
     });
 });
