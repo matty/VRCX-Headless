@@ -24,7 +24,7 @@
 
     import { queryRequest } from '../../api';
     import { useWorldStore } from '../../stores';
-    import { claimWorld } from '../worldRequests';
+    import { claimWorld, releaseWorld } from '../worldRequests';
 
     const props = defineProps({
         worldId: { type: String, default: '' },
@@ -55,8 +55,8 @@
         [isVisible, () => props.worldId],
         ([visible, worldId]) => {
             if (visible && worldId && !cachedWorlds.has(worldId) && claimWorld(worldId)) {
-                // Deleted, private or offline: the placeholder stays.
-                queryRequest.fetch('world', { worldId }).catch(() => {});
+                // Deleted, private or offline: the placeholder stays, until the picture comes into view again later.
+                queryRequest.fetch('world', { worldId }).catch(() => releaseWorld(worldId));
             }
         },
         { immediate: true }

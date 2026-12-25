@@ -1,7 +1,7 @@
 <template>
     <span v-if="count" class="nav-count" :class="{ 'nav-count--new': page === 'notification' }">
         <span aria-hidden="true">{{ count > 99 ? '99+' : count }}</span>
-        <span class="sr-only">{{ label }}</span>
+        <span class="sr-only">{{ count }} {{ label }}</span>
     </span>
 </template>
 
