@@ -2,6 +2,15 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.25.0 (2026-12-25)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Redesign default accent as neutral grey instead of green ([#77](https://github.com/matty/VRCX-Headless/pull/77)) by [@matty](https://github.com/matty)
+- Set the New UI's page apart from its side panels, and space its menu ([#80](https://github.com/matty/VRCX-Headless/pull/80)) by [@matty](https://github.com/matty)
+
 ## v20261114.24.0 (2026-12-25)
 
 The server container must be redeployed for this release.
