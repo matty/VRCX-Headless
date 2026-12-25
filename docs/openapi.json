@@ -790,7 +790,7 @@
       "get": {
         "operationId": "getUser",
         "summary": "Details for one user",
-        "description": "Served from the in-memory cache, else the persistent local cache (fresh for 24 h), else fetched from VRChat and stored. Bulk routes never query VRChat. `404` if no source has the user.",
+        "description": "Served from the in-memory cache, else the persistent local cache (fresh for 24 h), else fetched from VRChat and stored. Bulk routes never query VRChat. `404` if no source has the user; `429` if only VRChat could say and too many unknown users were asked for in the last minute.",
         "tags": [
           "users"
         ],
@@ -859,6 +859,16 @@
           },
           "404": {
             "description": "Not found (or user not in the cache)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many users the server does not know were asked for in the last minute",
             "content": {
               "application/json": {
                 "schema": {

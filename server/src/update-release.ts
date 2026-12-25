@@ -29,6 +29,7 @@
 import { githubGet } from './github-api.ts';
 import { buildServerVersion, readForkMinorVersion, readForkVersion, readVersion } from './globals.ts';
 import { log } from './log.ts';
+import { asText } from '../../shared/protocol/text.ts';
 
 // The server's own version only changes on a restart after a redeploy, so a
 // cached answer can live a while — this just needs to avoid a fresh GitHub
@@ -184,12 +185,28 @@ function normalizeRelease(data: Record<string, any>): {
  * highest PATCH matching `prefix`, or `null` if none do
  */
 async function findLatestReleaseForMinor(repo: string, prefix: string): Promise<Record<string, any> | null> {
-    // GitHub's default page size (30) comfortably covers "every release
-    // ever published under one MINOR" for the foreseeable release cadence;
-    // an unauthenticated request also can't see drafts, so an
+    // GitHub lists every MINOR's releases together, newest first, so a server
+    // that is many releases behind finds its own MINOR on a later page.
+    // An unauthenticated request can't see drafts, so an
     // in-progress-but-unpublished release for this MINOR is correctly
     // invisible here too, same as the old exact-tag lookup's 404 case.
-    const releases = await githubGet(`/repos/${repo}/releases`);
+    for (let page = 1; page <= MAX_RELEASE_PAGES; page++) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- a page is asked for only when the last had no answer
+        const releases = await githubGet(`/repos/${repo}/releases?per_page=${RELEASES_PER_PAGE}&page=${page}`);
+        const best = highestPatch(releases, prefix);
+        if (best || releases.length < RELEASES_PER_PAGE || isOlderMinor(releases.at(-1)?.tag_name, prefix)) {
+            return best;
+        }
+    }
+    return null;
+}
+
+/** GitHub's largest page. */
+const RELEASES_PER_PAGE = 100;
+/** Bounds a lookup in a repository whose tags are not this fork's. */
+const MAX_RELEASE_PAGES = 10;
+
+function highestPatch(releases: Record<string, any>[], prefix: string): Record<string, any> | null {
     let best = null;
     let bestPatch = -1;
     for (const release of releases) {
@@ -204,6 +221,15 @@ async function findLatestReleaseForMinor(repo: string, prefix: string): Promise<
         }
     }
     return best;
+}
+
+/** Whether `tag` (`v20260718.19.2`) is of an earlier MINOR than `prefix` (`v20260718.20.`): every later page is too. */
+function isOlderMinor(tag: unknown, prefix: string): boolean {
+    const [theirs, ours] = [asText(tag), prefix].map((text) => /^v(\d+)\.(\d+)\./.exec(text)?.slice(1).map(Number));
+    if (!theirs || !ours) {
+        return false;
+    }
+    return theirs[0] < ours[0] || (theirs[0] === ours[0] && theirs[1] < ours[1]);
 }
 
 /**
