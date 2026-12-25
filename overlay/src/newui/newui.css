@@ -1293,7 +1293,7 @@ html[data-ui='new'].dark .x-container {
 
 /* --- Switches: a small knob with room around it, white on the accent however light the accent is. --- */
 
-[data-ui='new'] button[data-slot='switch'][role='switch'] {
+[data-ui='new'] [data-slot='switch'] {
     width: 36px;
     height: 20px;
     padding: 0 3px;
@@ -1336,7 +1336,7 @@ html[data-ui='new'].dark .x-container {
 }
 
 /* Labels here and on pages are badges without a badge's `data-slot`, which their tooltip replaces. */
-[data-ui='new'] :is(.x-dialog, .x-container) .rounded-full.border {
+[data-ui='new'] :is(.x-dialog, .x-container) .rounded-full.border:not([data-slot='switch']) {
     border-radius: 4px;
 }
 
