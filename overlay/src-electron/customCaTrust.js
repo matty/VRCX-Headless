@@ -16,6 +16,7 @@
  * Kept free of Electron imports so it can be unit-tested.
  */
 const crypto = require('crypto');
+const net = require('net');
 
 const MAX_INTERMEDIATES = 8;
 
@@ -71,7 +72,9 @@ function isTrustedByCustomCa(certificate, hostname, caPem) {
             return false;
         }
         const leaf = new crypto.X509Certificate(certificate.data);
-        if (!leaf.checkHost(hostname)) {
+        // `checkHost` matches no IP address, whatever the certificate names.
+        const address = hostname.replace(/^\[|\]$/g, '');
+        if (!(net.isIP(address) ? leaf.checkIP(address) : leaf.checkHost(hostname))) {
             return false;
         }
         const intermediates = [];

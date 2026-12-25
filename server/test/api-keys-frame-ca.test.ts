@@ -29,6 +29,9 @@ const SELF_SIGNED =
 // Self-signed for vrcx.test by someone else.
 const FORGED =
     '-----BEGIN CERTIFICATE-----\nMIIBlTCCATugAwIBAgIUYKYNwdfxKe9v4Xhn5ONQc6Wf2CEwCgYIKoZIzj0EAwIw\nFDESMBAGA1UEAwwJdnJjeC50ZXN0MCAXDTI2MTIyNTEyNDQ1MloYDzIxMjYxMjAx\nMTI0NDUyWjAUMRIwEAYDVQQDDAl2cmN4LnRlc3QwWTATBgcqhkjOPQIBBggqhkjO\nPQMBBwNCAARvyukmaZ0/tYujoHrHUCk/0WYdLTt2Tufl2W3lv/cWUDl+UaIe2Qk8\nR0deq/TlepmNvvTj0mbdN/87h5y6Za+5o2kwZzAdBgNVHQ4EFgQUxzhL3Az0+Epn\n/0PAlHVtI4lUvlEwHwYDVR0jBBgwFoAUxzhL3Az0+Epn/0PAlHVtI4lUvlEwDwYD\nVR0TAQH/BAUwAwEB/zAUBgNVHREEDTALggl2cmN4LnRlc3QwCgYIKoZIzj0EAwID\nSAAwRQIhANMvgNJSBzQxZFW0JdUkMdJmiBgJuhtUsSpdIzXp7yyeAiApvrqbB27Z\nblfXGazgcuxjG5rsdiyN7dURpoZG+XiS8A==\n-----END CERTIFICATE-----\n';
+// Self-signed for the addresses 192.0.2.7 and 2001:db8::7.
+const ADDRESS =
+    '-----BEGIN CERTIFICATE-----\nMIIBpzCCAU6gAwIBAgIUEwk8Plq7oyxDGy+gIsqB7kHW8McwCgYIKoZIzj0EAwIw\nFzEVMBMGA1UEAwwMVGVzdCBhZGRyZXNzMCAXDTI2MTIyNTEzNDc1N1oYDzIxMjYx\nMjAxMTM0NzU3WjAXMRUwEwYDVQQDDAxUZXN0IGFkZHJlc3MwWTATBgcqhkjOPQIB\nBggqhkjOPQMBBwNCAAR4o2gdNUsi/TqjClG1SilCGR7PlDpUcSfZbFjDMaxsdZiC\noh0mayfxOgxgLp6sC5sOQxxzNhRtECmjegCKYb52o3YwdDAdBgNVHQ4EFgQU7BhH\n4L0TO42as7HggNDp67CbQwEwHwYDVR0jBBgwFoAU7BhH4L0TO42as7HggNDp67Cb\nQwEwDwYDVR0TAQH/BAUwAwEB/zAhBgNVHREEGjAYhwTAAAIHhxAgAQ24AAAAAAAA\nAAAAAAAHMAoGCCqGSM49BAMCA0cAMEQCIG6gbiC9B9GVIqrgouKC+ILW0NdBA8TS\n4lxbxqC3Z6bZAiAzFORgXvwWv1XCRzJOSiThbRMI5O7yWMguDrTHhKuBkg==\n-----END CERTIFICATE-----\n';
 
 const request = (overrides = {}) => ({
     hostname: 'vrcx.test',
@@ -73,6 +76,12 @@ describe('isTrustedByCustomCa', () => {
         expect(isTrustedByCustomCa(chain(FORGED, CA), 'vrcx.test', CA)).toBe(false);
         expect(isTrustedByCustomCa(chain(FORGED, CHAINED_LEAF, INTERMEDIATE, ROOT), 'vrcx.test', ROOT)).toBe(false);
         expect(isTrustedByCustomCa(chain(FORGED, SELF_SIGNED), 'vrcx.test', SELF_SIGNED)).toBe(false);
+    });
+    it('accepts a server reached by its IP address', () => {
+        expect(isTrustedByCustomCa(chain(ADDRESS), '192.0.2.7', ADDRESS)).toBe(true);
+        expect(isTrustedByCustomCa(chain(ADDRESS), '[2001:db8::7]', ADDRESS)).toBe(true);
+        expect(isTrustedByCustomCa(chain(ADDRESS), '192.0.2.8', ADDRESS)).toBe(false);
+        expect(isTrustedByCustomCa(chain(LEAF), '192.0.2.7', CA)).toBe(false);
     });
     it('does not let a server certificate sign another', () => {
         expect(isTrustedByCustomCa(chain(LEAF_OF_LEAF, CHAINED_LEAF, INTERMEDIATE), 'vrcx.test', ROOT)).toBe(false);

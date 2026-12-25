@@ -10,14 +10,17 @@ leaves the rest as the user has it (the overlay's launcherEntry.js).
 
 It has to run in Electron's main process, which has no alias layer.
 
+The line's paths are also quoted where they need it: an AppImage in a folder
+with a space in its name could not be started from the launcher or at login.
+
 Patch-Topic: fork-hooks
 Patch-Name: launcher-entry-ca-cert
 ---
- src-electron/main.js | 12 +++++++++---
- 1 file changed, 9 insertions(+), 3 deletions(-)
+ src-electron/main.js | 17 ++++++++++++-----
+ 1 file changed, 12 insertions(+), 5 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 9e584062d57dba9ac5b4f7033bb1d9af40d9b645..7ff702083c0d02d7f504d5ba8c564e6783283ee3 100644
+index 9e584062d57dba9ac5b4f7033bb1d9af40d9b645..4edacdb7a5b9a44ccc707fc5fcd14317af49b89a 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -127,6 +127,12 @@ const homePath = getHomePath();
@@ -33,16 +36,21 @@ index 9e584062d57dba9ac5b4f7033bb1d9af40d9b645..7ff702083c0d02d7f504d5ba8c564e67
  }
  tryCopyFromWinePrefix();
  const userDataPath = getElectronUserDataPath();
-@@ -1114,9 +1120,9 @@ function updateDesktopFile() {
+@@ -1114,11 +1120,12 @@ function updateDesktopFile() {
      // relaunch never needs to fire for a desktop-icon launch at all. Purely
      // additive: `customCaCertPath`'s own self-relaunch stays as the fallback
      // for a launch that doesn't go through this Exec= line (a terminal, a
 -    // file manager, `--startup`), and this line self-heals on the very next
 -    // launch after any `vrcx-import-ca-cert`/`vrcx-remove-ca-cert` call,
 -    // since `updateDesktopFile()` runs unconditionally on every startup.
+-    const caCertPrefix = fs.existsSync(customCaCertPath) ? `env NODE_EXTRA_CA_CERTS=${customCaCertPath} ` : '';
+-    const execValue = `${caCertPrefix}${appImagePath}${ozoneSuffix}`;
 +    // file manager, `--startup`), and `launcherEntry.js` corrects this line on
 +    // the next launch after any `vrcx-import-ca-cert`/`vrcx-remove-ca-cert`
 +    // call.
-     const caCertPrefix = fs.existsSync(customCaCertPath) ? `env NODE_EXTRA_CA_CERTS=${customCaCertPath} ` : '';
-     const execValue = `${caCertPrefix}${appImagePath}${ozoneSuffix}`;
++    const { caCertPrefix, quoteExecArgument } = require('./launcherEntry');
++    const envPrefix = fs.existsSync(customCaCertPath) ? caCertPrefix(customCaCertPath) : '';
++    const execValue = `${envPrefix}${quoteExecArgument(appImagePath)}${ozoneSuffix}`;
  
+     // note that when using spawnSync you DO NOT quote any paths as they are passed directly to the process
+     try {

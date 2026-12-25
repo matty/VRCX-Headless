@@ -90,7 +90,7 @@ index 76670d81b434d7b297b4ee6e234f73806212c7a1..235b54b37dccaf5778365111003098b2
          }
      }
 diff --git a/src/coordinators/friendRelationshipCoordinator.js b/src/coordinators/friendRelationshipCoordinator.js
-index 8cd9dd5ea9e6b9f71a48804f5600edbc5862b169..6adac89e2e4abbd129719339f71a39d3046e014e 100644
+index b9291562d0fa6ea3362bc35afc85ffbbd7c73e0b..3a158edcb7a0fd5292aca404708c5f3108056fe0 100644
 --- a/src/coordinators/friendRelationshipCoordinator.js
 +++ b/src/coordinators/friendRelationshipCoordinator.js
 @@ -1,5 +1,6 @@
@@ -100,7 +100,7 @@ index 8cd9dd5ea9e6b9f71a48804f5600edbc5862b169..6adac89e2e4abbd129719339f71a39d3
  import { database } from '../services/database';
  import { friendRequest, userRequest } from '../api';
  import { getNameColour } from '../shared/utils';
-@@ -177,7 +178,7 @@ function deleteFriendRequest(userId) {
+@@ -191,7 +192,7 @@ function deleteFriendRequest(userId) {
  export function addFriendship(id) {
      const friendStore = useFriendStore();
      const userStore = useUserStore();
@@ -109,7 +109,7 @@ index 8cd9dd5ea9e6b9f71a48804f5600edbc5862b169..6adac89e2e4abbd129719339f71a39d3
      const sharedFeedStore = useSharedFeedStore();
      const uiStore = useUiStore();
  
-@@ -416,7 +417,7 @@ export function updateUserCurrentStatus(ref) {
+@@ -430,7 +431,7 @@ export function updateUserCurrentStatus(ref) {
  export function runDeleteFriendshipFlow(id, { nowIso = () => new Date().toJSON() } = {}) {
      const friendStore = useFriendStore();
      const userStore = useUserStore();
