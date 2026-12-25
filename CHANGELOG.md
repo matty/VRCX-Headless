@@ -2,6 +2,18 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.26.0 (2026-12-25)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Tell people when their server needs an update, and let the app update it ([#83](https://github.com/matty/VRCX-Headless/pull/83)) by [@matty](https://github.com/matty)
+
+### Client-only changes
+
+- New UI: own window title bar, dialog close button, switches and headings; fix the desktop API keys dialog ([#81](https://github.com/matty/VRCX-Headless/pull/81)) by [@matty](https://github.com/matty)
+
 ## v20261114.25.0 (2026-12-25)
 
 The server container must be redeployed for this release.
