@@ -37,7 +37,7 @@ The values are upstream's own CSS variables with new contents (`overlay/src/newu
 ## Shape and spacing
 
 - **Corners are 4 px** (`--radius`), 6 px on a room or a panel. Two things are round because the shape is the meaning: a status dot and a switch.
-- **Ground, not lines.** Panels are set apart by their ground and 12 px between them; the menu, the page and the friends panel have no line between them, and nor do table rows. A line is for one job: between the rows of a settings panel, where it ties a control at the right to its name at the left. Only something that floats over the page (a menu, a dialog) has an outline.
+- **Ground, not lines.** Panels are set apart by their ground and 12 px between them; table rows have no line between them. A line is for two jobs: on each side of the page, where it sets off the menu and the friends panel, which share the page's ground; and between the rows of a settings panel, where it ties a control at the right to its name at the left. Only something that floats over the page (a menu, a dialog) has an outline.
 - **Fill the space.** A page has no maximum width, and a grid uses `auto-fill`, so a wider window shows more instead of more emptiness. Settings stops at 1000 px, past which a switch is too far from its name.
 - **Inset:** 16 px at the sides of a panel, 12 px on a phone. A panel's ground starts at the inset.
 - **Heights:** page header 48 px, filter row 48 px, table row about 40 px, a person's row 60 px. Anything you tap on a phone is at least 32 px high, 44 px for a row.
@@ -63,7 +63,7 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 - **World picture** (`WorldCover.vue`): fills its box edge to edge. It loads a world this client has not seen only when it scrolls into view, because VRChat limits requests.
 - **Room:** the world's picture flush in the heading's corner (128 × 88 px, 84 × 64 on a phone), its name and who may join beside it, counts at the right; people or events below. What the heading says is not repeated on each card.
 - **Menu:** the single pages first, then each folder as a heading over its pages (`menu.js`; what is folded is kept per device). A number sits at the right of a page only when it answers a question at a glance: friends online, people in your instance, unread notifications. Only unread is in the accent.
-- **Picked item:** a filter or tab is filled with the text colour. The open page in the menu, and a picked row in a list, have a quiet ground.
+- **Picked item:** a filter or tab is filled with the text colour. The open page in the menu, and a picked row in a list, have a quiet ground. Rows of such a list are 4 px apart, so two grounds never touch.
 - **Table:** a panel with a quieter heading row and no lines; the row under the pointer has a ground. What kind of row it is, is a muted word, not a badge.
 - **Fields, lists and secondary buttons:** a tint of what they stand on, without an outline. One that cannot be used fades.
 - **Settings:** the sections in a list at the left, the open one's groups in a single column: a heading, then a panel with one row per setting, its name at the left and its control at the right.

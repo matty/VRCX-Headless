@@ -132,7 +132,17 @@
     mask-image: none;
 }
 
-/* Pages meet the panels beside them: no line, no margins, no card around the page. */
+/* One line on each side of the page: the menu, the page and the friends panel share a ground, and space alone did not
+   tell them apart. The right one is upstream's handle for resizing the panel, which it draws invisible. */
+[data-ui='new'] [data-slot='sidebar'][data-side='left'] [data-sidebar='sidebar'] {
+    border-right: 1px solid var(--border);
+}
+
+[data-ui='new'] .group\/main-layout:not(.aside-collapsed) > [data-slot='resizable-handle'] {
+    opacity: 1;
+}
+
+/* Pages meet those lines: no margins, no card around the page. */
 [data-ui='new'] .x-container {
     height: 100%;
     margin: 0;
@@ -174,8 +184,9 @@ html[data-ui='new'].dark .x-container {
     }
 }
 
+/* Room between rows, so the open page's ground and the one under the pointer stay two shapes. */
 [data-ui='new'] [data-sidebar='menu'] {
-    gap: 0;
+    gap: 4px;
 }
 
 /* The instance you are in, over the menu (`NavCurrentInstance.vue`). */
@@ -303,7 +314,7 @@ html[data-ui='new'].dark .x-container {
 }
 
 [data-ui='new'] [data-slot='sidebar-menu-sub'] {
-    gap: 0;
+    gap: 4px;
     margin: 0;
     padding: 0;
     border: 0;
@@ -1060,7 +1071,7 @@ html[data-ui='new'].dark .x-container {
 
     [data-new-ui-page='settings'] .tabs-underline-viewport [role='tablist'] {
         flex-direction: column;
-        gap: 2px;
+        gap: 4px;
         padding: 0;
     }
 
@@ -1133,7 +1144,7 @@ html[data-ui='new'].dark .x-container {
 }
 
 [data-new-ui-page^='favorite-'] .flex.flex-col.gap-2:has(> .group-item) {
-    gap: 2px;
+    gap: 4px;
 }
 
 [data-ui='new'] .favorites-item[data-slot='item'],
