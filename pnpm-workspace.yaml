@@ -19,14 +19,24 @@ publicHoistPattern:
 
 # Was upstream's npm-style `overrides` in package.json, which pnpm only reads
 # from the workspace root.
+# Entries added for a security fix stay within the major their users ask for.
 overrides:
-  brace-expansion: '>=5.0.9'
-  fast-uri: '>=3.1.5'
+  brace-expansion: '>=5.0.12 <6'
+  cross-spawn: '>=7.1.1 <8'
+  fast-uri: '>=3.1.9 <4'
+  http-cache-semantics: '>=4.3.0 <5'
   js-cookie: '>=3.0.7'
-  js-yaml: '>=4.3.1'
+  js-yaml: '>=4.3.2 <5'
   nanoid: '>=3.3.17'
   postcss: '>8.5.22'
+  semver@5: '>=5.7.3 <6'
+  semver@6: '>=6.3.2 <7'
+  semver@7: '>=7.8.6 <8'
+  tar@7: '>=7.5.24 <8'
+  tinypool: '>=2.1.2 <3'
   tmp: '>=0.2.6'
+  undici@6: '>=6.29.1 <7'
+  '@xmldom/xmldom': '>=0.8.15 <0.9'
   yauzl: '>=3.3.1'
 
 # minimumReleaseAge: supply-chain hardening. A compromised maintainer
