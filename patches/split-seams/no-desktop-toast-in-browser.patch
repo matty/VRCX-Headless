@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Show no desktop toast where there is no Electron bridge
+
+The desktop-toast setting is shared, so choosing "Always" on a desktop (or in
+the browser's own settings) applied to every browser client, which has no
+window.electron. Each alert then threw inside upstream's friend or
+notification handling: a friend who came online was not counted, a
+notification was not applied. The web client now shows no toast and carries on.
+
+The call is inline in upstream's dispatch. Defining window.electron in the
+browser instead would make code that checks for it take the browser for a
+desktop.
+
+Patch-Topic: split-seams
+Patch-Name: no-desktop-toast-in-browser
+---
+ src/stores/notification/overlayDispatch.js | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/stores/notification/overlayDispatch.js b/src/stores/notification/overlayDispatch.js
+index aec80310002d3afa1607494e03a24dad08f6b7f9..1040559dacdd0634fec4f07b3ad5c5d9af4a6187 100644
+--- a/src/stores/notification/overlayDispatch.js
++++ b/src/stores/notification/overlayDispatch.js
+@@ -152,7 +152,8 @@ export function createOverlayDispatch({
+     function desktopNotification(displayName, message, image, persistent = false) {
+         if (WINDOWS) {
+             AppApi.DesktopNotification(displayName, message, image);
+-        } else {
++        } else if (window.electron) {
++            // Fork: a browser has no Electron bridge, and the setting is shared with desktops that do.
+             window.electron.desktopNotification(displayName, message, image, persistent);
+         }
+     }
