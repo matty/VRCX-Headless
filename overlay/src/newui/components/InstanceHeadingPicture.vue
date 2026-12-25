@@ -1,9 +1,9 @@
 <template>
-    <WorldCover v-if="isNewUi && worldId" :world-id="worldId" class="h-12 w-16 shrink-0" />
+    <WorldCover v-if="isNewUi && worldId" :world-id="worldId" class="room-picture" />
 </template>
 
 <script setup>
-    /** The world's picture beside an instance's name in upstream's Friends Locations; not loaded with the switch off. */
+    /** The world's picture beside an instance's name on upstream's pages; not loaded with the switch off. */
     import { computed, defineAsyncComponent } from 'vue';
 
     import { isNewUi } from '../newUi';

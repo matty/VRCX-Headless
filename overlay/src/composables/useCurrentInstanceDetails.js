@@ -7,8 +7,7 @@ import { parseLocation, timeToText } from '../shared/utils';
 import { useFriendStore, useUserStore } from '../stores';
 
 /**
- * Fork-owned: what the Current Instance page shows, from the published snapshot. Shared by the page and its New UI
- * version (`newui/views/NewCurrentInstance.vue`), so both load the same things at the same time.
+ * Fork-owned: what the Current Instance page shows, from the published snapshot.
  */
 export function useCurrentInstanceDetails() {
     const { snapshot } = storeToRefs(useCurrentInstanceStore());

@@ -1,79 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPresence, spanStyle } from '../presence';
 import { groupFriendRooms } from '../friendRooms';
-import { orderPeople } from '../orderPeople';
-
-const at = (minute) => new Date(Date.UTC(2026, 0, 1, 20, minute)).toISOString();
-const ms = (minute) => Date.parse(at(minute));
-const MINUTE = 60_000;
-
-describe('buildPresence', () => {
-    const join = (minute, displayName, extra = {}) => ({
-        type: 'OnPlayerJoined',
-        created_at: at(minute),
-        displayName,
-        userId: `usr_${displayName}`,
-        ...extra
-    });
-    const leave = (minute, displayName, extra = {}) => ({
-        ...join(minute, displayName, extra),
-        type: 'OnPlayerLeft'
-    });
-    const segment = (events, duration = 60 * MINUTE) => ({ created_at: at(0), duration, events });
-
-    it('turns joins and leaves into spans, a return being a second one', () => {
-        const { people, start, end } = buildPresence(segment([join(40, 'a'), leave(20, 'a'), join(10, 'a')]));
-        expect([start, end]).toEqual([ms(0), ms(60)]);
-        expect(people[0].spans).toEqual([
-            { from: ms(10), to: ms(20) },
-            { from: ms(40), to: ms(60) }
-        ]);
-        expect(people[0].total).toBe(30 * MINUTE);
-    });
-
-    it('counts someone seen only leaving as there from the start', () => {
-        const { people } = buildPresence(segment([leave(15, 'a')]));
-        expect(people[0].spans).toEqual([{ from: ms(0), to: ms(15) }]);
-    });
-
-    it('ignores a second leave with no join between', () => {
-        const { people } = buildPresence(segment([leave(30, 'a'), leave(20, 'a'), join(10, 'a')]));
-        expect(people[0].spans).toEqual([{ from: ms(10), to: ms(20) }]);
-    });
-
-    it('reads the members of a grouped burst', () => {
-        const { people } = buildPresence(
-            segment([{ type: 'JoinGroup', created_at: at(5), members: [join(5, 'a'), join(6, 'b')] }])
-        );
-        expect(people.map((person) => person.displayName)).toEqual(['a', 'b']);
-    });
-
-    it('leaves you out and puts friends first', () => {
-        const { people, friendCount } = buildPresence(
-            segment([join(30, 'friend', { isFriend: true }), join(10, 'stranger'), join(0, 'me')]),
-            { currentUserId: 'usr_me' }
-        );
-        expect(people.map((person) => person.displayName)).toEqual(['friend', 'stranger']);
-        expect(friendCount).toBe(1);
-    });
-
-    it('ends an unfinished session now, or at its last event', () => {
-        const open = segment([join(10, 'a'), join(25, 'b')], null);
-        expect(buildPresence(open, { endsAt: ms(50) }).end).toBe(ms(50));
-        expect(buildPresence(open).end).toBe(ms(25));
-    });
-
-    it('survives a session with nothing in it', () => {
-        const presence = buildPresence(segment([], 0));
-        expect(presence.people).toEqual([]);
-        expect(presence.end).toBeGreaterThan(presence.start);
-    });
-
-    it('places a span in percent', () => {
-        expect(spanStyle({ from: 25, to: 75 }, { start: 0, end: 100 })).toEqual({ left: '25%', width: '50%' });
-    });
-});
+import { roomPart } from '../roomParts';
 
 describe('groupFriendRooms', () => {
     const HERE = 'wrld_1:1';
@@ -116,22 +44,40 @@ describe('groupFriendRooms', () => {
     });
 });
 
-describe('orderPeople', () => {
-    const person = (displayName, relation, joinedAt) => ({ relation, user: { displayName, $location_at: joinedAt } });
-    const people = [person('d', '', 5), person('c', 'friend', 20), person('b', 'you', 30), person('a', '', 0)];
-    const names = (order) => orderPeople(people, order).map(({ user }) => user.displayName);
+describe('roomPart', () => {
+    const parts = (...types) =>
+        types.map((type, index, all) =>
+            roomPart(
+                all.map((type) => ({ type })),
+                index
+            )
+        );
 
-    it('puts you, then friends, then everyone else by time there', () => {
-        expect(names('friends')).toEqual(['b', 'c', 'd', 'a']);
+    it('joins a heading and its lines of cards into one panel', () => {
+        expect(parts('header', 'cards', 'cards', 'header', 'cards')).toEqual([
+            'instance start',
+            'instance',
+            'instance end',
+            'instance start',
+            'instance end'
+        ]);
     });
 
-    it('sorts by time there, with an unknown time last either way', () => {
-        expect(names('longest')).toEqual(['d', 'c', 'b', 'a']);
-        expect(names('newest')).toEqual(['b', 'c', 'd', 'a']);
+    it('gives cards under no heading a panel of their own, and a divider none', () => {
+        expect(parts('header', 'cards', 'divider', 'cards', 'cards')).toEqual([
+            'instance start',
+            'instance end',
+            undefined,
+            'loose start',
+            'loose end'
+        ]);
     });
 
-    it('does not reorder its argument', () => {
-        orderPeople(people, 'newest');
-        expect(people[0].user.displayName).toBe('d');
+    it('closes the panel of a folded group', () => {
+        expect(parts('group-header', 'group-header', 'cards')).toEqual(['group start end', 'group start', 'group end']);
+    });
+
+    it('survives a row that is gone', () => {
+        expect(roomPart([], 0)).toBeUndefined();
     });
 });

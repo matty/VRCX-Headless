@@ -15,9 +15,7 @@ import './newui.css';
 
 /** Route name to the loader of its rebuilt page: loaded the first time it is shown, never with the switch off. */
 export const NEW_UI_PAGES = {
-    feed: () => import('./views/NewFeed.vue'),
-    'game-log': () => import('./views/NewGameLog.vue'),
-    'current-instance': () => import('./views/NewCurrentInstance.vue')
+    feed: () => import('./views/NewFeed.vue')
 };
 
 /**
@@ -28,6 +26,8 @@ export const NEW_UI_PAGES = {
  */
 export const FRAMED_PAGES = {
     'friends-locations': {},
+    'game-log': {},
+    'current-instance': {},
     'player-list': { title: 'nav_tooltip.player_list' },
     'explore-instances': { title: 'nav_tooltip.explore_instances' },
     search: { title: 'nav_tooltip.search' },

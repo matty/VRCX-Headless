@@ -9,37 +9,39 @@
  */
 
 :root[data-ui='new'][data-ui] {
-    --background: #f3f4f4;
+    --background: #eceeee;
     --foreground: #141516;
     --card: #ffffff;
     --card-foreground: #141516;
     --profile-card: #ffffff;
     --popover: #ffffff;
+    --room-heading: #f7f8f8;
     --popover-foreground: #141516;
-    --secondary: #e4e6e7;
+    --secondary: #dfe2e3;
     --secondary-foreground: #141516;
     --muted: #e4e6e7;
-    --muted-foreground: #54595c;
+    --muted-foreground: #4e5356;
     --accent: #e4e6e7;
     --accent-foreground: #141516;
     --border: #d0d3d4;
     --input: #c2c6c8;
-    --sidebar: #ffffff;
+    --sidebar: #eceeee;
     --sidebar-foreground: #141516;
-    --sidebar-accent: #e4e6e7;
+    --sidebar-accent: #dcdfe0;
     --sidebar-accent-foreground: #141516;
     --sidebar-border: #d0d3d4;
     --status-online: #4b8a00;
-    --radius: 2px;
+    --radius: 4px;
 }
 
 :root[data-ui='new'][data-ui].dark {
-    --background: #101112;
+    --background: #0e0f10;
     --foreground: #f1f2f2;
-    --card: #17181a;
+    --card: #17191b;
     --card-foreground: #f1f2f2;
-    --profile-card: #17181a;
+    --profile-card: #17191b;
     --popover: #1c1e20;
+    --room-heading: #1d2022;
     --popover-foreground: #f1f2f2;
     --secondary: #25272a;
     --secondary-foreground: #f1f2f2;
@@ -49,9 +51,9 @@
     --accent-foreground: #f1f2f2;
     --border: #2d3033;
     --input: #3a3e42;
-    --sidebar: #17181a;
+    --sidebar: #0e0f10;
     --sidebar-foreground: #f1f2f2;
-    --sidebar-accent: #25272a;
+    --sidebar-accent: #22262a;
     --sidebar-accent-foreground: #f1f2f2;
     --sidebar-border: #2d3033;
     --status-online: #8fe04a;
@@ -62,7 +64,8 @@
     --background: #000000;
     --card: #0c0d0e;
     --profile-card: #0c0d0e;
-    --sidebar: #0c0d0e;
+    --room-heading: #131516;
+    --sidebar: #000000;
 }
 
 /* The brand green is the default accent. A person who picked another accent colour keeps it. */
@@ -96,12 +99,12 @@
         button.rounded-full:not([data-slot='switch']),
         img.rounded-full
     ) {
-    border-radius: 2px;
+    border-radius: 4px;
 }
 
 /* The phone tab bar's marker for the open tab. */
 [data-ui='new'] .vrcx-mobile-tab-icon {
-    border-radius: 2px;
+    border-radius: 4px;
 }
 
 /* Upstream's mask rounds a picture and cuts a notch for its status dot; a ring in the page's colour does the
@@ -131,33 +134,54 @@ html[data-ui='new'].dark .x-container {
     border-width: 0;
 }
 
-/* The menu: full-width rows, and the page you are on filled with the accent. By `data-sidebar`, as the context menu
-   and tooltip around a row replace its `data-slot`. */
-[data-ui='new'] [data-slot='sidebar-group'] {
-    padding-inline: 0;
-}
-
+/* The menu: the page you are on has a quiet ground, and only its icon takes the accent. By `data-sidebar`, as the
+   context menu and tooltip around a row replace its `data-slot`. */
 [data-ui='new'] [data-sidebar='menu-button'] {
-    border-radius: 0;
+    border-radius: 4px;
 }
 
 [data-ui='new'] [data-sidebar='menu-button'][data-active='true'] {
-    background: var(--primary);
-    color: var(--primary-foreground);
+    background: var(--sidebar-accent);
     font-weight: 600;
 }
 
-/* A picked filter or tab is filled the same way. */
-[data-ui='new'] :is([data-slot='toggle'], [data-slot='toggle-group-item']) {
+[data-ui='new'] [data-sidebar='menu-button'][data-active='true'] > :is(svg, i):first-child {
+    color: var(--primary);
+}
+
+/* A picked filter or tab is filled with the text colour; the others are only their label. A tooltip around a toggle
+   replaces its `data-slot` and `data-state`, so its group and its ARIA state are named too. */
+[data-ui='new']
+    :is([data-slot='toggle'], [data-slot='toggle-group'] button, button[aria-pressed], [data-slot='tabs-trigger']) {
     border-color: transparent;
-    background: var(--secondary);
-    color: var(--secondary-foreground);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted-foreground);
     box-shadow: none;
 }
 
-[data-ui='new'] :is([data-slot='toggle'], [data-slot='toggle-group-item'])[data-state='on'] {
-    background: var(--primary);
-    color: var(--primary-foreground);
+[data-ui='new']
+    :is(
+        [data-slot='toggle'],
+        [data-slot='toggle-group'] button,
+        button[aria-pressed],
+        [data-slot='tabs-trigger']
+    ):hover {
+    background: var(--secondary);
+    color: var(--foreground);
+}
+
+/* The doubled attribute keeps a picked one filled under the pointer. */
+[data-ui='new'][data-ui] :is([data-slot='toggle'], [data-slot='toggle-group'] button)[data-state='on'],
+[data-ui='new'][data-ui] [data-slot='toggle-group'] button[aria-checked='true'],
+[data-ui='new'][data-ui] button[aria-pressed='true'],
+[data-ui='new'][data-ui] [data-slot='tabs-trigger'][data-state='active'] {
+    background: var(--foreground);
+    color: var(--background);
+}
+
+[data-ui='new'] [data-slot='tabs-list'] {
+    background: transparent;
 }
 
 /* A table runs to the page's edges instead of sitting in a box; what is above and below it keeps its inset.
@@ -177,7 +201,7 @@ html[data-ui='new'].dark .x-container {
 
 /* Upstream colours a name with the person's rank colour, inline. The same colour pulled towards the text colour is
    readable on both themes. */
-[data-ui='new'] :is(.x-aside-container, .x-dialog, .favorites-item) [style^='color:'] {
+[data-ui='new'] :is(.x-aside-container, .x-dialog, .favorites-item, .instance-card__people) [style^='color:'] {
     -webkit-text-fill-color: color-mix(in srgb, currentcolor 45%, var(--foreground));
 }
 
@@ -203,8 +227,8 @@ html[data-ui='new'].dark .x-container {
     padding-top: 0;
 }
 
-/* Friends Locations: a toolbar row, a world's picture beside each instance, and compact cards: the status under the
-   name, beside the picture. Every size follows the page's own Scale and Spacing settings. Both
+/* Friends Locations: a toolbar row, a room per instance with its friends in it, and compact cards: the status under the name,
+   beside the picture. Every size follows the page's own Scale and Spacing settings. Both
    attributes, to outrank the page's scoped styles, which load after this file. */
 [data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view {
     gap: 0;
@@ -213,36 +237,7 @@ html[data-ui='new'].dark .x-container {
 
 [data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__toolbar {
     gap: 12px;
-    padding: 10px 16px;
-    border-bottom: 1px solid var(--border);
-}
-
-[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__scroll {
-    padding: 8px 16px;
-}
-
-[data-ui='new'] [data-new-ui-page='friends-locations'] [data-slot='tabs-list'] {
-    height: 36px;
-    padding: 0;
-    background: var(--secondary);
-}
-
-[data-ui='new'] [data-new-ui-page='friends-locations'] [data-slot='tabs-trigger'] {
-    height: 100%;
-    padding-inline: 14px;
-    border: 0;
-    box-shadow: none;
-}
-
-[data-ui='new'] [data-new-ui-page='friends-locations'] [data-slot='tabs-trigger'][data-state='active'] {
-    background: var(--primary);
-    color: var(--primary-foreground);
-}
-
-[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-header {
-    gap: 10px;
-    padding: 6px 0 2px;
-    font-size: 16px;
+    padding: 12px 16px;
 }
 
 [data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-header .text-xs {
@@ -256,10 +251,6 @@ html[data-ui='new'].dark .x-container {
     color: var(--muted-foreground);
 }
 
-[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__virtual-row--header {
-    padding-inline: 4px;
-}
-
 [data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card {
     display: grid;
     grid-template-columns: calc(40px * var(--card-scale)) minmax(0, 1fr) calc(12px * var(--card-scale));
@@ -267,7 +258,8 @@ html[data-ui='new'].dark .x-container {
     gap: 0 calc(12px * var(--card-scale));
     padding: calc(12px * var(--card-scale)) !important;
     border: 0;
-    border-radius: 2px;
+    border-radius: 4px;
+    background: transparent;
     box-shadow: none;
 }
 
@@ -307,6 +299,281 @@ html[data-ui='new'].dark .x-container {
     margin-top: calc(10px * var(--card-scale) * var(--card-spacing));
     padding: 0;
     font-size: calc(13px * var(--card-scale));
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-slot='tabs-trigger'] {
+    height: 36px;
+    padding-inline: 14px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card:hover {
+    background: var(--secondary);
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__scroll {
+    padding: 0 16px;
+}
+
+/* A panel is several of upstream's rows (`roomPart` names them), so each row paints its part of it. */
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room] {
+    padding: 2px 8px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--card);
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='start']::before {
+    border-radius: 6px 6px 0 0;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='end'] {
+    padding-bottom: 20px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='end']::before {
+    bottom: 12px;
+    border-radius: 0 0 6px 6px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='start'][data-room~='end']::before {
+    border-radius: 6px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='loose'][data-room~='start'] {
+    padding-top: 8px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__virtual-row--header {
+    padding: 0 0 6px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__virtual-row--group-header {
+    padding-block: 6px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__virtual-row--group-header[data-room~='end'] {
+    padding-bottom: 18px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-header {
+    gap: 16px;
+    padding: 0 16px 0 0;
+    border-radius: 6px 6px 0 0;
+    background: var(--room-heading);
+    font-size: 18px;
+    overflow: hidden;
+}
+
+/* The heading says where everyone in the room is, and has the world's menu. */
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='instance'] .friend-card__world {
+    display: none;
+}
+
+[data-ui='new'] .room-picture {
+    flex: none;
+    width: 128px;
+    height: 88px;
+}
+
+/* Game Log: a room per visit, folded from its heading. */
+[data-new-ui-page='game-log'] .flex-1.overflow-y-auto {
+    margin-inline: -16px;
+    padding-inline: 16px;
+}
+
+[data-new-ui-page='game-log'] .border-b.pb-4:has([data-slot='toggle-group']) {
+    border: 0;
+    padding-bottom: 12px;
+}
+
+[data-new-ui-page='game-log'] div:has(> button.sticky) {
+    margin-bottom: 12px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--card);
+}
+
+[data-new-ui-page='game-log'] button.sticky {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto 20px;
+    grid-template-rows: 1fr 1fr;
+    gap: 2px 18px;
+    padding: 0 18px 0 0;
+    border: 0;
+    border-radius: 6px 6px 0 0;
+    background: var(--room-heading);
+    backdrop-filter: none;
+    overflow: hidden;
+}
+
+[data-new-ui-page='game-log'] button.sticky:only-child {
+    border-radius: 6px;
+}
+
+[data-new-ui-page='game-log'] button.sticky:hover {
+    background: var(--secondary);
+}
+
+[data-new-ui-page='game-log'] button.sticky > .room-picture {
+    grid-area: 1 / 1 / 3;
+}
+
+[data-new-ui-page='game-log'] button.sticky > .text-sm {
+    grid-area: 1 / 2;
+    align-self: end;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+[data-new-ui-page='game-log'] button.sticky > span.shrink-0 {
+    grid-area: 2 / 2;
+    align-self: start;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+[data-new-ui-page='game-log'] button.sticky > [data-slot='badge'] {
+    grid-area: 1 / 3 / 3;
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+[data-new-ui-page='game-log'] button.sticky > .ml-auto {
+    grid-area: 1 / 4 / 3;
+    gap: 14px;
+    font-size: 13px;
+}
+
+[data-new-ui-page='game-log'] button.sticky > .ml-auto svg {
+    width: 16px;
+    height: 16px;
+    margin-right: 3px;
+}
+
+[data-new-ui-page='game-log'] button.sticky > svg {
+    grid-area: 1 / 5 / 3;
+    width: 18px;
+    height: 18px;
+}
+
+/* What was logged: the type is a word, not a pill. */
+[data-new-ui-page='game-log'] button.sticky ~ div {
+    padding: 8px 10px 10px;
+}
+
+[data-new-ui-page='game-log'] button.sticky ~ div .min-h-7 {
+    min-height: 32px;
+    font-size: 14px;
+}
+
+[data-new-ui-page='game-log'] button.sticky ~ div .min-w-28 > [data-slot='badge'] {
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+/* Current Instance: the room you are in, with everyone there. */
+[data-new-ui-page='current-instance'] .new-ui-fill:has(.instance-card) > :first-child {
+    display: none;
+}
+
+[data-new-ui-page='current-instance'] .instance-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    flex: none;
+    padding: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    background: linear-gradient(var(--room-heading), var(--room-heading)) top / 100% 192px no-repeat var(--card);
+}
+
+[data-new-ui-page='current-instance'] :is(.instance-card__head, .instance-card__body, .instance-card__world) {
+    display: contents;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__head > :first-child {
+    grid-area: 1 / 2;
+    padding: 18px 24px 4px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__world > :first-child {
+    grid-area: 2 / 2;
+    justify-content: flex-start;
+    padding: 0 24px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__name {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__bar {
+    grid-area: 3 / 2;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 8px 20px 14px 24px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__bar > :first-child {
+    flex-direction: row;
+    gap: 18px;
+    font-size: 15px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__bar button {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    background: var(--secondary);
+}
+
+[data-new-ui-page='current-instance'] .instance-card__picture {
+    grid-area: 1 / 1 / 4;
+    width: 256px !important;
+    height: 192px !important;
+    border-radius: 0 !important;
+    object-fit: cover;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__people {
+    grid-area: 4 / 1 / auto / -1;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 2px;
+    max-height: none;
+    margin: 0;
+    padding: 10px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__people > div {
+    padding: 10px 12px;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__people > div:hover {
+    background: var(--secondary);
+}
+
+[data-new-ui-page='current-instance'] .instance-card__people :is(.size-9, [data-slot='avatar']) {
+    width: 44px;
+    height: 44px;
 }
 
 /* Tools: rows of tools from edge to edge, a line between them. */
@@ -387,7 +654,7 @@ html[data-ui='new'].dark .x-container {
     padding: 0 8px;
 }
 
-/* Favourites: groups are rows, and the open one is filled with the accent. Who can see a group is written in it, so
+/* Favourites: groups are rows, and the open one has a quiet ground. Who can see a group is written in it, so
    upstream's coloured bar down its side goes. */
 [data-ui='new'] .group-item {
     border-width: 0 0 1px;
@@ -397,12 +664,7 @@ html[data-ui='new'].dark .x-container {
 }
 
 [data-ui='new'] .group-item.is-active {
-    background: var(--primary);
-    color: var(--primary-foreground);
-}
-
-[data-ui='new'] .group-item.is-active :is(.text-muted-foreground, [data-slot='button']) {
-    color: inherit;
+    background: var(--secondary);
 }
 
 [data-new-ui-page^='favorite-'] .flex.flex-col.gap-2:has(> .group-item) {
@@ -476,7 +738,7 @@ html[data-ui='new'].dark .x-container {
 
 /* Labels here and on pages are badges without a badge's `data-slot`, which their tooltip replaces. */
 [data-ui='new'] :is(.x-dialog, .x-container) .rounded-full.border {
-    border-radius: 2px;
+    border-radius: 4px;
 }
 
 [data-ui='new'] .x-dialog .rounded-full.border {
@@ -484,7 +746,7 @@ html[data-ui='new'].dark .x-container {
 }
 
 [data-ui='new'] .x-dialog .flex-none.w-77 .size-24 > .rounded-full {
-    border-radius: 2px;
+    border-radius: 4px;
 }
 
 /* Sections stack against each other, each closed by a line. */
@@ -534,6 +796,71 @@ html[data-ui='new'].dark .x-container {
 }
 
 @media (max-width: 768px) {
+    [data-ui='new'] .room-picture {
+        width: 84px;
+        height: 64px;
+    }
+
+    /* The filters scroll sideways on a line of their own. */
+    [data-new-ui-page='game-log'] .border-b.pb-4:has([data-slot='toggle-group']) {
+        flex-wrap: wrap;
+    }
+
+    [data-new-ui-page='game-log'] .border-b.pb-4 > :is(.overflow-x-auto, .w-60) {
+        flex: 1 0 100%;
+    }
+
+    [data-new-ui-page='game-log'] button.sticky > .text-sm,
+    [data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-header {
+        font-size: 15px;
+    }
+
+    [data-new-ui-page='friends-locations'] .friend-view__instance-header {
+        gap: 10px;
+    }
+
+    [data-new-ui-page='game-log'] button.sticky {
+        grid-template-columns: auto minmax(0, 1fr) auto 18px;
+        column-gap: 12px;
+        padding-right: 12px;
+    }
+
+    [data-new-ui-page='game-log'] button.sticky > .ml-auto {
+        display: none;
+    }
+
+    [data-new-ui-page='game-log'] button.sticky > svg {
+        grid-column: 4;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        background: var(--card);
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__picture {
+        grid-area: 1 / 1;
+        width: 100% !important;
+        height: 200px !important;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__head > :first-child {
+        grid-area: 2 / 1;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__world > :first-child {
+        grid-area: 3 / 1;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__bar {
+        grid-area: 4 / 1;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__people {
+        grid-area: 5 / 1;
+    }
+
     [data-ui='new'] .x-container {
         padding: 8px 12px;
         border-width: 0;

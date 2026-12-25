@@ -1,11 +1,12 @@
 <template>
-    <div class="rounded-xl bg-(--profile-card) p-3">
-        <div class="flex items-center justify-between mb-2 pb-1 border-b border-muted-foreground/20">
+    <div class="instance-card rounded-xl bg-(--profile-card) p-3">
+        <div
+            class="instance-card__head flex items-center justify-between mb-2 pb-1 border-b border-muted-foreground/20">
             <span class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide" :style="labelStyle">
                 {{ t('dialog.user.info.current_instance') }}
                 <slot name="title-badge" />
             </span>
-            <span v-if="isRealInstance(location.tag)" class="flex items-center gap-2">
+            <span v-if="isRealInstance(location.tag)" class="instance-card__bar flex items-center gap-2">
                 <InstanceInfo
                     class="flex-row-reverse text-sm"
                     :location="location.tag"
@@ -27,11 +28,13 @@
         <div v-if="location.isPrivate">
             <span class="text-sm text-muted-foreground">{{ t('location.private') }}</span>
         </div>
-        <div class="flex flex-col">
-            <div v-if="isRealInstance(location.tag)" class="flex items-start gap-1.5 justify-between">
+        <div class="instance-card__body flex flex-col">
+            <div
+                v-if="isRealInstance(location.tag)"
+                class="instance-card__world flex items-start gap-1.5 justify-between">
                 <div class="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
                     <span
-                        class="text-md text-foreground cursor-pointer block truncate"
+                        class="instance-card__name text-md text-foreground cursor-pointer block truncate"
                         @click="showWorldDialog(location.tag)"
                         :title="worldName"
                         >{{ worldName }}</span
@@ -50,13 +53,13 @@
                 <img
                     v-if="!loading"
                     :src="instance?.world?.thumbnailImageUrl"
-                    class="cursor-pointer"
+                    class="instance-card__picture cursor-pointer"
                     style="width: 80px; height: 60px; border-radius: var(--radius-xl)"
                     @click="showFullscreenImageDialog(instance?.world?.imageUrl)"
                     loading="lazy" />
             </div>
             <InstanceUserList
-                :class="['mt-1.5 overflow-auto', userListClass]"
+                :class="['instance-card__people mt-1.5 overflow-auto', userListClass]"
                 :users="users"
                 :creator-id="location.userId"
                 :observe="observeUsers"
