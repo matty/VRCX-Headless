@@ -91,17 +91,48 @@ To do the same every day at 05:00, add this to the crontab (`crontab -e`) of a u
 
 #### Updating from the app
 
-Give the server a webhook that updates it, and the notice gets an "Update server" button. The server sends the webhook a `POST` when someone signed in presses it, so it needs no access to Docker. Any webhook that takes a `POST` works. With [Portainer](https://docs.portainer.io/user/docker/stacks/webhooks), whose stack webhooks need its Business Edition:
+Give the server a webhook that updates it, and the notice gets an "Update server" button. The server calls the webhook when someone signed in presses it, so it needs no access to Docker. Any service that can redeploy a container on a web request works (see [Other services](#other-services)). With [Portainer](https://docs.portainer.io/user/docker/stacks/webhooks), whose stack webhooks need its Business Edition:
 
 1. Use the image's `:latest` tag in the stack. The webhook pulls the tag the stack names, so a fixed version never changes.
 2. In the stack's **Editor** tab, turn on **Create a stack webhook** and copy its link.
 3. Set `VRCX_UPDATE_WEBHOOK_URL` to it in the stack's environment, and redeploy the stack once.
 
-**Treat the URL as a password**: whoever has it can redeploy the stack. The app is only told that there is one, and the server never logs it. A press is refused when there is no update, and for 5 minutes after the last one. If the server is still on the old version after 5 minutes, the app says so: look in Portainer.
+**Treat the URL as a password**: whoever has it can redeploy the stack. The app is only told that there is one, and the server never logs it. A press is refused when there is no update, and for 5 minutes after the last one. If the server is still on the old version after 5 minutes, the app says so: look in Portainer, or whichever service you use.
 
 If Portainer's certificate is self-signed, mount its CA certificate into the container and set `NODE_EXTRA_CA_CERTS` to that path, or use an address on an internal network, such as `http://portainer:9000/api/stacks/webhooks/<id>` with both containers on one Docker network. If the container uses `HTTPS_PROXY`, add Portainer's host to `NO_PROXY`.
 
-Without the button, cron can call the same URL every day at 05:00:
+##### Other services
+
+The request is a `POST` with no body unless you set:
+
+- `VRCX_UPDATE_WEBHOOK_METHOD`: `POST`, `GET`, `PUT` or `PATCH`
+- `VRCX_UPDATE_WEBHOOK_HEADERS`: headers, such as a token, one `Name: value` per line
+- `VRCX_UPDATE_WEBHOOK_BODY`: a body, sent as JSON unless a `Content-Type` header says otherwise
+
+`{version}` in the URL or the body becomes the new version, such as `20261114.26.0`. A name and password can go in the URL (`https://name:password@…`). Any 2xx answer counts as accepted. For example, in a compose file:
+
+```yaml
+environment:
+  VRCX_UPDATE_WEBHOOK_URL: https://api.github.com/repos/you/homelab/actions/workflows/deploy.yml/dispatches
+  VRCX_UPDATE_WEBHOOK_HEADERS: |
+    Authorization: Bearer <token>
+    Accept: application/vnd.github+json
+  VRCX_UPDATE_WEBHOOK_BODY: '{"ref":"main","inputs":{"version":"{version}"}}'
+```
+
+| Service                                                                                                                                           | URL                                                 | Also set                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
+| [Watchtower](https://watchtower.nickfedor.com/latest/http-api/endpoints/update/) (the maintained fork), which also suits Portainer's free edition | `http://watchtower:8080/v1/update?container=<name>` | `Authorization: Bearer <WATCHTOWER_HTTP_API_TOKEN>`     |
+| [GitHub Actions](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)                                              | as above                                            | as above; the workflow must declare the `version` input |
+| [Home Assistant](https://www.home-assistant.io/triggers/webhook/)                                                                                 | `http://homeassistant:8123/api/webhook/<id>`        | nothing                                                 |
+| [webhook](https://github.com/adnanh/webhook), which runs a script of yours                                                                        | `http://<host>:9000/hooks/<id>`                     | what your hook's rules ask for                          |
+| [Coolify](https://coolify.io/docs/api-reference/api/operations/deploy-by-tag-or-uuid)                                                             | the deploy URL from its docs, with your `uuid`      | `Authorization: Bearer <token>`                         |
+
+Watchtower needs the Docker socket, which is full control of the host, so keep its port on an internal network.
+
+##### Without the button
+
+Cron can call the same URL every day at 05:00:
 
 ```
 0 5 * * * curl -fsS -X POST 'https://portainer.example/api/stacks/webhooks/<id>'
@@ -241,6 +272,7 @@ Sessions from either flow are the same signed tokens as TOTP ones. Routes: `GET 
 - `VRCX_UPDATE_REPO`: GitHub repo (`owner/name` or URL) desktop clients and the web bundle update from (default `WentTheFox/VRCX-Headless`). The way to choose a repository: unless `VRCX_ALLOW_CLIENT_UPDATE_REPO=1`, the repository field in clients' Settings is locked to it or the default
 - `VRCX_ALLOW_CLIENT_UPDATE_REPO`: `1` lets clients choose the update repository in Settings, as before (ignored while `VRCX_UPDATE_REPO` is set). Without it, a repository stored from Settings is kept but ignored, and `serve` logs a warning naming it
 - `VRCX_UPDATE_WEBHOOK_URL`: the http(s) URL that updates this server when it gets a `POST`; adds "Update server" to the app. A secret, see "Updating from the app"
+- `VRCX_UPDATE_WEBHOOK_METHOD`, `VRCX_UPDATE_WEBHOOK_HEADERS`, `VRCX_UPDATE_WEBHOOK_BODY`: for services that need more than a plain `POST`, see "Other services"
 - `VRCX_WEB_BUNDLE_UPDATE`: `0` disables the automatic web client update
 - `GITHUB_TOKEN` (or `GH_TOKEN`): optional, raises the GitHub API limit for `check-update` and update lookups from 60 to 5000/hour
 - `VRCX_SERVER_TLS_CERT`, `VRCX_SERVER_TLS_KEY`: PEM files, instead of `--tls-cert`/`--tls-key`

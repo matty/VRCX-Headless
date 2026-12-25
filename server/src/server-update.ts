@@ -31,8 +31,7 @@ export function requestServerUpdate(configRepository: ConfigRepository): Promise
 }
 
 async function ask(configRepository: ConfigRepository): Promise<ServerUpdateReply> {
-    const webhook = updateWebhook();
-    if (!webhook) {
+    if (!updateWebhook()) {
         return { state: 'notConfigured' };
     }
     const askedAt = Number(await configRepository.getString(ASKED_AT_KEY, '0'));
@@ -46,7 +45,7 @@ async function ask(configRepository: ConfigRepository): Promise<ServerUpdateRepl
         return { state: 'noUpdate' };
     }
     await configRepository.setString(ASKED_AT_KEY, String(now));
-    const { asked, ...failure } = await callUpdateWebhook(webhook);
+    const { asked, ...failure } = await callUpdateWebhook(updateWebhook(process.env, serverUpdate.version));
     if (asked) {
         log.info('Asked the update webhook to update this server', { version: serverUpdate.version });
         return { state: 'asked' };

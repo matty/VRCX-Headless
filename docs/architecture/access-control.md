@@ -133,12 +133,12 @@ Both answers carry `repoLocked`, and Settings shows the server's repository, loc
 
 ## The update webhook
 
-`VRCX_UPDATE_WEBHOOK_URL` lets a client start the server's own update ([decision 0020](../decisions/0020-update-the-server-through-a-webhook.md)). Whoever has the URL can redeploy the server, so it is treated as a secret:
+`VRCX_UPDATE_WEBHOOK_URL` lets a client start the server's own update ([decision 0020](../decisions/0020-update-the-server-through-a-webhook.md)). `VRCX_UPDATE_WEBHOOK_METHOD`, `_HEADERS` and `_BODY` shape the request for services that need more than a plain POST. Whoever has the URL, or a token in the headers, can redeploy the server, so all of them are treated as secrets:
 
-- **What a client learns** is the boolean above. The value never appears in a reply, a log line or an error, and neither does its host: failures are reported as a status or an error code, never as the request error's message (`server/src/update-webhook.ts`). `serve` warns at start about a value that is not an http or https URL, without repeating it, and carries on as if it were unset.
+- **What a client learns** is the boolean above. The value never appears in a reply, a log line or an error, and neither does its host: failures are reported as a status or an error code, never as the request error's message (`server/src/update-webhook.ts`). `serve` warns at start about a setting it cannot use, without repeating its value, and carries on as if the webhook were unset.
 - **Who may press.** `update.requestServerUpdate` is an RPC like any other: a session, and for a browser the same-origin check. A key of the external API works on `/api/v1/*` only. A call with an argument is refused, so a client cannot choose the address.
 - **When.** Only while `serverUpdate` is offered, and once per 5 minutes for all clients together: presses that arrive together share one request, and the time of the last one is stored (`VRCXHeadless_ServerUpdateAskedAt`, server-only) before the webhook is called, so a client that lost the reply and asks again after the restart starts nothing. A definite failure clears it.
-- **What counts as asked.** A POST with no body, no redirect followed, 10 s to answer. The update can stop this process before it is answered, so a timeout or a dropped connection after the request was sent counts as asked; an error status, a redirect, or a failure before that does not.
+- **What counts as asked.** No redirect is followed, and there are 10 s to answer. The update can stop this process before it is answered, so a timeout or a dropped connection after the request was sent counts as asked; an error status, a redirect, or a failure before that does not.
 
 The client then watches the server's version (`overlay/src/composables/useServerUpdate.js`): newer means updated, unchanged after 5 minutes means it was not. The version-mismatch prompt has no button, because an app newer than its server sends it nothing ([`sync-channel.md`](sync-channel.md)).
 

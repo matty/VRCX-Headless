@@ -1,9 +1,10 @@
 /**
- * The webhook that updates this server (`VRCX_UPDATE_WEBHOOK_URL`): a URL the operator configured, such as a Portainer
- * stack webhook, that answers a POST by pulling the image and starting the server on it.
+ * The webhook that updates this server (`VRCX_UPDATE_WEBHOOK_URL`): a request the operator configured, to whatever
+ * pulls the image and starts the server on it. By default a POST with no body, as Portainer's stack webhooks take; the
+ * method, headers and body can be set for services that need others.
  *
- * Whoever knows the URL can redeploy the server, so it is a password: no log line, error or reply here is built from
- * it, nor from a request error's message, which can hold its host.
+ * Whoever knows the URL or a token in a header can redeploy the server, so they are passwords: no log line, error or
+ * reply here is built from them, nor from a request error's message, which can hold the host.
  */
 import http from 'node:http';
 import https from 'node:https';
@@ -16,18 +17,77 @@ export const WEBHOOK_TIMEOUT_MS = 10_000;
 /** How long an unanswered request is left open: closing it could stop the update it started. */
 const ABANDONED_REQUEST_MS = 5 * 60_000;
 
-/** The configured webhook, or null when there is none or it is not an http(s) URL. */
-export function updateWebhook(env: NodeJS.ProcessEnv = process.env): URL | null {
-    const url = URL.parse(env.VRCX_UPDATE_WEBHOOK_URL?.trim() ?? '');
-    return url?.protocol === 'http:' || url?.protocol === 'https:' ? url : null;
+export type UpdateWebhook = { url: URL; method: string; headers: Record<string, string>; body: string };
+
+const METHODS = ['POST', 'GET', 'PUT', 'PATCH'];
+
+/** `Name: value` lines. A header the request itself decides (its length and framing) is dropped. Throws on a bad one. */
+function parseHeaders(text: string): Headers {
+    const headers = new Headers();
+    for (const line of text.split(/\r?\n/).filter((entry) => entry.trim())) {
+        const colon = line.indexOf(':');
+        headers.append(line.slice(0, Math.max(colon, 0)).trim(), line.slice(colon + 1).trim());
+    }
+    for (const name of ['content-length', 'transfer-encoding', 'connection']) {
+        headers.delete(name);
+    }
+    return headers;
 }
 
-/** Tells the operator at start that the value cannot be used, without repeating it. */
+/**
+ * Reads the `VRCX_UPDATE_WEBHOOK_*` settings. A `problem` never repeats a value, since each may hold a secret.
+ *
+ * @param version What `{version}` in the URL and the body stands for
+ */
+function readWebhook(env: NodeJS.ProcessEnv, version: string): UpdateWebhook | { problem: string } | null {
+    const address = env.VRCX_UPDATE_WEBHOOK_URL?.trim();
+    if (!address) {
+        return null;
+    }
+    const fill = (text: string) => text.replaceAll('{version}', version);
+    const url = URL.parse(fill(address));
+    if (url?.protocol !== 'http:' && url?.protocol !== 'https:') {
+        return { problem: 'VRCX_UPDATE_WEBHOOK_URL is not an http:// or https:// URL' };
+    }
+    const method = env.VRCX_UPDATE_WEBHOOK_METHOD?.trim().toUpperCase() || 'POST';
+    if (!METHODS.includes(method)) {
+        return { problem: `VRCX_UPDATE_WEBHOOK_METHOD is not one of ${METHODS.join(', ')}` };
+    }
+    const body = fill(env.VRCX_UPDATE_WEBHOOK_BODY?.trim() ?? '');
+    if (body && method === 'GET') {
+        return { problem: 'VRCX_UPDATE_WEBHOOK_BODY is set, but a GET has no body' };
+    }
+    let headers: Headers;
+    try {
+        headers = parseHeaders(env.VRCX_UPDATE_WEBHOOK_HEADERS ?? '');
+    } catch {
+        return { problem: 'VRCX_UPDATE_WEBHOOK_HEADERS is not made of "Name: value" lines' };
+    }
+    if (body && !headers.has('content-type')) {
+        headers.set('content-type', 'application/json');
+    }
+    if (!headers.has('user-agent')) {
+        headers.set('user-agent', 'vrcx-headless-server');
+    }
+    if (method !== 'GET') {
+        headers.set('content-length', String(Buffer.byteLength(body)));
+    }
+    return { url, method, headers: Object.fromEntries(headers), body };
+}
+
+/** The configured webhook, or null when there is none or its settings cannot be used. */
+export function updateWebhook(env: NodeJS.ProcessEnv = process.env, version = '0.0.0'): UpdateWebhook | null {
+    const webhook = readWebhook(env, version);
+    return webhook && 'url' in webhook ? webhook : null;
+}
+
+/** Tells the operator at start that the settings cannot be used, without repeating them. */
 export function warnInvalidUpdateWebhook(env: NodeJS.ProcessEnv = process.env): void {
-    if (env.VRCX_UPDATE_WEBHOOK_URL?.trim() && !updateWebhook(env)) {
+    const webhook = readWebhook(env, '0.0.0');
+    if (webhook && 'problem' in webhook) {
         log.warn(
-            'VRCX_UPDATE_WEBHOOK_URL is not an http:// or https:// URL, so it is ignored and the app offers no ' +
-                '"Update server" button. Its value is not shown here because it is a secret.'
+            `${webhook.problem}, so the update webhook is ignored and the app offers no "Update server" button. ` +
+                'The value is not shown here because it may be a secret.'
         );
     }
 }
@@ -44,23 +104,20 @@ function failureOf(err: unknown): WebhookFailure {
 }
 
 /**
- * POSTs to the webhook, with no body and following no redirect.
+ * Sends the webhook's request, following no redirect.
  *
  * The container this runs in may be stopped by the very update it asks for, so once the request has been sent, no
  * answer counts as asked. An answer that says no, and any failure before the request was sent, does not.
  */
 export function callUpdateWebhook(
-    url: URL,
+    { url, method, headers, body }: UpdateWebhook,
     { timeoutMs = WEBHOOK_TIMEOUT_MS }: { timeoutMs?: number } = {}
 ): Promise<WebhookResult> {
     return new Promise((resolve) => {
         let sent = false;
         let req: http.ClientRequest;
         try {
-            req = (url.protocol === 'https:' ? https : http).request(url, {
-                method: 'POST',
-                headers: { 'Content-Length': 0, 'User-Agent': 'vrcx-headless-server' }
-            });
+            req = (url.protocol === 'https:' ? https : http).request(url, { method, headers });
         } catch (err) {
             resolve({ asked: false, ...failureOf(err) });
             return;
@@ -97,6 +154,6 @@ export function callUpdateWebhook(
                 resolve({ asked: false, reason: redirected ? 'redirect' : 'status', detail: String(status) });
             }
         });
-        req.end();
+        req.end(body);
     });
 }

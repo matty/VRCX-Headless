@@ -217,6 +217,10 @@ Environment:
                        http(s) URL that updates this server when it gets a
                        POST, such as a Portainer stack webhook; adds "Update
                        server" to the app. Treat it as a password
+  VRCX_UPDATE_WEBHOOK_METHOD, VRCX_UPDATE_WEBHOOK_HEADERS,
+  VRCX_UPDATE_WEBHOOK_BODY
+                       For services that need more than a plain POST: another
+                       method, "Name: value" lines, and a body
   VRCX_WEB_BUNDLE_UPDATE
                        0 disables the automatic web client bundle update
                        (default: on); \`update-web-bundle\` still works

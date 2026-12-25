@@ -30,7 +30,9 @@ const repository = {
 };
 
 const origin = () => `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
-const webhook = () => new URL(`${origin()}/api/stacks/webhooks/${SECRET}`);
+const webhookUrl = () => `${origin()}/api/stacks/webhooks/${SECRET}`;
+const webhook = (url = webhookUrl(), env: Record<string, string> = {}) =>
+    updateWebhook({ VRCX_UPDATE_WEBHOOK_URL: url, ...env }, '20261114.26.0');
 
 beforeEach(async () => {
     requests = [];
@@ -48,7 +50,7 @@ beforeEach(async () => {
     });
     fake.listen(0, '127.0.0.1');
     await once(fake, 'listening');
-    vi.stubEnv('VRCX_UPDATE_WEBHOOK_URL', webhook().href);
+    vi.stubEnv('VRCX_UPDATE_WEBHOOK_URL', webhookUrl());
     vi.stubEnv('VRCX_LOG_LEVEL', 'debug');
     for (const stream of [process.stdout, process.stderr]) {
         vi.spyOn(stream, 'write').mockImplementation((chunk) => {
@@ -87,10 +89,10 @@ describe('the setting', () => {
     );
 
     it('takes http and https', () => {
-        expect(updateWebhook({ VRCX_UPDATE_WEBHOOK_URL: ' https://portainer.example/hook ' })?.host).toBe(
+        expect(updateWebhook({ VRCX_UPDATE_WEBHOOK_URL: ' https://portainer.example/hook ' })?.url.host).toBe(
             'portainer.example'
         );
-        expect(updateWebhook()?.href).toBe(webhook().href);
+        expect(updateWebhook()?.url.href).toBe(webhookUrl());
     });
 
     it('is warned about when it cannot be used, without being shown', () => {
@@ -101,6 +103,64 @@ describe('the setting', () => {
         warnInvalidUpdateWebhook({});
         warnInvalidUpdateWebhook();
         expect(output).toBe('');
+    });
+});
+
+describe('a service that needs more than a plain POST', () => {
+    it('gets the method, headers and body set for it, with the version filled in', async () => {
+        const configured = webhook(`${origin()}/dispatches?tag={version}`, {
+            VRCX_UPDATE_WEBHOOK_METHOD: 'put',
+            VRCX_UPDATE_WEBHOOK_HEADERS: `Authorization: Bearer ${SECRET}\n\nX-Time: 10:30\nContent-Length: 999\n`,
+            VRCX_UPDATE_WEBHOOK_BODY: '{"ref":"main","inputs":{"version":"{version}","note":"é"}}'
+        });
+        expect(await callUpdateWebhook(configured)).toEqual({ asked: true });
+        expect(requests).toHaveLength(1);
+        const [{ method, url, body, headers }] = requests;
+        expect({ method, url }).toEqual({ method: 'PUT', url: '/dispatches?tag=20261114.26.0' });
+        expect(JSON.parse(body)).toEqual({ ref: 'main', inputs: { version: '20261114.26.0', note: 'é' } });
+        expect(headers).toMatchObject({
+            authorization: `Bearer ${SECRET}`,
+            'x-time': '10:30',
+            'content-type': 'application/json',
+            'content-length': String(Buffer.byteLength(body))
+        });
+    });
+
+    it('can be a GET, and take a name and password in the URL', async () => {
+        const url = webhookUrl().replace('http://', 'http://user:pass@');
+        await callUpdateWebhook(webhook(url, { VRCX_UPDATE_WEBHOOK_METHOD: 'GET' }));
+        expect(requests[0]).toMatchObject({ method: 'GET', body: '' });
+        expect(requests[0].headers.authorization).toBe(`Basic ${Buffer.from('user:pass').toString('base64')}`);
+    });
+
+    it('keeps the content type set for a body', async () => {
+        await callUpdateWebhook(
+            webhook(webhookUrl(), {
+                VRCX_UPDATE_WEBHOOK_HEADERS: 'content-type: text/plain',
+                VRCX_UPDATE_WEBHOOK_BODY: 'update'
+            })
+        );
+        expect(requests[0]).toMatchObject({ body: 'update', headers: { 'content-type': 'text/plain' } });
+    });
+
+    it.each([
+        ['VRCX_UPDATE_WEBHOOK_METHOD', { VRCX_UPDATE_WEBHOOK_METHOD: `DELETE ${SECRET}` }],
+        ['VRCX_UPDATE_WEBHOOK_HEADERS', { VRCX_UPDATE_WEBHOOK_HEADERS: `Bearer ${SECRET}` }],
+        ['VRCX_UPDATE_WEBHOOK_HEADERS', { VRCX_UPDATE_WEBHOOK_HEADERS: `Bad Name: ${SECRET}` }],
+        ['VRCX_UPDATE_WEBHOOK_BODY', { VRCX_UPDATE_WEBHOOK_METHOD: 'GET', VRCX_UPDATE_WEBHOOK_BODY: SECRET }]
+    ])('is off, and warned about without its value, when %s cannot be used', (name, env) => {
+        const all = { VRCX_UPDATE_WEBHOOK_URL: webhookUrl(), ...env };
+        expect(updateWebhook(all)).toBeNull();
+        warnInvalidUpdateWebhook(all);
+        expect(output).toContain(name);
+        expectSecretKept();
+    });
+
+    it('gets the version of the update being offered when someone presses', async () => {
+        vi.stubEnv('VRCX_UPDATE_WEBHOOK_BODY', '{"version":"{version}"}');
+        expect(await requestServerUpdate(repository)).toEqual({ state: 'asked' });
+        expect(JSON.parse(requests[0].body)).toEqual({ version: '20261114.26.0' });
+        expectSecretKept();
     });
 });
 
@@ -155,7 +215,7 @@ describe('calling the webhook', () => {
     });
 
     it('fails on an https address that does not speak TLS', async () => {
-        const url = new URL(webhook().href.replace('http:', 'https:'));
+        const url = webhook(webhookUrl().replace('http:', 'https:'));
         expect(await callUpdateWebhook(url)).toMatchObject({ asked: false, reason: 'tls' });
         expect(requests).toEqual([]);
     });
@@ -175,7 +235,7 @@ describe('calling the webhook', () => {
             queueMicrotask(() => req.emit('error', err));
             return req;
         }) as any);
-        const result = await callUpdateWebhook(new URL(`https://portainer.example/${SECRET}`));
+        const result = await callUpdateWebhook(webhook(`https://portainer.example/${SECRET}`));
         expect(result).toEqual({ asked: false, reason, detail });
     });
 
@@ -183,7 +243,7 @@ describe('calling the webhook', () => {
         const destroy = vi.fn();
         vi.spyOn(https, 'request').mockImplementation((() =>
             Object.assign(new EventEmitter(), { end() {}, destroy })) as any);
-        const result = await callUpdateWebhook(new URL('https://portainer.example/hook'), { timeoutMs: 20 });
+        const result = await callUpdateWebhook(webhook('https://portainer.example/hook'), { timeoutMs: 20 });
         expect(result).toEqual({ asked: false, reason: 'unreachable', detail: 'timeout' });
         expect(destroy).toHaveBeenCalled();
     });
