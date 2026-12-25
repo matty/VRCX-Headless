@@ -59,6 +59,12 @@ describe.each(Object.entries(themes))('the %s colours', (theme, colours) => {
         expect(contrast(colours[text], colours[surface])).toBeGreaterThanOrEqual(4.5);
     });
 
+    it('are neutral greys, but for the online dot', () => {
+        for (const [name, hex] of Object.entries(colours).filter(([name]) => name !== '--status-online')) {
+            expect(hex, name).toMatch(/^#([0-9a-f]{2})\1\1$/);
+        }
+    });
+
     it('are the ones the style guide lists', () => {
         const rows = [...guide.matchAll(/^\| `(--[a-z-]+)` +\| `(#[0-9a-f]{6})` +\| `(#[0-9a-f]{6})`/gm)];
         expect(rows.length).toBeGreaterThan(8);

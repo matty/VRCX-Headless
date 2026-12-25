@@ -17,8 +17,7 @@
             "label": "Accent color",
             "description": "Marks the open page, unread counts and the main button. A custom color stays on this device.",
             "own": "Custom",
-            "default": "Green",
-            "green": "Lime"
+            "default": "Mono"
         },
         "menu": {
             "last_instance": "Last instance",
@@ -28,12 +27,7 @@
             "unread": "unread"
         },
         "feed": {
-            "rooms": "Where your friends are",
             "friends_online": "{count} friends online",
-            "open_world": "Open {world}",
-            "you_are_here": "You're here",
-            "invite_me": "Invite me",
-            "join": "Join",
             "unnamed_world": "World"
         }
     },

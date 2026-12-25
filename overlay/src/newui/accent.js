@@ -6,20 +6,22 @@
  * has no place in that setting and is kept on the device, like the switch itself.
  *
  * Any colour may be picked, so what is drawn is the nearest shade that can be read: newui.css takes one for the
- * dark themes and one for the light, from the properties set here. The default green is in newui.css.
+ * dark themes and one for the light, from the properties set here. The default, which has no hue, is in
+ * newui.css.
  */
 import { computed, effectScope, ref, watch } from 'vue';
 
 import { useThemeColor } from '../shared/utils/base/ui';
 
 export const ACCENT_STORAGE_KEY = 'VRCXHeadless_newUiAccent';
-export const DEFAULT_ACCENT = '#34d391';
+/** Only the default's swatch, a grey seen on both themes: what is drawn is near white on dark and near black on light. */
+export const DEFAULT_ACCENT = '#a6a6a6';
 
 /** Upstream's theme colour keys, with the New UI's shade of each. */
 export const ACCENTS = {
     default: DEFAULT_ACCENT,
     blue: '#5b9dff',
-    green: '#9ad13c',
+    green: '#34d391',
     orange: '#ff9447',
     red: '#ff6b66',
     rose: '#ff6f9c',
@@ -28,7 +30,7 @@ export const ACCENTS = {
 };
 
 /** The strongest ground accent text stands on in each theme: `--secondary` in newui.css. */
-const GROUNDS = { dark: '#25272a', light: '#dfe2e3' };
+const GROUNDS = { dark: '#272727', light: '#e2e2e2' };
 const READABLE = 4.5;
 
 const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

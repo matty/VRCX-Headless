@@ -54,7 +54,7 @@ describe('the accent colour', () => {
         expect(readableAccent('#a78bfa', 'dark').accent).toBe('#a78bfa');
     });
 
-    it("keeps the stylesheet's green until another is picked", async () => {
+    it("keeps the stylesheet's default until another is picked", async () => {
         const { useAccent } = await load();
         const { pickAccent, currentAccent } = useAccent();
         expect(root.hasAttribute('data-new-ui-accent')).toBe(false);
