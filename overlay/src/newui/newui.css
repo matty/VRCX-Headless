@@ -350,10 +350,10 @@ html[data-ui='new'].dark .x-container {
     color: var(--primary);
 }
 
-/* The foot is one row of icons, each named over itself under the pointer. A phone and the folded menu keep rows. */
+/* The foot is one row: Manage as a row of the menu, then an icon for each of the others, named over itself under the
+   pointer. A phone and the folded menu keep rows. */
 [data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] {
     padding: 6px 4px;
-    border-top: 1px solid var(--border);
 }
 
 [data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu'] {
@@ -361,12 +361,13 @@ html[data-ui='new'].dark .x-container {
 }
 
 [data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu'] > li {
-    flex: 1;
+    flex: none;
 }
 
 [data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu-button'] {
     position: relative;
     justify-content: center;
+    width: 32px;
     height: 34px;
     padding: 0;
     color: var(--muted-foreground);
@@ -400,14 +401,41 @@ html[data-ui='new'].dark .x-container {
     opacity: 1;
 }
 
-[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] li:first-child [data-sidebar='menu-button'] > span {
-    left: 4px;
-    translate: none;
-}
-
 [data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] li:last-child [data-sidebar='menu-button'] > span {
     right: 4px;
     left: auto;
+    translate: none;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu'] > li:has(.ri-settings-3-line) {
+    flex: 1;
+    order: -1;
+    min-width: 0;
+}
+
+[data-ui='new']
+    [data-state='expanded']
+    [data-sidebar='footer']
+    li:has(.ri-settings-3-line)
+    [data-sidebar='menu-button'] {
+    justify-content: flex-start;
+    width: 100%;
+    padding: 0 8px;
+    color: var(--foreground);
+}
+
+[data-ui='new']
+    [data-state='expanded']
+    [data-sidebar='footer']
+    li:has(.ri-settings-3-line)
+    [data-sidebar='menu-button']
+    > span:last-child {
+    position: static;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    opacity: 1;
     translate: none;
 }
 
