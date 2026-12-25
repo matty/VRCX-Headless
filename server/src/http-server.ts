@@ -13,7 +13,9 @@
  * browser only ever talks to its own origin and CORS never becomes a
  * question that needs an answer.
  */
+import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
@@ -54,10 +56,11 @@ import {
 } from './oidc.ts';
 import { handlePublicApi } from './public-api.ts';
 import { normalizeClientId } from './config-sync.ts';
-import { rpcReplacer } from '../../shared/protocol/codec.ts';
+import { stringifyRpc } from '../../shared/protocol/codec.ts';
 import { Gateway } from './db/gateway.ts';
 import type { DeviceChannel } from './device/channel.ts';
 import { handleDeviceRoute, isDeviceRoute } from './device/routes.ts';
+import { CompressedFiles, compressReply, replyEncoding } from './http/compression.ts';
 import { collectHealth, EventLoopDelay, healthLogFields } from './http/health.ts';
 import { RpcReliability } from './http/rpc-reliability.ts';
 import { CLOSE_CODES } from '../../shared/protocol/version.ts';
@@ -180,22 +183,88 @@ export function resolveWebClientFile(
     return null;
 }
 
+const compressedFiles = new CompressedFiles();
+
+/** `ETag`s already worked out, by path; the version says which bytes they are of. */
+const fileEtags = new Map<string, { version: string; etag: string }>();
+
+/**
+ * A served file's `ETag`, from its contents: two releases' `index.html` have
+ * the same size, and an image build can give both the same time, but a 304 for
+ * the wrong one would leave a browser asking for chunks that are gone. Weak,
+ * because the plain and the compressed bytes share it.
+ */
+async function fileEtag(filePath: string, version: string): Promise<string | null> {
+    const known = fileEtags.get(filePath);
+    if (known?.version === version) {
+        return known.etag;
+    }
+    try {
+        const digest = createHash('sha256')
+            .update(await readFile(filePath))
+            .digest('hex');
+        const etag = `W/"${digest.slice(0, 32)}"`;
+        fileEtags.set(filePath, { version, etag });
+        return etag;
+    } catch {
+        return null;
+    }
+}
+
+/** Whether `If-None-Match` names `etag`; weak comparison, as a `GET` uses. */
+function matchesEtag(header: string | undefined, etag: string): boolean {
+    return header !== undefined && header.split(',').some((tag) => tag.trim() === etag || tag.trim() === '*');
+}
+
 /**
  * Serves `npm run prod-web`'s output, or a bundle installed later by
- * `web-bundle.ts`, with an SPA fallback to `index.html`.
+ * `web-bundle.ts`, with an SPA fallback to `index.html`. Text files are sent
+ * compressed, and a revalidated file the browser already has is a 304.
  *
+ * @param roots Directories to search, for tests
  * @returns Whether this request was handled
  */
-function serveWebClient(req: http.IncomingMessage, res: http.ServerResponse): boolean {
+export async function serveWebClient(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    roots: string[] = getWebClientRoots()
+): Promise<boolean> {
     const url = new URL(req.url, 'http://localhost');
-    const file = resolveWebClientFile(getWebClientRoots(), url.pathname);
+    const file = resolveWebClientFile(roots, url.pathname);
     if (!file) {
         return false;
     }
-    sendFile(res, file.filePath, {
+    const headers: http.OutgoingHttpHeaders = {
         'Content-Type': file.contentType,
         'Cache-Control': file.cacheControl
-    });
+    };
+    const stat = statSync(file.filePath, { throwIfNoEntry: false });
+    if (stat) {
+        const version = `${stat.size}-${stat.mtimeMs}`;
+        headers.Vary = 'Accept-Encoding';
+        // Hashed chunks are never asked about again, so only the rest needs a tag.
+        const etag = file.cacheControl === 'no-cache' ? await fileEtag(file.filePath, version) : null;
+        if (etag !== null) {
+            headers.ETag = etag;
+            if (matchesEtag(req.headers['if-none-match'], etag)) {
+                res.writeHead(304, headers);
+                res.end();
+                return true;
+            }
+        }
+        const compressed = await compressedFiles.get(file.filePath, stat.size, version, req.headers['accept-encoding']);
+        if (compressed) {
+            res.writeHead(200, {
+                ...headers,
+                'Content-Encoding': compressed.encoding,
+                'Content-Length': compressed.body.length
+            });
+            res.end(compressed.body);
+            return true;
+        }
+        headers['Content-Length'] = stat.size;
+    }
+    sendFile(res, file.filePath, headers);
     return true;
 }
 
@@ -311,23 +380,35 @@ function readJsonBody(req: http.IncomingMessage, limit: number = MAX_BODY_BYTES)
  * instead of patching one more call site the next time this shape of bug
  * resurfaces. See `client-web/shims/rpc-client.ts` and
  * `client-desktop/shims/agent-rpc.ts` for the matching client-side revival.
- * The tagging itself lives in `shared/protocol/codec.ts`, which the clients also use for
- * the arguments they send.
+ * The tagging itself lives in `shared/protocol/codec.ts` (`stringifyRpc`), which the
+ * clients also use for the arguments they send.
  */
-const jsonReplacer = rpcReplacer;
 
 function isRpcPath(url: string | undefined): boolean {
     return new URL(url ?? '/', 'http://localhost').pathname === '/api/rpc';
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: any, headers: Record<string, string> = {}) {
-    const payload = JSON.stringify(body, jsonReplacer);
+    const payload = stringifyRpc(body);
     res.writeHead(status, {
         'Content-Type': 'application/json;charset=utf-8',
         'Content-Length': Buffer.byteLength(payload),
         ...headers
     });
     res.end(payload);
+}
+
+/** `sendJson` for an RPC reply, which can be megabytes: a large one is compressed when the client is elsewhere. */
+async function sendRpcReply(req: http.IncomingMessage, res: http.ServerResponse, status: number, body: any) {
+    const payload = stringifyRpc(body);
+    const encoding = replyEncoding(req, payload.length);
+    const bytes = encoding === null ? Buffer.from(payload) : await compressReply(payload, encoding);
+    res.writeHead(status, {
+        'Content-Type': 'application/json;charset=utf-8',
+        'Content-Length': bytes.length,
+        ...(encoding === null ? {} : { 'Content-Encoding': encoding })
+    });
+    res.end(bytes);
 }
 
 /**
@@ -1207,7 +1288,7 @@ async function handleRequest(
         const { httpStatus, body: reply } = await runAsRpcClient(clientId, () =>
             reliability.handle(body, req.headers['x-vrcx-request'], { ...options, oldClient })
         );
-        sendJson(res, httpStatus, reply);
+        await sendRpcReply(req, res, httpStatus, reply);
         return;
     }
 
@@ -1267,7 +1348,7 @@ async function handleRequest(
     // for the built web client (or a 404 if it was never built — `serve`
     // still works API-only, e.g. a container that only needs the RPC/stream
     // surface, no bundled client).
-    if (req.method === 'GET' && !url.pathname.startsWith('/api/') && serveWebClient(req, res)) {
+    if (req.method === 'GET' && !url.pathname.startsWith('/api/') && (await serveWebClient(req, res))) {
         return;
     }
 

@@ -5,14 +5,15 @@
  * client getting ECONNREFUSED. This covers both outcomes: held then served,
  * and 503 when startup fails.
  */
-import { readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { brotliDecompressSync } from 'node:zlib';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createHttpServer, sendFile } from '../src/http-server.ts';
+import { createHttpServer, sendFile, serveWebClient } from '../src/http-server.ts';
 
 let servers: import('node:http').Server[] = [];
 
@@ -138,5 +139,67 @@ describe('sendFile', () => {
     it('survives a file that cannot be opened', async () => {
         const port = await serveFile(`${file}-missing`);
         await expect(fetch(`http://127.0.0.1:${port}/`)).rejects.toThrow('fetch failed');
+    });
+});
+
+describe('serveWebClient', () => {
+    const page = `<!doctype html>${'<p>hello</p>'.repeat(200)}`;
+    const chunk = 'export const a = 1;\n'.repeat(200);
+    let root: string;
+    afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+    async function start() {
+        root = mkdtempSync(path.join(os.tmpdir(), 'vrcx-serve-web-'));
+        mkdirSync(path.join(root, 'assets'));
+        writeFileSync(path.join(root, 'index.html'), page);
+        writeFileSync(path.join(root, 'assets', 'app-abc12345.js'), chunk);
+        const server = http.createServer((req, res) => void serveWebClient(req, res, [root]));
+        servers.push(server);
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+        const { port } = server.address() as import('node:net').AddressInfo;
+        // Not `fetch`, which decodes the body and hides how it was sent.
+        return (pathname: string, headers: http.OutgoingHttpHeaders = {}) =>
+            new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+                http.get({ host: '127.0.0.1', port, path: pathname, headers, agent: false }, (res) => {
+                    const chunks: Buffer[] = [];
+                    res.on('data', (data) => chunks.push(data));
+                    res.on('end', () =>
+                        resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) })
+                    );
+                }).on('error', reject);
+            });
+    }
+
+    it('compresses text for a client that accepts it, and sends it plain to one that does not', async () => {
+        const get = await start();
+        const compressed = await get('/assets/app-abc12345.js', { 'accept-encoding': 'gzip, br' });
+        expect(compressed.headers).toMatchObject({
+            'content-encoding': 'br',
+            'content-type': 'text/javascript;charset=utf-8',
+            'cache-control': 'public, max-age=31536000, immutable',
+            'content-length': String(compressed.body.length),
+            vary: 'Accept-Encoding'
+        });
+        expect(brotliDecompressSync(compressed.body).toString()).toBe(chunk);
+        const plain = await get('/assets/app-abc12345.js');
+        expect(plain.headers['content-encoding']).toBeUndefined();
+        expect(plain.body.toString()).toBe(chunk);
+    });
+
+    it('answers 304 until the page changes, even to one of the same size', async () => {
+        const get = await start();
+        const first = await get('/user/usr_1');
+        expect(first.body.toString()).toBe(page);
+        expect(first.headers['cache-control']).toBe('no-cache');
+        const { etag } = first.headers;
+        const again = await get('/', { 'if-none-match': etag, 'accept-encoding': 'br' });
+        expect([again.status, again.body.length, again.headers.etag]).toEqual([304, 0, etag]);
+
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        writeFileSync(path.join(root, 'index.html'), page.replace('hello', 'jello'));
+        const changed = await get('/', { 'if-none-match': etag });
+        expect(changed.status).toBe(200);
+        expect(changed.body.toString()).toContain('jello');
+        expect(changed.headers.etag).not.toBe(etag);
     });
 });
