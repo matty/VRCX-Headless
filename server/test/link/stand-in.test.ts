@@ -188,6 +188,59 @@ describe('pipeline stand-in', () => {
         expect(onHoldOverflow).not.toHaveBeenCalled();
     });
 
+    it('drops frames kept by a sign-in that ended, once they are old and the user is signed out', async () => {
+        let now = 0;
+        let signedIn = true;
+        const onHoldOverflow = vi.fn();
+        const standIn = createPipelineStandIn({
+            NativeWebSocket: NativeSocket,
+            onHoldOverflow,
+            now: () => now,
+            limits: { maxAgeMs: 1_000, maxBytes: 100 },
+            isSignedIn: () => signedIn
+        });
+        standIn.deliver('during the first sign-in');
+        signedIn = false;
+        now = 500;
+        standIn.deliver('signed out');
+        now = 5_000;
+        signedIn = true;
+        const socket: any = new standIn.WebSocket(STAND_IN_SENTINEL);
+        socket.onmessage = vi.fn();
+        await tick();
+        expect(socket.onmessage).not.toHaveBeenCalled();
+        expect(onHoldOverflow).toHaveBeenCalledTimes(1);
+    });
+
+    it('still mutes old frames left over when the socket closes while they are delivered', async () => {
+        let now = 0;
+        let muted = false;
+        const seen: string[] = [];
+        const standIn = createPipelineStandIn({
+            NativeWebSocket: NativeSocket,
+            onHoldOverflow: vi.fn(),
+            now: () => now,
+            limits: { maxAgeMs: 1_000, maxBytes: 100 },
+            isSignedIn: () => true,
+            muteLateFrames: (on) => {
+                muted = on;
+            }
+        });
+        standIn.deliver('a');
+        standIn.deliver('b');
+        now = 5_000;
+        const first: any = new standIn.WebSocket(STAND_IN_SENTINEL);
+        first.onmessage = ({ data }) => {
+            seen.push(`${data} muted=${muted}`);
+            first.close();
+        };
+        await tick();
+        const second: any = new standIn.WebSocket(STAND_IN_SENTINEL);
+        second.onmessage = ({ data }) => seen.push(`${data} muted=${muted}`);
+        await tick();
+        expect(seen).toEqual(['a muted=true', 'b muted=true']);
+    });
+
     it('still drops frames that had waited too long before the sign-in began', async () => {
         let now = 0;
         let signedIn = false;

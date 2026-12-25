@@ -115,9 +115,10 @@ export function createPipelineStandIn({
         }
         if (at - oldest.at > limits.maxAgeMs) {
             overflow();
-        } else if (signedIn) {
+        } else if (signedIn !== oldest.signingIn) {
+            // Signed out again counts as signed out: the next sign-in starts afresh.
             for (const frame of held) {
-                frame.signingIn = true;
+                frame.signingIn = signedIn;
             }
         }
     }
@@ -162,10 +163,11 @@ export function createPipelineStandIn({
         const frames = held;
         held = [];
         heldBytes = 0;
-        for (const frame of frames) {
+        for (const [i, frame] of frames.entries()) {
             if (active !== socket || socket.readyState !== 1) {
-                // Closed while delivering: keep the rest for the next one.
-                for (const rest of frames.slice(frames.indexOf(frame))) hold(rest.raw);
+                // Closed while delivering: keep the rest for the next one, as old as they are.
+                held = [...frames.slice(i), ...held];
+                heldBytes = held.reduce((total, one) => total + utf8Length(one.raw), 0);
                 return;
             }
             deliverHeld(socket, frame);
