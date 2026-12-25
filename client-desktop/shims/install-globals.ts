@@ -27,6 +27,7 @@
  */
 import { installUnhandledRejectionReporting } from '../../vrcx-patched/src/shared/utils/unhandledRejectionReporting.js';
 import { currentDeviceChannel, installDeviceReader, type DesktopDeviceAgent } from '../device/reader.ts';
+import { apiKeysService } from './api-keys-service.ts';
 import { isLocalDesktopMode } from './mode.ts';
 import { entityCacheTarget } from './entity-cache-target.ts';
 import { installDesktopLink } from './install-link.ts';
@@ -78,5 +79,6 @@ export function installDesktopGlobals() {
     // checkForForkUpdate): a new RPC-backed capability rather than a real
     // .NET object, see update-service.ts's own doc comment.
     window.updateService = updateService;
+    window.apiKeysService = apiKeysService;
     installUnhandledRejectionReporting();
 }

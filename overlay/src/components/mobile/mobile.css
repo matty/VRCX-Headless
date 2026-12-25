@@ -116,7 +116,7 @@
 
     /* Upstream's large dialogs (its x-dialog class: the user, world, avatar and group dialogs, the editors and
        exporters) become a sheet from the bottom of the screen, as tall as it allows less a strip of the page
-       above. The entity dialogs have no close button: tapping that strip closes them, as on a desktop, and so
+       above. The entity dialogs have no close button outside the New UI: tapping that strip closes them, as on a desktop, and so
        does the back gesture (backNavigation.js). Upstream centres them with Tailwind's translate and puts the
        entity dialog 10vh down in an inline style, hence the !important. The smaller dialogs already fit a
        phone's width. */

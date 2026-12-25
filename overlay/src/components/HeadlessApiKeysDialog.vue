@@ -44,7 +44,8 @@
     // Present only on the Electron build (src-electron/preload.js). There the
     // page is `file://` and holds no session cookie, so the framed page asks
     // this component to forward its calls over the desktop's authenticated
-    // channel (the server's `apikeys` RPC target). On the web client the
+    // channel (`window.apiKeysService`, client-desktop/shims/api-keys-service.ts,
+    // over the server's `apikeys` RPC target). On the web client the
     // frame is same-origin and the page just uses the session cookie.
     const agent = window.vrcxDesktopAgent;
 
@@ -126,13 +127,14 @@
                 }
                 // The frame loads only if the API is enabled; the same call
                 // answers "is it?" (a disabled server has no `apikeys` target).
-                const probe = await agent.rpc('apikeys', 'list', []);
-                if (!probe.ok) {
-                    if (/not available/i.test(probe.error ?? '')) {
+                try {
+                    await window.apiKeysService.list();
+                } catch (err) {
+                    if (/not available/i.test(err?.message ?? '')) {
                         state.value = 'disabled';
                         return;
                     }
-                    throw new Error(probe.error ?? t('status_bar.headless_api_keys_load_failed'));
+                    throw err;
                 }
                 serverOrigin = new URL(url).origin;
                 frameTheme.value = currentTheme();
@@ -187,7 +189,8 @@
         }
         let result;
         try {
-            result = await agent.rpc('apikeys', data.method, Array.isArray(data.args) ? data.args : []);
+            const args = Array.isArray(data.args) ? data.args : [];
+            result = { ok: true, result: await window.apiKeysService[data.method](...args) };
         } catch (err) {
             result = { ok: false, error: err?.message ?? String(err) };
         }
