@@ -61,6 +61,7 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 - **Page header** (`PageHeader.vue`): title, one muted fact, and the page's controls at the right. Every page starts with it, with a world picture, or, like Friends Locations, with its own row of controls.
 - **World picture** (`WorldCover.vue`): fills its box edge to edge. It loads a world this client has not seen only when it scrolls into view, because VRChat limits requests.
 - **Room:** the world's picture flush in the heading's corner (128 × 88 px, 84 × 64 on a phone), its name and who may join beside it, counts at the right; people or events below. What the heading says is not repeated on each card.
+- **Menu:** the single pages first, then each folder as a heading over its pages (`menu.js`; what is folded is kept per device). A number sits at the right of a page only when it answers a question at a glance: friends online, people in your instance, unread notifications. Only unread is in the accent.
 - **Picked item:** a filter or tab is filled with the text colour. The open page in the menu, and a picked row in a list, have a quiet ground.
 - **Filters:** a `ToggleGroup` with every choice visible, before a dropdown.
 - **People:** square picture with a status dot, name, one line of detail. Someone who has left is faded.
@@ -75,13 +76,13 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 
 ## How it is built
 
-| File                                      | What it does                                                                                                                                                                                       |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `overlay/src/newui/newUi.js`              | The switch. Kept in this device's `localStorage`, read before the first paint, and set as `<html data-ui="new">`                                                                                   |
-| `overlay/src/newui/newui.css`             | The variables above and the few rules that reshape upstream's components, all under `[data-ui='new']`                                                                                              |
-| `overlay/src/newui/routes.js`             | `NEW_UI_PAGES`: the pages that have a rebuilt version, loaded the first time one is opened. `FRAMED_PAGES`: upstream's pages shown under the page header (`views/FramedPage.vue`)                  |
-| `overlay/src/newui/views/`, `components/` | The rebuilt pages and their parts                                                                                                                                                                  |
-| `patches/fork-hooks/new-ui-*.patch`       | The only edits to upstream: the router passes its routes through `withNewUi`, the Interface tab shows the switch, and Friends Locations and the Game Log show a world's picture beside an instance |
+| File                                      | What it does                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overlay/src/newui/newUi.js`              | The switch. Kept in this device's `localStorage`, read before the first paint, and set as `<html data-ui="new">`                                                                                                                                                                                          |
+| `overlay/src/newui/newui.css`             | The variables above and the few rules that reshape upstream's components, all under `[data-ui='new']`                                                                                                                                                                                                     |
+| `overlay/src/newui/routes.js`             | `NEW_UI_PAGES`: the pages that have a rebuilt version, loaded the first time one is opened. `FRAMED_PAGES`: upstream's pages shown under the page header (`views/FramedPage.vue`)                                                                                                                         |
+| `overlay/src/newui/views/`, `components/` | The rebuilt pages and their parts                                                                                                                                                                                                                                                                         |
+| `patches/fork-hooks/new-ui-*.patch`       | The only edits to upstream: the router passes its routes through `withNewUi`, the Interface tab shows the switch, and Friends Locations and the Game Log show a world's picture beside an instance, and the left menu takes its order, numbers and top panel from `menu.js` and the `Nav*.vue` components |
 
 The choice stays on the device on purpose: trying the design on a phone must not change the desktop, and nothing has to change on the server.
 
@@ -99,14 +100,15 @@ To rebuild one:
 
 ### Where it stands
 
-| Surface                                         | State                                                                                                                  |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Feed                                            | Rebuilt: where friends are now, above upstream's table                                                                 |
-| Friends Locations                               | Upstream's page, with every tab, setting and menu, restyled: compact cards, and a world's picture beside each instance |
-| Game Log                                        | Upstream's page restyled: a room per visit, folded from its heading. The table view is upstream's                      |
-| Current Instance                                | Upstream's card restyled as one large room                                                                             |
-| Tools, Settings, Explore Instances, Player List | Framed, and laid out again by the stylesheet: edge-to-edge tiles, settings in columns, a world band above the table    |
-| User, world, group and avatar dialogs           | Upstream's parts, laid out again by the stylesheet: a side column and a page that meet at a line                       |
-| Favorites, the friends panel                    | Upstream's layout with full-width rows; the open favourites group has a quiet ground                                   |
-| Every other page                                | Framed: the page header above upstream's layout                                                                        |
-| Dashboards                                      | New colours and shape only: a dashboard is the panels a person picked                                                  |
+| Surface                                         | State                                                                                                                                                                                                                 |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Feed                                            | Rebuilt: where friends are now, above upstream's table                                                                                                                                                                |
+| Friends Locations                               | Upstream's page, with every tab, setting and menu, restyled: a room per instance with its friends in it                                                                                                               |
+| The left menu                                   | Upstream's menu, with its order, hidden pages, pins and right-click menus: the instance you are in at the top, numbers beside three pages, folders as headings under the single pages, and a row of icons at the foot |
+| Game Log                                        | Upstream's page restyled: a room per visit, folded from its heading. The table view is upstream's                                                                                                                     |
+| Current Instance                                | Upstream's card restyled as one large room                                                                                                                                                                            |
+| Tools, Settings, Explore Instances, Player List | Framed, and laid out again by the stylesheet: edge-to-edge tiles, settings in columns, a world band above the table                                                                                                   |
+| User, world, group and avatar dialogs           | Upstream's parts, laid out again by the stylesheet: a side column and a page that meet at a line                                                                                                                      |
+| Favorites, the friends panel                    | Upstream's layout with full-width rows; the open favourites group has a quiet ground                                                                                                                                  |
+| Every other page                                | Framed: the page header above upstream's layout                                                                                                                                                                       |
+| Dashboards                                      | New colours and shape only: a dashboard is the panels a person picked                                                                                                                                                 |

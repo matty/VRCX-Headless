@@ -13,6 +13,13 @@
     "new_ui": {
         "toggle": "New UI",
         "toggle_description": "Try the redesigned look on this device. Turn it off to get every page back as it was.",
+        "menu": {
+            "last_instance": "Last instance",
+            "friends": "{count} friend | {count} friends",
+            "friends_online": "friends online",
+            "people_here": "people in your instance",
+            "unread": "unread"
+        },
         "feed": {
             "rooms": "Where your friends are",
             "friends_online": "{count} friends online",

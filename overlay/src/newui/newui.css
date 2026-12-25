@@ -149,6 +149,227 @@ html[data-ui='new'].dark .x-container {
     color: var(--primary);
 }
 
+@media (min-width: 769px) {
+    [data-ui='new'] :is([data-sidebar='menu-button'], [data-sidebar='menu-sub-button']) {
+        height: 31px;
+    }
+}
+
+[data-ui='new'] [data-sidebar='menu'] {
+    gap: 0;
+}
+
+/* The instance you are in, over the menu (`NavCurrentInstance.vue`). */
+[data-ui='new'] .nav-room {
+    flex: none;
+    margin: 8px 8px 0;
+    border-radius: 6px;
+    background: var(--room-heading);
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+[data-ui='new'] .nav-room:is(:hover, [aria-current]) {
+    background: var(--sidebar-accent);
+}
+
+[data-ui='new'] .nav-room:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+}
+
+[data-ui='new'] .nav-room__picture {
+    height: 84px;
+}
+
+[data-ui='new'] .nav-room__text {
+    display: block;
+    min-width: 0;
+    padding: 8px 12px 10px;
+}
+
+[data-ui='new'] :is(.nav-room__name, .nav-room__detail) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-ui='new'] .nav-room__name {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+[data-ui='new'] .nav-room__detail {
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+[data-ui='new'] .nav-room[data-size='row'] {
+    display: flex;
+    align-items: center;
+}
+
+[data-ui='new'] .nav-room[data-size='row'] .nav-room__picture {
+    flex: none;
+    width: 68px;
+    height: 52px;
+}
+
+[data-ui='new'] .nav-room[data-size='row'] .nav-room__text {
+    padding: 0 12px;
+}
+
+[data-ui='new'] .nav-room[data-size='icon'] {
+    width: 36px;
+    margin: 8px 4px 0;
+    border-radius: 4px;
+}
+
+[data-ui='new'] .nav-room[data-size='icon'] .nav-room__picture {
+    height: 36px;
+}
+
+/* A number beside a page. Unread ones take the accent, and stand in for the dot. */
+[data-ui='new'] .nav-count {
+    margin-left: auto;
+    padding-inline: 6px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+[data-ui='new'] .nav-count--new {
+    border-radius: 4px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-weight: 600;
+}
+
+[data-ui='new'] :has(> .nav-count--new) > i > span {
+    display: none;
+}
+
+/* A folder is a heading over its pages, which line up with the ones above. Its icon goes, but not the dot in it. */
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] {
+    margin-top: 8px;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button']:hover {
+    color: var(--foreground);
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] > i {
+    order: 1;
+    width: 8px;
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] > i::before {
+    display: none;
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] > i > span {
+    top: 50%;
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] > svg {
+    order: 2;
+    width: 14px;
+    height: 14px;
+}
+
+[data-ui='new'] [data-slot='sidebar-menu-sub'] {
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+[data-ui='new'] [data-sidebar='menu-sub-button'] {
+    padding-left: 6px;
+    border-radius: 4px;
+}
+
+[data-ui='new'] [data-sidebar='menu-sub-button'] > i {
+    width: 24px;
+    height: 24px;
+    font-size: 18px;
+}
+
+[data-ui='new'] [data-sidebar='menu-sub-button'][data-active='true'] {
+    font-weight: 600;
+}
+
+[data-ui='new'] [data-sidebar='menu-sub-button'][data-active='true'] > i {
+    color: var(--primary);
+}
+
+/* The foot is one row of icons, each named over itself under the pointer. A phone and the folded menu keep rows. */
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] {
+    padding: 6px 4px;
+    border-top: 1px solid var(--border);
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu'] {
+    flex-direction: row;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu'] > li {
+    flex: 1;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu-button'] {
+    position: relative;
+    justify-content: center;
+    height: 34px;
+    padding: 0;
+    color: var(--muted-foreground);
+    overflow: visible;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu-button']:hover {
+    color: var(--foreground);
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu-button'] > span:last-child {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    translate: -50% 0;
+    pointer-events: none;
+}
+
+[data-ui='new']
+    [data-state='expanded']
+    [data-sidebar='footer']
+    [data-sidebar='menu-button']:is(:hover, :focus-visible)
+    > span:last-child {
+    opacity: 1;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] li:first-child [data-sidebar='menu-button'] > span {
+    left: 4px;
+    translate: none;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] li:last-child [data-sidebar='menu-button'] > span {
+    right: 4px;
+    left: auto;
+    translate: none;
+}
+
 /* A picked filter or tab is filled with the text colour; the others are only their label. A tooltip around a toggle
    replaces its `data-slot` and `data-state`, so its group and its ARIA state are named too. */
 [data-ui='new']
@@ -796,6 +1017,10 @@ html[data-ui='new'].dark .x-container {
 }
 
 @media (max-width: 768px) {
+    [data-ui='new'] [data-sidebar='menu-sub-button'] {
+        height: 36px;
+    }
+
     [data-ui='new'] .room-picture {
         width: 84px;
         height: 64px;
