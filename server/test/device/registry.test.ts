@@ -64,6 +64,41 @@ describe('device registry', () => {
         expect(reply.body).toEqual({ seat: false, cursor: '2026-12-10T11:00:00.000Z', lastN: 0, nextN: 1 });
     });
 
+    // LogWatcher skips every line up to the cursor: one ahead of the clock would lose the log until the clock passes it.
+    it("drops a cursor ahead of the device's clock, starting from the newest row that is not", async () => {
+        const device = hello();
+        const time = (ms: number) => new Date(ms).toJSON();
+        await scratch.channel.hello(device);
+        const stored = scratch.channel.registry.get(device.deviceId);
+        const insert = (table: string, ms: number) =>
+            scratch.handle.sql.ExecuteNonQuery(`INSERT INTO ${table} (created_at) VALUES (@at)`, { '@at': time(ms) });
+        await insert('gamelog_event', NOW - 60_000);
+        await insert('gamelog_video_play', NOW + 6 * 3_600_000);
+        const ahead = time(NOW + 6 * 3_600_000);
+        stored.cursorSecond = ahead;
+        stored.cursorHashes = { x: 1 };
+
+        // A device whose own clock is that far ahead goes on where it was, as does one that sends no time.
+        expect((await scratch.channel.hello({ ...device, at: ahead })).body).toMatchObject({ cursor: ahead });
+        expect((await scratch.channel.hello(device)).body).toMatchObject({ cursor: ahead });
+
+        const reply = await scratch.channel.hello({ ...device, at: time(NOW) });
+        expect(reply.body).toMatchObject({ cursor: time(NOW - 60_000) });
+        expect(await getDevice(scratch.handle.sql, device.deviceId)).toMatchObject({
+            cursorSecond: null,
+            cursorHashes: null
+        });
+    });
+
+    it("keeps a cursor the server's clock has passed when it is the device's clock that is behind", async () => {
+        const device = hello();
+        await scratch.channel.hello(device);
+        const cursor = new Date(NOW - 60_000).toJSON();
+        scratch.channel.registry.get(device.deviceId).cursorSecond = cursor;
+        const reply = await scratch.channel.hello({ ...device, at: new Date(NOW - 3 * 3_600_000).toJSON() });
+        expect(reply.body).toMatchObject({ cursor });
+    });
+
     it('uses the unseen-device cursor for an unknown stream of a device with no cursor', async () => {
         const device = hello();
         await scratch.channel.hello(device);

@@ -65,6 +65,12 @@ async function endRun(files: { read(key: string): Promise<unknown> }) {
 const segmentFiles = () => readdirSync(path.join(root, KEY)).toSorted();
 
 describe('lines', () => {
+    // JSON leaves these two line separators unescaped, and a player's or world's name can hold them.
+    it('reads back text with U+2028 and U+2029', () => {
+        const record = { t: 'e', s: 'x', e: 'a\u2028b\u2029c' };
+        expect(decodeLine(encodeLine(record).slice(0, -1))).toEqual({ ok: true, record });
+    });
+
     it('carries a CRC-32 of its JSON, and a line that fails it is refused', () => {
         expect(crc32('123456789')).toBe('cbf43926');
         const line = encodeLine({ t: 'e', n: 1 }).trimEnd();

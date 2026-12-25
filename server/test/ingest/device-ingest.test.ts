@@ -125,6 +125,19 @@ describe('device ingest', () => {
         expect(world.calls).toHaveLength(2);
     });
 
+    // A line stamped while the clock ran ahead, or in the repeated hour, is stored; as the cursor it would have the
+    // replayed lines after it dropped as read.
+    it("does not move the cursor to a line ahead of the device's clock", async () => {
+        world = await ingestWorld();
+        const time = (ms: number) => new Date(Math.floor(Date.now() / 1000) * 1000 + ms).toJSON();
+        await world.channel.hello({ ...world.device, at: time(0) });
+        await world.send([line(time(-60_000), 'event', 'before'), line(time(3_600_000), 'event', 'ahead')]);
+        expect(world.channel.registry.get(world.device.deviceId).cursorSecond).toBe(time(-60_000));
+        await world.send([replayed(time(-30_000), 'event', 'after')]);
+        expect(world.calls).toHaveLength(3);
+        expect(await world.rows('gamelog_event')).toBe(3);
+    });
+
     it('processes two identical lines in one second once each', async () => {
         world = await ingestWorld();
         await world.send([line(T, 'event', 'same'), line(T, 'event', 'same')]);
