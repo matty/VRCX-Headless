@@ -1,6 +1,5 @@
 <template>
-    <header
-        class="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2 max-md:px-3">
+    <header class="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-2 max-md:px-3">
         <slot name="back" />
         <h1 class="text-xl font-bold tracking-tight">{{ title }}</h1>
         <span v-if="detail" class="text-sm text-muted-foreground">{{ detail }}</span>

@@ -86,3 +86,4 @@ split-seams/graceful-quit-seen-by-appapi.patch
 fork-hooks/new-ui-switch.patch
 fork-hooks/new-ui-rooms.patch
 fork-hooks/new-ui-menu.patch
+fork-hooks/new-ui-accent.patch

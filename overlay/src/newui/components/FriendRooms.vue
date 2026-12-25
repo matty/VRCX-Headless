@@ -2,11 +2,11 @@
     <section
         v-if="rooms.length"
         :aria-label="t('new_ui.feed.rooms')"
-        class="grid shrink-0 auto-cols-[minmax(230px,1fr)] grid-flow-col overflow-x-auto border-b border-border">
+        class="grid shrink-0 auto-cols-[minmax(230px,1fr)] grid-flow-col gap-3 overflow-x-auto px-4 pt-2 max-md:px-3">
         <article
             v-for="room in rooms"
             :key="room.location"
-            class="flex min-w-0 flex-col border-r border-border last:border-r-0">
+            class="flex min-w-0 flex-col overflow-hidden rounded-[6px] bg-card">
             <RoomHeading :room="room" />
             <ul class="flex items-center gap-1 px-3 pb-3">
                 <li v-for="friend in room.shown" :key="friend.id" class="size-8">
