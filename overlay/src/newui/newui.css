@@ -1261,34 +1261,82 @@ html[data-ui='new'].dark .x-container {
     padding-inline: 0;
 }
 
-/* A heading sets its own padding inline, so the inset goes on its row. */
-[data-ui='new'] .x-aside-container [data-index]:has(> .text-xs) {
-    padding-inline: 12px;
-}
-
 [data-ui='new'] .x-aside-container [data-index] > :is(.p-1\.5, .mb-1) {
     border-radius: 0;
     padding-inline: 12px;
 }
 
-/* The fixed headings are stored in capitals; a group a person named themselves has a padding of its own. Only where
-   lowering every word is right spelling, which it is not in German, say. */
-[data-ui='new']:lang(en) .x-aside-container [data-index] > .text-xs:not([style*='4px 0px 4px 4px']) > span {
-    text-transform: lowercase;
-}
-
-[data-ui='new']:lang(en)
-    .x-aside-container
-    [data-index]
-    > .text-xs:not([style*='4px 0px 4px 4px'])
-    > span::first-letter {
-    text-transform: uppercase;
-}
-
-[data-ui='new'] .x-aside-container [data-index] > .text-xs {
+/* Its headings (PanelHeading.vue), which set some of their padding inline: the inset is a margin on their parts. */
+[data-ui='new'] .new-ui-panel-heading {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    padding: 16px 0 6px;
     color: var(--muted-foreground);
     font-size: 13px;
     font-weight: 500;
+    line-height: 18px;
+    text-align: start;
+    cursor: pointer;
+}
+
+[data-ui='new'] .new-ui-panel-heading:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+}
+
+[data-ui='new'] .new-ui-panel-heading > svg {
+    flex: none;
+    margin-inline: 12px 6px;
+}
+
+[data-ui='new'] .new-ui-panel-heading__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-ui='new'] .new-ui-panel-heading__count {
+    flex: none;
+    margin-inline: 7px 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The fixed headings are stored in capitals; a group has the name a person gave it. Only where lowering every word is
+   right spelling, which it is not in German, say. */
+[data-ui='new']:lang(en) .new-ui-panel-heading[data-kind='section'] > .new-ui-panel-heading__label {
+    text-transform: lowercase;
+}
+
+[data-ui='new']:lang(en) .new-ui-panel-heading[data-kind='section'] > .new-ui-panel-heading__label::first-letter {
+    text-transform: uppercase;
+}
+
+/* A group of favourites is a label under "Favorites", not a second heading: a rule fills its line up to the chevron. */
+[data-ui='new'] .new-ui-panel-heading[data-kind='favorite-group'] {
+    padding: 6px 0 5px 42px;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+[data-ui='new'] .new-ui-panel-heading[data-kind='favorite-group']::after {
+    height: 1px;
+    min-width: 16px;
+    flex: 1;
+    background: color-mix(in srgb, var(--foreground) 14%, transparent);
+    content: '';
+}
+
+[data-ui='new'] .new-ui-panel-heading[data-kind='favorite-group'] > .new-ui-panel-heading__count {
+    margin-inline-end: 7px;
+}
+
+[data-ui='new'] .new-ui-panel-heading[data-kind='favorite-group'] > svg {
+    order: 1;
+    width: 13px;
+    height: 13px;
+    margin-inline: 8px 12px;
 }
 
 /* --- Switches: a small knob with room around it, white on the accent however light the accent is. --- */
@@ -1540,6 +1588,11 @@ html[data-ui='new'].dark .x-container {
 
     [data-new-ui-page='player-list'] .new-ui-fill .mb-7 > :first-child {
         width: 96px !important;
+    }
+
+    /* The label of a group of favourites is a thin row on a desktop; a finger needs more. */
+    [data-ui='new'] .new-ui-panel-heading {
+        min-height: 32px;
     }
 
     /* A dialog on a phone is a sheet; its corners are square too. */

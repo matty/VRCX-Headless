@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Tell favourite groups from sections in the New UI's friends panel
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+With favourites split by group, "Favorites — 9" and "Awesome — 9" stood
+under each other as two near-identical headings, the same count twice. With
+the New UI on, the panel's headings and those of its Groups tab are drawn by
+a component of the fork: a group of favourites is a light label with a rule,
+the count is on the groups rather than on the heading over them, and every
+heading is a button the keyboard reaches. With the switch off they are
+upstream's.
+
+Upstream writes a heading's name and count as one piece of text and marks a
+favourite group only by its padding, which a stylesheet cannot take apart,
+and an alias would replace the whole panel.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-favorite-groups
+---
+ src/views/Sidebar/components/FriendsSidebar.vue | 10 +++++++++-
+ src/views/Sidebar/components/GroupsSidebar.vue  |  8 +++++++-
+ 2 files changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/src/views/Sidebar/components/FriendsSidebar.vue b/src/views/Sidebar/components/FriendsSidebar.vue
+index c6c1afedde8fd28d0da1b8cee044b30a1cd04685..c67809be0fad0ee883828cce9257ad2d37888226 100644
+--- a/src/views/Sidebar/components/FriendsSidebar.vue
++++ b/src/views/Sidebar/components/FriendsSidebar.vue
+@@ -10,7 +10,12 @@
+                             :data-index="item.virtualItem.index"
+                             :ref="virtualizer.measureElement"
+                             :style="rowStyle(item)">
+-                            <template v-if="item.row.type === 'toggle-header'">
++                            <PanelHeading
++                                v-if="isNewUi && item.row.type === 'toggle-header'"
++                                :row="item.row"
++                                :next="virtualRows[item.virtualItem.index + 1]"
++                                @click="item.row.onClick && item.row.onClick()" />
++                            <template v-else-if="item.row.type === 'toggle-header'">
+                                 <div
+                                     class="flex cursor-pointer items-center pt-4 pb-1.5 text-xs"
+                                     :style="item.row.headerPadding ? { padding: item.row.headerPadding } : undefined"
+@@ -258,6 +263,9 @@
+     import configRepository from '../../../services/config';
+     import { useStatusPresets } from '../../../components/dialogs/UserDialog/composables/useStatusPresets';
+ 
++    import PanelHeading from '../../../newui/components/PanelHeading.vue'; // fork
++    import { isNewUi } from '../../../newui/newUi'; // fork
++
+     import '@/styles/status-icon.css';
+     import { showUserDialog } from '../../../coordinators/userCoordinator';
+ 
+diff --git a/src/views/Sidebar/components/GroupsSidebar.vue b/src/views/Sidebar/components/GroupsSidebar.vue
+index 3be3de037903a7d47eb997be58203365bb71c504..606bc4fc8b56cb3c4b03ef7c1e06da2735e87fc6 100644
+--- a/src/views/Sidebar/components/GroupsSidebar.vue
++++ b/src/views/Sidebar/components/GroupsSidebar.vue
+@@ -10,7 +10,11 @@
+                             :data-index="item.virtualItem.index"
+                             :ref="virtualizer.measureElement"
+                             :style="rowStyle(item)">
+-                            <template v-if="item.row.type === 'group-header'">
++                            <PanelHeading
++                                v-if="isNewUi && item.row.type === 'group-header'"
++                                :row="item.row"
++                                @click="toggleGroupSidebarCollapse(item.row.groupId)" />
++                            <template v-else-if="item.row.type === 'group-header'">
+                                 <div
+                                     class="cursor-pointer pt-4 pb-1.5 text-xs"
+                                     :style="
+@@ -108,6 +112,8 @@
+ 
+     import BackToTop from '../../../components/BackToTop.vue';
+     import Location from '../../../components/Location.vue';
++    import PanelHeading from '../../../newui/components/PanelHeading.vue'; // fork
++    import { isNewUi } from '../../../newui/newUi'; // fork
+ 
+     const { t } = useI18n();
+ 

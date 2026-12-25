@@ -99,3 +99,4 @@ split-seams/no-desktop-toast-in-browser.patch
 other-features/launch-arguments-null.patch
 fork-hooks/new-ui-dialog-close.patch
 fork-hooks/new-ui-window.patch
+fork-hooks/new-ui-favorite-groups.patch
