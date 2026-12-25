@@ -29,7 +29,7 @@ The values are upstream's own CSS variables with new contents (`overlay/src/newu
 - **The accent means one thing.** It marks the current page, the picked filter or row, and friends among strangers. Don't use it for decoration, or for a button that is not the main action.
 - **A person's accent colour wins.** Green is the accent only while Theme Colour is Default. Any other choice keeps its own accent on the new greys.
 - **Midnight** keeps a true black page.
-- **Contrast** is at least 4.5:1 for text on every surface above; a test checks it. Rank colours are the user's own, so mix them towards the text colour when they colour a name (`PersonTile.vue`).
+- **Contrast** is at least 4.5:1 for text on every surface above; a test checks it. Rank colours are the user's own, so mix them towards the text colour when they colour a name (`nameColour.js`; the stylesheet does it for upstream's names).
 - **Status** is never colour alone: a dot sits beside a name, a label or a description.
 
 ## Shape and spacing
@@ -75,19 +75,19 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 
 ## How it is built
 
-| File                                      | What it does                                                                                                         |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `overlay/src/newui/newUi.js`              | The switch. Kept in this device's `localStorage`, read before the first paint, and set as `<html data-ui="new">`     |
-| `overlay/src/newui/newui.css`             | The variables above and the few rules that reshape upstream's components, all under `[data-ui='new']`                |
-| `overlay/src/newui/routes.js`             | `NEW_UI_PAGES`: the pages that have a rebuilt version. The rebuilt page loads the first time it is opened            |
-| `overlay/src/newui/views/`, `components/` | The rebuilt pages and their parts                                                                                    |
-| `patches/fork-hooks/new-ui-switch.patch`  | The only edits to upstream: the router passes its routes through `withNewUi`, and the Interface tab shows the switch |
+| File                                      | What it does                                                                                                                                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overlay/src/newui/newUi.js`              | The switch. Kept in this device's `localStorage`, read before the first paint, and set as `<html data-ui="new">`                                                                  |
+| `overlay/src/newui/newui.css`             | The variables above and the few rules that reshape upstream's components, all under `[data-ui='new']`                                                                             |
+| `overlay/src/newui/routes.js`             | `NEW_UI_PAGES`: the pages that have a rebuilt version, loaded the first time one is opened. `FRAMED_PAGES`: upstream's pages shown under the page header (`views/FramedPage.vue`) |
+| `overlay/src/newui/views/`, `components/` | The rebuilt pages and their parts                                                                                                                                                 |
+| `patches/fork-hooks/new-ui-switch.patch`  | The only edits to upstream: the router passes its routes through `withNewUi`, and the Interface tab shows the switch                                                              |
 
 The choice stays on the device on purpose: trying the design on a phone must not change the desktop, and nothing has to change on the server.
 
 ### Rebuilding a page
 
-1. Add `overlay/src/newui/views/New<Page>.vue`, and its route name to `NEW_UI_PAGES`.
+1. Add `overlay/src/newui/views/New<Page>.vue`, and move its route name from `FRAMED_PAGES` to `NEW_UI_PAGES`. A page that only needs its spacing changed stays framed: style it in `newui.css` under `[data-new-ui-page='<route name>']`, and add each class you target to `newUiTheme.test.js`.
 2. Use the same stores and coordinators as upstream's page. Where a part of upstream's page is good as it is, render that part or the whole page inside yours, as `NewFeed.vue` does with class `new-ui-fill`. Don't copy it: a copy misses upstream's fixes.
 3. Put sorting and grouping in a plain `.js` file with a test.
 4. Put strings in `overlay/src/localization/fork/en.json` under `new_ui`.
@@ -95,11 +95,14 @@ The choice stays on the device on purpose: trying the design on a phone must not
 
 ### Where it stands
 
-| Page                                                   | State                                                                     |
-| ------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Feed                                                   | Rebuilt: where friends are now, above upstream's table                    |
-| Game Log                                               | Rebuilt: visits, who was there, and the log. The table view is upstream's |
-| Current Instance                                       | Rebuilt                                                                   |
-| Every other page, the menu, the friends panel, dialogs | New colours and shape, upstream's layout                                  |
-
-Next: Friends Locations, the user profile, and the friends panel.
+| Surface                                         | State                                                                                                                                                                   |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Feed                                            | Rebuilt: where friends are now, above upstream's table                                                                                                                  |
+| Friends Locations                               | Rebuilt: a panel per instance with everyone in it, then friends you can't see the location of. It has no card size, spacing or cosmetics options: panels fill the width |
+| Game Log                                        | Rebuilt: visits, who was there, and the log. The table view is upstream's                                                                                               |
+| Current Instance                                | Rebuilt                                                                                                                                                                 |
+| Tools, Settings, Explore Instances, Player List | Framed, and laid out again by the stylesheet: edge-to-edge tiles, settings in columns, a world band above the table                                                     |
+| User, world, group and avatar dialogs           | Upstream's parts, laid out again by the stylesheet: a side column and a page that meet at a line                                                                        |
+| Favorites, the friends panel                    | Upstream's layout with full-width rows; the open favourites group is filled                                                                                             |
+| Every other page                                | Framed: the page header above upstream's layout                                                                                                                         |
+| Dashboards                                      | New colours and shape only: a dashboard is the panels a person picked                                                                                                   |

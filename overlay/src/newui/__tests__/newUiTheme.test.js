@@ -8,7 +8,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { MOBILE_MAX_WIDTH_PX } from '../../components/mobile/constants';
-import { NEW_UI_PAGES } from '../routes';
+import { FRAMED_PAGES, NEW_UI_PAGES } from '../routes';
 
 const SRC = path.resolve(import.meta.dirname, '../..');
 const read = (relative) => readFileSync(path.join(SRC, relative), 'utf8');
@@ -70,7 +70,7 @@ describe('the New UI against upstream', () => {
     it('scopes every rule to the switch', () => {
         const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g);
         for (const rule of rules.map((selector) => selector.trim()).filter((s) => !s.startsWith('@media'))) {
-            expect(rule).toMatch(/^(html|:root)?\[data-ui='new'\]/);
+            expect(rule).toMatch(/^((html|:root)?\[data-ui='new'\]|(:is\()?\[data-new-ui-page)/);
         }
     });
 
@@ -88,6 +88,39 @@ describe('the New UI against upstream', () => {
         ['components/ui/switch/Switch.vue', 'data-slot="switch"'],
         ['components/ui/data-table/DataTableLayout.vue', 'data-table'],
         ['components/ui/data-table/DataTableLayout.vue', "'rounded-md border'"],
+        ['components/dialogs/MainDialogContainer.vue', 'x-dialog'],
+        ['components/dialogs/UserDialog/UserDialog.vue', 'flex-none w-77'],
+        ['components/dialogs/WorldDialog/WorldDialog.vue', 'flex-none w-77'],
+        ['components/dialogs/GroupDialog/GroupDialog.vue', 'flex-none w-77'],
+        ['components/dialogs/AvatarDialog/AvatarDialog.vue', 'flex-none w-77'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'rounded-xl bg-(--profile-card) p-3'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'size-24'],
+        ['views/Sidebar/Sidebar.vue', 'x-aside-container'],
+        ['views/Sidebar/components/FriendsSidebar.vue', 'px-1.5 py-2.5'],
+        ['views/Sidebar/components/FriendsSidebar.vue', ':data-index='],
+        ['views/Sidebar/components/FriendItem.vue', ':style="{ color: friend.ref.$userColour }"'],
+        ['views/Sidebar/components/GroupsSidebar.vue', 'px-1.5 py-2.5'],
+        ['views/Favorites/FavoritesWorld.vue', "'group-item x-hover-card"],
+        ['views/Favorites/FavoritesWorld.vue', "'is-active'"],
+        ['views/Favorites/FavoritesWorld.vue', 'class="flex flex-col gap-2"'],
+        ['views/Favorites/components/FavoritesFriendItem.vue', 'favorites-item'],
+        ['views/Tools/Tools.vue', '<span class="header">'],
+        ['views/Tools/Tools.vue', 'mt-5 px-5'],
+        ['views/Tools/Tools.vue', 'class="mb-6"'],
+        ['views/Tools/Tools.vue', 'grid grid-cols-2 gap-4 ml-4'],
+        ['views/Tools/Gallery.vue', '<span class="header">'],
+        ['views/Tools/ScreenshotMetadata.vue', '<span class="header">'],
+        ['views/Tools/VRChatStore.vue', '<span class="header">'],
+        ['views/Settings/Settings.vue', 'max-w-2xl'],
+        ['views/Settings/Settings.vue', 'class="shrink-0 p-1.5"'],
+        ['views/Settings/components/Tabs/SystemTab.vue', 'class="flex flex-col gap-10 py-2"'],
+        ['views/Settings/components/SettingsGroup.vue', '<CardContent'],
+        ['views/PlayerList/PlayerList.vue', 'class="mb-7"'],
+        ['views/ExploreInstances/ExploreInstances.vue', 'class="grid gap-2"'],
+        ['views/ExploreInstances/ExploreInstances.vue', '<span v-else class="header'],
+        ['views/Charts/components/InstanceActivity.vue', '<span class="shrink-0">'],
+        ['views/Charts/components/HotWorlds.vue', '<span class="shrink-0">'],
+        ['views/Layout/MainLayout.vue', '<KeepAlive exclude="ChartsInstance, ChartsMutual">'],
         ['views/Feed/Feed.vue', 'class="x-container feed x-container--auto-height"'],
         ['views/GameLog/GameLog.vue', '<Logs class'],
         ['components/mobile/MobileTabBar.vue', 'vrcx-mobile-tab-icon'],
@@ -96,11 +129,33 @@ describe('the New UI against upstream', () => {
         expect(read(file)).toContain(text);
     });
 
-    it('has a route for every rebuilt page', () => {
+    it('has a route for every new page', () => {
         const router = read('plugins/router.js');
         expect(router).toContain('routes: withNewUi(routes)');
-        for (const name of Object.keys(NEW_UI_PAGES)) {
+        for (const name of Object.keys({ ...NEW_UI_PAGES, ...FRAMED_PAGES })) {
             expect(router).toContain(`name: '${name}'`);
+        }
+    });
+
+    it('covers every page of the app but the dashboards, which show the panels a person picked', () => {
+        const names = [
+            ...read('plugins/router.js').matchAll(
+                /name: '([a-z-]+)',?\s*component:|path: '[^']*', name: '([a-z-]+)', component:/g
+            )
+        ]
+            .map((match) => match[1] ?? match[2])
+            .filter((name) => !['login', 'dashboard'].includes(name));
+        expect(names.length).toBeGreaterThan(20);
+        expect(new Set(names)).toEqual(new Set([...Object.keys(NEW_UI_PAGES), ...Object.keys(FRAMED_PAGES)]));
+    });
+
+    it('has a title for every framed page', () => {
+        const strings = JSON.parse(read('localization/en.json'));
+        for (const { title } of Object.values(FRAMED_PAGES)) {
+            expect(
+                title.split('.').reduce((node, key) => node?.[key], strings),
+                title
+            ).toEqual(expect.any(String));
         }
     });
 

@@ -31,6 +31,7 @@
     import { useI18n } from 'vue-i18n';
     import { useIntersectionObserver } from '@vueuse/core';
 
+    import { readableNameStyle } from '../nameColour';
     import { showUserDialog } from '../../coordinators/userCoordinator';
     import { timeToText } from '../../shared/utils';
 
@@ -58,12 +59,7 @@
             .filter(Boolean)
             .join(' · ')
     );
-    // The rank colour the person set, pulled towards the text colour: a pale one is unreadable on a light page.
-    const nameStyle = computed(() =>
-        props.hasLeft || !props.user.$userColour
-            ? undefined
-            : { color: `color-mix(in srgb, ${props.user.$userColour} 45%, var(--foreground))` }
-    );
+    const nameStyle = computed(() => (props.hasLeft ? undefined : readableNameStyle(props.user.$userColour)));
     const frozenTime = computed(() =>
         props.user.$frozenAt && props.user.$location_at
             ? timeToText(Math.max(0, props.user.$frozenAt - props.user.$location_at))

@@ -1,6 +1,6 @@
 /*
- * Fork-owned: the New UI's look (docs/new-ui.md). Every rule hangs on <html data-ui="new">, which newUi.js sets, so
- * with the switch off none of it applies.
+ * Fork-owned: the New UI's look (docs/new-ui.md). Every rule hangs on <html data-ui="new">, which newUi.js sets, or
+ * on `data-new-ui-page`, which only the New UI's own page frame carries, so with the switch off none of it applies.
  *
  * Colours are upstream's own variables with new values, so a page nobody has rebuilt takes them too. The doubled
  * attribute outranks the theme and accent stylesheets, which upstream adds to the page after this one.
@@ -175,6 +175,258 @@ html[data-ui='new'].dark .x-container {
     border-radius: 0;
 }
 
+/* Upstream colours a name with the person's rank colour, inline. The same colour pulled towards the text colour is
+   readable on both themes. */
+[data-ui='new'] :is(.x-aside-container, .x-dialog, .favorites-item) [style^='color:'] {
+    -webkit-text-fill-color: color-mix(in srgb, currentcolor 45%, var(--foreground));
+}
+
+/* --- Framed pages: upstream's page under the New UI's header, which says the title. --- */
+
+[data-new-ui-page='explore-instances'] .new-ui-fill > :first-child > span.header,
+[data-new-ui-page='tools'] .options-container > span.header,
+[data-new-ui-page='settings'] .new-ui-fill > div > .shrink-0:first-child,
+:is([data-new-ui-page='gallery'], [data-new-ui-page='screenshot-metadata'], [data-new-ui-page='vrchat-store'])
+    .new-ui-fill
+    > div:first-child:has(> .header) {
+    display: none;
+}
+
+/* The charts keep their title's row, which also holds the explanation and the controls. */
+:is([data-new-ui-page='charts-instance'], [data-new-ui-page='charts-hot-worlds'])
+    .options-container
+    span.shrink-0:first-child {
+    display: none;
+}
+
+:is([data-new-ui-page='charts-instance'], [data-new-ui-page='charts-hot-worlds']) .new-ui-fill > div {
+    padding-top: 0;
+}
+
+/* Tools: rows of tools from edge to edge, a line between them. */
+[data-new-ui-page='tools'] .x-container.new-ui-fill {
+    padding: 0;
+}
+
+[data-new-ui-page='tools'] :is(.options-container, .options-container > .mt-5) {
+    margin: 0;
+    padding: 0;
+}
+
+[data-new-ui-page='tools'] .mb-6 {
+    margin: 0;
+}
+
+[data-new-ui-page='tools'] .mb-6 > .cursor-pointer {
+    margin: 0;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--card);
+}
+
+[data-new-ui-page='tools'] .mb-6 > .cursor-pointer > span {
+    font-size: 14px;
+}
+
+[data-new-ui-page='tools'] .mb-6 > .grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 0;
+    margin: 0;
+}
+
+[data-new-ui-page='tools'] [data-slot='item'] {
+    border-width: 0;
+    border-radius: 0;
+    box-shadow:
+        1px 0 0 var(--border),
+        0 1px 0 var(--border);
+}
+
+/* Settings: the whole width, groups in columns, no card around a group. */
+[data-new-ui-page='settings'] .x-container.new-ui-fill {
+    padding: 0;
+}
+
+[data-new-ui-page='settings'] .new-ui-fill > div {
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+}
+
+[data-new-ui-page='settings'] .new-ui-fill [role='tabpanel'] {
+    padding: 0;
+}
+
+[data-new-ui-page='settings'] [role='tabpanel'] > .flex.flex-col.gap-10 {
+    display: block;
+    columns: 420px;
+    column-gap: 0;
+    padding: 0;
+}
+
+[data-new-ui-page='settings'] [role='tabpanel'] > .gap-10 > * {
+    break-inside: avoid;
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+[data-new-ui-page='settings'] [role='tabpanel'] [data-slot='card'] {
+    border-width: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+[data-new-ui-page='settings'] [role='tabpanel'] [data-slot='card-content'] {
+    padding: 0 8px;
+}
+
+/* Favourites: groups are rows, and the open one is filled with the accent. Who can see a group is written in it, so
+   upstream's coloured bar down its side goes. */
+[data-ui='new'] .group-item {
+    border-width: 0 0 1px;
+    border-radius: 0;
+    padding: 8px 12px;
+    box-shadow: none;
+}
+
+[data-ui='new'] .group-item.is-active {
+    background: var(--primary);
+    color: var(--primary-foreground);
+}
+
+[data-ui='new'] .group-item.is-active :is(.text-muted-foreground, [data-slot='button']) {
+    color: inherit;
+}
+
+[data-new-ui-page^='favorite-'] .flex.flex-col.gap-2:has(> .group-item) {
+    gap: 0;
+}
+
+/* Player List: the world's picture and facts are a band under the header, then the table from edge to edge. */
+[data-new-ui-page='player-list'] .x-container.new-ui-fill {
+    padding: 0;
+}
+
+[data-new-ui-page='player-list'] .new-ui-fill .mb-7 {
+    margin: 0;
+    padding-right: 16px;
+    background: var(--card);
+}
+
+[data-new-ui-page='player-list'] .new-ui-fill .mb-7 > :first-child {
+    border-radius: 0 !important;
+}
+
+/* Worlds, avatars and instances: picture tiles that touch the ones beside them. */
+[data-new-ui-page='explore-instances'] .x-container.new-ui-fill {
+    padding: 0;
+}
+
+[data-new-ui-page='explore-instances'] .new-ui-fill > :first-child {
+    margin: 0;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* What else upstream puts in the list (a shelf's subtitle, events, an empty shelf) keeps the inset. */
+[data-new-ui-page='explore-instances'] .new-ui-fill > :last-child > :not(.grid.gap-2) {
+    margin-inline: 16px;
+}
+
+[data-new-ui-page='explore-instances'] .grid.gap-2 {
+    gap: 0;
+}
+
+[data-new-ui-page='explore-instances'] .grid.gap-2 > * {
+    border-width: 0;
+    border-radius: 0;
+    box-shadow:
+        1px 0 0 var(--border),
+        0 1px 0 var(--border);
+}
+
+/* --- The friends panel: rows from edge to edge under their headings. --- */
+
+[data-ui='new'] .x-aside-container .px-1\.5.py-2\.5 {
+    padding-inline: 0;
+}
+
+/* A heading sets its own padding inline, so the inset goes on its row. */
+[data-ui='new'] .x-aside-container [data-index]:has(> .text-xs) {
+    padding-inline: 12px;
+}
+
+[data-ui='new'] .x-aside-container [data-index] > :is(.p-1\.5, .mb-1) {
+    border-radius: 0;
+    padding-inline: 12px;
+}
+
+/* --- Dialogs about a user, world, group or avatar: a side column and a page that meet at a line. --- */
+
+[data-ui='new'] .x-dialog .bg-\(--profile-card\) {
+    border-radius: 0;
+}
+
+/* Labels here and on pages are badges without a badge's `data-slot`, which their tooltip replaces. */
+[data-ui='new'] :is(.x-dialog, .x-container) .rounded-full.border {
+    border-radius: 2px;
+}
+
+[data-ui='new'] .x-dialog .rounded-full.border {
+    -webkit-text-fill-color: color-mix(in srgb, currentcolor 45%, var(--foreground));
+}
+
+[data-ui='new'] .x-dialog .flex-none.w-77 .size-24 > .rounded-full {
+    border-radius: 2px;
+}
+
+/* Sections stack against each other, each closed by a line. */
+[data-ui='new'] .x-dialog :is(.flex-col, .grid):has(> .bg-\(--profile-card\).p-3) {
+    gap: 0;
+}
+
+[data-ui='new'] .x-dialog .grid:has(> .flex-col > .bg-\(--profile-card\)) {
+    gap: 0;
+}
+
+[data-ui='new'] .x-dialog .flex-col:has(> .bg-\(--profile-card\)) {
+    margin: 0;
+}
+
+/* The profile's second column, on the line it shares with the first. */
+[data-ui='new'] .x-dialog .grid > .flex-col:has(> .bg-\(--profile-card\)) + .flex-col {
+    align-self: stretch;
+    border-left: 1px solid var(--border);
+}
+
+[data-ui='new'] .x-dialog .bg-\(--profile-card\).p-3 {
+    margin: 0;
+    border-bottom: 1px solid var(--border);
+}
+
+@media (min-width: 769px) {
+    [data-ui='new'] .x-dialog:has(.flex-none.w-77) {
+        padding: 0;
+        gap: 0;
+        overflow: hidden;
+    }
+
+    [data-ui='new'] .x-dialog .flex-none.w-77 {
+        padding: 0;
+        border-right: 1px solid var(--border);
+        background: var(--card);
+    }
+
+    [data-ui='new'] .x-dialog .flex-none.w-77 ~ .flex-1 {
+        padding: 0;
+    }
+
+    [data-ui='new'] .x-dialog .flex-none.w-77 ~ .flex-1 [role='tabpanel'] {
+        padding: 0;
+    }
+}
+
 @media (max-width: 768px) {
     [data-ui='new'] .x-container {
         padding: 8px 12px;
@@ -187,5 +439,10 @@ html[data-ui='new'].dark .x-container {
 
     [data-ui='new'] .x-container > .data-table > :not(.rounded-md.border) {
         margin-inline: 12px;
+    }
+
+    /* A dialog on a phone is a sheet; its corners are square too. */
+    [data-ui='new'] [data-slot='dialog-content'].x-dialog {
+        border-radius: 0;
     }
 }

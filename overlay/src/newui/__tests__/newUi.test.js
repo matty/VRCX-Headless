@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const KEY = 'VRCXHeadless_newUi';
 
+vi.mock('../views/FramedPage.vue', () => ({
+    __esModule: true,
+    default: { props: ['page', 'name', 'title'], template: '<div>{{ name }}: <component :is="page" /></div>' }
+}));
 vi.mock('../views/NewFeed.vue', () => ({ __esModule: true, default: { template: '<p>new feed</p>' } }));
 
 async function load() {
@@ -70,6 +74,41 @@ describe('withNewUi', () => {
         const [layout] = withNewUi(routes);
         expect(layout.component).toBe(Other);
         expect(layout.children[1]).toEqual(routes[0].children[1]);
+    });
+
+    it("puts upstream's page in the frame while on, when the page has no rebuilt version", async () => {
+        const { setNewUi, withNewUi } = await load();
+        const [search] = withNewUi([{ path: 'search', name: 'search', component: Other }]);
+        const wrapper = mount(search.component);
+        expect(wrapper.text()).toBe('other');
+        setNewUi(true);
+        await nextTick();
+        await vi.dynamicImportSettled();
+        await flushPromises();
+        expect(wrapper.text()).toBe('search: other');
+    });
+
+    it('keeps Settings mounted when the switch in it is flipped', async () => {
+        const { setNewUi, withNewUi } = await load();
+        const mounted = vi.fn();
+        const Settings = defineComponent({ mounted, template: '<p>settings</p>' });
+        const wrapper = mount(withNewUi([{ path: 'settings', name: 'settings', component: Settings }])[0].component);
+        setNewUi(true);
+        await nextTick();
+        setNewUi(false);
+        await nextTick();
+        expect(wrapper.text()).toContain('settings');
+        expect(mounted).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a lazy page lazy, and the names the main layout leaves out of its page cache', async () => {
+        const { withNewUi } = await load();
+        const loader = vi.fn(async () => ({ default: Other }));
+        const [chart] = withNewUi([{ path: 'charts/mutual', name: 'charts-mutual', component: loader }]);
+        expect(loader).not.toHaveBeenCalled();
+        const component = await chart.component();
+        expect(component.name).toBe('ChartsMutual');
+        expect(mount(component).text()).toBe('other');
     });
 
     it("renders upstream's page while off and the rebuilt one while on, without a reload", async () => {

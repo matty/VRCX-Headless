@@ -12,7 +12,7 @@
     },
     "new_ui": {
         "toggle": "New UI",
-        "toggle_description": "Try the redesigned look on this device. Pages that aren't rebuilt yet keep their layout and take the new colours.",
+        "toggle_description": "Try the redesigned look on this device. Turn it off to get every page back as it was.",
         "feed": {
             "rooms": "Where your friends are",
             "friends_online": "{count} friends online",
@@ -21,6 +21,21 @@
             "invite_me": "Invite me",
             "join": "Join",
             "unnamed_world": "World"
+        },
+        "friends_locations": {
+            "summary": "in {rooms} world | in {rooms} worlds",
+            "show": "Which friends to show",
+            "segments": {
+                "online": "Online",
+                "favorites": "Favorites",
+                "active": "Active",
+                "offline": "Offline"
+            },
+            "elsewhere": "Private or traveling",
+            "active": "Active on the website",
+            "offline": "Offline",
+            "no_match": "No friends match. Try a name, a status or a world.",
+            "nobody": "Nobody on this list right now."
         },
         "game_log": {
             "sessions": "Sessions",
