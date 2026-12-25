@@ -28,6 +28,9 @@ const themes = {
     light: { ...variablesOf(ROOT), ...variablesOf(`${ROOT}[data-theme-color='default']`) },
     dark: { ...variablesOf(`${ROOT}.dark`), ...variablesOf(`${ROOT}.dark[data-theme-color='default']`) }
 };
+const flush = { ...themes.dark, ...variablesOf(`${ROOT}.dark[data-new-ui-page-style='flush']`) };
+const midnight = `${ROOT}.dark[data-theme='midnight'][data-new-ui-page-style]`;
+const surfaces = { ...themes, 'dark flush': flush, midnight: { ...flush, ...variablesOf(midnight) } };
 
 function luminance(hex) {
     const [r, g, b] = [1, 3, 5]
@@ -40,7 +43,7 @@ function contrast(a, b) {
     return (light + 0.05) / (dark + 0.05);
 }
 
-describe.each(Object.entries(themes))('the %s colours', (theme, colours) => {
+describe.each(Object.entries(surfaces))('the %s colours', (theme, colours) => {
     it.each([
         ['--foreground', '--background'],
         ['--foreground', '--card'],
@@ -52,6 +55,10 @@ describe.each(Object.entries(themes))('the %s colours', (theme, colours) => {
         ['--muted-foreground', '--card'],
         ['--muted-foreground', '--popover'],
         ['--muted-foreground', '--secondary'],
+        ['--foreground', '--sidebar'],
+        ['--foreground', '--sidebar-accent'],
+        ['--muted-foreground', '--sidebar'],
+        ['--muted-foreground', '--sidebar-accent'],
         ['--primary', '--background'],
         ['--primary', '--card'],
         ['--primary-foreground', '--primary']
@@ -65,7 +72,11 @@ describe.each(Object.entries(themes))('the %s colours', (theme, colours) => {
         }
     });
 
-    it('are the ones the style guide lists', () => {
+    it('set the page apart from the panels beside it', () => {
+        expect(colours['--sidebar']).not.toBe(colours['--background']);
+    });
+
+    it.runIf(theme in themes)('are the ones the style guide lists', () => {
         const rows = [...guide.matchAll(/^\| `(--[a-z-]+)` +\| `(#[0-9a-f]{6})` +\| `(#[0-9a-f]{6})`/gm)];
         expect(rows.length).toBeGreaterThan(8);
         for (const [, name, dark, light] of rows) {
@@ -87,6 +98,9 @@ describe('the New UI against upstream', () => {
         ['components/ui/sidebar/SidebarMenuButtonChild.vue', ':data-active="isActive"'],
         ['components/ui/sidebar/SidebarGroup.vue', 'data-slot="sidebar-group"'],
         ['components/ui/sidebar/Sidebar.vue', ':data-state="state"'],
+        ['components/ui/resizable/ResizablePanel.vue', 'data-slot="resizable-panel"'],
+        ['views/Sidebar/Sidebar.vue', 'class="sidebar-tab-count"'],
+        ['views/Layout/MainLayout.vue', "'group/main-layout "],
         ['components/ui/sidebar/SidebarMenu.vue', 'data-sidebar="menu"'],
         ['components/ui/sidebar/SidebarFooter.vue', 'data-sidebar="footer"'],
         ['components/ui/sidebar/SidebarMenuSub.vue', 'data-slot="sidebar-menu-sub"'],

@@ -9,7 +9,7 @@
  */
 
 :root[data-ui='new'][data-ui] {
-    --background: #eeeeee;
+    --background: #f3f3f3;
     --foreground: #151515;
     --card: #ffffff;
     --card-foreground: #151515;
@@ -25,9 +25,9 @@
     --accent-foreground: #151515;
     --border: #d3d3d3;
     --input: #c6c6c6;
-    --sidebar: #eeeeee;
+    --sidebar: #e0e0e0;
     --sidebar-foreground: #151515;
-    --sidebar-accent: #dfdfdf;
+    --sidebar-accent: #d0d0d0;
     --sidebar-accent-foreground: #151515;
     --sidebar-border: #d3d3d3;
     --status-online: #4b8a00;
@@ -35,23 +35,23 @@
 }
 
 :root[data-ui='new'][data-ui].dark {
-    --background: #0f0f0f;
+    --background: #141414;
     --foreground: #f2f2f2;
-    --card: #191919;
+    --card: #1e1e1e;
     --card-foreground: #f2f2f2;
-    --profile-card: #191919;
-    --popover: #1e1e1e;
-    --room-heading: #202020;
+    --profile-card: #1e1e1e;
+    --popover: #232323;
+    --room-heading: #252525;
     --popover-foreground: #f2f2f2;
-    --secondary: #272727;
+    --secondary: #2c2c2c;
     --secondary-foreground: #f2f2f2;
-    --muted: #272727;
+    --muted: #2c2c2c;
     --muted-foreground: #a9a9a9;
-    --accent: #272727;
+    --accent: #2c2c2c;
     --accent-foreground: #f2f2f2;
-    --border: #303030;
-    --input: #3e3e3e;
-    --sidebar: #0f0f0f;
+    --border: #353535;
+    --input: #434343;
+    --sidebar: #080808;
     --sidebar-foreground: #f2f2f2;
     --sidebar-accent: #262626;
     --sidebar-accent-foreground: #f2f2f2;
@@ -59,13 +59,24 @@
     --status-online: #8fe04a;
 }
 
-/* Midnight stays the darker of the two. */
-:root[data-ui='new'][data-ui].dark[data-theme='midnight'] {
+/* With the page flush, the frame around it is the lighter of the two (pageStyle.js). */
+:root[data-ui='new'][data-ui].dark[data-new-ui-page-style='flush'] {
+    --background: #0c0c0c;
+    --card: #1a1a1a;
+    --profile-card: #1a1a1a;
+    --room-heading: #212121;
+    --sidebar: #181818;
+    --sidebar-accent: #2c2c2c;
+}
+
+/* Midnight keeps a true black page, so there it is the frame that is lighter, whichever the page style. The doubled
+   attribute outranks the one above. */
+:root[data-ui='new'][data-ui].dark[data-theme='midnight'][data-new-ui-page-style] {
     --background: #000000;
     --card: #0d0d0d;
     --profile-card: #0d0d0d;
     --room-heading: #151515;
-    --sidebar: #000000;
+    --sidebar: #141414;
 }
 
 /* No hue unless one is picked: the default accent is the text colour. A person who picked an accent colour keeps it. */
@@ -132,7 +143,17 @@
     mask-image: none;
 }
 
-/* Pages meet the panels beside them: no line, no margins, no card around the page. */
+/* The raised page: a panel on the ground the menu, the friends panel and the status bar share. A phone shows one panel
+   at a time. */
+@media (min-width: 769px) {
+    [data-ui='new'][data-new-ui-page-style='raised'] .group\/main-layout > [data-slot='resizable-panel']:first-child {
+        margin: 8px 6px 4px;
+        border-radius: 8px;
+        background: var(--background);
+    }
+}
+
+/* Pages fill what they are in: no margins, no card around the page. */
 [data-ui='new'] .x-container {
     height: 100%;
     margin: 0;
@@ -174,8 +195,9 @@ html[data-ui='new'].dark .x-container {
     }
 }
 
+/* Room between rows, so the open page's ground and the one under the pointer stay two shapes. */
 [data-ui='new'] [data-sidebar='menu'] {
-    gap: 0;
+    gap: 4px;
 }
 
 /* The instance you are in, over the menu (`NavCurrentInstance.vue`). */
@@ -303,7 +325,7 @@ html[data-ui='new'].dark .x-container {
 }
 
 [data-ui='new'] [data-slot='sidebar-menu-sub'] {
-    gap: 0;
+    gap: 4px;
     margin: 0;
     padding: 0;
     border: 0;
@@ -518,6 +540,15 @@ html[data-ui='new'].dark .x-container {
 [data-ui='new'] .tabs-underline-viewport [role='tab'][data-state='active'] {
     color: var(--background) !important;
     -webkit-text-fill-color: currentcolor !important;
+}
+
+/* A count beside a tab's name stands on the same baseline: centred, as upstream has it, the smaller text floats. */
+[data-ui='new'] .tabs-underline-viewport [role='tab']:has(> .sidebar-tab-count, > .text-xs) {
+    display: block;
+}
+
+[data-ui='new'] .tabs-underline-viewport .sidebar-tab-count {
+    margin-left: 4px;
 }
 
 [data-ui='new'] .tabs-underline-viewport [role='tablist'] > .bottom-0 {
@@ -1060,7 +1091,7 @@ html[data-ui='new'].dark .x-container {
 
     [data-new-ui-page='settings'] .tabs-underline-viewport [role='tablist'] {
         flex-direction: column;
-        gap: 2px;
+        gap: 4px;
         padding: 0;
     }
 
@@ -1133,7 +1164,7 @@ html[data-ui='new'].dark .x-container {
 }
 
 [data-new-ui-page^='favorite-'] .flex.flex-col.gap-2:has(> .group-item) {
-    gap: 2px;
+    gap: 4px;
 }
 
 [data-ui='new'] .favorites-item[data-slot='item'],

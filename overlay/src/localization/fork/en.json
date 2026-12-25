@@ -13,6 +13,12 @@
     "new_ui": {
         "toggle": "New UI",
         "toggle_description": "Try the redesigned look on this device. Turn it off to get every page back as it was.",
+        "page_style": {
+            "label": "Page style",
+            "description": "How the page stands apart from the menu and the friends panel. Kept on this device.",
+            "raised": "Raised",
+            "flush": "Flush"
+        },
         "accent": {
             "label": "Accent color",
             "description": "Marks the open page, unread counts and the main button. A custom color stays on this device.",

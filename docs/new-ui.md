@@ -14,13 +14,14 @@ The values are upstream's own CSS variables with new contents (`overlay/src/newu
 
 | Variable               | Dark      | Light     | Use it for                                                                       |
 | ---------------------- | --------- | --------- | -------------------------------------------------------------------------------- |
-| `--background`         | `#0f0f0f` | `#eeeeee` | The page                                                                         |
-| `--card`               | `#191919` | `#ffffff` | A room or any other panel                                                        |
-| `--popover`            | `#1e1e1e` | `#ffffff` | Menus, dialogs, tooltips                                                         |
-| `--room-heading`       | `#202020` | `#f8f8f8` | The top of a room: the world's picture, its name and its counts                  |
-| `--secondary`          | `#272727` | `#e2e2e2` | Secondary buttons, a row under the pointer                                       |
-| `--border`             | `#303030` | `#d3d3d3` | The few dividing lines                                                           |
-| `--input`              | `#3e3e3e` | `#c6c6c6` | The outline of a checkbox                                                        |
+| `--background`         | `#141414` | `#f3f3f3` | The page                                                                         |
+| `--sidebar`            | `#080808` | `#e0e0e0` | The menu, the friends panel and the status bar                                   |
+| `--card`               | `#1e1e1e` | `#ffffff` | A room or any other panel                                                        |
+| `--popover`            | `#232323` | `#ffffff` | Menus, dialogs, tooltips                                                         |
+| `--room-heading`       | `#252525` | `#f8f8f8` | The top of a room: the world's picture, its name and its counts                  |
+| `--secondary`          | `#2c2c2c` | `#e2e2e2` | Secondary buttons, a row under the pointer                                       |
+| `--border`             | `#353535` | `#d3d3d3` | The few dividing lines                                                           |
+| `--input`              | `#434343` | `#c6c6c6` | The outline of a checkbox                                                        |
 | `--foreground`         | `#f2f2f2` | `#151515` | Text                                                                             |
 | `--muted-foreground`   | `#a9a9a9` | `#535353` | Second-level text: times, counts, labels                                         |
 | `--primary`            | `#f2f2f2` | `#151515` | The accent: the open page's icon, unread counts, the main button                 |
@@ -31,13 +32,15 @@ The values are upstream's own CSS variables with new contents (`overlay/src/newu
 - **The accent is the person's to pick**, in Settings > Interface or in the menu under Manage: eight named colours, which are upstream's Theme Colour setting with shades of our own, or a custom one kept on the device. `accent.js` moves a colour that could not be read on a theme just far enough, so use `--primary` with `--primary-foreground` and never assume a colour. The default, Mono, has none.
 - **Greys are neutral**: red, green and blue are equal in each. A test checks it.
 - **Midnight** keeps a true black page.
+- The table is the default page style's; _Flush_ changes a few of the dark ones.
 - **Contrast** is at least 4.5:1 for text on every surface above; a test checks it. Rank colours are the user's own, so the stylesheet mixes them towards the text colour where they colour a name.
 - **Status** is never colour alone: a dot sits beside a name, a label or a description.
 
 ## Shape and spacing
 
 - **Corners are 4 px** (`--radius`), 6 px on a room or a panel. Two things are round because the shape is the meaning: a status dot and a switch.
-- **Ground, not lines.** Panels are set apart by their ground and 12 px between them; the menu, the page and the friends panel have no line between them, and nor do table rows. A line is for one job: between the rows of a settings panel, where it ties a control at the right to its name at the left. Only something that floats over the page (a menu, a dialog) has an outline.
+- **Ground, not lines.** Panels are set apart by their ground and 12 px between them; so are the page and the frame of menu, friends panel and status bar around it. Table rows have nothing between them. A line is for one job: between the rows of a settings panel, where it ties a control at the right to its name at the left. Only something that floats over the page (a menu, a dialog) has an outline.
+- **The page style is the person's to pick**, in Settings > Interface, and kept on the device (`pageStyle.js`). _Raised_, the default, is a panel with 8 px corners and a gap around it, on a darker frame. _Flush_ runs from panel to panel, and in dark the frame is the lighter of the two. Midnight's page is true black in both. A phone shows one panel at a time and has neither.
 - **Fill the space.** A page has no maximum width, and a grid uses `auto-fill`, so a wider window shows more instead of more emptiness. Settings stops at 1000 px, past which a switch is too far from its name.
 - **Inset:** 16 px at the sides of a panel, 12 px on a phone. A panel's ground starts at the inset.
 - **Heights:** page header 48 px, filter row 48 px, table row about 40 px, a person's row 60 px. Anything you tap on a phone is at least 32 px high, 44 px for a row.
@@ -63,7 +66,7 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 - **World picture** (`WorldCover.vue`): fills its box edge to edge. It loads a world this client has not seen only when it scrolls into view, because VRChat limits requests.
 - **Room:** the world's picture flush in the heading's corner (128 × 88 px, 84 × 64 on a phone), its name and who may join beside it, counts at the right; people or events below. What the heading says is not repeated on each card.
 - **Menu:** the single pages first, then each folder as a heading over its pages (`menu.js`; what is folded is kept per device). A number sits at the right of a page only when it answers a question at a glance: friends online, people in your instance, unread notifications. Only unread is in the accent.
-- **Picked item:** a filter or tab is filled with the text colour. The open page in the menu, and a picked row in a list, have a quiet ground.
+- **Picked item:** a filter or tab is filled with the text colour. The open page in the menu, and a picked row in a list, have a quiet ground. Rows of such a list are 4 px apart, so two grounds never touch.
 - **Table:** a panel with a quieter heading row and no lines; the row under the pointer has a ground. What kind of row it is, is a muted word, not a badge.
 - **Fields, lists and secondary buttons:** a tint of what they stand on, without an outline. One that cannot be used fades.
 - **Settings:** the sections in a list at the left, the open one's groups in a single column: a heading, then a panel with one row per setting, its name at the left and its control at the right.
@@ -87,6 +90,7 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 | `overlay/src/newui/newui.css`             | The variables above and the rules that reshape upstream's components, all under `[data-ui='new']`                                                                                 |
 | `overlay/src/newui/routes.js`             | `NEW_UI_PAGES`: the pages that have a rebuilt version, loaded the first time one is opened. `FRAMED_PAGES`: upstream's pages shown under the page header (`views/FramedPage.vue`) |
 | `overlay/src/newui/views/`, `components/` | The rebuilt pages and their parts                                                                                                                                                 |
+| `overlay/src/newui/pageStyle.js`          | The page style, raised or flush, set as `<html data-new-ui-page-style>`                                                                                                           |
 | `overlay/src/newui/accent.js`             | The accent colour: the named ones, the custom one, and the shade of each that can be read                                                                                         |
 | `patches/fork-hooks/new-ui-*.patch`       | The only edits to upstream, a patch for each: the switch (the router and Settings), the world pictures of rooms, the left menu, and the accent colour                             |
 

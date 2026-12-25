@@ -30,7 +30,7 @@ export const ACCENTS = {
 };
 
 /** The strongest ground accent text stands on in each theme: `--secondary` in newui.css. */
-const GROUNDS = { dark: '#272727', light: '#e2e2e2' };
+const GROUNDS = { dark: '#2c2c2c', light: '#e2e2e2' };
 const READABLE = 4.5;
 
 const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
