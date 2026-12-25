@@ -13,8 +13,39 @@ namespace VRCX
     {
         private static readonly Logger logger = LogManager.GetCurrentClassLogger();
 
-        /// <summary>Where to write the new contents. <see cref="Commit"/> puts them in place.</summary>
-        public static string TempPath(string path) => Target(path) + ".tmp";
+        /// <summary>
+        /// Opens the file for the new contents, which <see cref="Commit"/> puts in place. Only its owner can open
+        /// it from the start: VRCX.json holds the servers' session tokens.
+        /// </summary>
+        public static FileStream OpenTemp(string path)
+        {
+            // One left by an app that was killed would keep the permissions it had, so the save fails if it cannot go
+            Discard(path);
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.ReadWrite
+            };
+            if (!OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            return new FileStream(TempPath(path), options);
+        }
+
+        /// <summary>Removes the new contents of a save that failed.</summary>
+        public static void Discard(string path)
+        {
+            try
+            {
+                File.Delete(TempPath(path));
+            }
+            catch (Exception ex)
+            {
+                logger.Warn(ex, "Failed to remove the unfinished save of {0}", path);
+            }
+        }
+
+        private static string TempPath(string path) => Target(path) + ".tmp";
 
         public static void Commit(string path)
         {
@@ -23,7 +54,7 @@ namespace VRCX
             using (var file = File.Open(temp, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
                 file.Flush(true);
 
-            // Keeps a file only its owner may read that way
+            // The permissions the user gave the file. A new one stays its owner's only
             if (!OperatingSystem.IsWindows() && File.Exists(target))
                 File.SetUnixFileMode(temp, File.GetUnixFileMode(target));
 
