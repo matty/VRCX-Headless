@@ -51,6 +51,33 @@ describe('read indexes', () => {
         expect(names()).toEqual(expected);
     });
 
+    it('replace the ones an earlier version defined differently, and drop those it no longer has', async () => {
+        const schema = () =>
+            handle.sqlite.Execute("SELECT name, sql FROM sqlite_schema WHERE name LIKE 'vrcxh%' ORDER BY name");
+        const before = schema();
+        const search = readIndexName(prefix, 'feed_gps', 'search');
+        const other = 'vrcxh_usrother_feed_gps_search_idx';
+        handle.sqlite.ExecuteNonQuery(`DROP INDEX ${search}`);
+        handle.sqlite.ExecuteNonQuery(`CREATE INDEX ${search} ON ${prefix}_feed_gps (created_at, location)`);
+        handle.sqlite.ExecuteNonQuery(
+            `CREATE INDEX ${readIndexName(prefix, 'feed_online_offline', 'user_id')} ON ${prefix}_feed_online_offline (user_id)`
+        );
+        // Another account's are left for that account's own sign-in.
+        handle.sqlite.ExecuteNonQuery(`CREATE INDEX ${other} ON ${prefix}_feed_gps (id)`);
+        await createReadIndexes(prefix);
+        expect(schema().filter(([name]) => name !== other)).toEqual(before);
+        expect(names()).toContain(other);
+        handle.sqlite.ExecuteNonQuery(`DROP INDEX ${other}`);
+    });
+
+    it("look up a friend's newest online/offline row in upstream's own index", () => {
+        expect(
+            plan(
+                `SELECT id FROM ${prefix}_feed_online_offline WHERE user_id = 'a' ORDER BY created_at DESC, id DESC LIMIT 1`
+            )
+        ).toContain('_feed_online_offline_user_created_idx (user_id=?)');
+    });
+
     it('serve a lookup by user and the search, but not a GROUP BY over the whole table', () => {
         const byUser = readIndexName(prefix, 'feed_gps', 'user_id');
         const search = readIndexName(prefix, 'feed_gps', 'search');

@@ -213,7 +213,7 @@ A new fork table goes beside these: create it from the module that owns it throu
 
 ### Indexes the server adds
 
-`server/src/db/read-indexes.ts` adds indexes to upstream's feed and notification tables, in the background at each sign-in, one statement at a time so other work gets the writer in between. They are named `vrcxh_<prefix>_<table>_<suffix>_idx`, and upstream's app ignores them. Building them the first time took about a second on a database of 1.5 million rows and added a quarter to its size; what they are for, and why the ones by user are partial, is in the module's header. `server/src/db/instance-activity.ts` adds a bound to one of upstream's reads so it can use an index the table already has.
+`server/src/db/read-indexes.ts` adds indexes to upstream's feed and notification tables, in the background at each sign-in, one statement at a time so other work gets the writer in between. They are named `vrcxh_<prefix>_<table>_<suffix>_idx`, and upstream's app ignores them. Building them the first time took about a second on a database of 1.5 million rows and added about a sixth to its size; what they are for, and why the ones by user are partial, is in the module's header. `server/src/db/instance-activity.ts` adds a bound to one of upstream's reads so it can use an index the table already has.
 
 Before adding one, compare upstream's own statements with and without it on a large database: an index can also slow down a query that did not need it.
 
