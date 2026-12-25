@@ -113,10 +113,11 @@ function setOwnAccent(hex) {
 }
 
 watch(
-    accentColour,
-    (hex) => {
+    // Both: a custom colour may be the very grey of the default's swatch, and is still drawn as picked.
+    [accentColour, ownColour],
+    ([hex, own]) => {
         const root = document.documentElement;
-        root.toggleAttribute('data-new-ui-accent', hex !== DEFAULT_ACCENT);
+        root.toggleAttribute('data-new-ui-accent', own !== null || hex !== DEFAULT_ACCENT);
         for (const theme of ['dark', 'light']) {
             const { accent, onAccent } = readableAccent(hex, theme);
             root.style.setProperty(`--new-ui-accent-${theme}`, accent);
