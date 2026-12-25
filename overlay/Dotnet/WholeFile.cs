@@ -19,11 +19,11 @@ namespace VRCX
         /// </summary>
         public static FileStream OpenTemp(string path)
         {
-            // One left by an app that was killed would keep the permissions it had
+            // One left by an app that was killed would keep the permissions it had, so the save fails if it cannot go
             Discard(path);
             var options = new FileStreamOptions
             {
-                Mode = FileMode.Create,
+                Mode = FileMode.CreateNew,
                 Access = FileAccess.Write,
                 Share = FileShare.ReadWrite
             };
