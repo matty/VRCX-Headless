@@ -16,11 +16,11 @@ serialiser, which VRCXStorage uses directly.
 Patch-Topic: other-features
 Patch-Name: whole-settings-file
 ---
- Dotnet/JsonFileSerializer.cs | 17 ++++++++++++-----
- 1 file changed, 12 insertions(+), 5 deletions(-)
+ Dotnet/JsonFileSerializer.cs | 18 +++++++++++++-----
+ 1 file changed, 13 insertions(+), 5 deletions(-)
 
 diff --git a/Dotnet/JsonFileSerializer.cs b/Dotnet/JsonFileSerializer.cs
-index 7c953ed5d14db7de02031a704cfc483cb5b987a4..c18709f60f241b428bc34c6381c5cc5f67e048b4 100644
+index 7c953ed5d14db7de02031a704cfc483cb5b987a4..df9ab1f15cac81e72039b773e46ddc2576846696 100644
 --- a/Dotnet/JsonFileSerializer.cs
 +++ b/Dotnet/JsonFileSerializer.cs
 @@ -1,16 +1,20 @@
@@ -41,11 +41,11 @@ index 7c953ed5d14db7de02031a704cfc483cb5b987a4..c18709f60f241b428bc34c6381c5cc5f
              try
              {
 -                using (var file = File.Open(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
-+                using (var file = File.Open(WholeFile.TempPath(path), FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
++                using (var file = WholeFile.OpenTemp(path))
                  using (var stream = new StreamWriter(file, Encoding.UTF8))
                  using (var writer = new JsonTextWriter(stream))
                  {
-@@ -18,9 +22,11 @@ namespace VRCX
+@@ -18,9 +22,12 @@ namespace VRCX
                      serializer.Formatting = Formatting.Indented;
                      serializer.Serialize(writer, obj, typeof(T));
                  }
@@ -55,10 +55,11 @@ index 7c953ed5d14db7de02031a704cfc483cb5b987a4..c18709f60f241b428bc34c6381c5cc5f
 +            catch (Exception ex)
              {
 +                logger.Error(ex, "Failed to save {0}", path);
++                WholeFile.Discard(path);
              }
          }
  
-@@ -28,21 +34,22 @@ namespace VRCX
+@@ -28,21 +35,22 @@ namespace VRCX
          {
              try
              {
