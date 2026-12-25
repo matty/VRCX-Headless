@@ -2,6 +2,14 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.26.1 (2026-12-25)
+
+No server changes: this release is client-only and needs no redeploy.
+
+### Client-only changes
+
+- Fix the desktop app failing at every start ([#85](https://github.com/matty/VRCX-Headless/pull/85)) by [@matty](https://github.com/matty)
+
 ## v20261114.26.0 (2026-12-25)
 
 The server container must be redeployed for this release.
