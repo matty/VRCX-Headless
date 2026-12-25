@@ -114,6 +114,8 @@ export function createRowRouter({
     const dropped = new Map<string, { at: number; bio: unknown }[]>();
     const changedTimers = new Map<ChangedType['set'], unknown>();
     const reloading = new Set<RowGroup>();
+    /** Reloads asked for while one was reading: it may have read before the rows they are for were stored. */
+    const reloadAgain = new Set<RowGroup>();
     let unmatchedTotal = 0;
     let unmatchedSinceLog = 0;
     let unmatchedLogTimer: unknown = null;
@@ -138,19 +140,28 @@ export function createRowRouter({
         }
     }
 
-    /** Reloads a table, once at a time; its lookup goes through the shim, which resets the applied keys. */
+    /**
+     * Reloads a table, one reload at a time, and once more when asked meanwhile; its lookup goes through the shim,
+     * which resets the applied keys.
+     */
     function reload(group: RowGroup) {
         for (const table of GROUP_TABLES[group]) {
             state(table).applied.clear();
         }
         if (reloading.has(group)) {
+            reloadAgain.add(group);
             return;
         }
         reloading.add(group);
         Promise.resolve()
             .then(() => actions.reloadTable(group))
             .catch((err) => log.error(`Row router: reloading the ${group} table failed`, err))
-            .finally(() => reloading.delete(group));
+            .finally(() => {
+                reloading.delete(group);
+                if (reloadAgain.delete(group)) {
+                    reload(group);
+                }
+            });
     }
 
     function recentDrops(set: string, userId: unknown) {

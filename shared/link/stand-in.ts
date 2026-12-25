@@ -11,9 +11,12 @@
  * real constructor.
  *
  * Upstream opens its socket only once the friends list has loaded, so
- * frames that arrive before then are held and delivered when it opens.
- * Past 60 seconds or 16 MiB the hold is dropped, and once the stand-in
- * opens the link is asked to catch up instead.
+ * frames that arrive before then are held and delivered when it opens. A
+ * sign-in may take minutes (upstream reads a friends list of thousands at 60
+ * pages a minute), so frames held during one have no age limit: those older
+ * than 60 seconds are delivered with alerts muted, being old news. Frames
+ * held while signed out for longer than that, or a hold past 16 MiB, are
+ * dropped, and once the stand-in opens the link is asked to catch up instead.
  */
 
 export const STAND_IN_SENTINEL = 'vrcx-sync:';
@@ -36,7 +39,7 @@ export function pinPipelineAddress(appDebug: { websocketDomain: string }, sentin
     });
 }
 
-type Held = { raw: string; at: number };
+type Held = { raw: string; at: number; signingIn: boolean };
 
 /** A string's length in UTF-8 bytes, without encoding it. */
 export function utf8Length(text: string): number {
@@ -66,6 +69,8 @@ export function createPipelineStandIn({
     now = Date.now,
     limits = HOLD_LIMITS,
     sentinel = STAND_IN_SENTINEL,
+    isSignedIn = () => false,
+    muteLateFrames = () => {},
     onOpened = () => {}
 }: {
     /** The real constructor, for every other address. */
@@ -75,6 +80,10 @@ export function createPipelineStandIn({
     now?: () => number;
     limits?: { maxAgeMs: number; maxBytes: number };
     sentinel?: string;
+    /** Whether the user is signed in, or signing in: the friends list may still be loading. */
+    isSignedIn?: () => boolean;
+    /** Mutes or unmutes alerts around a frame held longer than the age limit. */
+    muteLateFrames?: (muted: boolean) => void;
     /**
      * Called after upstream's `onopen`, which marks the pipeline connected:
      * the shims put back the link's own state, so the status bar does not
@@ -87,26 +96,64 @@ export function createPipelineStandIn({
     let heldBytes = 0;
     let overflowed = false;
 
-    function hold(raw: string) {
-        const at = now();
-        if (!overflowed) {
-            held.push({ raw, at });
-            heldBytes += utf8Length(raw);
+    function overflow() {
+        held = [];
+        heldBytes = 0;
+        overflowed = true;
+    }
+
+    /**
+     * Drops a hold that waited too long signed out: a gap in the stream is not made up then, so its frames may be
+     * older than what the sign-in reads, with nothing after them to correct it. Frames that are still recent when a
+     * sign-in begins stay for as long as it takes: every later frame follows them.
+     */
+    function checkAge(at: number) {
+        const oldest = held[0];
+        const signedIn = isSignedIn();
+        if (oldest === undefined || (signedIn && oldest.signingIn)) {
+            return;
         }
-        if (overflowed || heldBytes > limits.maxBytes || at - held[0].at > limits.maxAgeMs) {
-            held = [];
-            heldBytes = 0;
-            overflowed = true;
+        if (at - oldest.at > limits.maxAgeMs) {
+            overflow();
+        } else if (signedIn) {
+            for (const frame of held) {
+                frame.signingIn = true;
+            }
+        }
+    }
+
+    function hold(raw: string) {
+        if (overflowed) {
+            return;
+        }
+        const at = now();
+        checkAge(at);
+        if (overflowed) {
+            return;
+        }
+        held.push({ raw, at, signingIn: isSignedIn() });
+        heldBytes += utf8Length(raw);
+        if (heldBytes > limits.maxBytes) {
+            overflow();
+        }
+    }
+
+    function deliverHeld(socket: StandInSocket, frame: Held) {
+        if (now() - frame.at <= limits.maxAgeMs) {
+            socket.onmessage?.({ data: frame.raw });
+            return;
+        }
+        muteLateFrames(true);
+        try {
+            socket.onmessage?.({ data: frame.raw });
+        } finally {
+            muteLateFrames(false);
         }
     }
 
     function flush(socket: StandInSocket) {
         // The oldest frame may have waited past the limit with nothing held after it.
-        if (held.length > 0 && now() - held[0].at > limits.maxAgeMs) {
-            held = [];
-            heldBytes = 0;
-            overflowed = true;
-        }
+        checkAge(now());
         if (overflowed) {
             overflowed = false;
             onHoldOverflow();
@@ -121,7 +168,7 @@ export function createPipelineStandIn({
                 for (const rest of frames.slice(frames.indexOf(frame))) hold(rest.raw);
                 return;
             }
-            socket.onmessage?.({ data: frame.raw });
+            deliverHeld(socket, frame);
         }
     }
 

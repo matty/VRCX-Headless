@@ -38,9 +38,11 @@ import type { LinkActions, ResyncForm } from './actions.ts';
 export const HELD_TYPES = new Set(['vrc', 'observed', 'row', 'changed', 'notification', 'notice', 'config']);
 
 export const RESYNC_LIMITS = {
-    /** A hold longer than this, or larger, is dropped and the resync starts again. */
-    holdMs: 60_000,
-    /** The size of the hub's own buffer. */
+    /**
+     * A hold larger than this, the size of the hub's own buffer, is dropped and the resync starts again. Its age has no
+     * limit: a rebuild can take longer than any limit would allow (the friends list of an account with thousands of
+     * friends takes over a minute), and one started again for its age would never finish.
+     */
     holdBytes: 16 * 1024 * 1024,
     /** A sign-in still loading after this long is treated as a failed run, and retried. */
     signInSettleMs: 120_000,
@@ -71,7 +73,6 @@ export function createResync({
     deliver,
     position,
     timers,
-    now = Date.now,
     random = Math.random,
     log = console
 }: {
@@ -81,14 +82,12 @@ export function createResync({
     /** The link's epoch and the `seq` of the last message it received. */
     position: () => { epoch: string | null; seq: number };
     timers: ResyncTimers;
-    now?: () => number;
     random?: () => number;
     log?: Pick<Console, 'error' | 'warn'>;
 }) {
     let holding = false;
     let held: HeldMessage[] = [];
     let heldBytes = 0;
-    let holdStartedAt = 0;
     let running = false;
     /** Something arrived during a run that the run may not have seen: run again before delivering. */
     let again = false;
@@ -119,7 +118,6 @@ export function createResync({
         holding = true;
         held = [];
         heldBytes = 0;
-        holdStartedAt = now();
     }
 
     function endHold() {
@@ -154,8 +152,8 @@ export function createResync({
         if (!holding) {
             return false;
         }
-        if (heldBytes + bytes > RESYNC_LIMITS.holdBytes || now() - holdStartedAt > RESYNC_LIMITS.holdMs) {
-            log.warn('Sync: messages held during a resync passed their limit; dropped them and starting again');
+        if (heldBytes + bytes > RESYNC_LIMITS.holdBytes) {
+            log.warn('Sync: messages held during a resync passed their size limit; dropped them and starting again');
             endHold();
             beginHold();
             held.push({ message, bytes });
