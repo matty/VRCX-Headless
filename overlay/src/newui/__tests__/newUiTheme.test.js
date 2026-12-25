@@ -1,0 +1,236 @@
+/**
+ * The stylesheet reaches upstream's components through attributes and classes, and a selector that stops matching
+ * fails silently. This names what an upstream sync renamed, and holds the colours to the style guide.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { MOBILE_MAX_WIDTH_PX } from '../../components/mobile/constants';
+import { FRAMED_PAGES, NEW_UI_PAGES } from '../routes';
+
+const SRC = path.resolve(import.meta.dirname, '../..');
+const read = (relative) => readFileSync(path.join(SRC, relative), 'utf8');
+const css = read('newui/newui.css');
+const guide = read('../../docs/new-ui.md');
+
+const variablesOf = (selector) => {
+    const start = css.indexOf(`${selector} {`);
+    expect(start, selector).toBeGreaterThan(-1);
+    const block = css.slice(start, css.indexOf('}', start));
+    return Object.fromEntries(
+        [...block.matchAll(/(--[a-z-]+): (#[0-9a-f]{6});/g)].map(([, name, value]) => [name, value])
+    );
+};
+const ROOT = ":root[data-ui='new'][data-ui]";
+const themes = {
+    light: { ...variablesOf(ROOT), ...variablesOf(`${ROOT}[data-theme-color='default']`) },
+    dark: { ...variablesOf(`${ROOT}.dark`), ...variablesOf(`${ROOT}.dark[data-theme-color='default']`) }
+};
+
+function luminance(hex) {
+    const [r, g, b] = [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) {
+    const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (light + 0.05) / (dark + 0.05);
+}
+
+describe.each(Object.entries(themes))('the %s colours', (theme, colours) => {
+    it.each([
+        ['--foreground', '--background'],
+        ['--foreground', '--card'],
+        ['--foreground', '--popover'],
+        ['--foreground', '--secondary'],
+        ['--foreground', '--room-heading'],
+        ['--muted-foreground', '--room-heading'],
+        ['--muted-foreground', '--background'],
+        ['--muted-foreground', '--card'],
+        ['--muted-foreground', '--popover'],
+        ['--muted-foreground', '--secondary'],
+        ['--primary', '--background'],
+        ['--primary', '--card'],
+        ['--primary-foreground', '--primary']
+    ])('%s reads on %s', (text, surface) => {
+        expect(contrast(colours[text], colours[surface])).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('are the ones the style guide lists', () => {
+        const rows = [...guide.matchAll(/^\| `(--[a-z-]+)` +\| `(#[0-9a-f]{6})` +\| `(#[0-9a-f]{6})`/gm)];
+        expect(rows.length).toBeGreaterThan(8);
+        for (const [, name, dark, light] of rows) {
+            expect({ name, value: colours[name] }).toEqual({ name, value: theme === 'dark' ? dark : light });
+        }
+    });
+});
+
+describe('the New UI against upstream', () => {
+    it('scopes every rule to the switch', () => {
+        const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g);
+        for (const rule of rules.map((selector) => selector.trim()).filter((s) => !s.startsWith('@media'))) {
+            expect(rule).toMatch(/^((html|:root)?\[data-ui='new'\]|(:is\()?\[data-new-ui-page)/);
+        }
+    });
+
+    it.each([
+        ['components/ui/sidebar/SidebarMenuButtonChild.vue', 'data-sidebar="menu-button"'],
+        ['components/ui/sidebar/SidebarMenuButtonChild.vue', ':data-active="isActive"'],
+        ['components/ui/sidebar/SidebarGroup.vue', 'data-slot="sidebar-group"'],
+        ['components/ui/sidebar/Sidebar.vue', ':data-state="state"'],
+        ['components/ui/sidebar/SidebarMenu.vue', 'data-sidebar="menu"'],
+        ['components/ui/sidebar/SidebarFooter.vue', 'data-sidebar="footer"'],
+        ['components/ui/sidebar/SidebarMenuSub.vue', 'data-slot="sidebar-menu-sub"'],
+        ['components/ui/sidebar/SidebarMenuSubButton.vue', 'data-sidebar="menu-sub-button"'],
+        ['components/nav-menu/NavMenu.vue', '<NavCurrentInstance'],
+        ['components/nav-menu/NavMenu.vue', 'class="notify-dot-not-collapsed"'],
+        ['components/nav-menu/NavMenuFolderItem.vue', 'class="group/collapsible"'],
+        ['components/ui/toggle/Toggle.vue', 'data-slot="toggle"'],
+        ['components/ui/toggle-group/ToggleGroup.vue', 'data-slot="toggle-group"'],
+        ['components/ui/toggle-group/ToggleGroupItem.vue', 'data-slot="toggle-group-item"'],
+        ['components/ui/avatar/Avatar.vue', 'data-slot="avatar"'],
+        ['components/ui/avatar/AvatarFallback.vue', 'data-slot="avatar-fallback"'],
+        ['components/ui/badge/Badge.vue', 'data-slot="badge"'],
+        ['components/ui/button/Button.vue', 'data-slot="button"'],
+        ['components/ui/switch/Switch.vue', 'data-slot="switch"'],
+        ['components/ui/data-table/DataTableLayout.vue', 'data-table'],
+        ['components/ui/data-table/DataTableLayout.vue', "'rounded-md border'"],
+        ['components/dialogs/MainDialogContainer.vue', 'x-dialog'],
+        ['components/dialogs/UserDialog/UserDialog.vue', 'flex-none w-77'],
+        ['components/dialogs/WorldDialog/WorldDialog.vue', 'flex-none w-77'],
+        ['components/dialogs/GroupDialog/GroupDialog.vue', 'flex-none w-77'],
+        ['components/dialogs/AvatarDialog/AvatarDialog.vue', 'flex-none w-77'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'rounded-xl bg-(--profile-card) p-3'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'size-24'],
+        ['views/Sidebar/Sidebar.vue', 'x-aside-container'],
+        ['views/Sidebar/components/FriendsSidebar.vue', 'px-1.5 py-2.5'],
+        ['views/Sidebar/components/FriendsSidebar.vue', ':data-index='],
+        ['views/Sidebar/components/FriendItem.vue', ':style="{ color: friend.ref.$userColour }"'],
+        ['views/Sidebar/components/GroupsSidebar.vue', 'px-1.5 py-2.5'],
+        ['views/Favorites/FavoritesWorld.vue', "'group-item x-hover-card"],
+        ['views/Favorites/FavoritesWorld.vue', "'is-active'"],
+        ['views/Favorites/FavoritesWorld.vue', 'class="flex flex-col gap-2"'],
+        ['views/Favorites/components/FavoritesFriendItem.vue', 'favorites-item'],
+        ['views/Favorites/FavoritesWorld.vue', 'class="font-semibold">{{ group.displayName }}'],
+        ['views/Favorites/FavoritesWorld.vue', 'class="flex items-center flex-col"'],
+        ['views/Favorites/FavoritesWorld.vue', 'group-item x-hover-card hover:shadow-sm border-dashed'],
+        ['views/Favorites/FavoritesWorld.vue', 'class="flex items-center gap-1.5"'],
+        ['views/MyAvatars/components/MyAvatarCard.vue', 'class="avatar-card '],
+        ['views/Sidebar/components/FriendsSidebar.vue', "headerPadding: '4px 0 4px 4px'"],
+        ['views/Sidebar/components/FriendsSidebar.vue', 'pt-4 pb-1.5 text-xs'],
+        ['components/ui/table/TableHead.vue', 'data-slot="table-head"'],
+        ['components/ui/table/TableRow.vue', 'data-slot="table-row"'],
+        ['components/ui/table/TableCell.vue', 'data-slot="table-cell"'],
+        ['views/FriendLog/columns.jsx', '<Badge variant="outline" class="text-muted-foreground">'],
+        ['components/ui/input/Input.vue', 'data-slot="input"'],
+        ['components/ui/number-field/NumberFieldInput.vue', 'data-slot="input"'],
+        ['components/ui/textarea/Textarea.vue', 'data-slot="textarea"'],
+        ['components/ui/input-group/InputGroup.vue', 'data-slot="input-group"'],
+        ['components/ui/input-group/InputGroupInput.vue', 'data-slot="input-group-control"'],
+        ['components/ui/select/SelectTrigger.vue', 'shadow-xs'],
+        ['components/ui/button/index.js', "outline:\n                    'border bg-background shadow-xs"],
+        ['components/ui/empty/EmptyMedia.vue', 'data-slot="empty-icon"'],
+        ['components/ui/dialog/DialogOverlay.vue', 'data-slot="dialog-overlay"'],
+        ['components/ui/card/CardContent.vue', 'data-slot="card-content"'],
+        ['components/ui/tabs/TabsUnderline.vue', 'class="tabs-underline-viewport '],
+        ['components/ui/tabs/TabsUnderline.vue', 'absolute left-0 bottom-0'],
+        ['components/ui/tabs/TabsUnderline.vue', 'items-center border-b border-border'],
+        ['components/ui/tabs/TabsUnderline.vue', 'class="w-max min-w-full"'],
+        ['components/StatusBar.vue', 'bg-sidebar border-t'],
+        ['components/StatusBar.vue', 'class="flex items-center w-full h-full px-2"'],
+        ['styles/noty.css', '.noty_theme__mint.noty_type__error'],
+        ['components/InstanceCard.vue', 'instance-card__picture'],
+        ['components/dialogs/WorldDialog/WorldDialogInfo.vue', 'uppercase tracking-wide'],
+        ['components/ui/tabs/TabsList.vue', 'data-slot="tabs-list"'],
+        ['components/ui/tabs/TabsTrigger.vue', 'data-slot="tabs-trigger"'],
+        ['views/FriendsLocations/FriendsLocations.vue', 'class="friend-view x-container"'],
+        ['views/FriendsLocations/FriendsLocations.vue', 'class="friend-view__toolbar"'],
+        ['views/FriendsLocations/FriendsLocations.vue', 'class="friend-view__instance-header"'],
+        ['views/FriendsLocations/FriendsLocations.vue', '<InstanceHeadingPicture'],
+        ['views/FriendsLocations/FriendsLocations.vue', ':data-room="roomPart('],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'class="friend-card '],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'class="friend-card__header grid'],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'class="friend-card__body grid"'],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'relative inline-block flex-none size-9'],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'friend-card__status-dot'],
+        ['views/Tools/Tools.vue', '<span class="header">'],
+        ['views/Tools/Tools.vue', 'mt-5 px-5'],
+        ['views/Tools/Tools.vue', 'class="mb-6"'],
+        ['views/Tools/Tools.vue', 'grid grid-cols-2 gap-4 ml-4'],
+        ['views/Tools/Gallery.vue', '<span class="header">'],
+        ['views/Tools/ScreenshotMetadata.vue', '<span class="header">'],
+        ['views/Tools/VRChatStore.vue', '<span class="header">'],
+        ['views/Settings/Settings.vue', 'max-w-2xl'],
+        ['views/Settings/Settings.vue', 'class="shrink-0 p-1.5"'],
+        ['views/Settings/components/Tabs/SystemTab.vue', 'class="flex flex-col gap-10 py-2"'],
+        ['views/Settings/components/SettingsGroup.vue', '<CardContent'],
+        ['views/Settings/components/SettingsGroup.vue', '<h3 '],
+        ['views/Settings/components/SettingsItem.vue', 'min-h-8'],
+        ['views/PlayerList/PlayerList.vue', 'class="mb-7"'],
+        ['views/PlayerList/PlayerList.vue', 'class="ml-2" style="display: flex'],
+        ['views/PlayerList/PlayerList.vue', 'class="ml-5" style="display: flex'],
+        ['views/ExploreInstances/components/ExploreInstanceCard.vue', 'flex min-w-0 flex-1 flex-col gap-1 p-2'],
+        ['views/Charts/components/HotWorlds.vue', 'rounded-lg border px-3 py-2'],
+        ['views/Charts/components/HotWorlds.vue', 'mx-auto mt-3 flex max-w-[1100px]'],
+        ['views/ExploreInstances/ExploreInstances.vue', 'class="grid gap-2"'],
+        ['views/ExploreInstances/ExploreInstances.vue', '<span v-else class="header'],
+        ['views/Charts/components/InstanceActivity.vue', '<span class="shrink-0">'],
+        ['views/Charts/components/HotWorlds.vue', '<span class="shrink-0">'],
+        ['views/Layout/MainLayout.vue', '<KeepAlive exclude="ChartsInstance, ChartsMutual">'],
+        ['views/Feed/Feed.vue', 'class="x-container feed x-container--auto-height"'],
+        ['views/GameLog/GameLog.vue', '<GameLogSessions>'],
+        ['views/GameLog/components/GameLogSessions.vue', 'border-b border-border px-0 pb-4'],
+        ['views/GameLog/components/GameLogSessions.vue', 'class="flex-1 overflow-y-auto"'],
+        ['views/GameLog/components/GameLogSessions.vue', 'class="w-60 shrink-0"'],
+        ['views/GameLog/components/GameLogSessionsSegment.vue', 'class="sticky top-0'],
+        ['views/GameLog/components/GameLogSessionsSegment.vue', '<InstanceHeadingPicture'],
+        ['views/GameLog/components/GameLogSessionsSegment.vue', 'class="text-sm min-w-0"'],
+        ['views/GameLog/components/GameLogSessionsSegment.vue', 'ml-auto shrink-0'],
+        ['views/GameLog/components/GameLogSessionsEvent.vue', 'min-h-7'],
+        ['views/GameLog/components/GameLogSessionsEvent.vue', 'class="min-w-28 shrink-0"'],
+        ['views/CurrentInstance/CurrentInstance.vue', '<InstanceCard'],
+        ['components/InstanceCard.vue', 'instance-card__bar'],
+        ['components/InstanceUserList.vue', ':style="{ color: user.$userColour }"'],
+        ['components/mobile/MobileTabBar.vue', 'vrcx-mobile-tab-icon'],
+        ['styles/status-icon.css', '.status-icon']
+    ])('%s still has %s', (file, text) => {
+        expect(read(file)).toContain(text);
+    });
+
+    it('has a route for every new page', () => {
+        const router = read('plugins/router.js');
+        expect(router).toContain('routes: withNewUi(routes)');
+        for (const name of Object.keys({ ...NEW_UI_PAGES, ...FRAMED_PAGES })) {
+            expect(router).toContain(`name: '${name}'`);
+        }
+    });
+
+    it('covers every page of the app but the dashboards, which show the panels a person picked', () => {
+        const names = [
+            ...read('plugins/router.js').matchAll(
+                /name: '([a-z-]+)',?\s*component:|path: '[^']*', name: '([a-z-]+)', component:/g
+            )
+        ]
+            .map((match) => match[1] ?? match[2])
+            .filter((name) => !['login', 'dashboard'].includes(name));
+        expect(names.length).toBeGreaterThan(20);
+        expect(new Set(names)).toEqual(new Set([...Object.keys(NEW_UI_PAGES), ...Object.keys(FRAMED_PAGES)]));
+    });
+
+    it('has the title each framed page names', () => {
+        const strings = JSON.parse(read('localization/en.json'));
+        for (const { title } of Object.values(FRAMED_PAGES).filter((page) => 'title' in page)) {
+            expect(
+                title.split('.').reduce((node, key) => node?.[key], strings),
+                title
+            ).toEqual(expect.any(String));
+        }
+    });
+
+    it("uses upstream's phone width", () => {
+        expect(css).toContain(`@media (max-width: ${MOBILE_MAX_WIDTH_PX}px)`);
+    });
+});

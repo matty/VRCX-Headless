@@ -1,0 +1,1414 @@
+/*
+ * Fork-owned: the New UI's look (docs/new-ui.md). Every rule hangs on <html data-ui="new">, which newUi.js sets, or
+ * on `data-new-ui-page`, which only the New UI's own page frame carries, so with the switch off none of it applies.
+ *
+ * Colours are upstream's own variables with new values, so a page nobody has rebuilt takes them too. The doubled
+ * attribute outranks the theme and accent stylesheets, which upstream adds to the page after this one.
+ * __tests__/newUiTheme.test.js checks the contrast of the pairs below, that the guide lists these values, and that
+ * upstream still renders every attribute and class targeted here.
+ */
+
+:root[data-ui='new'][data-ui] {
+    --background: #eceeee;
+    --foreground: #141516;
+    --card: #ffffff;
+    --card-foreground: #141516;
+    --profile-card: #ffffff;
+    --popover: #ffffff;
+    --room-heading: #f7f8f8;
+    --popover-foreground: #141516;
+    --secondary: #dfe2e3;
+    --secondary-foreground: #141516;
+    --muted: #e4e6e7;
+    --muted-foreground: #4e5356;
+    --accent: #e4e6e7;
+    --accent-foreground: #141516;
+    --border: #d0d3d4;
+    --input: #c2c6c8;
+    --sidebar: #eceeee;
+    --sidebar-foreground: #141516;
+    --sidebar-accent: #dcdfe0;
+    --sidebar-accent-foreground: #141516;
+    --sidebar-border: #d0d3d4;
+    --status-online: #4b8a00;
+    --radius: 4px;
+}
+
+:root[data-ui='new'][data-ui].dark {
+    --background: #0e0f10;
+    --foreground: #f1f2f2;
+    --card: #17191b;
+    --card-foreground: #f1f2f2;
+    --profile-card: #17191b;
+    --popover: #1c1e20;
+    --room-heading: #1d2022;
+    --popover-foreground: #f1f2f2;
+    --secondary: #25272a;
+    --secondary-foreground: #f1f2f2;
+    --muted: #25272a;
+    --muted-foreground: #a5a9ac;
+    --accent: #25272a;
+    --accent-foreground: #f1f2f2;
+    --border: #2d3033;
+    --input: #3a3e42;
+    --sidebar: #0e0f10;
+    --sidebar-foreground: #f1f2f2;
+    --sidebar-accent: #22262a;
+    --sidebar-accent-foreground: #f1f2f2;
+    --sidebar-border: #2d3033;
+    --status-online: #8fe04a;
+}
+
+/* Midnight stays the darker of the two. */
+:root[data-ui='new'][data-ui].dark[data-theme='midnight'] {
+    --background: #000000;
+    --card: #0c0d0e;
+    --profile-card: #0c0d0e;
+    --room-heading: #131516;
+    --sidebar: #000000;
+}
+
+/* The brand green is the default accent. A person who picked another accent colour keeps it. */
+:root[data-ui='new'][data-ui]:not([data-theme-color]),
+:root[data-ui='new'][data-ui][data-theme-color='default'] {
+    --primary: #08734a;
+    --primary-foreground: #ffffff;
+    --ring: #08734a;
+    --sidebar-primary: #08734a;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-ring: #08734a;
+}
+
+:root[data-ui='new'][data-ui].dark:not([data-theme-color]),
+:root[data-ui='new'][data-ui].dark[data-theme-color='default'] {
+    --primary: #34d391;
+    --primary-foreground: #04180f;
+    --ring: #34d391;
+    --sidebar-primary: #34d391;
+    --sidebar-primary-foreground: #04180f;
+    --sidebar-ring: #34d391;
+}
+
+/* Another accent (accent.js): the shade of it that can be read on each theme. */
+:root[data-ui='new'][data-ui][data-new-ui-accent] {
+    --primary: var(--new-ui-accent-light);
+    --primary-foreground: var(--new-ui-on-accent-light);
+    --ring: var(--new-ui-accent-light);
+    --sidebar-primary: var(--new-ui-accent-light);
+    --sidebar-primary-foreground: var(--new-ui-on-accent-light);
+    --sidebar-ring: var(--new-ui-accent-light);
+}
+
+:root[data-ui='new'][data-ui].dark[data-new-ui-accent] {
+    --primary: var(--new-ui-accent-dark);
+    --primary-foreground: var(--new-ui-on-accent-dark);
+    --ring: var(--new-ui-accent-dark);
+    --sidebar-primary: var(--new-ui-accent-dark);
+    --sidebar-primary-foreground: var(--new-ui-on-accent-dark);
+    --sidebar-ring: var(--new-ui-accent-dark);
+}
+
+/* Square corners. A status dot and a switch stay round: their shape is what they mean. */
+[data-ui='new']
+    :is(
+        [data-slot='avatar'],
+        [data-slot='avatar-fallback'],
+        [data-slot='badge'],
+        [data-slot='button'],
+        button.rounded-full:not([data-slot='switch']),
+        img.rounded-full
+    ) {
+    border-radius: 4px;
+}
+
+/* The phone tab bar's marker for the open tab. */
+[data-ui='new'] .vrcx-mobile-tab-icon {
+    border-radius: 4px;
+}
+
+/* Upstream's mask rounds a picture and cuts a notch for its status dot; a ring in the page's colour does the
+   notch's job on a square one. The phone mark keeps its mask, which is the mark's own shape. */
+[data-ui='new'] .status-icon:not(.mobile) img {
+    mask-image: none;
+}
+
+/* Pages meet the panels beside them: no line, no margins, no card around the page. */
+[data-ui='new'] .x-container {
+    height: 100%;
+    margin: 0;
+    padding: 12px 16px;
+    border-width: 0;
+    border-radius: 0;
+}
+
+html[data-ui='new'].dark .x-container {
+    background: var(--background);
+}
+
+/* Upstream's page inside a rebuilt one fills what is left under the header. */
+[data-ui='new'] .x-container.new-ui-fill {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    border-width: 0;
+}
+
+/* The menu: the page you are on has a quiet ground, and only its icon takes the accent. By `data-sidebar`, as the
+   context menu and tooltip around a row replace its `data-slot`. */
+[data-ui='new'] [data-sidebar='menu-button'] {
+    border-radius: 4px;
+}
+
+[data-ui='new'] [data-sidebar='menu-button'][data-active='true'] {
+    background: var(--sidebar-accent);
+    font-weight: 600;
+}
+
+[data-ui='new'] [data-sidebar='menu-button'][data-active='true'] > :is(svg, i):first-child {
+    color: var(--primary);
+}
+
+@media (min-width: 769px) {
+    [data-ui='new'] :is([data-sidebar='menu-button'], [data-sidebar='menu-sub-button']) {
+        height: 31px;
+    }
+}
+
+[data-ui='new'] [data-sidebar='menu'] {
+    gap: 0;
+}
+
+/* The instance you are in, over the menu (`NavCurrentInstance.vue`). */
+[data-ui='new'] .nav-room {
+    flex: none;
+    margin: 8px 8px 0;
+    border-radius: 6px;
+    background: var(--room-heading);
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+[data-ui='new'] .nav-room:is(:hover, [aria-current]) {
+    background: var(--sidebar-accent);
+}
+
+[data-ui='new'] .nav-room:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+}
+
+[data-ui='new'] .nav-room__picture {
+    height: 84px;
+}
+
+[data-ui='new'] .nav-room__text {
+    display: block;
+    min-width: 0;
+    padding: 8px 12px 10px;
+}
+
+[data-ui='new'] :is(.nav-room__name, .nav-room__detail) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-ui='new'] .nav-room__name {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+[data-ui='new'] .nav-room__detail {
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+[data-ui='new'] .nav-room[data-size='row'] {
+    display: flex;
+    align-items: center;
+}
+
+[data-ui='new'] .nav-room[data-size='row'] .nav-room__picture {
+    flex: none;
+    width: 68px;
+    height: 52px;
+}
+
+[data-ui='new'] .nav-room[data-size='row'] .nav-room__text {
+    padding: 0 12px;
+}
+
+[data-ui='new'] .nav-room[data-size='icon'] {
+    width: 36px;
+    margin: 8px 4px 0;
+    border-radius: 4px;
+}
+
+[data-ui='new'] .nav-room[data-size='icon'] .nav-room__picture {
+    height: 36px;
+}
+
+/* A number beside a page. Unread ones take the accent, and stand in for the dot. */
+[data-ui='new'] .nav-count {
+    margin-left: auto;
+    padding-inline: 6px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+[data-ui='new'] .nav-count--new {
+    border-radius: 4px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-weight: 600;
+}
+
+[data-ui='new'] :has(> .nav-count--new) > i > span {
+    display: none;
+}
+
+/* A folder is a heading over its pages, which line up with the ones above. Its icon goes, but not the dot in it. */
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] {
+    margin-top: 8px;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button']:hover {
+    color: var(--foreground);
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] > i {
+    order: 1;
+    width: 8px;
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] > i::before {
+    display: none;
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] > i > span {
+    top: 50%;
+}
+
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] > svg {
+    order: 2;
+    width: 14px;
+    height: 14px;
+}
+
+[data-ui='new'] [data-slot='sidebar-menu-sub'] {
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+[data-ui='new'] [data-sidebar='menu-sub-button'] {
+    padding-left: 6px;
+    border-radius: 4px;
+}
+
+[data-ui='new'] [data-sidebar='menu-sub-button'] > i {
+    width: 24px;
+    height: 24px;
+    font-size: 18px;
+}
+
+[data-ui='new'] [data-sidebar='menu-sub-button'][data-active='true'] {
+    font-weight: 600;
+}
+
+[data-ui='new'] [data-sidebar='menu-sub-button'][data-active='true'] > i {
+    color: var(--primary);
+}
+
+/* The foot is one row of icons, each named over itself under the pointer. A phone and the folded menu keep rows. */
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] {
+    padding: 6px 4px;
+    border-top: 1px solid var(--border);
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu'] {
+    flex-direction: row;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu'] > li {
+    flex: 1;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu-button'] {
+    position: relative;
+    justify-content: center;
+    height: 34px;
+    padding: 0;
+    color: var(--muted-foreground);
+    overflow: visible;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu-button']:hover {
+    color: var(--foreground);
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu-button'] > span:last-child {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    translate: -50% 0;
+    pointer-events: none;
+}
+
+[data-ui='new']
+    [data-state='expanded']
+    [data-sidebar='footer']
+    [data-sidebar='menu-button']:is(:hover, :focus-visible)
+    > span:last-child {
+    opacity: 1;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] li:first-child [data-sidebar='menu-button'] > span {
+    left: 4px;
+    translate: none;
+}
+
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] li:last-child [data-sidebar='menu-button'] > span {
+    right: 4px;
+    left: auto;
+    translate: none;
+}
+
+/* Fields, lists and the quieter buttons are a tint of whatever they are on, without an outline. By class, as a tooltip or
+   a menu around one replaces its `data-slot`. */
+[data-ui='new']
+    :is(
+        [data-slot='input'],
+        [data-slot='input-group'],
+        [data-slot='textarea'],
+        [data-slot='number-field-input'],
+        button.shadow-xs:where(:not([role='switch'], [role='checkbox'], [role='radio']))
+    ) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+    box-shadow: none;
+}
+
+[data-ui='new'] button.shadow-xs:where(:not([role='switch'], [role='checkbox'], [role='radio'])):hover {
+    background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+[data-ui='new'] [data-slot='input-group'] [data-slot='input-group-control'] {
+    background: transparent;
+}
+
+[data-ui='new'] :is([data-slot='input'], [data-slot='textarea'], button.shadow-xs):focus-visible,
+[data-ui='new'] [data-slot='input-group']:has([data-slot='input-group-control']:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: -1px;
+}
+
+/* A button that cannot be used fades; upstream's grounds make it stand out from the ones that can. */
+[data-ui='new'] button[data-disabled]:where(:not([data-slot='switch'])),
+[data-ui='new'] [data-slot='button']:disabled {
+    background: transparent;
+    opacity: 0.6;
+}
+
+/* Small headings are written as sentences, not in spaced-out capitals. */
+[data-ui='new'] .uppercase:is([class*='tracking-']) {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* An empty list says so in a line, without a boxed icon. */
+[data-ui='new'] [data-slot='empty-icon'] {
+    margin: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+}
+
+/* What is behind a dialog is dimmed, not blurred. */
+[data-ui='new'] [data-slot='dialog-overlay'] {
+    background: rgb(0 0 0 / 65%);
+    backdrop-filter: none;
+}
+
+/* Upstream's older pop-up messages come in five colours; here they look like every other pop-up. */
+[data-ui='new'] .noty_bar.noty_theme__mint {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--popover);
+    color: var(--popover-foreground);
+}
+
+[data-ui='new'] .noty_bar.noty_type__error {
+    border-color: var(--destructive);
+}
+
+/* The status bar is a quiet line of the page. */
+[data-ui='new'] .bg-sidebar.border-t:has(> .w-full.px-2) {
+    height: 26px;
+    border-color: transparent;
+    font-family: inherit !important;
+    font-variant-numeric: tabular-nums;
+}
+
+[data-ui='new'] .bg-sidebar.border-t > .w-full.px-2 .border-r {
+    border-color: transparent;
+}
+
+/* A picked filter or tab is filled with the text colour; the others are only their label. A tooltip around a toggle
+   replaces its `data-slot` and `data-state`, so its group and its ARIA state are named too. */
+[data-ui='new']
+    :is(
+        [data-slot='toggle'],
+        [data-slot='toggle-group'] button,
+        button[aria-pressed],
+        [data-slot='tabs-trigger'],
+        .tabs-underline-viewport [role='tab']
+    ) {
+    border-color: transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted-foreground);
+    box-shadow: none;
+}
+
+[data-ui='new']
+    :is(
+        [data-slot='toggle'],
+        [data-slot='toggle-group'] button,
+        button[aria-pressed],
+        [data-slot='tabs-trigger'],
+        .tabs-underline-viewport [role='tab']
+    ):hover {
+    background: var(--secondary);
+    color: var(--foreground);
+}
+
+/* The doubled attribute keeps a picked one filled under the pointer. */
+[data-ui='new'][data-ui] :is([data-slot='toggle'], [data-slot='toggle-group'] button)[data-state='on'],
+[data-ui='new'][data-ui] [data-slot='toggle-group'] button[aria-checked='true'],
+[data-ui='new'][data-ui] button[aria-pressed='true'],
+[data-ui='new'][data-ui] [data-slot='tabs-trigger'][data-state='active'],
+[data-ui='new'][data-ui] .tabs-underline-viewport [role='tab'][data-state='active'] {
+    background: var(--foreground);
+    color: var(--background);
+}
+
+/* The underlined tabs of dialogs, Settings and the friends panel are the same: no underline, no line under them. A
+   profile colours its open tab inline, which would not be readable here. */
+[data-ui='new'] .tabs-underline-viewport [role='tab'] {
+    height: 32px;
+}
+
+[data-ui='new'] .tabs-underline-viewport [role='tab'][data-state='active'] {
+    color: var(--background) !important;
+    -webkit-text-fill-color: currentcolor !important;
+}
+
+[data-ui='new'] .tabs-underline-viewport [role='tablist'] > .bottom-0 {
+    display: none;
+}
+
+[data-ui='new'] .border-b:has(> .tabs-underline-viewport) {
+    padding-block: 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+[data-ui='new'] [data-slot='tabs-list'] {
+    background: transparent;
+}
+
+/* A table is a panel like a room: a heading row, then rows told apart by their spacing and the one under the pointer. */
+[data-ui='new'] .data-table > .rounded-md.border {
+    border: 0;
+    border-radius: 6px;
+    background: var(--card);
+    overflow: hidden;
+}
+
+[data-ui='new'] .data-table thead [data-slot='table-head'] {
+    border: 0;
+    background: var(--room-heading);
+    color: var(--muted-foreground);
+    font-size: 13px;
+}
+
+[data-ui='new'] .data-table [data-slot='table-row'] {
+    border: 0;
+}
+
+[data-ui='new'] .data-table :is([data-slot='table-head'], [data-slot='table-cell']):first-child {
+    padding-left: 12px;
+}
+
+[data-ui='new'] .data-table [data-slot='table-cell'].sticky {
+    background: var(--card);
+}
+
+[data-ui='new'] .data-table [data-slot='table-row']:hover > [data-slot='table-cell'] {
+    background: var(--secondary);
+}
+
+/* What kind of row it is, is a word. */
+[data-ui='new'] .data-table [data-slot='table-cell'] [data-slot='badge'].text-muted-foreground {
+    padding-inline: 0;
+    border: 0;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+/* Upstream colours a name with the person's rank colour, inline. The same colour pulled towards the text colour is
+   readable on both themes. */
+[data-ui='new']
+    :is(.x-aside-container, .x-dialog, .favorites-item, .instance-card__people, .data-table)
+    [style^='color:'] {
+    -webkit-text-fill-color: color-mix(in srgb, currentcolor 45%, var(--foreground));
+}
+
+/* --- Framed pages: upstream's page under the New UI's header, which says the title. --- */
+
+[data-new-ui-page='explore-instances'] .new-ui-fill > :first-child > span.header,
+[data-new-ui-page='tools'] .options-container > span.header,
+[data-new-ui-page='settings'] .new-ui-fill > div > .shrink-0:first-child,
+:is([data-new-ui-page='gallery'], [data-new-ui-page='screenshot-metadata'], [data-new-ui-page='vrchat-store'])
+    .new-ui-fill
+    > div:first-child:has(> .header) {
+    display: none;
+}
+
+/* The charts keep their title's row, which also holds the explanation and the controls. */
+:is([data-new-ui-page='charts-instance'], [data-new-ui-page='charts-hot-worlds'])
+    .options-container
+    span.shrink-0:first-child {
+    display: none;
+}
+
+:is([data-new-ui-page='charts-instance'], [data-new-ui-page='charts-hot-worlds']) .new-ui-fill > div {
+    padding-top: 0;
+}
+
+/* Friends Locations: a toolbar row, a room per instance with its friends in it, and compact cards: the status under the name,
+   beside the picture. Every size follows the page's own Scale and Spacing settings. Both
+   attributes, to outrank the page's scoped styles, which load after this file. */
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view {
+    gap: 0;
+    padding: 0;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__toolbar {
+    gap: 12px;
+    padding: 12px 16px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-header .text-xs {
+    min-width: 0;
+    font-size: inherit;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-count {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card {
+    display: grid;
+    grid-template-columns: calc(40px * var(--card-scale)) minmax(0, 1fr) calc(12px * var(--card-scale));
+    align-content: start;
+    gap: 0 calc(12px * var(--card-scale));
+    padding: calc(12px * var(--card-scale)) !important;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    box-shadow: none;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card > :is(.friend-card__header, .friend-card__body) {
+    display: contents;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__header > .size-9 {
+    grid-row: 1 / 3;
+    width: calc(40px * var(--card-scale));
+    height: calc(40px * var(--card-scale));
+    margin: 0;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__name {
+    grid-area: 1 / 2;
+    align-self: end;
+    font-size: calc(15px * var(--card-scale));
+    line-height: 1.35;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__signature {
+    grid-area: 2 / 2;
+    padding: 0;
+    font-size: calc(13px * var(--card-scale));
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__status-dot {
+    position: static;
+    grid-area: 1 / 3 / 3;
+    align-self: center;
+    box-shadow: none;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__world {
+    grid-area: 3 / 1 / auto / -1;
+    margin-top: calc(10px * var(--card-scale) * var(--card-spacing));
+    padding: 0;
+    font-size: calc(13px * var(--card-scale));
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-slot='tabs-trigger'] {
+    height: 36px;
+    padding-inline: 14px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card:hover {
+    background: var(--secondary);
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__scroll {
+    padding: 0 16px;
+}
+
+/* A panel is several of upstream's rows (`roomPart` names them), so each row paints its part of it. */
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room] {
+    padding: 2px 8px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--card);
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='start']::before {
+    border-radius: 6px 6px 0 0;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='end'] {
+    padding-bottom: 20px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='end']::before {
+    bottom: 12px;
+    border-radius: 0 0 6px 6px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='start'][data-room~='end']::before {
+    border-radius: 6px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='loose'][data-room~='start'] {
+    padding-top: 8px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__virtual-row--header {
+    padding: 0 0 6px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__virtual-row--group-header {
+    padding-block: 6px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__virtual-row--group-header[data-room~='end'] {
+    padding-bottom: 18px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-header {
+    gap: 16px;
+    padding: 0 16px 0 0;
+    border-radius: 6px 6px 0 0;
+    background: var(--room-heading);
+    font-size: 18px;
+    overflow: hidden;
+}
+
+/* The heading says where everyone in the room is, and has the world's menu. */
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-room~='instance'] .friend-card__world {
+    display: none;
+}
+
+[data-ui='new'] .room-picture {
+    flex: none;
+    width: 128px;
+    height: 88px;
+}
+
+/* Game Log: a room per visit, folded from its heading. */
+[data-new-ui-page='game-log'] .flex-1.overflow-y-auto {
+    margin-inline: -16px;
+    padding-inline: 16px;
+}
+
+[data-new-ui-page='game-log'] .border-b.pb-4:has([data-slot='toggle-group']) {
+    border: 0;
+    padding-bottom: 12px;
+}
+
+[data-new-ui-page='game-log'] div:has(> button.sticky) {
+    margin-bottom: 12px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--card);
+}
+
+[data-new-ui-page='game-log'] button.sticky {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto 20px;
+    grid-template-rows: 1fr 1fr;
+    gap: 2px 18px;
+    padding: 0 18px 0 0;
+    border: 0;
+    border-radius: 6px 6px 0 0;
+    background: var(--room-heading);
+    backdrop-filter: none;
+    overflow: hidden;
+}
+
+[data-new-ui-page='game-log'] button.sticky:only-child {
+    border-radius: 6px;
+}
+
+[data-new-ui-page='game-log'] button.sticky:hover {
+    background: var(--secondary);
+}
+
+[data-new-ui-page='game-log'] button.sticky > .room-picture {
+    grid-area: 1 / 1 / 3;
+}
+
+[data-new-ui-page='game-log'] button.sticky > .text-sm {
+    grid-area: 1 / 2;
+    align-self: end;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+[data-new-ui-page='game-log'] button.sticky > span.shrink-0 {
+    grid-area: 2 / 2;
+    align-self: start;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+[data-new-ui-page='game-log'] button.sticky > [data-slot='badge'] {
+    grid-area: 1 / 3 / 3;
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+[data-new-ui-page='game-log'] button.sticky > .ml-auto {
+    grid-area: 1 / 4 / 3;
+    gap: 14px;
+    font-size: 13px;
+}
+
+[data-new-ui-page='game-log'] button.sticky > .ml-auto svg {
+    width: 16px;
+    height: 16px;
+    margin-right: 3px;
+}
+
+[data-new-ui-page='game-log'] button.sticky > svg {
+    grid-area: 1 / 5 / 3;
+    width: 18px;
+    height: 18px;
+}
+
+/* What was logged: the type is a word, not a pill. */
+[data-new-ui-page='game-log'] button.sticky ~ div {
+    padding: 8px 10px 10px;
+}
+
+[data-new-ui-page='game-log'] button.sticky ~ div .min-h-7 {
+    min-height: 32px;
+    font-size: 14px;
+}
+
+[data-new-ui-page='game-log'] button.sticky ~ div .min-w-28 > [data-slot='badge'] {
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+/* Current Instance: the room you are in, with everyone there. */
+[data-new-ui-page='current-instance'] .new-ui-fill:has(.instance-card) > :first-child {
+    display: none;
+}
+
+[data-new-ui-page='current-instance'] .instance-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    flex: none;
+    padding: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    background: linear-gradient(var(--room-heading), var(--room-heading)) top / 100% 192px no-repeat var(--card);
+}
+
+[data-new-ui-page='current-instance'] :is(.instance-card__head, .instance-card__body, .instance-card__world) {
+    display: contents;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__head > :first-child {
+    grid-area: 1 / 2;
+    padding: 18px 24px 4px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__world > :first-child {
+    grid-area: 2 / 2;
+    justify-content: flex-start;
+    padding: 0 24px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__name {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__bar {
+    grid-area: 3 / 2;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 8px 20px 14px 24px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__bar > :first-child {
+    flex-direction: row;
+    gap: 18px;
+    font-size: 15px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__bar button {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    background: var(--secondary);
+}
+
+[data-new-ui-page='current-instance'] .instance-card__picture {
+    grid-area: 1 / 1 / 4;
+    width: 256px !important;
+    height: 192px !important;
+    border-radius: 0 !important;
+    object-fit: cover;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__people {
+    grid-area: 4 / 1 / auto / -1;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 2px;
+    max-height: none;
+    margin: 0;
+    padding: 10px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__people > div {
+    padding: 10px 12px;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+[data-new-ui-page='current-instance'] .instance-card__people > div:hover {
+    background: var(--secondary);
+}
+
+[data-new-ui-page='current-instance'] .instance-card__people :is(.size-9, [data-slot='avatar']) {
+    width: 44px;
+    height: 44px;
+}
+
+/* Tools: a panel each, under a heading that folds its group. */
+[data-new-ui-page='tools'] :is(.options-container, .options-container > .mt-5) {
+    margin: 0;
+    padding: 0;
+}
+
+[data-new-ui-page='tools'] .mb-6 {
+    margin-bottom: 16px;
+}
+
+[data-new-ui-page='tools'] .mb-6 > .cursor-pointer {
+    margin: 0 0 4px;
+    padding: 6px 8px;
+    border-radius: 4px;
+}
+
+[data-new-ui-page='tools'] .mb-6 > .cursor-pointer > span {
+    font-size: 14px;
+}
+
+[data-new-ui-page='tools'] .mb-6 > .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 12px;
+    margin: 0;
+}
+
+[data-new-ui-page='tools'] [data-slot='item'] {
+    border: 0;
+    border-radius: 6px;
+    background: var(--card);
+}
+
+[data-new-ui-page='tools'] [data-slot='item']:hover {
+    background: var(--secondary);
+}
+
+/* Settings: the sections in a list down the side, and the open one's groups in a single column, a panel each. */
+[data-new-ui-page='settings'] .new-ui-fill > div {
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+}
+
+[data-new-ui-page='settings'] [role='tabpanel'] {
+    padding: 0;
+}
+
+[data-new-ui-page='settings'] [role='tabpanel'] > .gap-10 {
+    gap: 28px;
+    max-width: 1000px;
+    padding: 0 0 24px;
+}
+
+[data-new-ui-page='settings'] [role='tabpanel'] h3 {
+    font-size: 15px;
+}
+
+[data-new-ui-page='settings'] [role='tabpanel'] [data-slot='card'] {
+    border: 0;
+    border-radius: 6px;
+    box-shadow: none;
+    overflow: hidden;
+}
+
+/* A line between rows ties a control at the right to its name at the left. */
+[data-new-ui-page='settings'] [data-slot='card-content'] {
+    padding: 0;
+}
+
+[data-new-ui-page='settings'] [data-slot='card-content'] > * {
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 0;
+}
+
+[data-new-ui-page='settings'] [data-slot='card-content'] > ol:empty {
+    display: none;
+}
+
+[data-new-ui-page='settings'] [data-slot='card-content'] > * + * {
+    border-top: 1px solid var(--border);
+}
+
+[data-new-ui-page='settings'] [data-slot='card-content'] > .min-h-8 {
+    min-height: 56px;
+}
+
+@media (min-width: 769px) {
+    [data-new-ui-page='settings'] .new-ui-fill > div > div:has(> .border-b > .tabs-underline-viewport) {
+        display: grid;
+        grid-template-columns: 184px minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+        gap: 24px;
+        height: 100%;
+    }
+
+    [data-new-ui-page='settings'] .new-ui-fill > div > div > .border-b {
+        align-items: flex-start;
+        padding: 0;
+    }
+
+    [data-new-ui-page='settings'] .tabs-underline-viewport .w-max {
+        width: 100%;
+    }
+
+    [data-new-ui-page='settings'] .tabs-underline-viewport [role='tablist'] {
+        flex-direction: column;
+        gap: 2px;
+        padding: 0;
+    }
+
+    [data-new-ui-page='settings'] .tabs-underline-viewport [role='tab'] {
+        justify-content: flex-start;
+        width: 100%;
+        color: var(--foreground);
+    }
+
+    [data-ui='new'][data-ui] [data-new-ui-page='settings'] .tabs-underline-viewport [role='tab'][data-state='active'] {
+        background: var(--sidebar-accent);
+        color: var(--foreground) !important;
+        font-weight: 600;
+    }
+}
+
+/* Favourites: a quiet list of groups, like the menu, and a panel for each favourite. Who can see a group is written in
+   it, so upstream's coloured bar down its side goes. */
+[data-ui='new'] .group-item {
+    border: 0;
+    border-radius: 4px;
+    padding: 6px 10px;
+    background: transparent;
+    box-shadow: none;
+}
+
+[data-ui='new'] .group-item:hover {
+    background: var(--secondary);
+}
+
+[data-ui='new'] .group-item.is-active {
+    background: var(--sidebar-accent);
+}
+
+/* One row each: the name over who can see it, then how many are in it and its menu. */
+[data-ui='new'] .group-item:not(.border-dashed) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 6px;
+}
+
+[data-ui='new'] .group-item:not(.border-dashed) > .flex {
+    display: contents;
+}
+
+[data-ui='new'] .group-item > .flex > .font-semibold {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+[data-ui='new'] .group-item > .flex > .text-xs {
+    grid-area: 1 / 2 / 3;
+    color: var(--muted-foreground);
+}
+
+[data-ui='new'] .group-item > .flex > .flex-col {
+    grid-area: 1 / 2 / 3 / 4;
+    flex-direction: row;
+    gap: 6px;
+    color: var(--muted-foreground);
+}
+
+[data-ui='new'] .group-item > .flex > .gap-1\.5 {
+    grid-area: 2 / 1;
+}
+
+[data-ui='new'] .group-item > .flex > button {
+    grid-area: 1 / 3 / 3;
+}
+
+[data-new-ui-page^='favorite-'] .flex.flex-col.gap-2:has(> .group-item) {
+    gap: 2px;
+}
+
+[data-ui='new'] .favorites-item[data-slot='item'],
+[data-new-ui-page^='favorite-'] .favorites-item {
+    border-color: transparent;
+    border-radius: 6px;
+    background: var(--card);
+}
+
+[data-new-ui-page^='favorite-'] .favorites-item:hover {
+    background: var(--secondary);
+}
+
+/* My Avatars: picture cards. */
+[data-new-ui-page='my-avatars'] .avatar-card {
+    border-color: transparent;
+    border-radius: 6px;
+    box-shadow: none;
+}
+
+[data-new-ui-page='my-avatars'] .avatar-card:hover {
+    background: var(--secondary);
+}
+
+/* Player List: the room's heading, then everyone in it. */
+[data-new-ui-page='player-list'] .new-ui-fill .mb-7 {
+    flex: none;
+    margin: 0 0 12px;
+    padding-right: 12px;
+    border-radius: 6px;
+    background: var(--room-heading);
+    overflow: hidden;
+}
+
+[data-new-ui-page='player-list'] .new-ui-fill .mb-7 > :first-child {
+    width: 200px !important;
+    height: auto !important;
+    min-height: 150px;
+    border-radius: 0 !important;
+    object-fit: cover;
+}
+
+[data-new-ui-page='player-list'] .new-ui-fill .mb-7 > .ml-2 {
+    justify-content: center;
+    margin-left: 18px;
+    padding-block: 12px;
+}
+
+[data-new-ui-page='player-list'] .mb-7 > .ml-2 > .flex:first-child > span {
+    font-size: 22px;
+    line-height: 1.25;
+}
+
+[data-new-ui-page='player-list'] .new-ui-fill .mb-7 > .ml-5 {
+    justify-content: center;
+}
+
+/* Worlds and instances: a panel each, the picture across its top. */
+[data-new-ui-page='explore-instances'] .new-ui-fill > :first-child {
+    margin-bottom: 12px;
+}
+
+[data-new-ui-page='explore-instances'] .grid.gap-2 {
+    gap: 12px;
+}
+
+[data-new-ui-page='explore-instances'] .grid.gap-2 > * {
+    border: 0;
+    border-radius: 6px;
+    background: var(--card);
+}
+
+[data-new-ui-page='explore-instances'] .grid.gap-2 > * > .flex-1 {
+    padding: 10px 12px 12px;
+}
+
+[data-new-ui-page='search'] label:has([role='checkbox']) {
+    font-size: 13px;
+}
+
+/* Hot Worlds: the figures above the list are panels too. */
+[data-new-ui-page='charts-hot-worlds'] .rounded-lg.border {
+    border: 0;
+    background: var(--card);
+}
+
+[data-new-ui-page='charts-hot-worlds'] .mx-auto {
+    max-width: none;
+}
+
+/* --- The friends panel: rows from edge to edge under their headings. --- */
+
+[data-ui='new'] .x-aside-container .px-1\.5.py-2\.5 {
+    padding-inline: 0;
+}
+
+/* A heading sets its own padding inline, so the inset goes on its row. */
+[data-ui='new'] .x-aside-container [data-index]:has(> .text-xs) {
+    padding-inline: 12px;
+}
+
+[data-ui='new'] .x-aside-container [data-index] > :is(.p-1\.5, .mb-1) {
+    border-radius: 0;
+    padding-inline: 12px;
+}
+
+/* The fixed headings are stored in capitals; a group a person named themselves has a padding of its own. Only where
+   lowering every word is right spelling, which it is not in German, say. */
+[data-ui='new']:lang(en) .x-aside-container [data-index] > .text-xs:not([style*='4px 0px 4px 4px']) > span {
+    text-transform: lowercase;
+}
+
+[data-ui='new']:lang(en)
+    .x-aside-container
+    [data-index]
+    > .text-xs:not([style*='4px 0px 4px 4px'])
+    > span::first-letter {
+    text-transform: uppercase;
+}
+
+[data-ui='new'] .x-aside-container [data-index] > .text-xs {
+    color: var(--muted-foreground);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* --- Dialogs about a user, world, group or avatar: a side column, and a page of panels. --- */
+
+[data-ui='new'] .x-dialog .bg-\(--profile-card\) {
+    border-radius: 6px;
+}
+
+/* Labels here and on pages are badges without a badge's `data-slot`, which their tooltip replaces. */
+[data-ui='new'] :is(.x-dialog, .x-container) .rounded-full.border {
+    border-radius: 4px;
+}
+
+[data-ui='new'] .x-dialog .rounded-full.border {
+    -webkit-text-fill-color: color-mix(in srgb, currentcolor 45%, var(--foreground));
+}
+
+[data-ui='new'] .x-dialog .flex-none.w-77 .size-24 > .rounded-full {
+    border-radius: 4px;
+}
+
+/* A panel's heading needs no line under it. */
+[data-ui='new'] .x-dialog :is(.uppercase.border-b, .border-b:has(> .uppercase)) {
+    padding-bottom: 0;
+    border: 0;
+}
+
+[data-ui='new'] .x-dialog :is(.flex-col, .grid):has(> .bg-\(--profile-card\).p-3),
+[data-ui='new'] .x-dialog .grid:has(> .flex-col > .bg-\(--profile-card\)) {
+    gap: 10px;
+}
+
+/* Where they are: the room, smaller than on its own page. */
+[data-ui='new'] .x-dialog .instance-card__name {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+[data-ui='new'] .x-dialog .instance-card__picture {
+    width: 112px !important;
+    height: 84px !important;
+    border-radius: 4px !important;
+    object-fit: cover;
+}
+
+@media (min-width: 769px) {
+    [data-ui='new'] .x-dialog:has(.flex-none.w-77) {
+        padding: 0;
+        gap: 0;
+        overflow: hidden;
+    }
+
+    [data-ui='new'] .x-dialog .flex-none.w-77 {
+        padding: 0;
+        background: var(--card);
+    }
+
+    [data-ui='new'] .x-dialog .flex-none.w-77 .bg-\(--profile-card\) {
+        border-radius: 0;
+    }
+
+    [data-ui='new'] .x-dialog .flex-none.w-77 ~ .flex-1 {
+        padding: 6px 12px 0;
+    }
+
+    [data-ui='new'] .x-dialog .flex-none.w-77 ~ .flex-1 [role='tabpanel'] {
+        padding: 4px 0 12px;
+    }
+}
+
+@media (max-width: 768px) {
+    [data-ui='new'] [data-sidebar='menu-sub-button'] {
+        height: 36px;
+    }
+
+    [data-ui='new'] .room-picture {
+        width: 84px;
+        height: 64px;
+    }
+
+    /* The filters scroll sideways on a line of their own. */
+    [data-new-ui-page='game-log'] .border-b.pb-4:has([data-slot='toggle-group']) {
+        flex-wrap: wrap;
+    }
+
+    [data-new-ui-page='game-log'] .border-b.pb-4 > :is(.overflow-x-auto, .w-60) {
+        flex: 1 0 100%;
+    }
+
+    [data-new-ui-page='game-log'] button.sticky > .text-sm,
+    [data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-header {
+        font-size: 15px;
+    }
+
+    [data-new-ui-page='friends-locations'] .friend-view__instance-header {
+        gap: 10px;
+    }
+
+    [data-new-ui-page='game-log'] button.sticky {
+        grid-template-columns: auto minmax(0, 1fr) auto 18px;
+        column-gap: 12px;
+        padding-right: 12px;
+    }
+
+    [data-new-ui-page='game-log'] button.sticky > .ml-auto {
+        display: none;
+    }
+
+    [data-new-ui-page='game-log'] button.sticky > svg {
+        grid-column: 4;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        background: var(--card);
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__picture {
+        grid-area: 1 / 1;
+        width: 100% !important;
+        height: 200px !important;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__head > :first-child {
+        grid-area: 2 / 1;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__world > :first-child {
+        grid-area: 3 / 1;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__bar {
+        grid-area: 4 / 1;
+    }
+
+    [data-new-ui-page='current-instance'] .instance-card__people {
+        grid-area: 5 / 1;
+    }
+
+    [data-ui='new'] .x-container {
+        padding: 8px 12px;
+        border-width: 0;
+    }
+
+    [data-new-ui-page='player-list'] .new-ui-fill .mb-7 > :first-child {
+        width: 96px !important;
+    }
+
+    /* A dialog on a phone is a sheet; its corners are square too. */
+    [data-ui='new'] [data-slot='dialog-content'].x-dialog {
+        border-radius: 0;
+    }
+}

@@ -10,6 +10,33 @@
             "unread": "New"
         }
     },
+    "new_ui": {
+        "toggle": "New UI",
+        "toggle_description": "Try the redesigned look on this device. Turn it off to get every page back as it was.",
+        "accent": {
+            "label": "Accent color",
+            "description": "Marks the open page, unread counts and the main button. A custom color stays on this device.",
+            "own": "Custom",
+            "default": "Green",
+            "green": "Lime"
+        },
+        "menu": {
+            "last_instance": "Last instance",
+            "friends": "{count} friend | {count} friends",
+            "friends_online": "friends online",
+            "people_here": "people in your instance",
+            "unread": "unread"
+        },
+        "feed": {
+            "rooms": "Where your friends are",
+            "friends_online": "{count} friends online",
+            "open_world": "Open {world}",
+            "you_are_here": "You're here",
+            "invite_me": "Invite me",
+            "join": "Join",
+            "unnamed_world": "World"
+        }
+    },
     "side_panel": {
         "offline_for": "Offline for",
         "settings": {

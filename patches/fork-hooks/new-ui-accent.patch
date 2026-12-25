@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Let the New UI's accent colour be picked in Settings
+
+The accent could only be changed from a row of small swatches in the Manage
+menu, which listed upstream's grey as the default while the New UI drew it
+green, and offered no colour outside upstream's eight. With the New UI on,
+Settings > Interface has the accent under the switch, with a colour of the
+person's own beside the named ones, and the menu's row shows the same colours
+and the same pick. With the switch off both are upstream's.
+
+The colours are a fork module; these are the two places that show them, which
+an alias could only reach by copying the menu and the settings page.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-accent
+---
+ src/components/nav-menu/NavMenu.vue                 | 9 ++++++---
+ src/views/Settings/components/Tabs/InterfaceTab.vue | 2 ++
+ 2 files changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/src/components/nav-menu/NavMenu.vue b/src/components/nav-menu/NavMenu.vue
+index 34f29f8a43e7e69d68f5f802ea7b28c20fff456c..3519f078174b083a7f0a0538eafe38c49d643d55 100644
+--- a/src/components/nav-menu/NavMenu.vue
++++ b/src/components/nav-menu/NavMenu.vue
+@@ -131,11 +131,11 @@
+             :themes="themes"
+             :theme-mode="themeMode"
+             :table-density="tableDensity"
+-            :theme-colors="themeColors"
+-            :current-theme-color="currentThemeColor"
++            :theme-colors="isNewUi ? accentSwatches : themeColors"
++            :current-theme-color="isNewUi ? currentAccent : currentThemeColor"
+             :is-applying-theme-color="isApplyingThemeColor"
+             :theme-display-name="themeDisplayName"
+-            :theme-color-display-name="themeColorDisplayName"
++            :theme-color-display-name="isNewUi ? ({ key }) => accentName(t, key) : themeColorDisplayName"
+             @show-changelog="showChangeLogDialog"
+             @support-link="handleSupportLink"
+             @toggle-theme="handleThemeToggle"
+@@ -217,10 +217,13 @@
+     import NavCount from '../../newui/components/NavCount.vue'; // fork
+     import NavCurrentInstance from '../../newui/components/NavCurrentInstance.vue'; // fork
+     import NavNewDashboard from '../../newui/components/NavNewDashboard.vue'; // fork
++    import { accentName } from '../../newui/accentName'; // fork
+     import { isNewUi } from '../../newui/newUi'; // fork
+     import { menuOrder } from '../../newui/menu'; // fork
++    import { useAccent } from '../../newui/accent'; // fork
+ 
+     const { t, locale } = useI18n();
++    const { accentSwatches, currentAccent } = useAccent(); // fork
+     const router = useRouter();
+     const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+ 
+diff --git a/src/views/Settings/components/Tabs/InterfaceTab.vue b/src/views/Settings/components/Tabs/InterfaceTab.vue
+index 26f3b792806639e3ba13b2ee6d131860d5a02fb2..1b6b27b8a6c08a0e2ee45790f55bfec0c0d4c747 100644
+--- a/src/views/Settings/components/Tabs/InterfaceTab.vue
++++ b/src/views/Settings/components/Tabs/InterfaceTab.vue
+@@ -3,6 +3,7 @@
+         <SettingsGroup :title="t('view.settings.appearance.appearance.header')">
+             <!-- Fork: the New UI switch, kept on this device (docs/new-ui.md). -->
+             <NewUiToggle />
++            <AccentColour />
+ 
+             <SettingsItem :label="t('view.settings.appearance.appearance.language')">
+                 <Select :model-value="appLanguage" @update:modelValue="changeAppLanguage">
+@@ -502,6 +503,7 @@
+     import TableLimitsDialog from '@/components/dialogs/TableLimitsDialog.vue';
+     import { saveSortFavoritesOption } from '@/coordinators/favoriteCoordinator';
+ 
++    import AccentColour from '../../../../newui/components/AccentColour.vue'; // fork
+     import NewUiToggle from '../../../../newui/components/NewUiToggle.vue'; // fork
+     import SettingsGroup from '../SettingsGroup.vue';
+     import TrayDotSettings from '../TrayDotSettings.vue';

@@ -1,0 +1,16 @@
+<template>
+    <SettingsItem :label="t('new_ui.toggle')" :description="t('new_ui.toggle_description')" toggle>
+        <Switch :aria-label="t('new_ui.toggle')" :model-value="isNewUi" @update:model-value="setNewUi" />
+    </SettingsItem>
+</template>
+
+<script setup>
+    import { useI18n } from 'vue-i18n';
+
+    import { Switch } from '../../components/ui/switch';
+    import { isNewUi, setNewUi } from '../newUi';
+
+    import SettingsItem from '../../views/Settings/components/SettingsItem.vue';
+
+    const { t } = useI18n();
+</script>

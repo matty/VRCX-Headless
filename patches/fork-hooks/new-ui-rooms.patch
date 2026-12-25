@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Let the New UI draw instances as rooms on upstream's pages
+
+The New UI keeps upstream's Friends Locations and Game Log, so that every
+tab, setting and menu stays, and restyles them: an instance or a visit is one
+panel, headed by the world's picture. A stylesheet cannot say which world a
+heading is for, nor which rows of upstream's virtual list belong together, so
+the hooks render the picture while the New UI is on and name each row's panel.
+The New UI does not repeat the world on every card in a room, so the heading
+takes over the menu that the card's location had. With the switch off the
+pages look and work as upstream's.
+
+The rows and headings are drawn inside upstream's components, which have no
+slot to add to them through, and an alias would replace the whole page.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-rooms
+---
+ src/views/FriendsLocations/FriendsLocations.vue         | 6 ++++++
+ src/views/GameLog/components/GameLogSessionsSegment.vue | 2 ++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/src/views/FriendsLocations/FriendsLocations.vue b/src/views/FriendsLocations/FriendsLocations.vue
+index 770bd2265d3740260bfa59e02a6487cf4a935f70..7cdadcf6852d23a01536f81c382b34994bdf41a5 100644
+--- a/src/views/FriendsLocations/FriendsLocations.vue
++++ b/src/views/FriendsLocations/FriendsLocations.vue
+@@ -97,13 +97,16 @@
+                         class="friend-view__virtual-row"
+                         :class="`friend-view__virtual-row--${item.row.type}`"
+                         :data-index="item.virtualItem.index"
++                        :data-room="roomPart(virtualRows, item.virtualItem.index)"
+                         :ref="virtualizer.measureElement"
+                         :style="{ transform: `translateY(${item.virtualItem.start}px)` }">
+                         <template v-if="item.row.type === 'header'">
+                             <header class="friend-view__instance-header">
++                                <InstanceHeadingPicture :location="getRowInstanceId(item.row)" /><!-- fork -->
+                                 <Location
+                                     class="text-xs"
+                                     :location="getRowInstanceId(item.row)"
++                                    :enable-context-menu="isNewUi"
+                                     style="display: inline" />
+                                 <span class="friend-view__instance-count">({{ getRowCount(item.row) }})</span>
+                             </header>
+@@ -171,6 +174,9 @@
+     import { debounce, getFriendsSortFunction } from '../../shared/utils';
+ 
+     import FriendLocationCard from './components/FriendsLocationsCard.vue';
++    import InstanceHeadingPicture from '../../newui/components/InstanceHeadingPicture.vue'; // fork
++    import { isNewUi } from '../../newui/newUi'; // fork
++    import { roomPart } from '../../newui/roomParts'; // fork
+     import configRepository from '../../services/config.js';
+ 
+     const { t } = useI18n();
+diff --git a/src/views/GameLog/components/GameLogSessionsSegment.vue b/src/views/GameLog/components/GameLogSessionsSegment.vue
+index c3990bcf189b12203e829cc42087880419761103..ba69735acdb6fdba50b4d21ce1dc5b42d8d66a36 100644
+--- a/src/views/GameLog/components/GameLogSessionsSegment.vue
++++ b/src/views/GameLog/components/GameLogSessionsSegment.vue
+@@ -5,6 +5,7 @@
+             type="button"
+             class="sticky top-0 z-[5] flex items-center gap-2 px-3 py-2 bg-muted/80 backdrop-blur-sm w-full text-left border-none cursor-pointer hover:bg-muted transition-colors border-b border-border"
+             @click="collapsed = !collapsed">
++            <InstanceHeadingPicture :location="segment.location" /><!-- fork -->
+             <ChevronRight
+                 class="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150"
+                 :class="{
+@@ -65,6 +66,7 @@
+     import { formatDateFilter, timeToText } from '../../../shared/utils';
+     import GameLogSessionsEvent from './GameLogSessionsEvent.vue';
+     import Location from '../../../components/Location.vue';
++    import InstanceHeadingPicture from '../../../newui/components/InstanceHeadingPicture.vue'; // fork
+ 
+     const { t } = useI18n();
+     const gameStore = useGameStore();
