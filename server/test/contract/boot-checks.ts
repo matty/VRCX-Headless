@@ -95,7 +95,7 @@ export function bootLogProblems(logs: string, offLoopback: readonly string[]): s
 const ALLOWED_VIEW_MODULES = new Set(['views/GameLog/sessions/buildGameLogSessions.js']);
 
 /**
- * Loaded modules under upstream's `components/` or `views/`. Loading one
+ * Loaded modules under upstream's `components/` or `views/`, or the New UI's `newui/`. Loading one
  * means a store reached the view tree, which pulls in hundreds of `.vue`
  * files the server cannot run; the aliases in `server/aliases.ts` exist to
  * cut those edges.
@@ -115,7 +115,7 @@ export function viewModuleProblems(records: ModuleRecord[], upstreamSrc: string)
     );
     const problems = new Set<string>();
     for (const relative of upstream) {
-        if (/^(components|views)\//.test(relative) && !ALLOWED_VIEW_MODULES.has(relative)) {
+        if (/^(components|views|newui)\//.test(relative) && !ALLOWED_VIEW_MODULES.has(relative)) {
             problems.add(`loaded vrcx-patched/src/${relative}`);
         }
     }
