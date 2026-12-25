@@ -11,7 +11,7 @@ import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { migrate, openDatabase, readTargetDatabaseVersion } from '../src/db/database.ts';
+import { assertDatabaseUpgraded, migrate, openDatabase, readTargetDatabaseVersion } from '../src/db/database.ts';
 
 const TEST_USER_ID = 'usr_12345678-1234-1234-1234-123456789abc';
 const EXPECTED_USER_PREFIX = 'usr12345678123412341234123456789abc';
@@ -91,6 +91,14 @@ describe('headless database', () => {
             migrated: true
         });
         expect(await handle.configRepository.getInt('VRCX_databaseVersion', 0)).toBe(target);
+    });
+
+    it('stops a start-up only for a schema that is behind, not for one already current', async () => {
+        await expect(assertDatabaseUpgraded(handle)).resolves.toBeUndefined();
+        const target = readTargetDatabaseVersion();
+        await handle.configRepository.setInt('VRCX_databaseVersion', target - 1);
+        await expect(assertDatabaseUpgraded(handle)).rejects.toThrow(`from schema version ${target - 1} to ${target}`);
+        await handle.configRepository.setInt('VRCX_databaseVersion', target);
     });
 
     it('creates every global table', () => {

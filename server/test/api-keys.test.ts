@@ -261,6 +261,23 @@ describe.each(['direct', 'worker'] as const)('API keys, %s connection', (connect
         ).toBe(403);
     });
 
+    it('answers 404, not 429, for any number of unknown users while signed out of VRChat', async () => {
+        const { body } = await mint(['users:read']);
+        const { id: accountId } = user;
+        const statuses = new Set<number>();
+        user.id = '';
+        try {
+            for (let n = 0; n <= FETCHES_PER_MINUTE; n += 1) {
+                const id = `usr_00000000-0000-0000-0002-${String(n).padStart(12, '0')}`;
+                // oxlint-disable-next-line eslint/no-await-in-loop -- one lookup after another
+                statuses.add((await call(`/api/v1/users/${id}`, { key: body.key })).status);
+            }
+        } finally {
+            user.id = accountId;
+        }
+        expect([...statuses]).toEqual([404]);
+    });
+
     it('answers 429 once too many unknown users were asked for', async () => {
         const { body } = await mint(['users:read']);
         const statuses: number[] = [];

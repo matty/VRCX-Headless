@@ -74,6 +74,18 @@ const hasTablesOf = (file: string, userId: string) =>
 const configValue = (file: string, key: string) =>
     edit(file, (db) => db.prepare('SELECT value FROM configs WHERE key = ?').get(key)?.value);
 
+/** Has the upgrade's first step fire a slow trigger, so that it outlasts a sign-in, as a large database's does. */
+function slowUpgrade(db: DatabaseSync) {
+    const history = `${userPrefixOf(fake.account.id)}_friend_log_history`;
+    db.exec(`CREATE VIEW slow AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000000)
+        SELECT count(*) AS total FROM n`);
+    db.exec(`CREATE TRIGGER slow_upgrade BEFORE DELETE ON ${history} BEGIN SELECT total FROM slow; END`);
+    db.prepare(
+        `INSERT INTO ${history} (created_at, type, user_id, trust_level, previous_trust_level)
+        VALUES ('2026-01-01T00:00:00.000Z', 'TrustLevel', 'usr_x', 'Trusted User', 'Veteran User')`
+    ).run();
+}
+
 describe('which database a command runs on', () => {
     it('is the one --db names, also as an argument of its own', async () => {
         const copy = path.join(scratch.dataDir, 'copy=1.sqlite3');
@@ -200,15 +212,7 @@ describe('a database that needs its schema upgraded', () => {
         edit(scratch.databasePath, (db) => {
             db.exec(`ALTER TABLE ${table} DROP COLUMN friend_number`);
             db.exec(`DELETE FROM ${table}`);
-            // Its first step fires this trigger, so the upgrade outlasts a sign-in, as a large database's does.
-            const history = `${userPrefixOf(fake.account.id)}_friend_log_history`;
-            db.exec(`CREATE VIEW slow AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000000)
-                SELECT count(*) AS total FROM n`);
-            db.exec(`CREATE TRIGGER slow_upgrade BEFORE DELETE ON ${history} BEGIN SELECT total FROM slow; END`);
-            db.prepare(
-                `INSERT INTO ${history} (created_at, type, user_id, trust_level, previous_trust_level)
-                VALUES ('2026-01-01T00:00:00.000Z', 'TrustLevel', 'usr_x', 'Trusted User', 'Veteran User')`
-            ).run();
+            slowUpgrade(db);
         });
         const result = await login();
         expect(result.code).toBe(0);
@@ -274,6 +278,19 @@ describe.skipIf(process.platform === 'win32')('SIGTERM during start-up', () => {
         } finally {
             await silent.close();
         }
+    });
+
+    it('stops serve in the middle of a schema upgrade, which the next start repeats', async () => {
+        edit(scratch.databasePath, (db) => {
+            db.exec("UPDATE configs SET value = '1' WHERE key = 'config:vrcx_databaseversion'");
+            slowUpgrade(db);
+        });
+        const { code } = await stopDuringStart('serve', (output) => output.includes('Updating database from 1'));
+        expect(code).toBe(0);
+        expect(existsSync(`${scratch.databasePath}.lock`)).toBe(false);
+        expect(configValue(scratch.databasePath, 'config:vrcx_databaseversion')).toBe('1');
+        edit(scratch.databasePath, (db) => db.exec('DROP TRIGGER slow_upgrade'));
+        expect(await cli(['migrate'])).toMatchObject({ code: 0, stdout: expect.stringContaining('Migrated 1 ->') });
     });
 
     it("stops serve while it waits for another container's lock, and leaves that lock alone", async () => {

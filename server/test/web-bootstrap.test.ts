@@ -12,7 +12,9 @@ vi.mock('../../vrcx-patched/src/app.js', () => {
     app.loaded();
     return {};
 });
-vi.mock('qrcode-generator', () => ({ default: vi.fn() }));
+vi.mock('qrcode-generator', () => ({
+    default: () => ({ addData() {}, make() {}, createDataURL: () => 'data:image/gif;base64,' })
+}));
 
 const syncLink = vi.hoisted(() => ({ start: vi.fn(), installLink: vi.fn() }));
 vi.mock('../../client-web/shims/install-link.ts', () => ({
@@ -83,6 +85,28 @@ describe('web client bootstrap', () => {
             '/api/web/session/refresh': { status: 401 },
             '/api/totp/setup': { status: 403 },
             '/api/web/login': { status: 401, body: { ok: false, error } }
+        });
+        await import('../../client-web/bootstrap.ts');
+        const form = await vi.waitFor(() => {
+            const found = document.querySelector<HTMLFormElement>('#root form');
+            expect(found).not.toBeNull();
+            return found;
+        });
+        form.querySelector('input').value = '123456';
+        form.dispatchEvent(new Event('submit', { cancelable: true }));
+        await vi.waitFor(() => expect(document.querySelector('#root form')?.textContent).toContain(shown));
+        expect(app.loaded).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['Invalid code', "That code didn't match."],
+        ['Already configured', 'Already configured'],
+        ['Cross-origin request refused', 'Cross-origin request refused']
+    ])('answers a refused enrolment (%s) with "%s"', async (error, shown) => {
+        stubFetch({
+            '/api/web/session/refresh': { status: 401 },
+            '/api/totp/setup': { status: 200, body: { ok: true, secret: 'SECRET', uri: 'otpauth://totp/x' } },
+            '/api/web/totp/confirm': { status: 403, body: { ok: false, error } }
         });
         await import('../../client-web/bootstrap.ts');
         const form = await vi.waitFor(() => {

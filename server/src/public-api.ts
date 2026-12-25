@@ -122,7 +122,8 @@ export async function handlePublicApi(
         resolveUser: (id) =>
             resolveUser(id, {
                 getCachedUser: (uid) => options.getCachedUser?.(uid) ?? null,
-                fetchUser: options.fetchUser
+                // Signed out, no request is made: neither the limit nor the failures count one.
+                fetchUser: options.getCurrentUser?.()?.id ? options.fetchUser : undefined
             }),
         getFriends: () => options.getFriends?.() ?? [],
         noteFor: (id) => (key.scopes.includes('notes:read') ? { note: options.getNote?.(id) || null } : {}),
