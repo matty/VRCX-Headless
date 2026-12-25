@@ -100,6 +100,7 @@ describe('classifyFile', () => {
             'src/views/Settings/components/Tabs/SystemTab.vue',
             'src/newui/newui.css',
             'src/newui/components/PanelHeading.vue',
+            'src/lib/table/useVrcxVueTable.js',
             'src/styles/globals.css',
             'src/app.js',
             'src-electron/main.js',
