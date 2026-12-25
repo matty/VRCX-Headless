@@ -102,3 +102,4 @@ fork-hooks/new-ui-window.patch
 fork-hooks/new-ui-favorite-groups.patch
 fork-hooks/new-ui-notifications.patch
 fork-hooks/readable-table-columns.patch
+fork-hooks/new-ui-profile.patch

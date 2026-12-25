@@ -52,7 +52,7 @@
                 </div>
                 <img
                     v-if="!loading"
-                    :src="instance?.world?.thumbnailImageUrl"
+                    :src="pictureUrl"
                     class="instance-card__picture cursor-pointer"
                     style="width: 80px; height: 60px; border-radius: var(--radius-xl)"
                     @click="showFullscreenImageDialog(instance?.world?.imageUrl)"
@@ -81,6 +81,7 @@
     import { isRealInstance } from '../shared/utils';
     import { showWorldDialog } from '../coordinators/worldCoordinator';
     import { useGalleryStore } from '../stores';
+    import { isNewUi } from '../newui/newUi';
 
     import InstanceActionBar from './InstanceActionBar.vue';
     import InstanceCategory from './InstanceCategory.vue';
@@ -118,6 +119,10 @@
     const { showFullscreenImageDialog } = useGalleryStore();
 
     const worldName = computed(() => props.instance?.world?.name || props.fallbackWorldName || props.location.worldId);
+    // The New UI shows it across the card, where the thumbnail is too small.
+    const pictureUrl = computed(
+        () => (isNewUi.value && props.instance?.world?.imageUrl) || props.instance?.world?.thumbnailImageUrl
+    );
     const labelStyle = computed(() => (props.subtextColor ? { color: props.subtextColor } : undefined));
     const buttonStyle = computed(() => (props.iconColor ? { color: props.iconColor } : undefined));
 </script>

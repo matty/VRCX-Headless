@@ -167,6 +167,28 @@ describe('the New UI against upstream', () => {
         ['components/dialogs/AvatarDialog/AvatarDialog.vue', 'flex-none w-77'],
         ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'rounded-xl bg-(--profile-card) p-3'],
         ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'size-24'],
+        ['components/dialogs/UserDialog/UserDialog.vue', 'class="user-dialog-scrollbars '],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'id="new-ui-profile-bio"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'relative aspect-17/6'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="w-full h-full overflow-hidden rounded-full"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'px-3 pb-3 pt-15'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="flex-1 min-w-0"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'gap-x-1 leading-snug'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="basis-full h-0"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', '<UserActionDropdown class="flex-none '],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="border-t border-muted-foreground/20'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'gap-1.5 text-xs text-muted-foreground"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', 'class="flex items-center gap-2.5 cursor-pointer"'],
+        ['components/dialogs/UserDialog/UserSummaryHeader.vue', '<div class="mt-2">'],
+        ['components/dialogs/UserDialog/UserActionDropdown.vue', '<ProfileMainAction'],
+        ['components/dialogs/UserDialog/UserActionDropdown.vue', 'rounded-lg border-muted-foreground/30!'],
+        ['components/dialogs/UserDialog/UserActionDropdown.vue', '<div class="ml-2">'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'to="#new-ui-profile-bio"'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'to="#new-ui-profile-online"'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'id="new-ui-profile-online"'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', '<div class="@container">'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', '<div class="flex flex-col gap-1.5">'],
+        ['components/dialogs/UserDialog/UserDialogInfoTab.vue', 'justify-between items-start gap-2 text-xs'],
         ['views/Sidebar/Sidebar.vue', 'x-aside-container'],
         ['views/Sidebar/components/FriendsSidebar.vue', 'px-1.5 py-2.5'],
         ['views/Sidebar/components/FriendsSidebar.vue', ':data-index='],
@@ -323,6 +345,25 @@ describe('the New UI against upstream', () => {
         ['styles/status-icon.css', '.status-icon']
     ])('%s still has %s', (file, text) => {
         expect(read(file)).toContain(text);
+    });
+
+    it("has a profile's panels in the order the stylesheet counts on", () => {
+        const profile = read('components/dialogs/UserDialog/UserDialogInfoTab.vue').split('<script')[0];
+        const headings = [
+            ...profile.matchAll(/t\('dialog\.user\.info\.(bio|note|memo|vrcx_info|header|home_location)'\)/g)
+        ];
+        expect(headings.map(([, name]) => name)).toEqual([
+            'bio',
+            'note',
+            'memo',
+            'vrcx_info',
+            'header',
+            'home_location'
+        ]);
+        const figures = [
+            ...profile.matchAll(/t\('dialog\.user\.info\.(last_seen|friended|time_together|join_count)'\)/g)
+        ];
+        expect(figures.map(([, name]) => name)).toEqual(['last_seen', 'friended', 'time_together', 'join_count']);
     });
 
     it('has a route for every new page', () => {

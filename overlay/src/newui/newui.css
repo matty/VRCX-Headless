@@ -2277,19 +2277,6 @@ html[data-ui='new'].dark .x-container {
     gap: 10px;
 }
 
-/* Where they are: the room, smaller than on its own page. */
-[data-ui='new'] .x-dialog .instance-card__name {
-    font-size: 18px;
-    font-weight: 600;
-}
-
-[data-ui='new'] .x-dialog .instance-card__picture {
-    width: 112px !important;
-    height: 84px !important;
-    border-radius: 4px !important;
-    object-fit: cover;
-}
-
 /* The people start where the text above them does, here and under each of a world's or a group's instances. */
 [data-ui='new'] .x-dialog .grid:has(> [data-user-id]) {
     grid-template-columns: repeat(auto-fill, minmax(min(168px, 100%), 1fr));
@@ -2331,22 +2318,6 @@ html[data-ui='new'].dark .x-container {
 }
 
 @media (min-width: 769px) {
-    /* The picture stands beside the people as well, so it opens no gap over them. */
-    [data-ui='new'] .x-dialog .instance-card__body:has(> .instance-card__world) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-rows: auto 1fr;
-        column-gap: 12px;
-    }
-
-    [data-ui='new'] .x-dialog .instance-card__world {
-        display: contents;
-    }
-
-    [data-ui='new'] .x-dialog .instance-card__picture {
-        grid-area: 1 / 2 / 3;
-    }
-
     /* Under a trail of dialogs, the tabs are below the button. */
     [data-ui='new']
         .x-dialog:not(:has(> [data-slot='breadcrumb']))
@@ -2354,7 +2325,7 @@ html[data-ui='new'].dark .x-container {
         ~ .flex-1
         > div
         > .border-b:has(> .tabs-underline-viewport) {
-        padding-right: 40px;
+        width: calc(100% - 40px);
     }
 
     [data-ui='new'] .x-dialog:has(.flex-none.w-77) {
@@ -2481,4 +2452,451 @@ html[data-ui='new'].dark .x-container {
         background: var(--secondary);
         color: var(--foreground);
     }
+}
+
+/* --- A person's profile (UserDialog.vue, whose root is `.user-dialog-scrollbars`): who they are in a card down the
+   side, with the bio (moved there by a Teleport in UserDialogInfoTab.vue); beside it the tabs, and under Info where
+   they are, the figures, the notes and the account. --- */
+
+/* A person may colour the headings and icons of their profile; here they are the same grey for everyone. */
+[data-ui='new'] .user-dialog-scrollbars .uppercase.tracking-wide,
+[data-ui='new'] .user-dialog-scrollbars .bg-\(--profile-card\) button.h-5 svg,
+[data-ui='new'] .user-dialog-scrollbars .uppercase svg {
+    color: var(--muted-foreground) !important;
+    font-size: 12.5px;
+    -webkit-text-fill-color: currentcolor;
+}
+
+[data-ui='new'] .user-dialog-scrollbars :is(.uppercase.mb-2, .mb-2:has(> .uppercase)) {
+    margin-bottom: 8px;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .bg-\(--profile-card\).p-3 {
+    padding: 14px 16px;
+}
+
+[data-ui='new'] .user-dialog-scrollbars :is(.w-77, .\@container) :is(pre, .text-xs:not(.uppercase)) {
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+/* The card. */
+[data-ui='new'] .user-dialog-scrollbars > .w-77 {
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+}
+
+[data-ui='new'] .user-dialog-scrollbars > .w-77 > * {
+    flex: none;
+    margin: 0;
+}
+
+[data-ui='new'] .user-dialog-scrollbars > .w-77 .bg-\(--profile-card\) {
+    border-radius: 0;
+}
+
+/* The group comes before the avatar. */
+[data-ui='new'] .user-dialog-scrollbars > .w-77 > .p-3:nth-last-child(2) {
+    order: 1;
+}
+
+/* Someone without a banner has a quiet ground there, and one behind a picture that is not there yet. */
+[data-ui='new'] .user-dialog-scrollbars > .w-77 .aspect-17\/6,
+[data-ui='new'] .user-dialog-scrollbars > .w-77 .size-24 > .rounded-full {
+    background: color-mix(in srgb, var(--foreground) 8%, var(--card));
+}
+
+/* The picture is cut out of the banner. */
+[data-ui='new'] .user-dialog-scrollbars > .w-77 .size-24 {
+    left: 16px;
+}
+
+[data-ui='new'] .user-dialog-scrollbars > .w-77 .size-24 > .rounded-full {
+    box-shadow: 0 0 0 4px var(--card);
+    filter: none !important;
+}
+
+[data-ui='new'] .user-dialog-scrollbars > .w-77 .pt-15 {
+    gap: 12px;
+    padding: 60px 16px 14px;
+}
+
+/* The name and the buttons are one row upstream; the buttons go under the labels, across the card. */
+[data-ui='new'] .user-dialog-scrollbars .pt-15 > .items-center:has(> .flex-1.min-w-0) {
+    display: contents;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 > .items-center:has(> .flex-1.min-w-0) > .flex-none {
+    gap: 8px;
+    order: 1;
+    margin: 2px 0 0;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 > .items-center:has(> .flex-1.min-w-0) .ml-2 {
+    margin: 0;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 > .border-t {
+    gap: 8px;
+    order: 2;
+    margin-top: 2px;
+    border: 0;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 > .border-t > * {
+    margin: 0;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .profile-main-action {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Upstream fills the star of a favourite with the profile's colour, inline. */
+[data-ui='new'] .user-dialog-scrollbars .pt-15 button.border-muted-foreground\/30\!:not(.bg-destructive) {
+    border-width: 0;
+    background: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
+    color: var(--foreground) !important;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 button.border-muted-foreground\/30\!:not(.bg-destructive):hover {
+    background: color-mix(in srgb, var(--foreground) 14%, transparent) !important;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 button.border-muted-foreground\/30\!.bg-primary svg {
+    fill: currentcolor;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 button.bg-destructive {
+    border-width: 0;
+    color: #fff !important;
+}
+
+/* The name, then the pronouns beside it rather than under it. */
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .leading-snug {
+    column-gap: 8px;
+    align-items: baseline;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .leading-snug > .font-bold {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .leading-snug > .basis-full {
+    display: none;
+}
+
+/* Earlier names open from an arrow, which comes after the name. */
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .leading-snug > svg:first-child {
+    order: 1;
+    width: 18px;
+    color: var(--muted-foreground);
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .leading-snug > svg {
+    align-self: center;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .x-grey {
+    color: var(--muted-foreground);
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .x-grey.font-mono {
+    font-family: inherit;
+    font-size: 13px;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 > .text-muted-foreground.text-xs {
+    gap: 8px;
+    margin-top: -8px;
+    font-size: 13.5px;
+}
+
+/* A label is a tint. A rank, a warning and a tag of one's own keep their colour, in the text only. */
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .rounded-full.border {
+    height: 24px;
+    padding: 0 8px;
+    border-width: 0;
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+[data-ui='new']
+    .user-dialog-scrollbars
+    .pt-15
+    .rounded-full.border:not(.name, [class*='x-tag-'], [class*='text-red-']) {
+    color: var(--foreground);
+}
+
+[data-ui='new']
+    .user-dialog-scrollbars
+    .pt-15
+    .rounded-full.border:not(.name, [class*='x-tag-'], [class*='text-red-'])
+    :is(svg, i) {
+    color: var(--muted-foreground);
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .flex-wrap:has(> .rounded-full.border) {
+    gap: 6px;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .pt-15 .flex-wrap + .flex-wrap:has(> .rounded-full.border) {
+    margin-top: -6px;
+}
+
+/* The group: its icon, then its name over how many it has. */
+[data-ui='new'] .user-dialog-scrollbars > .w-77 > .p-3 > .gap-2\.5 {
+    flex-direction: row-reverse;
+}
+
+[data-ui='new'] .user-dialog-scrollbars > .w-77 > .p-3 > .gap-2\.5 .font-medium {
+    font-weight: 600;
+}
+
+/* Many give their group's banner to their profile: under a banner, the group's would be the same picture twice. The
+   group's own dialog has it. */
+[data-ui='new'] .user-dialog-scrollbars > .w-77:has(> .overflow-hidden .aspect-17\/6 > img) > .p-3 > .mt-2,
+[data-ui='new'] .user-dialog-scrollbars > .w-77 > .p-3 > .mt-2:empty {
+    display: none;
+}
+
+/* The tabs say which one is open with a line under it. */
+[data-ui='new'][data-ui] .user-dialog-scrollbars .tabs-underline-viewport [role='tab'] {
+    height: 40px;
+    padding: 0 10px;
+    border-radius: 0;
+    background: transparent;
+}
+
+[data-ui='new'][data-ui] .user-dialog-scrollbars .tabs-underline-viewport [role='tab'][data-state='active'] {
+    color: var(--foreground) !important;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .tabs-underline-viewport [role='tablist'] > .bottom-0 {
+    display: block;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .tabs-underline-viewport [role='tablist'] > .bottom-0 > * {
+    border-radius: 0;
+    background: var(--foreground) !important;
+}
+
+/* Where they are: the world's picture across the head of the card, fading into it under the words. */
+[data-ui='new'] .user-dialog-scrollbars .instance-card:has(> .instance-card__body > .instance-card__world) {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0;
+    overflow: hidden;
+}
+
+[data-ui='new']
+    .user-dialog-scrollbars
+    .instance-card:has(> .instance-card__body > .instance-card__world)
+    :is(.instance-card__head, .instance-card__bar, .instance-card__body, .instance-card__world) {
+    display: contents;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card .instance-card__picture {
+    position: absolute;
+    inset: 0;
+    grid-area: 1 / 1 / 4 / 3;
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+    object-fit: cover;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card:has(.instance-card__picture)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    grid-area: 1 / 1 / 4 / 3;
+    background:
+        linear-gradient(0deg, var(--card) 4px, transparent 50%),
+        linear-gradient(
+            90deg,
+            var(--card),
+            color-mix(in srgb, var(--card) 90%, transparent) 50%,
+            color-mix(in srgb, var(--card) 25%, transparent)
+        );
+    pointer-events: none;
+}
+
+/* The words reach further across a narrow card. */
+@media (max-width: 1000px) {
+    [data-ui='new'] .user-dialog-scrollbars .instance-card:has(.instance-card__picture)::before {
+        background:
+            linear-gradient(0deg, var(--card) 4px, transparent 50%),
+            linear-gradient(
+                90deg,
+                var(--card),
+                color-mix(in srgb, var(--card) 88%, transparent) 70%,
+                color-mix(in srgb, var(--card) 60%, transparent)
+            );
+    }
+}
+
+[data-ui='new']
+    .user-dialog-scrollbars
+    .instance-card
+    :is(.instance-card__bar, .instance-card__world)
+    .text-muted-foreground {
+    color: var(--foreground);
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card__head:has(> .instance-card__bar) > .uppercase {
+    z-index: 2;
+    grid-area: 1 / 1;
+    padding: 14px 16px 6px;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card__world > :first-child {
+    z-index: 2;
+    grid-area: 2 / 1 / 3 / 3;
+    gap: 4px;
+    padding: 0 16px;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card__name {
+    width: fit-content;
+    max-width: 100%;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card__world .rounded-full.border {
+    border-width: 0;
+    background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card__bar > :first-child {
+    z-index: 2;
+    grid-area: 3 / 1;
+    flex-flow: row-reverse wrap;
+    justify-content: flex-end;
+    align-self: center;
+    padding: 10px 16px 14px;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card__bar > :last-child {
+    z-index: 2;
+    grid-area: 3 / 2;
+    align-self: end;
+    padding: 10px 16px 14px 0;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card__bar button {
+    width: 32px;
+    height: 32px;
+    color: var(--foreground) !important;
+    background: color-mix(in srgb, var(--foreground) 12%, var(--card));
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card__bar button:hover {
+    background: color-mix(in srgb, var(--foreground) 22%, var(--card));
+}
+
+[data-ui='new'] .user-dialog-scrollbars .instance-card__world ~ .instance-card__people:has(> [data-user-id]) {
+    grid-area: 4 / 1 / 5 / 3;
+    margin: 0;
+    padding: 2px 10px 10px;
+}
+
+/* Under it, one page of panels: the two columns are laid out as one grid. */
+[data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .\@container > .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch !important;
+}
+
+[data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .\@container > .grid > .flex-col {
+    display: contents;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .\@container > .grid > .flex-col:last-child > * {
+    grid-column: 1 / -1;
+    order: 1;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .\@container > .grid > .flex-col:first-child > :only-child {
+    grid-column: 1 / -1;
+}
+
+/* What VRCX has counted: a panel each. */
+[data-ui='new'] .user-dialog-scrollbars .\@container > .grid > .flex-col:last-child > :first-child {
+    order: -1;
+    padding: 4px 0 0;
+    background: transparent;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .\@container > .grid > .flex-col:last-child > :first-child > .gap-1\.5 {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 10px;
+}
+
+@container (max-width: 680px) {
+    [data-ui='new'] .user-dialog-scrollbars .\@container > .grid > .flex-col:last-child > :first-child > .gap-1\.5 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-flow: row;
+    }
+}
+
+[data-ui='new']
+    .user-dialog-scrollbars
+    .\@container
+    > .grid
+    > .flex-col:last-child
+    > :first-child
+    > .gap-1\.5
+    > .text-xs {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 2px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    background: var(--card);
+    font-size: 12.5px;
+}
+
+[data-ui='new']
+    .user-dialog-scrollbars
+    .\@container
+    > .grid
+    > .flex-col:last-child
+    > :first-child
+    > .gap-1\.5
+    > .text-xs
+    > .text-right {
+    color: var(--foreground);
+    font-size: 16px;
+    font-weight: 600;
+    text-align: left;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .\@container .text-xs.cursor-pointer:hover {
+    background: var(--secondary);
+}
+
+/* What you share first, then since when. */
+[data-ui='new'] .user-dialog-scrollbars .\@container .gap-1\.5 > .text-xs:first-child:nth-last-child(4) {
+    order: 2;
+}
+
+[data-ui='new'] .user-dialog-scrollbars .\@container .gap-1\.5 > .text-xs:nth-child(2):nth-last-child(3) {
+    order: 1;
+}
+
+/* The account: what it is at the left, the answer at the right. */
+[data-ui='new'] .user-dialog-scrollbars .\@container .text-right,
+[data-ui='new'] .user-dialog-scrollbars .\@container .justify-between.text-xs > .text-muted-foreground:last-child {
+    color: var(--foreground);
 }
