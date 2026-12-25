@@ -21,7 +21,7 @@ import { installSeenAvatars } from '../seen-avatars.ts';
 import { repoRoot } from '../globals.ts';
 import { releaseLock } from '../lock.ts';
 import { log } from '../log.ts';
-import { resolveDatabasePath } from '../paths.ts';
+import { databaseFileFor, resolveDatabasePath } from '../paths.ts';
 import { installSQLiteGlobal, SQLiteShim } from './connection.ts';
 import { createConfigVersionTable, installConfigVersions, type ConfigVersionReader } from './config-versions.ts';
 import { setFence } from './fence.ts';
@@ -109,7 +109,7 @@ export async function openDatabase(
     } = {}
 ): Promise<DatabaseHandle> {
     const resolved = resolveDatabasePath();
-    const databasePath = options.databasePath ? path.resolve(options.databasePath) : resolved.databasePath;
+    const databasePath = options.databasePath ? databaseFileFor(options.databasePath) : resolved.databasePath;
 
     if (!existsSync(databasePath)) {
         if (options.create === false) {
@@ -254,6 +254,25 @@ export async function migrate(
     log.info('Database update complete.');
 
     return { fromVersion, toVersion, migrated: true };
+}
+
+/**
+ * For when the app's own start-up reports that the database is not ready:
+ * throws if that is because the schema upgrade failed (a full disk, say), so
+ * the command stops and a supervisor can try again. Any other cause leaves
+ * the schema current, and does not stop a server that can still serve.
+ *
+ * @throws When the database is still at an older schema version
+ */
+export async function assertDatabaseUpgraded(handle: DatabaseHandle): Promise<void> {
+    const target = readTargetDatabaseVersion();
+    const version = await handle.configRepository.getInt('VRCX_databaseVersion', 0);
+    if (version < target) {
+        throw new Error(
+            `The database upgrade from schema version ${version} to ${target} failed; the error is logged above. ` +
+                'Once its cause is fixed (is the disk full?), starting again repeats the upgrade.'
+        );
+    }
 }
 
 /**

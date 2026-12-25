@@ -186,4 +186,23 @@ describe('seen_avatars', () => {
             lastSeen: stamp(lastSighting)
         });
     });
+
+    it("fills each account's index from that account's own feed", async () => {
+        const insert = (prefix, id, file) =>
+            handle.sqlite.ExecuteNonQuery(
+                `INSERT INTO ${prefix}_feed_avatar (id, created_at, user_id, display_name, owner_id, avatar_name, current_avatar_image_url, current_avatar_thumbnail_image_url, previous_current_avatar_image_url, previous_current_avatar_thumbnail_image_url) VALUES (@id, '2026-05-01T00:00:00.000Z', 'usr_x', 'X', 'usr_both', 'N', @u, '', '', '')`,
+                { '@id': id, '@u': url(file) }
+            );
+        const first = handle.dbVars.userPrefix;
+        await migrate(handle, { userId: 'usr_87654321-4321-4321-4321-cba987654321' });
+        const second = handle.dbVars.userPrefix;
+        expect(second).not.toBe(first);
+        // The first account's feed has reached a higher row id than the second's.
+        insert(first, 1_000_000, FILE_A);
+        await backfill(first);
+        insert(second, 1, FILE_B);
+        await backfill(second);
+        const rows = await handle.database.getSeenAvatarsByOwner('usr_both');
+        expect(rows.map((row) => row.fileId).toSorted()).toEqual([FILE_A, FILE_B]);
+    });
 });

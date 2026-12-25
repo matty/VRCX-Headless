@@ -60,6 +60,29 @@ describe('user-cache resolveUser', () => {
         expect(fetchUser).toHaveBeenCalledTimes(1);
     });
 
+    it('asks VRChat for a limited number of users a minute, and serves what it has past that', async () => {
+        vi.useFakeTimers();
+        try {
+            const id = (n: number) => `usr_00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+            const fetchUser = vi.fn(async () => null);
+            for (let n = 0; n < mod.FETCHES_PER_MINUTE; n += 1) {
+                // oxlint-disable-next-line eslint/no-await-in-loop -- one lookup after another
+                expect(await mod.resolveUser(id(n), { getCachedUser: none, fetchUser })).toBeNull();
+            }
+            const next = () => mod.resolveUser(id(999), { getCachedUser: none, fetchUser });
+            await expect(next()).rejects.toBeInstanceOf(mod.LookupLimitError);
+            rows.set(id(998), [JSON.stringify({ id: id(998) }), '2020-01-01T00:00:00.000Z']);
+            expect(await mod.resolveUser(id(998), { getCachedUser: none, fetchUser })).toEqual({ id: id(998) });
+            expect(fetchUser).toHaveBeenCalledTimes(mod.FETCHES_PER_MINUTE);
+
+            vi.advanceTimersByTime(60_000);
+            expect(await next()).toBeNull();
+            expect(fetchUser).toHaveBeenCalledTimes(mod.FETCHES_PER_MINUTE + 1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('shares one request between concurrent lookups and remembers failures', async () => {
         const fetchUser = vi.fn(async () => {
             throw new Error('404');

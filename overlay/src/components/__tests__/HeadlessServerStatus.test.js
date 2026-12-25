@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 
+import { wsState } from '@/services/websocket';
+
 import HeadlessServerStatus from '../HeadlessServerStatus.vue';
+
+// The link's state, which upstream's module holds; the module itself loads every store.
+vi.mock('@/services/websocket', async () => {
+    const { reactive } = await import('vue');
+    return { wsState: reactive({ connected: false }) };
+});
 
 vi.mock('vue-i18n', () => ({
     useI18n: () => ({ t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) })
@@ -48,8 +56,10 @@ afterEach(() => {
     wrapper?.unmount();
     wrapper = null;
     delete window.vrcxDesktopAgent;
+    wsState.connected = false;
     localStorage.clear();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 describe('HeadlessServerStatus.vue (web client)', () => {
@@ -95,6 +105,35 @@ describe('HeadlessServerStatus.vue (web client)', () => {
         window.dispatchEvent(new Event('offline'));
         await flushPromises();
         expect(wrapper.find('[title="web.example:9000: status_bar.headless_unreachable"]').exists()).toBe(true);
+    });
+
+    it('follows the sync link while the popover stays closed', async () => {
+        wsState.connected = true;
+        await mountComponent();
+        const dot = () => wrapper.find('.rounded-full').classes();
+        expect(dot()).toContain('bg-status-online');
+
+        wsState.connected = false;
+        await flushPromises();
+        expect(dot()).toContain('bg-status-offline-alt');
+        expect(wrapper.find('[title="web.example:9000: status_bar.headless_unreachable"]').exists()).toBe(true);
+
+        wsState.connected = true;
+        await flushPromises();
+        expect(dot()).toContain('bg-status-online');
+        expect(fetch).toHaveBeenCalledTimes(1); // the check on mount: following the link asks nothing
+    });
+
+    it('drops an answer that was still on its way when the link went down', async () => {
+        wsState.connected = true;
+        const answer = Promise.withResolvers();
+        fetch.mockReturnValue(answer.promise);
+        await mountComponent();
+        wsState.connected = false;
+        await flushPromises();
+        answer.resolve({ ok: true });
+        await flushPromises();
+        expect(wrapper.find('.rounded-full').classes()).toContain('bg-status-offline-alt');
     });
 
     it('lists remembered servers and navigates to the chosen one with a full-page load', async () => {
@@ -242,6 +281,17 @@ describe('HeadlessServerStatus.vue (desktop)', () => {
         expect(text()).not.toContain('should-not-show');
         expect(text()).toContain('status_bar.headless_ca_cert'); // desktop-only section present
         expect(assign).not.toHaveBeenCalled();
+    });
+
+    it('restarts the app from "Restart now" after a CA certificate was imported', async () => {
+        vi.stubGlobal('location', { origin: 'file://', host: '', assign: vi.fn() });
+        vi.stubGlobal('electron', { restartApp: vi.fn() });
+        window.vrcxDesktopAgent = desktopAgent({ importCaCert: vi.fn().mockResolvedValue({ ok: true }) });
+        await mountComponent({ open: true });
+        await buttonByText('status_bar.headless_ca_cert_import').trigger('click');
+        await flushPromises();
+        await buttonByText('status_bar.headless_ca_cert_restart_now').trigger('click');
+        expect(window.electron.restartApp).toHaveBeenCalledTimes(1);
     });
 
     it('logs out of the active server without removing it', async () => {

@@ -108,6 +108,14 @@ export function lineTime(value: string): number {
     return Date.parse(zoned);
 }
 
+/**
+ * A native line with its empty fields as text. LogWatcher takes some fields
+ * from an earlier line (a world's name, a destination), and gives null when
+ * that line is before its start time.
+ */
+const textFields = (item: unknown): unknown =>
+    Array.isArray(item) && item.includes(null) ? item.map((part) => part ?? '') : item;
+
 const isItem = (item: unknown): item is string[] =>
     Array.isArray(item) && item.length >= 3 && item.every((part) => typeof part === 'string');
 
@@ -545,11 +553,13 @@ export function createDeviceReader(options: ReaderOptions) {
         }
     }
 
+    const nativeGet = async () => ((await native.Get()) ?? []).map(textFields) as string[][];
+
     async function drainGet(): Promise<string[][]> {
         const all: string[][] = [];
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop -- each call takes the next part of the list
-            const items = (await native.Get()) ?? [];
+            const items = await nativeGet();
             if (items.length === 0) {
                 return all;
             }
@@ -796,6 +806,28 @@ export function createDeviceReader(options: ReaderOptions) {
         };
     }
 
+    /**
+     * A stored cursor ahead of this device's clock is from before the clock
+     * was put right, and says nothing about the lines logged since then while
+     * the app was closed. They are read again from the server's cursor, which
+     * drops what it has; only the lines stamped ahead stay counted as stored.
+     */
+    function forgetFutureMark() {
+        const limit = futureLimit();
+        if (!(mark.at > limit)) {
+            return;
+        }
+        for (const [time, keys] of [...mark.below, [mark.at, mark.keys] as const]) {
+            if (time > limit) {
+                for (const [key, copies] of keys) {
+                    ahead.set(key, { at: time, copies: Math.max(copies, ahead.get(key)?.copies ?? 0) });
+                }
+            }
+        }
+        mark = emptyMark();
+        markSaved = false;
+    }
+
     async function loadCursor() {
         try {
             const stored = JSON.parse(String((await storage.Get(CURSORS_KEY)) || '{}'))?.[outbox.key];
@@ -857,6 +889,7 @@ export function createDeviceReader(options: ReaderOptions) {
         } catch {
             mark = emptyMark();
         }
+        forgetFutureMark();
         // The cursor is saved at the end of a tick, the lines when they are read: after a crash between the two,
         // what the outbox holds is the record of what was stored, and is not stored again. Copies are counted
         // the outbox's way and the cursor's, and the larger kept: the two mostly hold the same lines.
@@ -949,7 +982,7 @@ export function createDeviceReader(options: ReaderOptions) {
         for (const line of lines) {
             let item: unknown;
             try {
-                item = JSON.parse(line);
+                item = textFields(JSON.parse(line));
             } catch {
                 item = null;
             }
@@ -1047,7 +1080,7 @@ export function createDeviceReader(options: ReaderOptions) {
                 }
             }
             return locked(async () => {
-                const items = (await native.Get()) ?? [];
+                const items = await nativeGet();
                 takeNew(items, true);
                 await storeQueuedOrWait();
                 return items;
@@ -1063,7 +1096,7 @@ export function createDeviceReader(options: ReaderOptions) {
             });
         },
         async GetNotificationLog(since: string): Promise<string[][]> {
-            const items = (await native.GetNotificationLog(since)) ?? [];
+            const items = ((await native.GetNotificationLog(since)) ?? []).map(textFields) as string[][];
             clampMark(notificationMark);
             // Each call reads every line since `since` again: copies are counted afresh.
             const nthOf = copyCounter();

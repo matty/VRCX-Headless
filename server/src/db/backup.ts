@@ -42,6 +42,11 @@
  * heap/disk details cannot reorder them. Only files matching that exact
  * pattern (and the `-wal.gz` sidecar of the fallback) are ever deleted, so the
  * directory is safe to share.
+ *
+ * The copy an import takes of the database it replaces is named
+ * `VRCX-<ISO timestamp>-before-import.sqlite3.gz` and rotates only with others
+ * like it: the startup copies of the imported database must not push out the
+ * one copy of what it replaced.
  */
 
 import {
@@ -75,13 +80,17 @@ export function backupDirectoryFor(databasePath: string): string {
     return path.join(path.dirname(databasePath), 'backups');
 }
 
+/** Why a copy is taken; each kind is rotated on its own. */
+export type BackupKind = 'startup' | 'before-import';
+
 /**
- * Matches only the completed snapshots this module writes. Anything else in
- * the directory is left alone.
+ * Matches only the completed snapshots this module writes, by kind. Anything
+ * else in the directory is left alone.
  */
-const BACKUP_MAIN = /^VRCX-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.sqlite3\.gz$/;
-/** Raw-copy fallback sidecar for a `-wal` that could not be snapshotted. */
-const BACKUP_WAL = /^VRCX-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.sqlite3-wal\.gz$/;
+const BACKUP_MAIN: Record<BackupKind, RegExp> = {
+    startup: /^VRCX-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.sqlite3\.gz$/,
+    'before-import': /^VRCX-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-before-import\.sqlite3\.gz$/
+};
 /** Interrupted `VACUUM INTO` target, stashed WAL, or gzip output, cleaned on the next run. */
 const BACKUP_INTERMEDIATE = /^VRCX-.*\.(work|work-wal|work-shm|stash-wal|part)$/;
 
@@ -120,7 +129,11 @@ export function resolveBackupCount({
  */
 export async function backupDatabaseBeforeStartup(
     databasePath: string,
-    { keep = DEFAULT_BACKUP_COUNT, now = new Date() }: { keep?: number; now?: Date } = {}
+    {
+        keep = DEFAULT_BACKUP_COUNT,
+        now = new Date(),
+        kind = 'startup'
+    }: { keep?: number; now?: Date; kind?: BackupKind } = {}
 ): Promise<string | null> {
     if (!Number.isInteger(keep) || keep <= 0) {
         return null;
@@ -133,7 +146,7 @@ export async function backupDatabaseBeforeStartup(
     mkdirSync(directory, { recursive: true });
     removeIntermediates(directory);
 
-    const destination = path.join(directory, backupFileName(now));
+    const destination = path.join(directory, backupFileName(now, kind));
     const startedAt = Date.now();
 
     // Stash the WAL before SQLite touches the database: opening a corrupt
@@ -158,7 +171,7 @@ export async function backupDatabaseBeforeStartup(
             rmSync(snapshotPath, { force: true });
         }
         log.info(
-            `Startup database backup written to ${destination} ` +
+            `${kind === 'startup' ? 'Startup' : 'Pre-import'} database backup written to ${destination} ` +
                 `(${formatBytes(statSync(destination).size)} from ${formatBytes(snapshotBytes)}, ` +
                 `${Date.now() - startedAt}ms, keeping ${keep}).`
         );
@@ -175,16 +188,16 @@ export async function backupDatabaseBeforeStartup(
         );
     }
 
-    rotateBackups(directory, keep, now);
+    rotateBackups(directory, keep, now, kind);
     return destination;
 }
 
-function backupFileName(date: Date): string {
+function backupFileName(date: Date, kind: BackupKind): string {
     // `2026-12-04T19:30:00.123Z` -> `VRCX-2026-12-04T19-30-00-123Z.sqlite3.gz`.
     // Colons are not portable in filenames (Windows), and the fixed-width
     // format sorts lexically exactly like it sorts chronologically.
     const stamp = date.toISOString().replaceAll(':', '-').replaceAll('.', '-');
-    return `VRCX-${stamp}.sqlite3.gz`;
+    return `VRCX-${stamp}${kind === 'startup' ? '' : `-${kind}`}.sqlite3.gz`;
 }
 
 /**
@@ -316,7 +329,7 @@ function removeIntermediates(directory: string) {
 export const BACKUP_ANCHOR_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Deletes snapshots beyond `keep`. Rotation happens after the new snapshot is
+ * Deletes snapshots of one kind beyond `keep`. Rotation happens after the new snapshot is
  * on disk, so a crash mid-rotation can only leave one extra copy, never one
  * fewer.
  *
@@ -334,9 +347,9 @@ export const BACKUP_ANCHOR_AGE_MS = 24 * 60 * 60 * 1000;
  *
  * @param now The time of the snapshot just taken
  */
-function rotateBackups(directory: string, keep: number, now: Date) {
+function rotateBackups(directory: string, keep: number, now: Date, kind: BackupKind) {
     const names = readdirSync(directory)
-        .filter((name) => BACKUP_MAIN.test(name))
+        .filter((name) => BACKUP_MAIN[kind].test(name))
         .toSorted();
     const kept: Set<string> = new Set();
     if (keep >= 2 && names.length > keep) {
@@ -352,10 +365,8 @@ function rotateBackups(directory: string, keep: number, now: Date) {
             continue;
         }
         rmSync(path.join(directory, name), { force: true });
-        const wal = path.join(directory, name.replace(/\.sqlite3\.gz$/, '.sqlite3-wal.gz'));
-        if (BACKUP_WAL.test(path.basename(wal))) {
-            rmSync(wal, { force: true });
-        }
+        // The raw-copy fallback's sidecar, if it had one.
+        rmSync(path.join(directory, name.replace(/\.sqlite3\.gz$/, '.sqlite3-wal.gz')), { force: true });
     }
 }
 

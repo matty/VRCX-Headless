@@ -12,6 +12,7 @@ import { openDatabase } from '../src/db/database.ts';
 import { createSession, setServerTotp } from '../src/http-auth.ts';
 import { createHttpServer } from '../src/http-server.ts';
 import { generateTotpSecret } from '../src/totp.ts';
+import { FETCHES_PER_MINUTE, resetUserCacheForTests } from '../src/user-cache.ts';
 
 // The time-together routes read through `handle.sql`, so run them on both kinds of connection.
 describe.each(['direct', 'worker'] as const)('API keys, %s connection', (connection) => {
@@ -22,6 +23,8 @@ describe.each(['direct', 'worker'] as const)('API keys, %s connection', (connect
         currentAvatarImageUrl: 'https://img/full.png',
         currentAvatarThumbnailImageUrl: 'https://img/thumb.png'
     };
+
+    const fetchUser = vi.fn(async () => null);
 
     const call = (p: string, { key, method = 'GET', body }: { key?: string; method?: string; body?: any } = {}) =>
         fetch(`${origin}${p}`, {
@@ -108,7 +111,8 @@ describe.each(['direct', 'worker'] as const)('API keys, %s connection', (connect
                           currentAvatarImageUrl: 'https://img/a.png',
                           currentAvatarThumbnailImageUrl: 'https://img/at.png'
                       }
-                    : null
+                    : null,
+            fetchUser
         }));
         await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
         origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
@@ -255,6 +259,37 @@ describe.each(['direct', 'worker'] as const)('API keys, %s connection', (connect
                 })
             ).status
         ).toBe(403);
+    });
+
+    it('answers 404, not 429, for any number of unknown users while signed out of VRChat', async () => {
+        const { body } = await mint(['users:read']);
+        const { id: accountId } = user;
+        const statuses = new Set<number>();
+        user.id = '';
+        try {
+            for (let n = 0; n <= FETCHES_PER_MINUTE; n += 1) {
+                const id = `usr_00000000-0000-0000-0002-${String(n).padStart(12, '0')}`;
+                // oxlint-disable-next-line eslint/no-await-in-loop -- one lookup after another
+                statuses.add((await call(`/api/v1/users/${id}`, { key: body.key })).status);
+            }
+        } finally {
+            user.id = accountId;
+        }
+        expect([...statuses]).toEqual([404]);
+    });
+
+    it('answers 429 once too many unknown users were asked for', async () => {
+        const { body } = await mint(['users:read']);
+        const statuses: number[] = [];
+        for (let n = 0; n <= FETCHES_PER_MINUTE; n += 1) {
+            const id = `usr_00000000-0000-0000-0001-${String(n).padStart(12, '0')}`;
+            // oxlint-disable-next-line eslint/no-await-in-loop -- one lookup after another
+            statuses.push((await call(`/api/v1/users/${id}`, { key: body.key })).status);
+        }
+        expect(statuses[0]).toBe(404);
+        expect(statuses.at(-1)).toBe(429);
+        expect(fetchUser.mock.calls.length).toBeLessThanOrEqual(FETCHES_PER_MINUTE);
+        resetUserCacheForTests();
     });
 
     it('POST /users with a notes:read key returns notes (regression: 500 report)', async () => {

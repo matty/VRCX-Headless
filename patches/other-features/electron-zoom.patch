@@ -12,13 +12,13 @@ showing 5000%.
 Patch-Topic: other-features
 Patch-Name: electron-zoom
 ---
- src-electron/main.js                          | 19 ++++++++++---------
- src/components/StatusBar.vue                  |  8 ++++++--
- .../Settings/components/Tabs/InterfaceTab.vue | 14 +++++++++-----
- 3 files changed, 25 insertions(+), 16 deletions(-)
+ src-electron/main.js                          | 24 +++++++++++--------
+ src/components/StatusBar.vue                  |  8 +++++--
+ .../Settings/components/Tabs/InterfaceTab.vue | 14 +++++++----
+ 3 files changed, 29 insertions(+), 17 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index ded78367ec058dfa25b75e4eceeedb4f637359f2..8fe3c7665447900da6c4d5d6bad7fd13dd79db7d 100644
+index aaee55b12e69ca70d4974dd21b6187491c7dcbc7..3ad0453df67ec5ee1722c4958d9cb2abefab8f17 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -18,6 +18,7 @@ const os = require('os');
@@ -41,7 +41,15 @@ index ded78367ec058dfa25b75e4eceeedb4f637359f2..8fe3c7665447900da6c4d5d6bad7fd13
      return callDotNetMethodChecked(className, methodName, Array.isArray(args) ? args : []);
  });
  
-@@ -673,21 +679,16 @@ function createWindow() {
+@@ -668,27 +674,25 @@ function createWindow() {
+ 
+     mainWindow.webContents.on('did-finish-load', () => {
+         mainWindow.webContents.setZoomLevel(zoomLevel);
++        // rejects while no page is loaded, and a new page needs it again
++        mainWindow.webContents
++            .setVisualZoomLevelLimits(1, 5)
++            .catch((err) => console.error('Failed to set the zoom limits:', err));
+     });
  
      mainWindow.webContents.on('before-input-event', (_event, input) => {
          if (input.control && input.key === '=') {
@@ -65,8 +73,10 @@ index ded78367ec058dfa25b75e4eceeedb4f637359f2..8fe3c7665447900da6c4d5d6bad7fd13
 +        const currentZoom = mainWindow.webContents.getZoomLevel();
 +        applyZoomLevel(mainWindow.webContents, VRCXStorage, zoomDirection === 'in' ? currentZoom + 1 : currentZoom - 1);
      });
-     mainWindow.webContents.setVisualZoomLevelLimits(1, 5);
+-    mainWindow.webContents.setVisualZoomLevelLimits(1, 5);
  
+     mainWindow.on('close', (closeEvent) => {
+         //console.log("mainWindow.on('close')");
 diff --git a/src/components/StatusBar.vue b/src/components/StatusBar.vue
 index c89034b76ac8de13d5994269f03bf7f69270c88e..01ae7c11361b31e962e96829c46be0337b9ece06 100644
 --- a/src/components/StatusBar.vue

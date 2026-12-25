@@ -13,6 +13,7 @@ const { spawn } = require('child_process');
 const { app, BrowserWindow, ipcMain } = require('electron');
 const { buildWindowsUpdateScript } = require('./windowsUpdateScript');
 const { compareVersions } = require('./updateDownloadGuard');
+const { relaunchArgsAfterUpdate } = require('./relaunchArgs');
 
 /**
  * What `main.js` owns and this module uses, set by `install()`.
@@ -21,7 +22,6 @@ const { compareVersions } = require('./updateDownloadGuard');
  *     getAppImagePath: () => string | undefined;
  *     getVRCXPath: () => string;
  *     rootDir: string;
- *     x11: boolean;
  *     interopApi: any;
  *     serverConnection: ReturnType<typeof import('./serverConnection').install>;
  *     scheduleForceExitFallback: () => void;
@@ -189,11 +189,7 @@ const compareForkVersions = compareVersions; // one implementation, shared with 
  */
 function scheduleAppImageRelaunchAfterUpdate() {
     const relaunchDelaySeconds = 5;
-    const relaunchArgs = ['--appimage-extract-and-run'];
-    if (!host.x11) {
-        relaunchArgs.push('--ozone-platform-hint=auto');
-    }
-    relaunchArgs.push('--post-update');
+    const relaunchArgs = relaunchArgsAfterUpdate(process.argv.slice(1));
     const quoteForShell = (value) => `'${value.replace(/'/g, `'\\''`)}'`;
     const relaunchCommand = [host.getAppImagePath(), ...relaunchArgs].map(quoteForShell).join(' ');
     logFork(`Scheduling relaunch of ${host.getAppImagePath()} in ${relaunchDelaySeconds}s (${relaunchArgs.join(' ')})`);

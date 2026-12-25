@@ -17,6 +17,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 
 import { WebSocketServer } from 'ws';
 
@@ -27,6 +28,7 @@ import {
     checkTotpCode,
     createSession,
     destroySession,
+    enrolServerTotp,
     hasServerTotp,
     loadRevokedSessions,
     onSessionReplaced,
@@ -36,12 +38,12 @@ import {
     readSessionToken,
     SESSION_COOKIE_NAME,
     SESSION_TTL_MS,
-    setServerTotp,
+    takeTotpCode,
     validateSession
 } from './http-auth.ts';
 import { LoginThrottle } from './login-throttle.ts';
 import { log } from './log.ts';
-import { publicOriginFromEnv, refuseCookieRequest, type OriginContext } from './request-origin.ts';
+import { publicOriginFromEnv, refuseCookieRequest, refuseForeignPage, type OriginContext } from './request-origin.ts';
 import {
     finishWebLogin,
     OIDC_STATE_COOKIE_NAME,
@@ -190,12 +192,25 @@ function serveWebClient(req: http.IncomingMessage, res: http.ServerResponse): bo
     if (!file) {
         return false;
     }
-    res.writeHead(200, {
+    sendFile(res, file.filePath, {
         'Content-Type': file.contentType,
         'Cache-Control': file.cacheControl
     });
-    createReadStream(file.filePath).pipe(res);
     return true;
+}
+
+/**
+ * Closes the file when the client goes away mid-download, which `pipe()` does
+ * not, and answers a file that cannot be read by closing the connection.
+ */
+export function sendFile(res: http.ServerResponse, filePath: string, headers: http.OutgoingHttpHeaders) {
+    const file = createReadStream(filePath);
+    file.once('open', () => res.writeHead(200, headers));
+    pipeline(file, res, (err) => {
+        if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+            log.warn('Could not serve a file', { path: filePath, message: err.message });
+        }
+    });
 }
 
 /** Thrown by `readJsonBody` for a body over its limit; answered with 413. */
@@ -354,6 +369,8 @@ function expiredSessionCookieHeader(secure: boolean): string {
 /** One throttle per database: in practice one per server process. */
 const loginThrottles = new WeakMap<object, LoginThrottle>();
 
+const USED_CODE_ERROR = 'This code has already been used. Wait for your app to show the next one, then enter that.';
+
 /**
  * Checks a sign-in's TOTP code under the server's attempt limit
  * (`login-throttle.ts`). Answers the request itself when the code is not taken.
@@ -382,19 +399,56 @@ async function checkLoginCode(
         return false;
     }
     const takeBack = throttle.beginAttempt();
-    let right: boolean;
+    let outcome: Awaited<ReturnType<typeof checkTotpCode>>;
     try {
-        right = await checkTotpCode(handle, code);
+        outcome = await checkTotpCode(handle, code);
     } catch (err) {
         takeBack();
         throw err;
     }
-    if (!right) {
+    if (outcome === 'wrong') {
         sendJson(res, 401, { ok: false, error: 'Invalid code' });
         return false;
     }
     takeBack();
+    if (outcome === 'used') {
+        sendJson(res, 401, { ok: false, error: USED_CODE_ERROR });
+        return false;
+    }
     return true;
+}
+
+/** Stores the secret from `/api/totp/setup` once a code proves it was enrolled, if the server still has none. */
+async function confirmTotpEnrolment(
+    handle: import('./db/database.ts').DatabaseHandle,
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    secure: boolean,
+    includeToken: boolean
+) {
+    const refuse = () =>
+        sendJson(res, 403, { ok: false, error: 'Already configured — use the setup-totp CLI command to rotate' });
+    if (await hasServerTotp(handle)) {
+        refuse();
+        return;
+    }
+    const body = await readJsonBody(req);
+    if (typeof body.secret !== 'string' || !body.secret) {
+        sendJson(res, 400, { ok: false, error: 'secret is required' });
+        return;
+    }
+    if (!verifyTotpCode(body.secret, body.code)) {
+        sendJson(res, 400, { ok: false, error: 'Invalid code' });
+        return;
+    }
+    // Someone may have enrolled while this request was arriving.
+    if (!(await enrolServerTotp(handle, body.secret))) {
+        refuse();
+        return;
+    }
+    // This code signs in below, so it is used up.
+    takeTotpCode(handle, body.secret, body.code);
+    await sendNewSession(handle, res, secure, includeToken);
 }
 
 async function sendNewSession(
@@ -726,6 +780,12 @@ export async function createHttpServer(
         });
     };
     const requestListener = (req, res) => {
+        // `GET //` is a valid request line but no URL. The checks below parse it outside `dispatch`'s catch, so it
+        // would end the process.
+        if (!URL.canParse(req.url ?? '/', 'http://localhost')) {
+            sendJson(res, 400, { ok: false, error: 'Bad request' });
+            return;
+        }
         // A held `/api/rpc` call could not be told apart from one that ran, so
         // it is answered at once: the client retries it, knowing nothing ran.
         if ((gateState === 'pending' || shuttingDown) && isRpcPath(req.url)) {
@@ -900,7 +960,10 @@ async function handleRequest(
     // A browser's state-changing cookie request must come from this server's
     // own pages, as JSON (request-origin.ts). Bearer requests are exempt.
     if (url.pathname.startsWith('/api/') && options.originContext) {
-        const refused = refuseCookieRequest(req, options.originContext(req));
+        // Enrolment has no session yet, and must no more be another site's doing.
+        const enrolling = req.method === 'POST' && /^\/api\/(?:web\/)?totp\/confirm$/.test(url.pathname);
+        const context = options.originContext(req);
+        const refused = enrolling ? refuseForeignPage(req, context) : refuseCookieRequest(req, context);
         if (refused) {
             log.warn('Cross-origin request refused', { path: url.pathname, reason: refused });
             sendJson(res, 403, { ok: false, error: 'Cross-origin request refused' });
@@ -1050,48 +1113,9 @@ async function handleRequest(
         return;
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/totp/confirm') {
-        if (await hasServerTotp(handle)) {
-            sendJson(res, 403, {
-                ok: false,
-                error: 'Already configured — use the setup-totp CLI command to rotate'
-            });
-            return;
-        }
-        const body = await readJsonBody(req);
-        if (typeof body.secret !== 'string' || !body.secret) {
-            sendJson(res, 400, { ok: false, error: 'secret is required' });
-            return;
-        }
-        if (!verifyTotpCode(body.secret, body.code)) {
-            sendJson(res, 400, { ok: false, error: 'Invalid code' });
-            return;
-        }
-        await setServerTotp(handle, body.secret);
-        await sendNewSession(handle, res, secure, true);
-        return;
-    }
-
-    // Cookie-only mirror of /api/totp/confirm — see /api/web/login above.
-    if (req.method === 'POST' && url.pathname === '/api/web/totp/confirm') {
-        if (await hasServerTotp(handle)) {
-            sendJson(res, 403, {
-                ok: false,
-                error: 'Already configured — use the setup-totp CLI command to rotate'
-            });
-            return;
-        }
-        const body = await readJsonBody(req);
-        if (typeof body.secret !== 'string' || !body.secret) {
-            sendJson(res, 400, { ok: false, error: 'secret is required' });
-            return;
-        }
-        if (!verifyTotpCode(body.secret, body.code)) {
-            sendJson(res, 400, { ok: false, error: 'Invalid code' });
-            return;
-        }
-        await setServerTotp(handle, body.secret);
-        await sendNewSession(handle, res, secure, false);
+    // `/api/web/totp/confirm` is its cookie-only mirror — see /api/web/login above.
+    if (req.method === 'POST' && (url.pathname === '/api/totp/confirm' || url.pathname === '/api/web/totp/confirm')) {
+        await confirmTotpEnrolment(handle, req, res, secure, url.pathname === '/api/totp/confirm');
         return;
     }
 

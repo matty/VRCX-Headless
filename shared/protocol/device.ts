@@ -29,7 +29,9 @@ export const DeviceHello = z.object({
     platform: z.enum(['windows', 'linux', 'macos']),
     stream: z.string().max(64),
     gameRunning: z.boolean(),
-    steamVRRunning: z.boolean()
+    steamVRRunning: z.boolean(),
+    /** The device's time now: it tells the server when a stored cursor is ahead of the device's clock. */
+    at: z.iso.datetime().optional()
 });
 
 export const DeviceHelloReply = z

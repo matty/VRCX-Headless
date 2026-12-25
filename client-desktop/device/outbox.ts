@@ -22,6 +22,8 @@
  * - `d`: event `n` of the current stream is discarded: the server refused it permanently (a body too large, or an event
  *   outside the protocol) and it can never be delivered. The sender then starts a new stream, so a discarded kept event
  *   is not carried into it, and a crash before that new stream still leaves it gone.
+ * - `h`: the server has taken none of the numbers of the `e` records marked `u` so far. Those are events numbered before
+ *   any `hello` of their run, from what the outbox held, which a power loss may have cut short.
  *
  * Files are never rewritten: a segment is deleted whole once it holds no
  * unacknowledged event and nothing still waiting. The newest segment with a
@@ -43,7 +45,7 @@ export type OutboxEntry = { event: DeviceEvent; keep: boolean };
 export type CarriedEntry = { event: UnnumberedEvent; keep: boolean };
 
 type StreamRecord = { t: 's'; s: string; carry: CarriedEntry[]; replay: boolean };
-type EventRecord = { t: 'e'; s: string; e: DeviceEvent; k?: true };
+type EventRecord = { t: 'e'; s: string; e: DeviceEvent; k?: true; u?: true };
 type CarryRecord = { t: 'c'; s: string; e: UnnumberedEvent; k?: true };
 type PlacedRecord = { t: 'p'; s: string; events: { e: DeviceEvent; k?: true }[] };
 type GapRecord = {
@@ -55,7 +57,8 @@ type GapRecord = {
     more?: true;
 };
 type DiscardRecord = { t: 'd'; s: string; n: number };
-type OutboxRecord = StreamRecord | EventRecord | CarryRecord | PlacedRecord | GapRecord | DiscardRecord;
+type ConfirmRecord = { t: 'h'; s: string };
+type OutboxRecord = StreamRecord | EventRecord | CarryRecord | PlacedRecord | GapRecord | DiscardRecord | ConfirmRecord;
 
 /** The main process's side (`vrcx-outbox-read`, `-append`, `-trim`). */
 export type OutboxFiles = {
@@ -85,7 +88,16 @@ export type Outbox = {
      * event is refused with `full` when the caps are reached, except while
      * the log is replayed into a new stream.
      */
-    append(event: DeviceEvent, options?: { keep?: boolean }): Promise<AppendResult>;
+    append(event: DeviceEvent, options?: { keep?: boolean; unconfirmed?: boolean }): Promise<AppendResult>;
+    /**
+     * The lowest number given, in this run or an earlier one, before the
+     * server had said which numbers it has taken (`unconfirmed`), or null when
+     * there is none. If the server has taken it, it stands for another event:
+     * the outbox had lost its newest records.
+     */
+    unconfirmedFrom(): number | null;
+    /** The server has taken none of the unconfirmed numbers: they stand. Durable. */
+    confirmNumbers(): Promise<void>;
     /** Up to `maxEvents` unacknowledged events, oldest first. */
     peek(maxEvents: number): DeviceEvent[];
     /** Forgets events at or below `n` and deletes the segments that held only those. */
@@ -154,6 +166,7 @@ export async function openOutbox(
      * again, for ever.
      */
     let backlogEnd = 0;
+    let unconfirmed: number | null = null;
     let acked = 0;
     const segments = new Map<number, Segment>();
 
@@ -252,12 +265,23 @@ export async function openOutbox(
                 replay = record.replay;
                 highest = 0;
                 backlogEnd = 0;
+                unconfirmed = null;
                 forgetEarlierEvents();
                 segment(seq).holdsCarry = carry.length > 0 || replay;
                 break;
             case 'e':
                 addEvent(seq, record.e, record.k === true);
+                if (record.u === true) {
+                    unconfirmed = Math.min(unconfirmed ?? record.e.n, record.e.n);
+                }
                 break;
+            case 'h': {
+                unconfirmed = null;
+                // Kept as long as the records it confirms.
+                const into = segment(seq);
+                into.maxN = Math.max(into.maxN, highest);
+                break;
+            }
             case 'c':
                 carry.push({ event: record.e, keep: record.k === true });
                 segment(seq).holdsCarry = true;
@@ -396,8 +420,24 @@ export async function openOutbox(
                 if (!kept && !replay && overCaps()) {
                     return 'full';
                 }
-                await write({ t: 'e', s: stream, e: event, ...keepFlag(keep) }, kept);
+                await write(
+                    {
+                        t: 'e',
+                        s: stream,
+                        e: event,
+                        ...keepFlag(keep),
+                        ...(options.unconfirmed === true ? { u: true as const } : {})
+                    },
+                    kept
+                );
                 return 'stored';
+            }),
+        unconfirmedFrom: () => unconfirmed,
+        confirmNumbers: () =>
+            serial(async () => {
+                if (stream !== null && unconfirmed !== null) {
+                    await write({ t: 'h', s: stream }, true);
+                }
             }),
         peek: (limit) => entries.slice(0, Math.max(0, limit)).map((entry) => entry.event),
         ackThrough: (n) =>
@@ -505,6 +545,8 @@ function isRecord(value: unknown): value is OutboxRecord {
                 Array.isArray(record.events) &&
                 record.events.every((placed) => isEvent(placed?.e, true))
             );
+        case 'h':
+            return true;
         case 'd':
             return Number.isInteger(record.n) && (record.n as number) > 0;
         default:

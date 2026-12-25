@@ -8,12 +8,14 @@
  *   (`shared/link/row-router.ts`). The call resolves to the method's empty value, still a promise, since callers chain
  *   on it. By-argument methods apply the manifest's rule, which the server applies again.
  * - `server` methods (migrations, raw transactions) reject: the server has run them before any client connects.
+ * - The facade's constants (`DB_CONSTANTS`) are answered as values, `ACTIVITY_VIEW_KIND` with this client's time zone and
+ *   language (`activityViewKind`).
  *
  * The row router hears of every table lookup, so it can hold the pushes that
  * race their replies.
  */
 import { LOOKUP_GROUPS, type RowGroup, type RowRouter } from '../../shared/link/row-router.ts';
-import { classifyDbCall, dbManifestEntry, emptyDbValue } from '../../shared/protocol/db-manifest.ts';
+import { classifyDbCall, DB_CONSTANTS, dbManifestEntry, emptyDbValue } from '../../shared/protocol/db-manifest.ts';
 
 /**
  * The filter argument of a lookup: the table loaders pass their store's own
@@ -30,6 +32,19 @@ export function lookupFilterArgument(method: string, args: readonly unknown[]): 
  * that can tell are still loading.
  */
 export type IsTableFilter = (group: RowGroup, filter: unknown) => boolean | Promise<boolean>;
+
+/**
+ * The kinds the Activity cache stores its results under. Upstream's tables served one machine: a stored result is
+ * bucketed by that machine's local hours and names its peak day in the app's language, and neither is in the key. The
+ * server's tables serve every client, so each time zone and language keeps results of its own.
+ */
+function activityViewKind(): Record<string, string> {
+    const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+    const language = globalThis.document?.documentElement?.lang ?? '';
+    return Object.fromEntries(
+        Object.entries(DB_CONSTANTS.ACTIVITY_VIEW_KIND).map(([key, kind]) => [key, `${kind}|${timeZone}|${language}`])
+    );
+}
 
 export type DbRpcCall = (target: 'db', method: string, args: unknown[]) => Promise<any>;
 
@@ -110,6 +125,12 @@ export function createDatabaseShim<T extends object>({
             }
             if (prop in target) {
                 return (target as Record<string, unknown>)[prop];
+            }
+            if (prop === 'ACTIVITY_VIEW_KIND') {
+                return activityViewKind();
+            }
+            if (Object.hasOwn(DB_CONSTANTS, prop)) {
+                return DB_CONSTANTS[prop];
             }
             return method(prop);
         }

@@ -17,7 +17,8 @@ import { EventLoopDelay } from '../../src/http/health.ts';
 import { createHttpServer } from '../../src/http-server.ts';
 import { createSyncHub } from '../../src/sync/hub.ts';
 import { stateChannel } from '../device/fixtures.ts';
-import { generateTotpCode, generateTotpSecret } from '../../src/totp.ts';
+import { generateTotpSecret } from '../../src/totp.ts';
+import { loginCode } from '../helpers/login-code.ts';
 
 describe('/api/health', () => {
     let dir: string;
@@ -49,7 +50,7 @@ describe('/api/health', () => {
         const response = await fetch(`${origin}/api/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: generateTotpCode(secret) })
+            body: JSON.stringify({ code: loginCode(secret) })
         });
         token = (await response.json()).token;
     });

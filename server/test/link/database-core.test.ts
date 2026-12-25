@@ -146,6 +146,37 @@ describe('database shim', () => {
         expect(rpcCall).not.toHaveBeenCalled();
     });
 
+    it("answers the facade's constants as values, not as methods", () => {
+        const { database, rpcCall } = setup();
+        expect(database.ACTIVITY_VIEW_KIND).toEqual({
+            ACTIVITY: expect.stringMatching(/^activity\|/),
+            OVERLAP: expect.stringMatching(/^overlap\|/)
+        });
+        expect(rpcCall).not.toHaveBeenCalled();
+    });
+
+    it('keeps the Activity results of clients in other time zones or languages apart', () => {
+        const { database } = setup();
+        const kindIn = (timeZone: string, lang: string) => {
+            vi.stubEnv('TZ', timeZone);
+            vi.stubGlobal('document', { documentElement: { lang } });
+            return (database.ACTIVITY_VIEW_KIND as any).ACTIVITY;
+        };
+        try {
+            const kinds = [
+                kindIn('Europe/Budapest', 'en'),
+                kindIn('Asia/Tokyo', 'en'),
+                kindIn('Asia/Tokyo', 'ja'),
+                kindIn('Europe/Budapest', 'en')
+            ];
+            expect(kinds[3]).toBe(kinds[0]);
+            expect(new Set(kinds).size).toBe(3);
+        } finally {
+            vi.unstubAllEnvs();
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('uses its overrides first, and answers no symbol property', () => {
         const { database, overrides } = setup();
         database.setMaxTableSize(100);

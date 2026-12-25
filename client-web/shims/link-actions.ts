@@ -91,14 +91,20 @@ export async function runFriendsListLaterSteps() {
  * The resync and the server's tagged catch-up both mute alerts through one
  * flag; each holds its own reason, so one ending does not unmute the other.
  * `held` covers a notification delivered while muted whose store loads
- * after the mute has ended.
+ * after the mute has ended, `late` a frame that waited out a long sign-in.
  */
-const muteReasons = { resync: false, catchUp: false, held: false };
+const muteReasons = { resync: false, catchUp: false, held: false, late: false };
 
 function setMute(reason: keyof typeof muteReasons, muted: boolean) {
     muteReasons[reason] = muted;
-    setResyncing(muteReasons.resync || muteReasons.catchUp || muteReasons.held);
+    setResyncing(Object.values(muteReasons).some(Boolean));
 }
+
+/** The stand-in's mute around a frame held longer than its age limit (`shared/link/stand-in.ts`). */
+export const muteLateFrames = (muted: boolean) => setMute('late', muted);
+
+/** Signed in, or still loading what a sign-in loads. */
+export const isSignedIn = () => watchState.isLoggedIn;
 
 /** No sign-in in progress: signed out, or signed in with the friends list loaded. */
 const signInSettled = () => !watchState.isLoggedIn || watchState.isFriendsLoaded;

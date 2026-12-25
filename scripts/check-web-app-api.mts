@@ -42,9 +42,6 @@ export const REFUSED_IN_WEB: readonly string[] = [
     'FindScreenshotsBySearch',
     'FocusWindow',
     'GetAudioBase64',
-    'GetColourBulk',
-    'GetColourFromUserID',
-    'GetImage',
     'GetScreenshotBase64',
     'GetVRChatLaunchArguments',
     'GetVRChatPhotosLocation',
@@ -57,7 +54,6 @@ export const REFUSED_IN_WEB: readonly string[] = [
     'OpenShortcutFolder',
     'OpenSteamStorePage',
     'OpenUGCPhotosFolder',
-    'OVRTNotification',
     'QuitGame',
     'ReadConfigFile',
     'ReadConfigFileSafe',
@@ -68,7 +64,6 @@ export const REFUSED_IN_WEB: readonly string[] = [
     'SavePrintToFile',
     'SaveStickerToFile',
     'SetStartup',
-    'SetVR',
     'SetVRChatRegistry',
     'SetVRChatUserModeration',
     'SetZoom',
@@ -76,8 +71,7 @@ export const REFUSED_IN_WEB: readonly string[] = [
     'SignFile',
     'TryOpenInstanceInVrc',
     'VrcClosedGracefully',
-    'WriteConfigFile',
-    'XSNotification'
+    'WriteConfigFile'
 ];
 
 type Node = { type: string; [key: string]: any };

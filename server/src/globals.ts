@@ -13,7 +13,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 
 import { ShutdownError } from './db/gateway.ts';
-import { runInLane } from './db/scopes.ts';
+import { failureIsReported, runInLane } from './db/scopes.ts';
 import { runAsCatchUp } from './ingest/catch-up-scope.ts';
 import { log } from './log.ts';
 import { NATIVE_ANSWERS, type NativeClass } from './native-answers.ts';
@@ -792,6 +792,11 @@ export function installUnhandledRejectionReporting() {
         // A statement refused because the database is closing: expected
         // until the process exits, from work that cannot be stopped.
         if (reason instanceof ShutdownError) {
+            return;
+        }
+        // A client's failed statement: its reply carries the error.
+        if (failureIsReported(reason)) {
+            log.debug('A statement a client call left unawaited failed; its reply says so', reason);
             return;
         }
         log.error('Unhandled rejection (server continuing)', reason);

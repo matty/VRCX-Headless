@@ -11,12 +11,13 @@ only; upstream has no equivalent.
 Patch-Topic: startup-and-host-os
 Patch-Name: start-with-steamvr
 ---
- Dotnet/AppApi/Common/AppApiCommonBase.cs     |  1 +
- Dotnet/AppApi/Electron/AppApiElectron.cs     | 99 ++++++++++++++++++++
- src/stores/settings/notifications.js         | 22 +++++
- src/types/globals.d.ts                       |  1 +
- src/views/Settings/components/Tabs/VrTab.vue | 13 +++
- 5 files changed, 136 insertions(+)
+ Dotnet/AppApi/Common/AppApiCommonBase.cs     |   1 +
+ Dotnet/AppApi/Electron/AppApiElectron.cs     | 109 +++++++++++++++++++
+ Dotnet/Update.cs                             |   2 +-
+ src/stores/settings/notifications.js         |  22 ++++
+ src/types/globals.d.ts                       |   1 +
+ src/views/Settings/components/Tabs/VrTab.vue |  13 +++
+ 6 files changed, 147 insertions(+), 1 deletion(-)
 
 diff --git a/Dotnet/AppApi/Common/AppApiCommonBase.cs b/Dotnet/AppApi/Common/AppApiCommonBase.cs
 index 057c19f02d07fec4c5721a354c1ad2c452986861..189a900c77049b9dc86345c8b7a846989a6ade54 100644
@@ -31,10 +32,10 @@ index 057c19f02d07fec4c5721a354c1ad2c452986861..189a900c77049b9dc86345c8b7a84698
          public abstract void FlashWindow();
          public abstract void SetUserAgent();
 diff --git a/Dotnet/AppApi/Electron/AppApiElectron.cs b/Dotnet/AppApi/Electron/AppApiElectron.cs
-index f2bf463674d1dddbf152d4fd5cea916b6690eb03..bbc0e7d3665a7e4c5ac2602bff661aeefd132b32 100644
+index 676071ab5dde5705747eadffb3ced48a37ac373f..12cfc4864f0ee8731ede3ba4b720223ed13d9305 100644
 --- a/Dotnet/AppApi/Electron/AppApiElectron.cs
 +++ b/Dotnet/AppApi/Electron/AppApiElectron.cs
-@@ -210,6 +210,105 @@ namespace VRCX
+@@ -210,6 +210,115 @@ namespace VRCX
              }
          }
  
@@ -109,6 +110,16 @@ index f2bf463674d1dddbf152d4fd5cea916b6690eb03..bbc0e7d3665a7e4c5ac2602bff661aee
 +                return null;
 +            }
 +
++            var arguments = "--startup";
++            if (OperatingSystem.IsLinux())
++            {
++                // An AppImage runs from a temporary copy of itself, so ProcessPath is gone after a reboot
++                var appImage = AppImageFile.CurrentPath(Update.AppImagePath);
++                if (!string.IsNullOrEmpty(appImage))
++                    path = appImage;
++                arguments = "--ozone-platform-hint=auto --startup";
++            }
++
 +            var pathKey = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
 +                ? "binary_path_windows"
 +                : "binary_path_linux";
@@ -121,7 +132,7 @@ index f2bf463674d1dddbf152d4fd5cea916b6690eb03..bbc0e7d3665a7e4c5ac2602bff661aee
 +                            "app_key": "{{SteamVRAppKey}}",
 +                            "launch_type": "binary",
 +                            "{{pathKey}}": "{{escapedPath}}",
-+                            "arguments": "--startup",
++                            "arguments": "{{arguments}}",
 +                            "is_dashboard_overlay": false,
 +                            "strings": {
 +                                "en_us": {
@@ -140,6 +151,19 @@ index f2bf463674d1dddbf152d4fd5cea916b6690eb03..bbc0e7d3665a7e4c5ac2602bff661aee
          }
  
          public override void CopyImageToClipboard(string path)
+diff --git a/Dotnet/Update.cs b/Dotnet/Update.cs
+index 5bb8fe4cfdda6759e2f016a93636983743e49419..dcd573d0f074e21fbedfa68100feb43283bcb6c0 100644
+--- a/Dotnet/Update.cs
++++ b/Dotnet/Update.cs
+@@ -23,7 +23,7 @@ namespace VRCX
+         private static readonly HttpClient httpClient;
+         private static CancellationToken _cancellationToken;
+         public static int UpdateProgress;
+-        private static string AppImagePath = string.Empty;
++        internal static string AppImagePath = string.Empty;
+         private static string AppImagePathOld = string.Empty;
+ 
+         static Update()
 diff --git a/src/stores/settings/notifications.js b/src/stores/settings/notifications.js
 index fa63d65b5d178827db241a395b035cc29c5f4c8e..2c595921aad5c99a8c09214cfa34693610930e84 100644
 --- a/src/stores/settings/notifications.js

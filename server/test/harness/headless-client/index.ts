@@ -8,9 +8,9 @@ import { fork, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { decodeRpcValue } from '../../../../shared/protocol/codec.ts';
-import { generateTotpCode } from '../../../src/totp.ts';
 import { clientEnv, repoRoot } from '../launcher.ts';
 import { connect, waitFor, type HarnessServer } from '../scripted-client.ts';
+import { mintSession, nextLoginCode } from '../sign-in.ts';
 import type { ClientRecord } from './recorder.ts';
 import type { SyncCommand } from './main.ts';
 
@@ -54,10 +54,14 @@ const PRELOAD = new URL('./register.mts', import.meta.url).href;
 
 /** The desktop's main process logs in on the bearer route. */
 async function desktopToken(server: HarnessServer): Promise<string> {
+    const code = nextLoginCode(server);
+    if (code === null) {
+        return mintSession(server);
+    }
     const response = await fetch(new URL('/api/login', server.origin), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: generateTotpCode(server.totpSecret) })
+        body: JSON.stringify({ code })
     });
     const body = await response.json();
     if (!response.ok || typeof body.token !== 'string') {

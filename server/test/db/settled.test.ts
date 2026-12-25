@@ -13,6 +13,8 @@ import { ref, watch } from 'vue';
 
 import { migrate, openDatabase, type DatabaseHandle } from '../../src/db/database.ts';
 import { callScope, type Scope } from '../../src/db/scopes.ts';
+import { installUnhandledRejectionReporting } from '../../src/globals.ts';
+import { log } from '../../src/log.ts';
 import { dispatchRpc } from '../../src/rpc.ts';
 import { recordStatementScopes } from '../helpers/statement-scopes.ts';
 
@@ -62,6 +64,38 @@ describe.each(['worker', 'direct'] as const)('with a %s connection', (connection
                 });
             } finally {
                 handle.database.getWorldMemo = original;
+            }
+        }
+    );
+
+    it.skipIf(connection === 'direct')(
+        'logs a failure its reply reports no second time, and any other as before',
+        async () => {
+            const others = process.listeners('unhandledRejection');
+            process.removeAllListeners('unhandledRejection');
+            const error = vi.spyOn(log, 'error').mockImplementation(() => {});
+            installUnhandledRejectionReporting();
+            await handle.sql.ExecuteNonQuery(
+                "CREATE TRIGGER full_disk BEFORE INSERT ON favorite_friend BEGIN SELECT RAISE(ABORT, 'no room'); END"
+            );
+            const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+            try {
+                expect(await rpc('db', 'addFriendToLocalFavorites', ['usr_friend', 'Group 2'])).toMatchObject({
+                    ok: false,
+                    error: expect.stringContaining('no room')
+                });
+                await settle();
+                expect(error).not.toHaveBeenCalled();
+                // The server's own call has no reply to report it.
+                void handle.sql.ExecuteNonQuery('INSERT INTO no_such_table (v) VALUES (1)');
+                await settle();
+                expect(error).toHaveBeenCalledOnce();
+            } finally {
+                await handle.sql.ExecuteNonQuery('DROP TRIGGER full_disk');
+                process.removeAllListeners('unhandledRejection');
+                for (const listener of others) {
+                    process.on('unhandledRejection', listener);
+                }
             }
         }
     );

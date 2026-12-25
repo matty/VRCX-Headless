@@ -27,7 +27,16 @@ import { asText } from '../../shared/protocol/text.ts';
 
 /** Feed rows read, merged and written per turn of the event loop. */
 export const BACKFILL_BATCH = 1000;
-const BACKFILL_KEY = 'seen_avatars_backfill_cursor';
+
+/**
+ * One cursor per account: each account's feed table has row ids of its own,
+ * so a cursor shared between them would skip rows of whichever came second.
+ * The one shared key earlier versions used is not read; starting again from
+ * the first row merges to the same result, and indexes what it had skipped.
+ */
+function cursorKey(userPrefix: string): string {
+    return `seen_avatars_backfill_cursor:${userPrefix}`;
+}
 
 const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS seen_avatars (
     owner_id TEXT NOT NULL,
@@ -130,7 +139,8 @@ async function readMeta(key) {
  * and a failed friends refresh logged the account out.
  */
 export async function backfill(userPrefix: string) {
-    let cursor = Number(await readMeta(BACKFILL_KEY)) || 0;
+    const cursorName = cursorKey(userPrefix);
+    let cursor = Number(await readMeta(cursorName)) || 0;
     const started = Date.now();
     let scanned = 0;
     for (;;) {
@@ -193,7 +203,7 @@ export async function backfill(userPrefix: string) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- batches run in turn so the server stays responsive
         await sqliteService.executeNonQuery(
             'INSERT INTO seen_avatars_meta (key, value) VALUES (@key, @value) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-            { '@key': BACKFILL_KEY, '@value': String(cursor) }
+            { '@key': cursorName, '@value': String(cursor) }
         );
         // A real yield: timers and sockets get a turn before the next batch.
         // oxlint-disable-next-line eslint/no-await-in-loop -- yields between batches

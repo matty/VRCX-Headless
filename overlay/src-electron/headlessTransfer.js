@@ -22,12 +22,12 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
-const os = require('node:os');
 const path = require('node:path');
 
-const { ipcMain } = require('electron');
+const { app, ipcMain } = require('electron');
 
 const { getDesktopMode, setDesktopMode } = require('./desktopMode');
+const { createSnapshotPlace, removeLeftoverSnapshots } = require('./transferSnapshot');
 
 /**
  * @typedef {{
@@ -130,12 +130,15 @@ function uploadFile(login, file, sha256, size) {
  * @param {{ url: string; token: string }} login
  */
 async function runTransfer(login) {
-    const snapshot = path.join(os.tmpdir(), `vrcx-transfer-${process.pid}-${Date.now()}.sqlite3`);
+    /** @type {ReturnType<typeof createSnapshotPlace> | undefined} */
+    let place;
     try {
         setState({ phase: 'snapshot', sent: 0, total: 0, error: null });
         // Persist the VRChat session first: the server resumes it from the
         // `cookies` row, and a cookie only in memory would force a new login.
         await host.callDotNetMethodChecked('WebApi', 'SaveCookies', []);
+        place = createSnapshotPlace(host.vrcxPath);
+        const snapshot = place.file;
         // One consistent, WAL-free copy (VACUUM INTO reads through the WAL).
         // The parameters are a Map: node-api-dotnet will not turn a plain object into the
         // `IDictionary` SQLite.ExecuteNonQuery takes ("JSValue cannot be casted to JSMap").
@@ -160,7 +163,7 @@ async function runTransfer(login) {
     } catch (err) {
         setState({ phase: 'error', error: err instanceof Error ? err.message : String(err) });
     } finally {
-        fs.rmSync(snapshot, { force: true });
+        place?.remove();
     }
 }
 
@@ -205,12 +208,18 @@ function joinServer(login) {
 
 /**
  * @param {typeof host} hostDeps `getMainWindow`, `getVRCXStorage`, `loadRealApp`, `restartApp`,
- *   `callDotNetMethodChecked`, `rootDir`
+ *   `callDotNetMethodChecked`, `rootDir`, `vrcxPath` (VRCX's data folder)
  * @param {any} connection The object `serverConnection.install()` returned
  */
 function install(hostDeps, connection) {
     host = hostDeps;
     serverConnection = connection;
+
+    app.whenReady().then(() => {
+        if (app.hasSingleInstanceLock()) {
+            removeLeftoverSnapshots(host.vrcxPath);
+        }
+    });
 
     // With a 6-digit code (a server that uses TOTP).
     ipcMain.handle('vrcx-mode-transfer', async (_event, url, code) => {

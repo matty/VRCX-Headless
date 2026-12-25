@@ -234,29 +234,28 @@ describe('the resync', () => {
         expect(steps.filter((step) => step === 'setResyncing(false)')).toHaveLength(1);
     });
 
-    it('drops what it holds past 60 s and starts again', async () => {
-        let release: () => void = () => {};
-        let rereads = 0;
+    // The friends list of an account with thousands of friends takes over a minute. A rebuild restarted for the age of
+    // what it holds would take as long again each time, and never deliver.
+    it('finishes a rebuild that takes over a minute, once, and delivers everything that arrived meanwhile', async () => {
+        let flows = 0;
         const { steps, transport, link } = await connected({
-            rereadConfig: () => {
-                rereads += 1;
-                return rereads === 1
-                    ? new Promise<void>((resolve) => {
-                          release = resolve;
-                      })
-                    : Promise.resolve();
+            runInitFriendsListFlow: async () => {
+                flows += 1;
+                await new Promise<void>((resolve) => setTimeout(resolve, 100_000));
             }
         });
         link.requestResync();
-        transport.send(config(11, 'dropped'));
-        await vi.advanceTimersByTimeAsync(RESYNC_LIMITS.holdMs + 1);
-        transport.send({ t: 'hb', seq: 11 });
-        transport.send(config(12, 'late'));
-        release();
         await vi.advanceTimersByTimeAsync(0);
-        expect(rereads).toBe(2);
-        expect(steps).toContain('config late');
-        expect(steps).not.toContain('config dropped');
+        const sent: string[] = [];
+        for (let i = 0; i < 100; i++) {
+            transport.send({ t: 'vrc', seq: 11 + i, raw: `frame ${i}` });
+            sent.push(`vrc frame ${i}`);
+            // oxlint-disable-next-line no-await-in-loop -- one frame a second
+            await vi.advanceTimersByTimeAsync(1_000);
+        }
+        expect(flows).toBe(1);
+        expect(steps.filter((step) => step.startsWith('vrc '))).toEqual(sent);
+        expect(steps.at(-1)).toBe('setResyncing(false)');
     });
 
     it('signed out: re-reads the settings, delivers only held settings, and loads nothing', async () => {

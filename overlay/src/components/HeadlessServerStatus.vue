@@ -162,11 +162,7 @@
                     </p>
                     <p v-if="caCertError" class="text-[11px] text-destructive m-0">{{ caCertError }}</p>
                     <div class="flex gap-2">
-                        <Button
-                            v-if="caCertRestartNeeded"
-                            size="sm"
-                            class="h-6 px-2 text-[11px]"
-                            @click="window.electron.restartApp()">
+                        <Button v-if="caCertRestartNeeded" size="sm" class="h-6 px-2 text-[11px]" @click="restartApp">
                             {{ t('status_bar.headless_ca_cert_restart_now') }}
                         </Button>
                         <Button
@@ -353,6 +349,7 @@
     import { Input } from '@/components/ui/input';
     import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
     import { TooltipWrapper } from '@/components/ui/tooltip';
+    import { wsState } from '@/services/websocket';
 
     const { t } = useI18n();
 
@@ -460,6 +457,8 @@
     });
 
     let unsubscribeStatus = null;
+    // Counts what set the web status, so an answer that arrives after a newer one is dropped.
+    let webStatusCheck = 0;
 
     async function refreshStatus() {
         if (!isDesktop) {
@@ -477,9 +476,11 @@
      * Reachability for the page's own server: a one-off check on mount, when
      * the popover opens, and when the browser reports a connectivity change
      * (event-driven, not a poll). `/api/update-info` is the server's
-     * unauthenticated, cheap endpoint.
+     * unauthenticated, cheap endpoint. In between, the sync link's state
+     * decides (`followSyncLink`).
      */
     async function refreshWebStatus() {
+        const check = ++webStatusCheck;
         const url = window.location.origin;
         let reachable = navigator.onLine;
         if (reachable) {
@@ -489,7 +490,24 @@
                 reachable = false;
             }
         }
-        status.value = { url, label: hostOf(url), reachable };
+        if (check === webStatusCheck) {
+            status.value = { url, label: hostOf(url), reachable };
+        }
+    }
+
+    /**
+     * The page's sync link to this server (`wsState.connected`, which the web client sets from the link, as the
+     * WebSocket entry shows): it drops when the server goes away and returns with it.
+     *
+     * @param {boolean} connected
+     */
+    function followSyncLink(connected) {
+        webStatusCheck++;
+        status.value = {
+            url: window.location.origin,
+            label: hostOf(window.location.origin),
+            reachable: connected
+        };
     }
 
     async function refreshSeat() {
@@ -539,6 +557,10 @@
         }
     }
 
+    if (!isDesktop) {
+        watch(() => wsState.connected, followSyncLink);
+    }
+
     watch(open, (isOpen) => {
         if (!isOpen) return;
         pendingSwitchUrl.value = null;
@@ -579,6 +601,11 @@
         } finally {
             caCertBusy.value = false;
         }
+    }
+
+    // A template cannot see `window`.
+    function restartApp() {
+        window.electron.restartApp();
     }
 
     async function removeCaCert() {

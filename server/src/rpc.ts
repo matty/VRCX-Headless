@@ -433,6 +433,7 @@ async function settle(
     { waitForStatements = false, committed = false }: { waitForStatements?: boolean; committed?: boolean } = {}
 ): Promise<RpcDispatchReply> {
     const scope = new Scope('interactive');
+    scope.reportsFailures = waitForStatements;
     let reply: RpcDispatchReply;
     try {
         const result = await runInScope(scope, () => run(scope));

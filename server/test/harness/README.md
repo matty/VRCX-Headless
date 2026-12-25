@@ -11,7 +11,7 @@ const fake = await startFakeVRChat(); // node:http + ws on 127.0.0.1, a free por
 const template = await prepareTemplateDatabase(fake); // migrate --create, then login to the fake; once per file
 const server = await startServer({ template }); // a copy of the template; resolves on "Serving on"
 
-const client = await connect(server); // TOTP login, keeps the session cookie
+const client = await connect(server); // TOTP login (each code signs in once: sign-in.ts), keeps the session cookie
 await client.rpc('config', 'getString', ['lastUserLoggedIn']);
 const stream = await client.stream();
 fake.pushFrame({ type: 'friend-online', content: { userId: 'usr_…' } });

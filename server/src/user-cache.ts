@@ -28,7 +28,9 @@
  * 5. Otherwise `null` (the route answers 404).
  *
  * Protection for the account's rate limit: concurrent lookups of one id share
- * a single request, and a failed lookup is remembered for {@link NEGATIVE_MS}.
+ * a single request, a failed lookup is remembered for {@link NEGATIVE_MS}, and
+ * all lookups together make at most {@link FETCHES_PER_MINUTE} requests a
+ * minute. Past that a stale row is served, or {@link LookupLimitError} thrown.
  *
  * Server-owned and additive, like `discord_ids`: created here, not in
  * upstream's `database/index.js`, and ignored by the desktop app. Rows written
@@ -44,6 +46,7 @@ export { WRITE_CHUNK } from './json-cache-writer.ts';
 
 export const FRESH_MS = 24 * 60 * 60 * 1000;
 export const NEGATIVE_MS = 5 * 60 * 1000;
+export const FETCHES_PER_MINUTE = 30;
 
 const USER_ID_RE = /^usr_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Where the app may read a stored user instead of asking VRChat (hours, not
@@ -59,6 +62,35 @@ const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS public_user_cache (
 let ready: Promise<boolean> | null = null;
 const inFlight: Map<string, Promise<any>> = new Map();
 const failedAt: Map<string, number> = new Map();
+/** When each request of the last minute was made. */
+let fetchedAt: number[] = [];
+
+/** The user is unknown here, and asking VRChat now would exceed {@link FETCHES_PER_MINUTE}. */
+export class LookupLimitError extends Error {
+    override name = 'LookupLimitError';
+}
+
+/** Counts one request to VRChat, if the last minute has room for it. */
+function takeFetch(): boolean {
+    const now = Date.now();
+    fetchedAt = fetchedAt.filter((at) => now - at < 60_000);
+    if (fetchedAt.length >= FETCHES_PER_MINUTE) {
+        return false;
+    }
+    fetchedAt.push(now);
+    return true;
+}
+
+/** Remembers a failed lookup, and forgets those too old to matter. */
+function rememberFailure(userId: string) {
+    const now = Date.now();
+    for (const [id, at] of failedAt) {
+        if (now - at >= NEGATIVE_MS) {
+            failedAt.delete(id);
+        }
+    }
+    failedAt.set(userId, now);
+}
 
 /** @returns Milliseconds a stored user may be served in place of an API call */
 export function storedTtlMs(): number {
@@ -172,6 +204,7 @@ export async function getStoredUser(userId: string): Promise<{ user: any; fetche
 
 /**
  * @returns The user, or null if nobody has it
+ * @throws {LookupLimitError} When only VRChat could say, and too many users were asked for in the last minute
  */
 export async function resolveUser(
     userId: string,
@@ -190,6 +223,15 @@ export async function resolveUser(
     }
     let pending = inFlight.get(userId);
     if (pending === undefined) {
+        if (!takeFetch()) {
+            if (row) {
+                return row.user;
+            }
+            throw new LookupLimitError(
+                `Unknown user, and more than ${FETCHES_PER_MINUTE} unknown users were asked for in the last minute; ` +
+                    'try again in a minute'
+            );
+        }
         pending = (async () => {
             try {
                 const user = await fetchUser(userId);
@@ -201,7 +243,7 @@ export async function resolveUser(
             } catch (err) {
                 log.debug(`public_user_cache: fetch failed for ${userId}: ${err?.message ?? err}`);
             }
-            failedAt.set(userId, Date.now());
+            rememberFailure(userId);
             return null;
         })().finally(() => inFlight.delete(userId));
         inFlight.set(userId, pending);
@@ -215,4 +257,5 @@ export function resetUserCacheForTests() {
     writer.reset();
     inFlight.clear();
     failedAt.clear();
+    fetchedAt = [];
 }

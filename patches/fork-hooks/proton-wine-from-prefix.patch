@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Find Wine for Valve's own Proton builds
+
+VRChat's registry settings could be read, written and backed up only with a
+Proton from compatibilitytools.d, such as GE-Proton. With Valve's the backup
+failed with "Failed to get VRC registry data": Steam's config calls the build
+"proton_9" while its folder is "Proton 9.0 (Beta)", newer builds have files/
+where upstream looks for dist/, and with no tool chosen for VRChat there is no
+name at all. The build that made the prefix is asked for first (the overlay's
+ProtonWine.cs); upstream's lookup stays as the fallback.
+
+The lookup is inside upstream's native class, which has no alias layer.
+
+Patch-Topic: fork-hooks
+Patch-Name: proton-wine-from-prefix
+---
+ Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs b/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs
+index 378bdc079d96fd51a4d24abbebc956d7e32c258d..29b11794855aef994ce14514c693a3e9e68b58f7 100644
+--- a/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs
++++ b/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs
+@@ -232,6 +232,10 @@ namespace VRCX
+ 
+         public static string GetVRChatWinePath()
+         {
++            var prefixWine = ProtonWine.FindForPrefix(_vrcPrefixPath);
++            if (prefixWine != null)
++                return prefixWine;
++
+             string compatTool = GetSteamVdfCompatTool();
+             if (compatTool == null)
+             {

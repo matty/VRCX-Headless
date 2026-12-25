@@ -75,7 +75,7 @@ In headless mode `window.LogWatcher` is the device reader (`client-desktop/devic
 - **GPU/Vulkan driver crash** (`'--ozone-platform=wayland' is not compatible with Vulkan` … `GPU process isn't usable. Goodbye.`, or a SIGSEGV of the GPU process under X11): launch with `--disable-gpu`, on the command line or in the `.desktop` file's `Exec=` line. It isn't the default because it costs working GPUs their acceleration.
 - **Stale FUSE mount** after a `kill -9`: every launch fails silently. `mount | grep AppImage` shows it; clear it with `fusermount -u <mount path>` (or `umount -l`). A normal `kill` doesn't cause this.
 
-**No window and no logs at all, with a custom CA certificate imported.** The self-relaunch that sets `NODE_EXTRA_CA_CERTS` is unreliable in packaged AppImages, so the app writes the variable into the `.desktop` file's `Exec=` line at every start. If you launch some other way, set it yourself:
+**No window and no logs at all, with a custom CA certificate imported.** Versions up to v20261114.23.0 could not restart themselves with the certificate when run as a mounted AppImage. Update, or set the variable yourself:
 
 ```
 Exec=env NODE_EXTRA_CA_CERTS=<path-to-custom-ca.pem> <path-to-AppImage> --ozone-platform-hint=auto

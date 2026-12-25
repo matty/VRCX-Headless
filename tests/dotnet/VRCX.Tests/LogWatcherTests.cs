@@ -154,6 +154,33 @@ namespace VRCX.Tests
             Assert.Equal("usr_00000000-0000-4000-8000-000000000002", item[4]);
         }
 
+        /// <summary>
+        /// Worlds can write to the log, so some lines look like VRChat's and make a parser throw. Each is skipped on
+        /// its own: the lines after it are read, and the ones before it are not reported again on the next pass.
+        /// </summary>
+        [Theory]
+        [InlineData("User added URL x")]
+        [InlineData("[Behaviour] OnPlayerJoined Player (002")]
+        [InlineData("[String Download] Attempting to load String from URL '")]
+        public void A_line_no_parser_can_read_is_skipped(string bad)
+        {
+            var now = DateTime.Now;
+            var log = Path.Combine(_logDirectory, "output_log_bad.txt");
+            File.WriteAllText(
+                log,
+                LogLine(now.AddMinutes(-5), "[Behaviour] OnPlayerJoined Player 001") +
+                LogLine(now.AddMinutes(-4), bad) +
+                LogLine(now.AddMinutes(-3), "[Behaviour] OnPlayerJoined Player 003"));
+            StartWithoutThread(now.AddMinutes(-10).ToString("o", CultureInfo.InvariantCulture));
+
+            var players = Drain().Where(item => item[2] == "player-joined").Select(item => item[3]).ToList();
+            Assert.Equal("Player 001", players[0]);
+            Assert.Equal("Player 003", players[^1]);
+
+            File.AppendAllText(log, LogLine(now.AddMinutes(-1), "[Behaviour] OnPlayerJoined Player 004"));
+            Assert.Equal("Player 004", Assert.Single(Drain())[3]);
+        }
+
         [Fact]
         public void File_change_is_followed()
         {

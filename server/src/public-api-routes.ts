@@ -6,6 +6,7 @@
  * adding an entry here; nothing else describes the API.
  */
 import { getDiscordId } from './discord-ids.ts';
+import { LookupLimitError } from './user-cache.ts';
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
@@ -253,6 +254,7 @@ const errorResponses = (...codes) =>
                     401: 'Missing, invalid or expired API key',
                     403: 'Key lacks the required scope',
                     404: 'Not found (or user not in the cache)',
+                    429: 'Too many users the server does not know were asked for in the last minute',
                     503: 'The server is not logged in to VRChat right now'
                 }[code],
                 content: { 'application/json': { schema: ref('Error') } }
@@ -784,7 +786,7 @@ export const routes: Route[] = [
         operationId: 'getUser',
         summary: 'Details for one user',
         description:
-            'Served from the in-memory cache, else the persistent local cache (fresh for 24 h), else fetched from VRChat and stored. Bulk routes never query VRChat. `404` if no source has the user.',
+            'Served from the in-memory cache, else the persistent local cache (fresh for 24 h), else fetched from VRChat and stored. Bulk routes never query VRChat. `404` if no source has the user; `429` if only VRChat could say and too many unknown users were asked for in the last minute.',
         parameters: [
             {
                 name: 'userId',
@@ -798,10 +800,18 @@ export const routes: Route[] = [
                 description: 'The cached user',
                 content: { 'application/json': { schema: okEnvelope('user', ref('CachedUser')) } }
             },
-            ...errorResponses(401, 403, 404)
+            ...errorResponses(401, 403, 404, 429)
         },
         async handler({ resolveUser, noteFor, params }) {
-            const user = await resolveUser(params.userId);
+            let user: any;
+            try {
+                user = await resolveUser(params.userId);
+            } catch (err) {
+                if (err instanceof LookupLimitError) {
+                    return { status: 429, body: { ok: false, error: err.message } };
+                }
+                throw err;
+            }
             if (!user) {
                 return { status: 404, body: { ok: false, error: 'User is not in the cache' } };
             }

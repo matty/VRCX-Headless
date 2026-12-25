@@ -28,10 +28,11 @@ const SEGMENT_MAX_BYTES = 4 * 1024 * 1024;
 const FLUSH_DELAY_MS = 500;
 /** The most bytes one record may take. */
 const APPEND_MAX_BYTES = 16 * 1024 * 1024;
-const RECORD_TYPES = new Set(['s', 'e', 'c', 'p', 'g', 'd']);
+const RECORD_TYPES = new Set(['s', 'e', 'c', 'p', 'g', 'd', 'h']);
 const SEGMENT_NAME = /^(\d{8})\.seg$/;
 const SERVER_KEY = /^[a-z0-9.-]{1,80}-[0-9a-f]{16}$/;
-const LINE = /^([0-9a-f]{8}) (.*)$/;
+// `s`: JSON leaves U+2028 and U+2029 as they are, and `.` alone matches neither.
+const LINE = /^([0-9a-f]{8}) (.*)$/s;
 
 /**
  * @param {string} text

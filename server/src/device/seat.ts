@@ -3,7 +3,8 @@
  * one desktop's session at a time. The device whose session is open holds the
  * seat. While it does, every other device's events are refused with `wait`;
  * they stay in that device's outbox and it asks again. Once no session is
- * open, waiting devices are served in the order they first asked.
+ * open, waiting devices are served in the order they first asked. Only a device
+ * with something to deliver, events or a running game, takes a place.
  *
  * The seat is the registry's flag only: it decides who is served. What an
  * open or closed session does to upstream's game state is `session.ts`'s.
@@ -115,8 +116,8 @@ export class Seat {
         return true;
     }
 
-    /** Takes a forgotten device out of the queue. */
-    forget(deviceId: string) {
+    /** Takes a device out of the queue: a forgotten one, or one with nothing left to deliver. */
+    leave(deviceId: string) {
         this.#leaveQueue(deviceId);
     }
 

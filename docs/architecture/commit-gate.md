@@ -172,7 +172,7 @@ The kinds are `user` (one user, a friends page, search results), `currentUser` (
 
 - **Only while signed in**, and a `currentUser` only when its id is the signed-in user's. On a client at the Login page or the 2FA prompt, `applyCurrentUser` takes its first-login branch and would half sign in the client from the server's 5-minute poll.
 - **The server's writes are not repeated.** A notification's writes (`addNotificationToDatabase`, `recordNotificationDelivery`) are `event`, so the shim drops them. Hidden friend requests skip `logPendingFriendRequestImport`, whose friend-log row the server wrote.
-- **Catch-up is applied muted**: the client sets the resync mute (`patches/fork-hooks/resync-alert-mute.patch`) until the last muted apply settles. Rows still arrive and tables still update.
+- **Catch-up is applied muted**: the client sets the resync mute (`patches/fork-hooks/resync-alert-mute.patch`) until the last muted apply settles; an alert a change raises later, once a world's name has come, is silent too ([sync channel](sync-channel.md), "The mute"). Rows still arrive and tables still update.
 - **A message about this client's own request is ignored**: it applied the answer itself.
 
 The mute works only while every alert passes through `playNoty` and `playNotyAlarm`. `server/test/contract/alert-sinks.test.ts` fails on an alarm, window flash, speech or overlay call outside them.

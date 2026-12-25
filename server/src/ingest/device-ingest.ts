@@ -62,7 +62,7 @@ import { setTimeout } from 'node:timers/promises';
 import type { DeviceEventType } from '../../../shared/protocol/device.ts';
 import type { SQLiteContract } from '../db/database.ts';
 import { runInScope, Scope, settled } from '../db/scopes.ts';
-import type { DeviceEntry } from '../device/registry.ts';
+import { aheadOfDeviceClock, type DeviceEntry } from '../device/registry.ts';
 import {
     contextFromRows,
     contextFromSaved,
@@ -302,10 +302,12 @@ function alreadyProcessed(device: DeviceEntry, second: string, hash: string): bo
  * Moves the cursor past a line. A line older than the cursor's second does
  * not move it back. A replayed line processed here is one the replay has
  * matched, so a later copy in the same replay is counted against it; a
- * live line is not, so the replay that brings it again drops it.
+ * live line is not, so the replay that brings it again drops it. A line
+ * ahead of the device's clock does not move the cursor: the lines read once
+ * the clock is right would then count as read.
  */
 function advanceCursor(device: DeviceEntry, second: string | null, hash: string, replay: boolean) {
-    if (second === null) {
+    if (second === null || aheadOfDeviceClock(device, second)) {
         return;
     }
     if (device.cursorSecond === null || second > device.cursorSecond) {

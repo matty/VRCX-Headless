@@ -22,7 +22,7 @@ Patch-Name: temp-auto-accept
  6 files changed, 50 insertions(+), 4 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index bd8e4faad85609a4d24f734d3423521a0d2ca1b0..ded78367ec058dfa25b75e4eceeedb4f637359f2 100644
+index b06dd044287af74ded18160de79736ebd093c83d..aaee55b12e69ca70d4974dd21b6187491c7dcbc7 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('child_process');
@@ -50,7 +50,7 @@ index bd8e4faad85609a4d24f734d3423521a0d2ca1b0..ded78367ec058dfa25b75e4eceeedb4f
  ipcMain.handle('app:getArch', () => {
      return process.arch.toString();
  });
-@@ -606,6 +617,8 @@ function createWindow() {
+@@ -605,6 +616,8 @@ function createWindow() {
      // Pinning it here, rather than editing that upstream file, keeps this
      // purely a fork-side concern.
      mainWindow.on('page-title-updated', (titleEvent) => titleEvent.preventDefault());

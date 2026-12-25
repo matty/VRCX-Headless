@@ -4,19 +4,20 @@
  * import, so the server, the client shims and the tests read one table.
  *
  * Classes:
- * - `read`: a client may call it. Classed by name, but each name is listed:
- * a pattern would admit a method upstream adds later without anyone deciding.
- * - `user`: a write a client makes on the user's behalf; run in one
- * transaction of its own over RPC.
+ *
+ * - `read`: a client may call it. Classed by name, but each name is listed: a pattern would admit a method upstream adds
+ *   later without anyone deciding.
+ * - `user`: a write a client makes on the user's behalf; run in one transaction of its own over RPC.
  * - `event`: a row derived from VRChat's events, which only the server commits: the feed, and every row a line of the
- * game log causes, which the server writes from the desktop's device channel.
+ *   game log causes, which the server writes from the desktop's device channel.
  * - `maintenance`: `VACUUM` and `PRAGMA optimize`, never inside a transaction.
  * - `server`: migrations, table fixes and raw transactions; never over RPC.
  * - `byArgument`: decided per call by {@link classifyDbCall}.
  *
  * `server/test/db-manifest.test.ts` fails on a facade method with no entry,
  * and on an entry for a method that no longer exists: a new upstream method
- * needs one line here before a client can call it.
+ * needs one line here before a client can call it. It fails, too, on a facade
+ * member that is no method and is not in {@link DB_CONSTANTS}.
  */
 import type { ChangedType, RowSetType } from './messages.ts';
 
@@ -322,6 +323,15 @@ export const FRIEND_LOG_TYPES_FROM_CLIENT: readonly string[] = [
     'PendingFriendRequestDeclined',
     'PendingFriendRequestImport'
 ];
+
+/**
+ * The facade's members that are not methods, which the client shims answer
+ * themselves: anything else they are asked for is a method, so a constant
+ * missing here would be read as a function.
+ */
+export const DB_CONSTANTS: { readonly ACTIVITY_VIEW_KIND: Readonly<Record<string, string>> } = Object.freeze({
+    ACTIVITY_VIEW_KIND: Object.freeze({ ACTIVITY: 'activity', OVERLAP: 'overlap' })
+});
 
 /** A method's entry; never one of `Object.prototype`'s names. */
 export function dbManifestEntry(method: string): DbMethodEntry | undefined {

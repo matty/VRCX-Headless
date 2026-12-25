@@ -2,11 +2,14 @@
  * Sends the outbox to the server over the device channel, one request at a
  * time, and numbers the events it stores.
  *
- * - `hello` on start, on every reconnect, before retrying a failed request, on a new stream, after `restart`, and on a
- *   game-state change while the server says to wait. Each successful `hello` is followed by a `state` event marked
- *   `initial`, so a session a rule closed reopens when the device comes back with the game still running.
+ * - `hello` on start, on every reconnect, before retrying a failed request (after a back-off no new line cuts short), on
+ *   a new stream, after `restart`, and on a game-state change while the server says to wait. Each successful `hello` is
+ *   followed by a `state` event marked `initial`, so a session a rule closed reopens when the device comes back with
+ *   the game still running.
  * - New events are numbered from the higher of the `nextN` the last `hello` gave and the outbox's highest number plus
- *   one: events still unsent keep their numbers, and a number the server has taken is never reused.
+ *   one: events still unsent keep their numbers. Until a `hello` has answered, only the outbox's number is known, and a
+ *   power loss may have cost it its newest records: events numbered then are marked, and if the `hello` says the server
+ *   had taken their numbers already, they go through a new stream instead of being taken for acknowledged.
  * - Batches of up to 500 from `lastN + 1`; a keep-alive (an empty batch) every 15 s, only while the outbox is empty,
  *   which tells the server this device has caught up; a retry every 30 s while told to wait.
  * - On `restart`, and when the outbox is full, a new stream: the events that cannot be read again from the log (`state`
@@ -115,7 +118,7 @@ export type DeviceSender = {
     stop(): Promise<void>;
     /** Numbers and stores an event, then sends it as soon as the channel is idle. */
     append(event: UnnumberedEvent, options?: { keep?: boolean }): Promise<void>;
-    /** The game state changed: a device told to wait says hello again at once. */
+    /** The game state changed: a device told to wait, or backing off after a failure, says hello again at once. */
     gameStateChanged(): void;
     /** The server can be reached again: say hello before anything else. */
     reconnect(): void;
@@ -152,6 +155,8 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
     let running = false;
     let loop: Promise<void> | null = null;
     let needHello = true;
+    /** Whether a `hello` of this run has said which numbers of the stream the server has taken. */
+    let numbersKnown = false;
     let lastN = 0;
     let nextN = 1;
     let nextNumber = 1;
@@ -269,7 +274,9 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
     }
 
     async function storeNumbered(event: UnnumberedEvent, keep: boolean) {
-        const result = await numbering(() => outbox.append({ ...event, n: takeNumber() }, { keep }));
+        const result = await numbering(() =>
+            outbox.append({ ...event, n: takeNumber() }, { keep, unconfirmed: !numbersKnown })
+        );
         if (result === 'full') {
             log('device outbox full: starting a new stream and replaying the log');
             replaying = false;
@@ -301,12 +308,44 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
         }
     }
 
+    /**
+     * Takes the server's numbers from a `hello`. Events numbered before any
+     * `hello` whose numbers the server had already taken are not the events it
+     * took: the outbox had lost those (a power loss, a deleted folder).
+     * Acknowledged by number they would be dropped unsent, so they move to a
+     * new stream, whose replay reads the log from the server's cursor.
+     *
+     * @returns Whether it started a new stream
+     */
+    async function numbersReused(answer: DeviceHelloReplyType): Promise<boolean> {
+        const from = outbox.unconfirmedFrom();
+        if (from !== null && answer.lastN >= from) {
+            log('device outbox had lost its newest events: starting a new stream and replaying the log');
+            // What is numbered below was sent, and is not carried.
+            await outbox.ackThrough(from - 1);
+            await newStream();
+            return true;
+        }
+        if (from !== null) {
+            await outbox.confirmNumbers();
+        }
+        lastN = answer.lastN;
+        nextN = answer.nextN;
+        numbersKnown = true;
+        return false;
+    }
+
     async function hello(): Promise<boolean> {
         await serial(discardUnfinishedReplay);
         const stream = await serial(ensureStream);
         let reply: DeviceReply | null = null;
         try {
-            reply = await transport.hello({ deviceId: identity.deviceId, stream, ...gameState() });
+            reply = await transport.hello({
+                deviceId: identity.deviceId,
+                stream,
+                ...gameState(),
+                at: new Date().toISOString()
+            });
         } catch (err) {
             noteFailure({ transportError: 'unknown', error: String(err) }, 'hello');
             options.onHelloFailed?.();
@@ -320,8 +359,10 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
             return false;
         }
         const answer = parsed.data;
-        lastN = answer.lastN;
-        nextN = answer.nextN;
+        if (await serial(() => numbersReused(answer))) {
+            // The new stream has a server number of its own to start from: hello again for it.
+            return hello();
+        }
         seat = answer.seat;
         cursor = answer.cursor;
         await outbox.ackThrough(lastN);
@@ -541,12 +582,13 @@ export function createDeviceSender(options: SenderOptions): DeviceSender {
         },
         async append(event, appendOptions = {}) {
             await serial(() => store(event, appendOptions.keep === true));
-            if (!waiting) {
+            // A new line does not cut short the wait for the seat, nor the back-off after a failed request.
+            if (!waiting && failures === 0) {
                 wake();
             }
         },
         gameStateChanged() {
-            if (waiting) {
+            if (waiting || failures > 0) {
                 needHello = true;
                 wake();
             }

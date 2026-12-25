@@ -20,6 +20,7 @@
  */
 import { toast } from 'vue-sonner';
 
+import { colourFromUserId } from './colour-hash.ts';
 import { setFaviconDot } from './favicon.ts';
 
 const IMPLEMENTED = {
@@ -71,6 +72,8 @@ const IMPLEMENTED = {
     // empty/false "nothing here" answer is the correct steady-state
     // response, not a stand-in for a missing capability.
     async ExecuteVrOverlayFunction() {},
+    // A side effect of several Interface settings (`saveOpenVROption` in src/stores/vr.js), not only of the VR ones.
+    async SetVR() {},
     async SetAppLauncherSettings() {},
     async PopulateImageHosts() {},
     async GetVRChatRegistryKey() {
@@ -229,6 +232,21 @@ const IMPLEMENTED = {
     },
     async SetVRChatRegistryKey() {
         return false;
+    },
+    // Where an alert goes is a setting shared with the desktops, so an alert reaches these three here too, from the
+    // middle of upstream's friend and notification handling: a throw would leave that half done. XSOverlay and OVR
+    // Toolkit run beside a desktop client, which shows the alert itself, and with no file to show, no picture is saved.
+    async XSNotification() {},
+    async OVRTNotification() {},
+    async GetImage() {
+        return '';
+    },
+    // Random user colours, a shared setting: the same colours as on the desktop.
+    async GetColourFromUserID(userId) {
+        return colourFromUserId(userId);
+    },
+    async GetColourBulk(userIds) {
+        return Object.fromEntries(userIds.map((userId) => [userId, colourFromUserId(userId)]));
     }
 };
 

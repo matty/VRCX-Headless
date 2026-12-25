@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -17,11 +18,12 @@ vi.mock('../src/github-api.ts', () => ({ githubGet }));
 
 import { PROTOCOL } from '../../shared/protocol/version.ts';
 import { openDatabase } from '../src/db/database.ts';
-import { SESSION_TTL_MS, setServerTotp } from '../src/http-auth.ts';
+import { hasServerTotp, SESSION_TTL_MS, setServerTotp } from '../src/http-auth.ts';
 import { createHttpServer } from '../src/http-server.ts';
 import { createSyncHub } from '../src/sync/hub.ts';
 import { PASSWORD_PLACEHOLDER } from '../src/saved-credentials.ts';
 import { generateTotpCode, generateTotpSecret } from '../src/totp.ts';
+import { loginCode } from './helpers/login-code.ts';
 import { LOGIN_MAX_FAILURES, LoginThrottle } from '../src/login-throttle.ts';
 
 async function startServer(
@@ -94,11 +96,24 @@ describe('/api/login', () => {
 
     it('accepts the current code and returns a session token', async () => {
         const { status, body } = await post(ctx.origin, '/api/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         expect(status).toBe(200);
         expect(body.ok).toBe(true);
         expect(typeof body.token).toBe('string');
+    });
+
+    it('takes a code once, says so, and does not count its repeat as a wrong code', async () => {
+        const code = loginCode(ctx.secret);
+        expect((await post(ctx.origin, '/api/web/login', { code })).status).toBe(200);
+        for (let tried = 0; tried <= LOGIN_MAX_FAILURES; tried += 1) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- one repeat after another
+            const { status, body } = await post(ctx.origin, '/api/login', { code });
+            expect(status).toBe(401);
+            expect(body.error).toContain('already been used');
+        }
+        const next = generateTotpCode(ctx.secret, Date.now() + 30_000);
+        expect((await post(ctx.origin, '/api/login', { code: next })).status).toBe(200);
     });
 
     // Last: it leaves the sign-in refused for the rest of the window.
@@ -111,7 +126,7 @@ describe('/api/login', () => {
         const response = await fetch(`${ctx.origin}/api/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: generateTotpCode(ctx.secret) })
+            body: JSON.stringify({ code: loginCode(ctx.secret) })
         });
         expect(response.status).toBe(429);
         expect(Number(response.headers.get('retry-after'))).toBeGreaterThan(0);
@@ -149,7 +164,7 @@ describe('/api/totp/setup + /api/totp/confirm — already configured', () => {
     // browser never gets a second chance to see the secret/QR.
     it('setup is refused, even with a valid session', async () => {
         const login = await post(ctx.origin, '/api/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         const { status, body } = await post(
             ctx.origin,
@@ -163,13 +178,13 @@ describe('/api/totp/setup + /api/totp/confirm — already configured', () => {
 
     it('confirm is refused, even with a valid session and a correct code', async () => {
         const login = await post(ctx.origin, '/api/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         const otherSecret = generateTotpSecret();
         const { status, body } = await post(
             ctx.origin,
             '/api/totp/confirm',
-            { secret: otherSecret, code: generateTotpCode(otherSecret) },
+            { secret: otherSecret, code: loginCode(otherSecret) },
             { Authorization: `Bearer ${login.body.token}` }
         );
         expect(status).toBe(403);
@@ -177,7 +192,7 @@ describe('/api/totp/setup + /api/totp/confirm — already configured', () => {
 
         // The original secret must still be the only one that works.
         const stillWorks = await post(ctx.origin, '/api/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         expect(stillWorks.status).toBe(200);
     });
@@ -232,19 +247,52 @@ describe('/api/totp/setup + /api/totp/confirm — first-run enrollment', () => {
         expect(setupAgain.status).toBe(200);
     });
 
+    it.each(['/api/totp/confirm', '/api/web/totp/confirm'])("%s refuses another site's page", async (route) => {
+        const secret = generateTotpSecret();
+        const enrol = (headers: Record<string, string>) =>
+            fetch(`${origin}${route}`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ secret, code: loginCode(secret) })
+            });
+        expect((await enrol({ 'Content-Type': 'text/plain', Origin: 'https://elsewhere.test' })).status).toBe(403);
+        expect((await enrol({ 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+        expect(await hasServerTotp(handle)).toBe(false);
+    });
+
     it('confirm with the correct code enrolls and returns a session, closing the door on any further setup', async () => {
         const setup = await post(origin, '/api/totp/setup', {});
+        // A confirm that begins before the server is set up and ends after it.
+        const lateSecret = generateTotpSecret();
+        const late = http.request(`${origin}/api/totp/confirm`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const lateStatus = new Promise((resolve, reject) => {
+            late.once('error', reject);
+            late.once('response', (res) => {
+                res.resume();
+                resolve(res.statusCode);
+            });
+        });
+        const lateBody = JSON.stringify({ secret: lateSecret, code: loginCode(lateSecret) });
+        late.write(lateBody.slice(0, 5));
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
         const confirm = await post(origin, '/api/totp/confirm', {
             secret: setup.body.secret,
-            code: generateTotpCode(setup.body.secret)
+            code: loginCode(setup.body.secret)
         });
         expect(confirm.status).toBe(200);
         expect(confirm.body.ok).toBe(true);
         expect(typeof confirm.body.token).toBe('string');
 
+        late.end(lateBody.slice(5));
+        expect(await lateStatus).toBe(403);
+
         // Now configured: the new secret logs in for real...
         const login = await post(origin, '/api/login', {
-            code: generateTotpCode(setup.body.secret)
+            code: loginCode(setup.body.secret)
         });
         expect(login.status).toBe(200);
 
@@ -277,7 +325,7 @@ describe('/api/session/refresh', () => {
 
     it('rotates a valid token into a new one, revoking the old one', async () => {
         const login = await post(ctx.origin, '/api/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         const oldToken = login.body.token;
 
@@ -321,7 +369,7 @@ describe('/api/rpc — Map/Set return values survive the JSON round trip', () =>
     beforeAll(async () => {
         ctx = await startServer('rpc-map-set');
         const login = await post(ctx.origin, '/api/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         token = login.body.token;
     });
@@ -394,7 +442,7 @@ describe('/api/web/* — cookie-only mirrors never expose the raw token', () => 
 
     it('/api/web/login sets a session cookie but never returns the token', async () => {
         const { status, body, setCookie } = await post(ctx.origin, '/api/web/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         expect(status).toBe(200);
         expect(body).toEqual({ ok: true });
@@ -409,7 +457,7 @@ describe('/api/web/* — cookie-only mirrors never expose the raw token', () => 
 
     it('the cookie from /api/web/login actually authenticates /api/rpc', async () => {
         const login = await post(ctx.origin, '/api/web/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         const cookie = login.setCookie.split(';')[0];
         const rpc = await post(
@@ -427,7 +475,7 @@ describe('/api/web/* — cookie-only mirrors never expose the raw token', () => 
 
     it('/api/web/session/refresh rotates the cookie without ever returning a token', async () => {
         const login = await post(ctx.origin, '/api/web/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         const oldCookie = login.setCookie.split(';')[0];
 
@@ -491,7 +539,7 @@ describe('Secure cookie flag', () => {
 
     it('omits ; Secure on a plain-HTTP listener with no trust-proxy option', async () => {
         const { setCookie } = await post(ctx.origin, '/api/web/login', {
-            code: generateTotpCode(ctx.secret)
+            code: loginCode(ctx.secret)
         });
         expect(setCookie).not.toMatch(/; Secure/);
     });
@@ -526,7 +574,7 @@ describe('Secure cookie flag — trustProxy', () => {
 
     it('still omits ; Secure when the forwarded-proto header is absent', async () => {
         const { setCookie } = await post(origin, '/api/web/login', {
-            code: generateTotpCode(secret)
+            code: loginCode(secret)
         });
         expect(setCookie).not.toMatch(/; Secure/);
     });
@@ -535,7 +583,7 @@ describe('Secure cookie flag — trustProxy', () => {
         const { setCookie } = await post(
             origin,
             '/api/web/login',
-            { code: generateTotpCode(secret) },
+            { code: loginCode(secret) },
             { 'X-Forwarded-Proto': 'https' }
         );
         expect(setCookie).toMatch(/; Secure/);
@@ -545,7 +593,7 @@ describe('Secure cookie flag — trustProxy', () => {
         const { setCookie } = await post(
             origin,
             '/api/web/login',
-            { code: generateTotpCode(secret) },
+            { code: loginCode(secret) },
             { 'X-Forwarded-Proto': 'http' }
         );
         expect(setCookie).not.toMatch(/; Secure/);
@@ -582,7 +630,7 @@ describe("/api/rpc — the update repository is the operator's", () => {
     beforeAll(async () => {
         delete process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO;
         ctx = await startServer('update-repo');
-        const login = await post(ctx.origin, '/api/login', { code: generateTotpCode(ctx.secret) });
+        const login = await post(ctx.origin, '/api/login', { code: loginCode(ctx.secret) });
         token = login.body.token;
     });
 
@@ -658,7 +706,7 @@ describe('/api/rpc — saved logins stay on the server', () => {
     beforeAll(async () => {
         ctx = await startServer('saved-credentials');
         await ctx.handle.configRepository.setString('savedCredentials', storedValue);
-        const login = await post(ctx.origin, '/api/login', { code: generateTotpCode(ctx.secret) });
+        const login = await post(ctx.origin, '/api/login', { code: loginCode(ctx.secret) });
         token = login.body.token;
     });
 
@@ -722,7 +770,7 @@ describe('the old socket paths', () => {
         const ctx = await startServer('old-stream');
         try {
             const { WebSocket } = await import('ws');
-            const token = (await post(ctx.origin, '/api/login', { code: generateTotpCode(ctx.secret) })).body.token;
+            const token = (await post(ctx.origin, '/api/login', { code: loginCode(ctx.secret) })).body.token;
             for (const route of ['/api/stream', '/api/stream/', '/api/agent']) {
                 const socket = new WebSocket(`${ctx.origin.replace('http', 'ws')}${route}`, {
                     headers: { Authorization: `Bearer ${token}` }
@@ -755,7 +803,7 @@ describe('socket shutdown', () => {
         await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
         const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
         try {
-            const login = await post(origin, '/api/login', { code: generateTotpCode(secret) });
+            const login = await post(origin, '/api/login', { code: loginCode(secret) });
             const socket = new WebSocket(syncUrl(origin), {
                 headers: { Authorization: `Bearer ${login.body.token}` }
             });
@@ -791,12 +839,12 @@ describe('cookie requests must be same-origin JSON', () => {
 
     /** Signs in as the browser does and returns its cookie. */
     async function browserCookie(): Promise<string> {
-        const login = await post(ctx.origin, '/api/web/login', { code: generateTotpCode(ctx.secret) });
+        const login = await post(ctx.origin, '/api/web/login', { code: loginCode(ctx.secret) });
         return login.setCookie.split(';')[0];
     }
 
     async function bearerToken(): Promise<string> {
-        const login = await post(ctx.origin, '/api/login', { code: generateTotpCode(ctx.secret) });
+        const login = await post(ctx.origin, '/api/login', { code: loginCode(ctx.secret) });
         return login.body.token;
     }
 
@@ -921,7 +969,7 @@ describe('cookie requests behind a proxy', () => {
     const rpcBody = { target: 'config', method: 'getString', args: ['lastUserLoggedIn', ''] };
 
     async function cookieFor(ctx: Awaited<ReturnType<typeof startServer>>) {
-        const login = await post(ctx.origin, '/api/web/login', { code: generateTotpCode(ctx.secret) });
+        const login = await post(ctx.origin, '/api/web/login', { code: loginCode(ctx.secret) });
         return login.setCookie.split(';')[0];
     }
 
@@ -1035,7 +1083,7 @@ describe('sockets follow their session', () => {
     }
 
     async function bearerLogin(): Promise<string> {
-        return (await post(ctx.origin, '/api/login', { code: generateTotpCode(ctx.secret) })).body.token;
+        return (await post(ctx.origin, '/api/login', { code: loginCode(ctx.secret) })).body.token;
     }
 
     it("closes a logged-out session's sockets with 4005 and leaves other sessions' open", async () => {
@@ -1064,7 +1112,7 @@ describe('sockets follow their session', () => {
     });
 
     it("keeps every tab's sync socket open through a browser launch's cookie refresh", async () => {
-        const login = await post(ctx.origin, '/api/web/login', { code: generateTotpCode(ctx.secret) });
+        const login = await post(ctx.origin, '/api/web/login', { code: loginCode(ctx.secret) });
         const cookieA = login.setCookie.split(';')[0];
         const tab = await openSync(ctx.origin, { Cookie: cookieA });
 
@@ -1083,7 +1131,7 @@ describe('sockets follow their session', () => {
     });
 
     it('gives two tabs refreshing the same cookie at once the same new cookie', async () => {
-        const login = await post(ctx.origin, '/api/web/login', { code: generateTotpCode(ctx.secret) });
+        const login = await post(ctx.origin, '/api/web/login', { code: loginCode(ctx.secret) });
         const cookieA = login.setCookie.split(';')[0];
         const refresh = () => post(ctx.origin, '/api/web/session/refresh', {}, { Cookie: cookieA, Origin: ctx.origin });
 
@@ -1109,8 +1157,7 @@ describe('sockets follow their session', () => {
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
         const expiring = await startServer('socket-expiry', { publicOrigin: null });
         try {
-            const token = (await post(expiring.origin, '/api/login', { code: generateTotpCode(expiring.secret) })).body
-                .token;
+            const token = (await post(expiring.origin, '/api/login', { code: loginCode(expiring.secret) })).body.token;
             const sync = await openSync(expiring.origin, { Authorization: `Bearer ${token}` });
 
             vi.setSystemTime(Date.now() + SESSION_TTL_MS + 1000);
@@ -1133,7 +1180,7 @@ describe('clients older than the server', () => {
 
     beforeAll(async () => {
         ctx = await startServer('old-client');
-        token = (await post(ctx.origin, '/api/login', { code: generateTotpCode(ctx.secret) })).body.token;
+        token = (await post(ctx.origin, '/api/login', { code: loginCode(ctx.secret) })).body.token;
         await ctx.handle.configRepository.setBool('VRCX_old_client', true);
     });
 

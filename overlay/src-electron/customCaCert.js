@@ -33,12 +33,20 @@ const { app, dialog, ipcMain } = require('electron');
  * explicitly instead of assuming Electron forwards the current process's
  * (already-mutated, in-memory) environment on its own.
  *
+ * In a mounted AppImage `process.execPath` is inside a mount that goes away
+ * with this process, so the AppImage itself is started instead; otherwise the
+ * app closed for good once a certificate was imported.
+ *
  * @param {string} customCaCertPath
  */
 function relaunchWithCustomCaIfNeeded(customCaCertPath) {
     if (fs.existsSync(customCaCertPath) && process.env.NODE_EXTRA_CA_CERTS !== customCaCertPath) {
         process.env.NODE_EXTRA_CA_CERTS = customCaCertPath;
-        app.relaunch({ args: process.argv.slice(1), env: process.env });
+        app.relaunch({
+            execPath: process.env.APPIMAGE || process.execPath,
+            args: process.argv.slice(1),
+            env: process.env
+        });
         app.exit(0);
     }
 }

@@ -14,8 +14,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 
 import { PROTOCOL } from '../../../shared/protocol/version.ts';
-import { generateTotpCode } from '../../src/totp.ts';
-import { repoRoot, type ServerUnderTest } from '../harness/index.ts';
+import { mintSession, nextLoginCode, repoRoot, type ServerUnderTest } from '../harness/index.ts';
 
 const RENDERER = path.join(repoRoot, 'vrcx-patched', 'build', 'html');
 const APP_ORIGIN = 'http://vrcx-desktop.test';
@@ -94,10 +93,14 @@ function loadMainProcess(version: string) {
 }
 
 async function signIn(server: ServerUnderTest): Promise<string> {
+    const code = nextLoginCode(server);
+    if (code === null) {
+        return mintSession(server);
+    }
     const response = await fetch(`${server.origin}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: generateTotpCode(server.totpSecret) })
+        body: JSON.stringify({ code })
     });
     const { token } = (await response.json()) as { token?: string };
     if (!token) {
