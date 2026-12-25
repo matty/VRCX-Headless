@@ -77,17 +77,25 @@ jobs:
         run: echo "IMAGE_NAME=${GITHUB_REPOSITORY_OWNER,,}/vrcx-headless-server" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      # A release updates itself from the repository that published it.
+      - name: Update from this repository
+        run: node scripts/set-update-repo.mts "$GITHUB_REPOSITORY"
+
       - uses: ./.github/actions/prepare-vrcx
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
 
       - id: version
-        run: |
-          echo "server_version=$(tr -d '.' < vrcx/Version).$(cat server/VERSION)" >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/release-version
 
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # Without this the label is the branch name, or on arm64 the tag
+          # with its `v`.
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
@@ -107,7 +115,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           outputs: ${{ github.event_name == 'pull_request' && 'type=cacheonly' || format('type=image,name={0}/{1},push-by-digest=true,name-canonical=true,push=true', env.REGISTRY, env.IMAGE_NAME) }}
           build-args: |
-            SERVER_VERSION=${{ steps.version.outputs.server_version }}
+            SERVER_VERSION=${{ steps.version.outputs.version }}
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,scope=arm64,mode=max
 
@@ -147,6 +155,10 @@ jobs:
 
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
+      # A release updates itself from the repository that published it.
+      - name: Update from this repository
+        run: node scripts/set-update-repo.mts "$GITHUB_REPOSITORY"
+
       # The build context needs vrcx-patched/ with the fork's patches applied.
       - uses: ./.github/actions/prepare-vrcx
 
@@ -162,16 +174,10 @@ jobs:
       # PATCH on a client-only one that doesn't, both reset to `1.0`
       # on each upstream sync; `vrcx` (vrcx/Version) is
       # upstream's own date-based tag. A tag push
-      # (`git tag v<vrcx-no-dots>.<fork>`) is what's expected to have
-      # bumped server/VERSION to match — this step doesn't enforce
-      # that, it just reads whatever's currently committed.
+      # (`git tag v<vrcx-no-dots>.<fork>`) must match the committed
+      # files; the action fails when it does not.
       - id: version
-        run: |
-          vrcx=$(cat vrcx/Version)
-          fork=$(cat server/VERSION)
-          echo "vrcx=$vrcx" >> "$GITHUB_OUTPUT"
-          echo "fork=$fork" >> "$GITHUB_OUTPUT"
-          echo "server_version=$(echo "$vrcx" | tr -d '.').$fork" >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/release-version
 
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -185,6 +191,10 @@ jobs:
             type=semver,pattern={{major}}
             type=sha,format=short
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+          # Without this the label is the branch name, or on arm64 the tag
+          # with its `v`.
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
 
       # Build the native-arch image first and load it into the local
       # daemon, so the container is proven to actually boot before
@@ -199,7 +209,7 @@ jobs:
           load: true
           tags: vrcx-headless-server:smoke
           build-args: |
-            SERVER_VERSION=${{ steps.version.outputs.server_version }}
+            SERVER_VERSION=${{ steps.version.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -209,7 +219,7 @@ jobs:
           docker run --rm vrcx-headless-server:smoke migrate --create
           docker run --rm vrcx-headless-server:smoke --help
           label=$(docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.version" }}' vrcx-headless-server:smoke)
-          expected="${{ steps.version.outputs.server_version }}"
+          expected="${{ steps.version.outputs.version }}"
           if [ "$label" != "$expected" ]; then
               echo "version label mismatch: got '$label', expected '$expected'" >&2
               exit 1
@@ -344,7 +354,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           build-args: |
-            SERVER_VERSION=${{ steps.version.outputs.server_version }}
+            SERVER_VERSION=${{ steps.version.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

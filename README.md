@@ -60,7 +60,7 @@ Everything here is on top of upstream VRCX, which keeps working as before. This 
 ### Desktop client features
 
 - **Self-updater** for Windows (installer) and Linux (AppImage) with hash verification and a startup splash, driven by this fork's GitHub releases.
-- **Cross-platform release pipeline**: Windows (x64/arm64) and Linux (x64/arm64) builds, plus Docker images, tagged `<vrcx-date>.<minor>.<patch>`.
+- **Cross-platform release pipeline**: Windows (x64/arm64) and Linux (x64/arm64) builds, plus Docker images, tagged `<vrcx-date>.<minor>.<patch>`. A fork of this repository can publish its own: its builds update from the repository that published them.
 - **Arch Linux package** of the desktop client, `vrcx-headless`, for x86_64 and aarch64, from the [pacman.went.tf](https://github.com/WentTheFox/pacman-repo#use-it) repository. It uses the system .NET runtime, and pacman updates it instead of the built-in updater.
 - **Winget package** of the Windows desktop client, `WentTheFox.VRCX-Headless` (`winget install WentTheFox.VRCX-Headless`), updated from the release assets.
 - **Windows support in the Electron client**: game launch, native registry backup/restore, clipboard, "open folder", open-instance-in-running-VRChat, auto-launch of helper apps with VRChat, and a SteamVR VR overlay.
