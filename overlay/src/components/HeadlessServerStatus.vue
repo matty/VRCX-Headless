@@ -109,9 +109,11 @@
                 </div>
 
                 <ServerUpdateNotice
-                    v-if="addStep === 'closed' && serverUpdate"
+                    v-if="addStep === 'closed' && updateNoticeVersions"
                     :update="serverUpdate"
-                    :versions="serverUpdateVersions" />
+                    :versions="updateNoticeVersions"
+                    :progress="serverUpdateProgress"
+                    @start="startUpdate(serverUpdateFullVersions)" />
 
                 <div
                     v-if="addStep === 'closed' && seat"
@@ -351,6 +353,7 @@
 <script setup>
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { CircleArrowUp } from 'lucide-vue-next';
+    import { toast } from 'vue-sonner';
     import { useI18n } from 'vue-i18n';
     import qrcode from 'qrcode-generator';
 
@@ -361,6 +364,13 @@
     import { Input } from '@/components/ui/input';
     import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
     import { TooltipWrapper } from '@/components/ui/tooltip';
+    import {
+        dismissServerUpdate,
+        noteServerVersion,
+        restoreServerUpdate,
+        serverUpdateProgress,
+        useServerUpdate
+    } from '@/composables/useServerUpdate';
     import { shortServerVersions } from '@/shared/utils/serverUpdate';
     import { wsState } from '@/services/websocket';
 
@@ -460,7 +470,23 @@
     // The release the server should be updated to (`serverUpdate` in `/api/update-info`), null when it is up to date.
     // A server older than the field never sends it. Not UpdateCheckStatus.vue's subject, which is upstream's releases.
     const serverUpdate = ref(null);
-    const serverUpdateVersions = ref(null);
+    // The server's version and that release's, in full.
+    const serverUpdateFullVersions = ref(null);
+    const serverUpdateVersions = computed(
+        () =>
+            serverUpdateFullVersions.value &&
+            shortServerVersions(serverUpdateFullVersions.value.from, serverUpdateFullVersions.value.to)
+    );
+    // Null when there is nothing to show: no release, and no update this page asked for.
+    const updateNoticeVersions = computed(() =>
+        serverUpdateProgress.phase === 'idle'
+            ? serverUpdateVersions.value
+            : shortServerVersions(serverUpdateProgress.from, serverUpdateProgress.to)
+    );
+    const { startUpdate } = useServerUpdate({
+        refresh: () => (isDesktop ? refreshDesktopUpdateInfo() : refreshWebStatus(AbortSignal.timeout(8000))),
+        onEnd: showUpdateResult
+    });
 
     const caCertImported = ref(false);
     const caCertRestartNeeded = ref(false);
@@ -494,13 +520,31 @@
     }
 
     /**
-     * @param {{ serverVersion?: string; serverUpdate?: { version: string; url: string; install: string } } | null} info
+     * @param {{ serverVersion?: string; serverUpdate?: { version: string; url: string } } | null} info
      */
     function showUpdateInfo(info) {
         const update = info?.serverUpdate;
         const known = typeof update?.version === 'string' && typeof info.serverVersion === 'string';
-        serverUpdateVersions.value = known ? shortServerVersions(info.serverVersion, update.version) : null;
+        serverUpdateFullVersions.value = known ? { from: info.serverVersion, to: update.version } : null;
         serverUpdate.value = known ? update : null;
+        if (typeof info?.serverVersion === 'string') {
+            noteServerVersion(info.serverVersion);
+        }
+    }
+
+    /** How an update asked for here ended, for someone who has closed the panel meanwhile. */
+    function showUpdateResult(phase) {
+        if (open.value) {
+            return;
+        }
+        if (phase === 'updated') {
+            toast.success(t('status_bar.server_update_updated', updateNoticeVersions.value));
+            dismissServerUpdate();
+        } else {
+            toast.error(t('status_bar.server_update_unchanged', updateNoticeVersions.value), {
+                description: t('status_bar.server_update_by_hand')
+            });
+        }
     }
 
     /** The web client reads this from `refreshWebStatus`'s request instead. */
@@ -522,15 +566,17 @@
      * unauthenticated, cheap endpoint, and also says whether the server
      * itself has an update. In between, the sync link's state
      * decides (`followSyncLink`).
+     *
+     * @param {AbortSignal} [signal]
      */
-    async function refreshWebStatus() {
+    async function refreshWebStatus(signal) {
         const check = ++webStatusCheck;
         const url = window.location.origin;
         let reachable = navigator.onLine;
         let response = null;
         if (reachable) {
             try {
-                response = await fetch('/api/update-info', { cache: 'no-store' });
+                response = await fetch('/api/update-info', { cache: 'no-store', ...(signal && { signal }) });
                 reachable = response.ok;
             } catch {
                 reachable = false;
@@ -562,9 +608,14 @@
             reachable: connected
         };
         // It may be back because it was updated, which ends the notice.
-        if (connected && serverUpdate.value) {
+        if (connected && updateNoticeVersions.value) {
             refreshWebStatus();
         }
+    }
+
+    /** For `online` and `offline`, whose event is not a signal. */
+    function checkWebStatus() {
+        void refreshWebStatus();
     }
 
     async function refreshSeat() {
@@ -619,7 +670,10 @@
     }
 
     watch(open, (isOpen) => {
-        if (!isOpen) return;
+        if (!isOpen) {
+            dismissServerUpdate();
+            return;
+        }
         pendingSwitchUrl.value = null;
         pendingRemoveUrl.value = null;
         switchError.value = '';
@@ -905,17 +959,18 @@
         if (isLocalMode) {
             return;
         }
+        restoreServerUpdate();
         refreshStatus();
         if (!isDesktop) {
-            window.addEventListener('online', refreshWebStatus);
-            window.addEventListener('offline', refreshWebStatus);
+            window.addEventListener('online', checkWebStatus);
+            window.addEventListener('offline', checkWebStatus);
             return;
         }
         refreshCaCertStatus();
         refreshDesktopUpdateInfo();
         unsubscribeStatus = agent.onServerStatusChanged((next) => {
             // Back again, perhaps because it was updated, which ends the notice.
-            if (next?.reachable && !status.value.reachable && serverUpdate.value) {
+            if (next?.reachable && !status.value.reachable && updateNoticeVersions.value) {
                 refreshDesktopUpdateInfo();
             }
             status.value = { ...status.value, ...next };
@@ -924,7 +979,7 @@
 
     onBeforeUnmount(() => {
         unsubscribeStatus?.();
-        window.removeEventListener('online', refreshWebStatus);
-        window.removeEventListener('offline', refreshWebStatus);
+        window.removeEventListener('online', checkWebStatus);
+        window.removeEventListener('offline', checkWebStatus);
     });
 </script>

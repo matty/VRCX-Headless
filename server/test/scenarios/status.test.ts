@@ -11,8 +11,8 @@ import { SCENARIOS, type ScenarioRow } from './status.ts';
 describe('scenario status', () => {
     const rows = Object.entries(SCENARIOS) as [string, ScenarioRow][];
 
-    it('has exactly one row for each of S1 to S44 except S28', () => {
-        const expectedIds = Array.from({ length: 44 }, (_, i) => `S${i + 1}`).filter((id) => id !== 'S28');
+    it('has exactly one row for each of S1 to S45 except S28', () => {
+        const expectedIds = Array.from({ length: 45 }, (_, i) => `S${i + 1}`).filter((id) => id !== 'S28');
         expect(rows.map(([id]) => id).toSorted()).toEqual(expectedIds.toSorted());
     });
 

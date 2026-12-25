@@ -36,6 +36,11 @@ function rpcOnlyLink(): Link {
     });
 }
 
+/** What the page's link is doing; null before it is installed. */
+export function rpcLinkState() {
+    return link?.state ?? null;
+}
+
 /** @param extra Fields sent beside the arguments: `base` for a whole-value config write */
 export function rpcCall(target: RpcTarget, method: string, args: any[] = [], extra?: { base?: number }): Promise<any> {
     link ??= rpcOnlyLink();

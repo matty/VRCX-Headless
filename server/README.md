@@ -89,6 +89,26 @@ To do the same every day at 05:00, add this to the crontab (`crontab -e`) of a u
 0 5 * * * cd /path/to/folder && docker compose pull -q && docker compose up -d
 ```
 
+#### Updating from the app
+
+Give the server a webhook that updates it, and the notice gets an "Update server" button. The server sends the webhook a `POST` when someone signed in presses it, so it needs no access to Docker. Any webhook that takes a `POST` works. With [Portainer](https://docs.portainer.io/user/docker/stacks/webhooks), whose stack webhooks need its Business Edition:
+
+1. Use the image's `:latest` tag in the stack. The webhook pulls the tag the stack names, so a fixed version never changes.
+2. In the stack's **Editor** tab, turn on **Create a stack webhook** and copy its link.
+3. Set `VRCX_UPDATE_WEBHOOK_URL` to it in the stack's environment, and redeploy the stack once.
+
+**Treat the URL as a password**: whoever has it can redeploy the stack. The app is only told that there is one, and the server never logs it. A press is refused when there is no update, and for 5 minutes after the last one. If the server is still on the old version after 5 minutes, the app says so: look in Portainer.
+
+If Portainer's certificate is self-signed, mount its CA certificate into the container and set `NODE_EXTRA_CA_CERTS` to that path, or use an address on an internal network, such as `http://portainer:9000/api/stacks/webhooks/<id>` with both containers on one Docker network. If the container uses `HTTPS_PROXY`, add Portainer's host to `NO_PROXY`.
+
+Without the button, cron can call the same URL every day at 05:00:
+
+```
+0 5 * * * curl -fsS -X POST 'https://portainer.example/api/stacks/webhooks/<id>'
+```
+
+#### Going back, and what else updates
+
 A new version may migrate the database, and **a migration can't be undone**: to go back to an older version you must also restore a copy from before the update. `serve` takes one at each start (see [Startup database backups](#startup-database-backups)); an older server refuses to start on the migrated one.
 
 What updates without the server being touched:
@@ -220,6 +240,7 @@ Sessions from either flow are the same signed tokens as TOTP ones. Routes: `GET 
 - `VRCX_SERVER_HOST`, `VRCX_SERVER_PORT`: bind address and port (default `0.0.0.0:9000`)
 - `VRCX_UPDATE_REPO`: GitHub repo (`owner/name` or URL) desktop clients and the web bundle update from (default `WentTheFox/VRCX-Headless`). The way to choose a repository: unless `VRCX_ALLOW_CLIENT_UPDATE_REPO=1`, the repository field in clients' Settings is locked to it or the default
 - `VRCX_ALLOW_CLIENT_UPDATE_REPO`: `1` lets clients choose the update repository in Settings, as before (ignored while `VRCX_UPDATE_REPO` is set). Without it, a repository stored from Settings is kept but ignored, and `serve` logs a warning naming it
+- `VRCX_UPDATE_WEBHOOK_URL`: the http(s) URL that updates this server when it gets a `POST`; adds "Update server" to the app. A secret, see "Updating from the app"
 - `VRCX_WEB_BUNDLE_UPDATE`: `0` disables the automatic web client update
 - `GITHUB_TOKEN` (or `GH_TOKEN`): optional, raises the GitHub API limit for `check-update` and update lookups from 60 to 5000/hour
 - `VRCX_SERVER_TLS_CERT`, `VRCX_SERVER_TLS_KEY`: PEM files, instead of `--tls-cert`/`--tls-key`

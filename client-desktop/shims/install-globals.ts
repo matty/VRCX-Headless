@@ -26,7 +26,9 @@
  * database or VRChat's API.
  */
 import { installUnhandledRejectionReporting } from '../../vrcx-patched/src/shared/utils/unhandledRejectionReporting.js';
+import { createServerUpdateService } from '../../shared/link/server-update.ts';
 import { currentDeviceChannel, installDeviceReader, type DesktopDeviceAgent } from '../device/reader.ts';
+import { rpcCall, rpcLinkState } from './agent-rpc.ts';
 import { apiKeysService } from './api-keys-service.ts';
 import { isLocalDesktopMode } from './mode.ts';
 import { entityCacheTarget } from './entity-cache-target.ts';
@@ -79,6 +81,10 @@ export function installDesktopGlobals() {
     // checkForForkUpdate): a new RPC-backed capability rather than a real
     // .NET object, see update-service.ts's own doc comment.
     window.updateService = updateService;
+    window.serverUpdateService = createServerUpdateService(
+        () => rpcCall('update', 'requestServerUpdate'),
+        rpcLinkState
+    );
     window.apiKeysService = apiKeysService;
     installUnhandledRejectionReporting();
 }

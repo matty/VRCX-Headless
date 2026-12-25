@@ -28,6 +28,9 @@ export type RpcTarget =
     | 'apikeys'
     | 'tempAutoAccept';
 
+/** The code of the error for a call that only reads and whose reply was lost: it may have run. */
+export const LOST_REPLY = 'lostReply';
+
 export const RPC_TIMINGS = {
     attemptTimeoutMs: 30_000,
     /** How long a call is retried, from its first attempt. */
@@ -267,7 +270,7 @@ export function createLinkRpc({
             );
         }
         if (!write) {
-            throw new LinkRpcError(`Lost the VRCX server's answer to ${name}: ${lastError}`);
+            throw new LinkRpcError(`Lost the VRCX server's answer to ${name}: ${lastError}`, LOST_REPLY);
         }
         const entry: Kept = { firstAttemptAt, checking: false };
         kept.set(id, entry);

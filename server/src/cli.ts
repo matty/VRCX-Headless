@@ -90,6 +90,7 @@ import { listenForStop, StartupStopped } from './startup-stop.ts';
 import { checkForUpdate } from './update-check.ts';
 import { publicOriginFromEnv } from './request-origin.ts';
 import { assertUpdateRepoEnv, warnIgnoredUpdateRepo } from './update-release.ts';
+import { warnInvalidUpdateWebhook } from './update-webhook.ts';
 import { checkForWebBundleUpdate } from './web-bundle.ts';
 import { flushCookies, installWebApi } from './webapi-init.ts';
 import { userRequest } from '../../vrcx-patched/src/api';
@@ -212,6 +213,10 @@ Environment:
   VRCX_UPDATE_REPO     GitHub repo clients update from (default: this fork)
   VRCX_ALLOW_CLIENT_UPDATE_REPO
                        1 lets clients choose the update repo in Settings
+  VRCX_UPDATE_WEBHOOK_URL
+                       http(s) URL that updates this server when it gets a
+                       POST, such as a Portainer stack webhook; adds "Update
+                       server" to the app. Treat it as a password
   VRCX_WEB_BUNDLE_UPDATE
                        0 disables the automatic web client bundle update
                        (default: on); \`update-web-bundle\` still works
@@ -971,6 +976,7 @@ async function main() {
                 getNote: (id) => stores?.user.state.notes.get(id)
             }));
             assertUpdateRepoEnv();
+            warnInvalidUpdateWebhook();
             const host = process.env.VRCX_SERVER_HOST || '0.0.0.0';
             // 0 asks for any free port, so only an unset, blank or unreadable value means the default.
             const configuredPort = Number(process.env.VRCX_SERVER_PORT?.trim() || Number.NaN);

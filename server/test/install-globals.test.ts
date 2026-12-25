@@ -14,8 +14,8 @@ vi.mock('../../client-desktop/device/reader.ts', () => ({
     installDeviceReader: mocks.installDeviceReader,
     currentDeviceChannel: () => Promise.resolve({ sender: { reconnect: mocks.reconnect } })
 }));
-vi.mock('../../client-web/shims/rpc-client.ts', () => ({ rpcCall: mocks.rpcCall }));
-vi.mock('../../client-desktop/shims/agent-rpc.ts', () => ({ rpcCall: mocks.rpcCall }));
+vi.mock('../../client-web/shims/rpc-client.ts', () => ({ rpcCall: mocks.rpcCall, rpcLinkState: () => 'connected' }));
+vi.mock('../../client-desktop/shims/agent-rpc.ts', () => ({ rpcCall: mocks.rpcCall, rpcLinkState: () => 'connected' }));
 const sentinel = (name) => ({ sentinel: name });
 
 vi.mock('../../vrcx-patched/src/shared/utils/unhandledRejectionReporting.js', () => ({
@@ -57,6 +57,19 @@ describe('installWebGlobals', () => {
         expect(window.UserCache).toEqual(sentinel('web UserCache'));
         expect(window.EntityCache).toEqual(sentinel('web EntityCache'));
         expect(mocks.installUnhandledRejectionReporting).toHaveBeenCalled();
+    });
+});
+
+describe('the "Update server" button', () => {
+    it.each([
+        ['browser', installWebGlobals],
+        ['desktop', installDesktopGlobals]
+    ])('asks the server from the %s, sending nothing with it', async (_name, install) => {
+        install();
+        mocks.rpcCall.mockResolvedValueOnce({ state: 'asked' });
+        expect(await window.serverUpdateService.request()).toEqual({ state: 'asked' });
+        expect(mocks.rpcCall).toHaveBeenCalledExactlyOnceWith('update', 'requestServerUpdate');
+        mocks.rpcCall.mockClear();
     });
 });
 

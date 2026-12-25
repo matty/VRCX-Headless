@@ -1,6 +1,6 @@
 # Testing
 
-How the server, the clients and the desktop are tested together: the harness that runs the real server against a fake VRChat, the scenarios S1 to S44, the property tests, the contract tests that turn upstream drift into a failing test, the benchmarks and the soak, and what can only be checked by hand. The overview of the design is in [README.md](README.md).
+How the server, the clients and the desktop are tested together: the harness that runs the real server against a fake VRChat, the scenarios S1 to S45, the property tests, the contract tests that turn upstream drift into a failing test, the benchmarks and the soak, and what can only be checked by hand. The overview of the design is in [README.md](README.md).
 
 ## The suites and their commands
 
@@ -56,7 +56,7 @@ The harness keeps every request on loopback, so the page answers the two non-VRC
 
 ## Scenarios
 
-`server/test/scenarios/` holds S1 to S44, grouped by file. Each is registered with `scenario(id, title, body)` (`scenario.ts`); `status.ts` has one row per scenario and marks the three that need the large database. `status.test.ts` (in `test:server`) checks that every row from S1 to S44 but S28 exists and is registered exactly once.
+`server/test/scenarios/` holds S1 to S45, grouped by file. Each is registered with `scenario(id, title, body)` (`scenario.ts`); `status.ts` has one row per scenario and marks the three that need the large database. `status.test.ts` (in `test:server`) checks that every row from S1 to S45 but S28 exists and is registered exactly once.
 
 **Which run where.** `VRCX_SCENARIO_RUN` picks the set: `pr` (the default) runs every scenario but S13, S27 and S30; `nightly` runs those three only; `all` runs both. A scenario outside the set is registered as skipped, so the report lists it. `integration.yaml` runs `pr` on pull requests and pushes to `main` that touch fork paths, `all` for a pull request labelled `scenarios:all`, and whichever set a manual run picks; nothing runs it on a schedule, so `nightly` runs only by hand; it restores or generates the large database for the latter two and writes a summary table with `server/test/scenarios/report.ts`. Locally, `VRCX_SCENARIO_RUN=all pnpm run test:integration` runs everything; the large database is generated for each file that needs it and deleted afterwards, unless `VRCX_LARGE_DATABASE` names one.
 
@@ -108,6 +108,7 @@ A timing limit in a scenario is wide enough to catch a stall on a slow runner, n
 | S42 | `initUserTables` with another user's id and `'configs /*'` is a no-op; malformed `getAllUserStats`, `getAvatarHistory`, `deleteGameLogInstance` arguments refused; `setFriendLogCurrentArray` refused as server-committed; a quoted display name matched as a value; `getAvatarHistory`'s `limit` defaulted and clamped | `access-control`  | full                                                                                                                                                                         |
 | S43 | Relogin, auto-login after a 401, 2FA email resend and retry after a wrong code send the stored password to the saved endpoint; a second saved account and a typed third login go without the jar's `auth` cookie; a client `Cookie` header is dropped; no password in replies or logs; `lastUserLoggedIn` kept          | `access-control`  | full                                                                                                                                                                         |
 | S44 | Writing `VRCX_forkUpdateRepo` is refused; update info names the default repository and the served bundle is unchanged; `VRCX_UPDATE_REPO` wins; with `VRCX_ALLOW_CLIENT_UPDATE_REPO=1` a client may set it                                                                                                              | `access-control`  | full except the Settings page's display of the refusal                                                                                                                       |
+| S45 | With a webhook configured, `requestServerUpdate` is refused without a session, with an external API key, from another site and with an argument; two presses at once POST once; the server is killed before it is answered, and a press after the restart starts nothing; the URL is in no reply, setting or log        |
 
 File names are `server/test/scenarios/<name>.integration.test.ts`.
 

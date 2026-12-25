@@ -34,6 +34,7 @@ import { imageOfRepo, isImagePublished, runningImage } from './container-image.t
 import { githubGet } from './github-api.ts';
 import { buildServerVersion, readForkMinorVersion, readForkVersion, readVersion } from './globals.ts';
 import { log } from './log.ts';
+import { updateWebhook } from './update-webhook.ts';
 import { asText } from '../../shared/protocol/text.ts';
 import type { ServerUpdate } from '../../shared/protocol/update-info.ts';
 
@@ -334,7 +335,10 @@ async function findServerUpdate(
         return undefined;
     }
     const published = await lookUpImage(runningImage() ?? imageOfRepo(repo), newest.version, force);
-    return published ? newest : undefined;
+    if (!published) {
+        return undefined;
+    }
+    return updateWebhook() ? { ...newest, canUpdateFromApp: true } : newest;
 }
 
 /**
