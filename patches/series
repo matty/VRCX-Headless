@@ -83,3 +83,4 @@ split-seams/request-merge-by-auth.patch
 notifications/group-deleted-notice.patch
 startup-and-host-os/device-setting-overrides.patch
 split-seams/graceful-quit-seen-by-appapi.patch
+fork-hooks/new-ui-switch.patch

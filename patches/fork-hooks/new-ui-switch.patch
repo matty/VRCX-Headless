@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Put the redesigned look behind a "New UI" switch
+
+The fork is redesigning the app page by page, and the unfinished work has to
+be usable without changing anything for a person who does not ask for it. A
+"New UI" switch at the top of Settings > Interface turns it on for one device:
+the whole app takes the new colours and square, edge-to-edge layout, and each
+rebuilt page replaces upstream's. Off, which is the default, every route
+renders upstream's page.
+
+Everything else is in src/newui/ (overlay; docs/new-ui.md). These two hooks
+have to be here: the router's list of pages is a private constant, and
+aliasing a page instead would replace it for everyone; and the Interface tab
+has no slot to add a setting through.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-switch
+---
+ src/plugins/router.js                               | 3 ++-
+ src/views/Settings/components/Tabs/InterfaceTab.vue | 4 ++++
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/src/plugins/router.js b/src/plugins/router.js
+index 0715c9f9330ce9bcb6ec88d007fb88e145455b06..7811a1b23800ca0c523685f8e003620d54b07892 100644
+--- a/src/plugins/router.js
++++ b/src/plugins/router.js
+@@ -1,6 +1,7 @@
+ import { createRouter, createWebHashHistory } from 'vue-router';
+ 
+ import { watchState } from '../services/watchState';
++import { withNewUi } from '../newui/routes'; // fork
+ 
+ import FavoritesAvatar from './../views/Favorites/FavoritesAvatar.vue';
+ import FavoritesFriend from './../views/Favorites/FavoritesFriend.vue';
+@@ -158,7 +159,7 @@ const routes = [
+ export const router = createRouter({
+     history: createWebHashHistory(),
+     // @ts-ignore
+-    routes
++    routes: withNewUi(routes) // fork
+ });
+ 
+ export function initRouter(app) {
+diff --git a/src/views/Settings/components/Tabs/InterfaceTab.vue b/src/views/Settings/components/Tabs/InterfaceTab.vue
+index 9f268bf9790eb999ae93d0ce4b2e1b2cd7608d16..26f3b792806639e3ba13b2ee6d131860d5a02fb2 100644
+--- a/src/views/Settings/components/Tabs/InterfaceTab.vue
++++ b/src/views/Settings/components/Tabs/InterfaceTab.vue
+@@ -1,6 +1,9 @@
+ <template>
+     <div class="flex flex-col gap-10 py-2">
+         <SettingsGroup :title="t('view.settings.appearance.appearance.header')">
++            <!-- Fork: the New UI switch, kept on this device (docs/new-ui.md). -->
++            <NewUiToggle />
++
+             <SettingsItem :label="t('view.settings.appearance.appearance.language')">
+                 <Select :model-value="appLanguage" @update:modelValue="changeAppLanguage">
+                     <SelectTrigger size="sm">
+@@ -499,6 +502,7 @@
+     import TableLimitsDialog from '@/components/dialogs/TableLimitsDialog.vue';
+     import { saveSortFavoritesOption } from '@/coordinators/favoriteCoordinator';
+ 
++    import NewUiToggle from '../../../../newui/components/NewUiToggle.vue'; // fork
+     import SettingsGroup from '../SettingsGroup.vue';
+     import TrayDotSettings from '../TrayDotSettings.vue';
+     import SettingsItem from '../SettingsItem.vue';

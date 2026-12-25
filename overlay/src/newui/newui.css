@@ -1,0 +1,191 @@
+/*
+ * Fork-owned: the New UI's look (docs/new-ui.md). Every rule hangs on <html data-ui="new">, which newUi.js sets, so
+ * with the switch off none of it applies.
+ *
+ * Colours are upstream's own variables with new values, so a page nobody has rebuilt takes them too. The doubled
+ * attribute outranks the theme and accent stylesheets, which upstream adds to the page after this one.
+ * __tests__/newUiTheme.test.js checks the contrast of the pairs below, that the guide lists these values, and that
+ * upstream still renders every attribute and class targeted here.
+ */
+
+:root[data-ui='new'][data-ui] {
+    --background: #f3f4f4;
+    --foreground: #141516;
+    --card: #ffffff;
+    --card-foreground: #141516;
+    --profile-card: #ffffff;
+    --popover: #ffffff;
+    --popover-foreground: #141516;
+    --secondary: #e4e6e7;
+    --secondary-foreground: #141516;
+    --muted: #e4e6e7;
+    --muted-foreground: #54595c;
+    --accent: #e4e6e7;
+    --accent-foreground: #141516;
+    --border: #d0d3d4;
+    --input: #c2c6c8;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #141516;
+    --sidebar-accent: #e4e6e7;
+    --sidebar-accent-foreground: #141516;
+    --sidebar-border: #d0d3d4;
+    --status-online: #4b8a00;
+    --radius: 2px;
+}
+
+:root[data-ui='new'][data-ui].dark {
+    --background: #101112;
+    --foreground: #f1f2f2;
+    --card: #17181a;
+    --card-foreground: #f1f2f2;
+    --profile-card: #17181a;
+    --popover: #1c1e20;
+    --popover-foreground: #f1f2f2;
+    --secondary: #25272a;
+    --secondary-foreground: #f1f2f2;
+    --muted: #25272a;
+    --muted-foreground: #a5a9ac;
+    --accent: #25272a;
+    --accent-foreground: #f1f2f2;
+    --border: #2d3033;
+    --input: #3a3e42;
+    --sidebar: #17181a;
+    --sidebar-foreground: #f1f2f2;
+    --sidebar-accent: #25272a;
+    --sidebar-accent-foreground: #f1f2f2;
+    --sidebar-border: #2d3033;
+    --status-online: #8fe04a;
+}
+
+/* Midnight stays the darker of the two. */
+:root[data-ui='new'][data-ui].dark[data-theme='midnight'] {
+    --background: #000000;
+    --card: #0c0d0e;
+    --profile-card: #0c0d0e;
+    --sidebar: #0c0d0e;
+}
+
+/* The brand green is the default accent. A person who picked another accent colour keeps it. */
+:root[data-ui='new'][data-ui]:not([data-theme-color]),
+:root[data-ui='new'][data-ui][data-theme-color='default'] {
+    --primary: #08734a;
+    --primary-foreground: #ffffff;
+    --ring: #08734a;
+    --sidebar-primary: #08734a;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-ring: #08734a;
+}
+
+:root[data-ui='new'][data-ui].dark:not([data-theme-color]),
+:root[data-ui='new'][data-ui].dark[data-theme-color='default'] {
+    --primary: #34d391;
+    --primary-foreground: #04180f;
+    --ring: #34d391;
+    --sidebar-primary: #34d391;
+    --sidebar-primary-foreground: #04180f;
+    --sidebar-ring: #34d391;
+}
+
+/* Square corners. A status dot and a switch stay round: their shape is what they mean. */
+[data-ui='new']
+    :is(
+        [data-slot='avatar'],
+        [data-slot='avatar-fallback'],
+        [data-slot='badge'],
+        [data-slot='button'],
+        button.rounded-full:not([data-slot='switch']),
+        img.rounded-full
+    ) {
+    border-radius: 2px;
+}
+
+/* The phone tab bar's marker for the open tab. */
+[data-ui='new'] .vrcx-mobile-tab-icon {
+    border-radius: 2px;
+}
+
+/* Upstream's mask rounds a picture and cuts a notch for its status dot; a ring in the page's colour does the
+   notch's job on a square one. The phone mark keeps its mask, which is the mark's own shape. */
+[data-ui='new'] .status-icon:not(.mobile) img {
+    mask-image: none;
+}
+
+/* Pages meet the panels beside them: one line between, no margins, no card around the page. */
+[data-ui='new'] .x-container {
+    height: 100%;
+    margin: 0;
+    padding: 12px 16px;
+    border-width: 0 1px;
+    border-radius: 0;
+}
+
+html[data-ui='new'].dark .x-container {
+    background: var(--background);
+}
+
+/* Upstream's page inside a rebuilt one fills what is left under the header. */
+[data-ui='new'] .x-container.new-ui-fill {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    border-width: 0;
+}
+
+/* The menu: full-width rows, and the page you are on filled with the accent. By `data-sidebar`, as the context menu
+   and tooltip around a row replace its `data-slot`. */
+[data-ui='new'] [data-slot='sidebar-group'] {
+    padding-inline: 0;
+}
+
+[data-ui='new'] [data-sidebar='menu-button'] {
+    border-radius: 0;
+}
+
+[data-ui='new'] [data-sidebar='menu-button'][data-active='true'] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-weight: 600;
+}
+
+/* A picked filter or tab is filled the same way. */
+[data-ui='new'] :is([data-slot='toggle'], [data-slot='toggle-group-item']) {
+    border-color: transparent;
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+    box-shadow: none;
+}
+
+[data-ui='new'] :is([data-slot='toggle'], [data-slot='toggle-group-item'])[data-state='on'] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+}
+
+/* A table runs to the page's edges instead of sitting in a box; what is above and below it keeps its inset.
+   Only a table directly in the page: a wrapper that clips would cut the first column off. */
+[data-ui='new'] .x-container > .data-table {
+    margin-inline: -16px;
+}
+
+[data-ui='new'] .x-container > .data-table > :not(.rounded-md.border) {
+    margin-inline: 16px;
+}
+
+[data-ui='new'] .data-table > .rounded-md.border {
+    border-width: 1px 0;
+    border-radius: 0;
+}
+
+@media (max-width: 768px) {
+    [data-ui='new'] .x-container {
+        padding: 8px 12px;
+        border-width: 0;
+    }
+
+    [data-ui='new'] .x-container > .data-table {
+        margin-inline: -12px;
+    }
+
+    [data-ui='new'] .x-container > .data-table > :not(.rounded-md.border) {
+        margin-inline: 12px;
+    }
+}
