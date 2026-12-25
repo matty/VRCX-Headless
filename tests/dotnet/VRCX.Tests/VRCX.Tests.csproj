@@ -28,6 +28,8 @@
     <Compile Include="..\..\..\vrcx-patched\Dotnet\LogWatcher.cs" Link="Linked\LogWatcher.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\LogLineReader.cs" Link="Linked\LogLineReader.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\AppImageFile.cs" Link="Linked\AppImageFile.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\WholeFile.cs" Link="Linked\WholeFile.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\JsonFileSerializer.cs" Link="Linked\JsonFileSerializer.cs" />
     <Compile Include="..\Shared\ProgramStub.cs" Link="Shared\ProgramStub.cs" />
   </ItemGroup>
 

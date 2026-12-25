@@ -89,3 +89,5 @@ fork-hooks/remove-old-appimage-extractions.patch
 fork-hooks/launcher-entry-ca-cert.patch
 startup-and-host-os/second-launch-shows-window.patch
 updater/safe-appimage-swap.patch
+other-features/whole-settings-file.patch
+split-seams/logwatcher-skips-bad-lines.patch
