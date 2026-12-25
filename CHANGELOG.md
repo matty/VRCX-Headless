@@ -2,6 +2,25 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.24.0 (2026-12-25)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Ask to update when the desktop and its server differ, not a blank window (19506bd)
+- Fix the four faults the review of the upstream merge found (947d3c8)
+- Remember refused log lines by fingerprint, not by their whole text (a2952e6)
+- Keep a game-log line logged again in the second the first read ended in (474ef9a)
+- Publish releases from this repository, and fix the Linux desktop app ([#47](https://github.com/matty/VRCX-Headless/pull/47)) by [@matty](https://github.com/matty)
+- Add the New UI, a redesign behind a per-device switch ([#76](https://github.com/matty/VRCX-Headless/pull/76)) by [@matty](https://github.com/matty)
+- Fix the problems found by the wider bug check ([#74](https://github.com/matty/VRCX-Headless/pull/74)) by [@matty](https://github.com/matty)
+- Keep VRCX.json private while it is saved, and update vulnerable dependencies ([#75](https://github.com/matty/VRCX-Headless/pull/75)) by [@matty](https://github.com/matty)
+
+### Client-only changes
+
+- Stack the update prompt's buttons, with the main action first (34570c4)
+
 ## v20261114.23.0 (2026-12-22)
 
 The server container must be redeployed for this release.
