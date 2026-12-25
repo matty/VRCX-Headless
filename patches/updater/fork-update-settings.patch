@@ -28,7 +28,7 @@ Patch-Name: fork-update-settings
  6 files changed, 206 insertions(+), 44 deletions(-)
 
 diff --git a/Dotnet/Update.cs b/Dotnet/Update.cs
-index 5bb8fe4cfdda6759e2f016a93636983743e49419..f64075d1fdf4d9d3870b783e86b457a6d861a93b 100644
+index dcd573d0f074e21fbedfa68100feb43283bcb6c0..baaef9dd2710fa845cef7b9d9e01fb430c41bfd3 100644
 --- a/Dotnet/Update.cs
 +++ b/Dotnet/Update.cs
 @@ -57,7 +57,19 @@ namespace VRCX

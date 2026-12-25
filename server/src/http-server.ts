@@ -17,6 +17,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 
 import { WebSocketServer } from 'ws';
 
@@ -190,12 +191,25 @@ function serveWebClient(req: http.IncomingMessage, res: http.ServerResponse): bo
     if (!file) {
         return false;
     }
-    res.writeHead(200, {
+    sendFile(res, file.filePath, {
         'Content-Type': file.contentType,
         'Cache-Control': file.cacheControl
     });
-    createReadStream(file.filePath).pipe(res);
     return true;
+}
+
+/**
+ * Closes the file when the client goes away mid-download, which `pipe()` does
+ * not, and answers a file that cannot be read by closing the connection.
+ */
+export function sendFile(res: http.ServerResponse, filePath: string, headers: http.OutgoingHttpHeaders) {
+    const file = createReadStream(filePath);
+    file.once('open', () => res.writeHead(200, headers));
+    pipeline(file, res, (err) => {
+        if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+            log.warn('Could not serve a file', { path: filePath, message: err.message });
+        }
+    });
 }
 
 /** Thrown by `readJsonBody` for a body over its limit; answered with 413. */
@@ -726,6 +740,12 @@ export async function createHttpServer(
         });
     };
     const requestListener = (req, res) => {
+        // `GET //` is a valid request line but no URL. The checks below parse it outside `dispatch`'s catch, so it
+        // would end the process.
+        if (!URL.canParse(req.url ?? '/', 'http://localhost')) {
+            sendJson(res, 400, { ok: false, error: 'Bad request' });
+            return;
+        }
         // A held `/api/rpc` call could not be told apart from one that ran, so
         // it is answered at once: the client retries it, knowing nothing ran.
         if ((gateState === 'pending' || shuttingDown) && isRpcPath(req.url)) {

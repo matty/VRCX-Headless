@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Keep non-ASCII text in VRChat registry backups
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+VRChat stores its text settings as UTF-8, and restoring writes UTF-8, but
+upstream reads them as ASCII, so a backup held "??z???" for "éz日" and
+restoring it would have overwritten the real text. The fork's Windows side
+(WindowsRegistry.cs, in the overlay) reads UTF-8 as well.
+
+The decoding is inline in upstream's native methods.
+
+Patch-Topic: other-features
+Patch-Name: registry-text-utf8
+---
+ Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs b/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs
+index 29b11794855aef994ce14514c693a3e9e68b58f7..da8dcafcc39bf33d6b114f6f87993e9d09fdae0b 100644
+--- a/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs
++++ b/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs
+@@ -130,13 +130,13 @@ namespace VRCX
+                         case "REG_BINARY":
+                             try
+                             {
+-                                // Treat the value as a plain hex string and decode it to ASCII
++                                // Treat the value as a plain hex string and decode it as UTF-8
+                                 var hexValues = Enumerable.Range(0, value.Length / 2)
+                                     .Select(i => value.Substring(i * 2, 2)) // Break string into chunks of 2
+                                     .Select(hex => Convert.ToByte(hex, 16)) // Convert each chunk to a byte
+                                     .ToArray();
+ 
+-                                return Encoding.ASCII.GetString(hexValues).TrimEnd('\0');
++                                return Encoding.UTF8.GetString(hexValues).TrimEnd('\0');
+                             }
+                             catch (Exception ex)
+                             {
+@@ -664,7 +664,7 @@ namespace VRCX
+                         case "REG_BINARY":
+                             try
+                             {
+-                                // Treat the value as a plain hex string and decode it to ASCII
++                                // Treat the value as a plain hex string and decode it as UTF-8
+                                 var hexValues = Enumerable.Range(0, value.Length / 2)
+                                     .Select(i => value.Substring(i * 2, 2)) // Break string into chunks of 2
+                                     .Select(hex => Convert.ToByte(hex, 16)) // Convert each chunk to a byte
+@@ -672,7 +672,7 @@ namespace VRCX
+ 
+                                 var binDict = new Dictionary<string, object>
+                                 {
+-                                    { "data", Encoding.ASCII.GetString(hexValues).TrimEnd('\0') },
++                                    { "data", Encoding.UTF8.GetString(hexValues).TrimEnd('\0') },
+                                     { "type", 3 }
+                                 };
+                                 registry.Add(keyName, binDict);

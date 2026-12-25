@@ -308,6 +308,27 @@ describe('planning against a repository', { timeout: 30_000 }, () => {
         expect(result.bump).toBe('server');
     });
 
+    it('continues from a release the changelog records when its tag is missing', () => {
+        const { dir, git, commit } = makeRepo();
+        write(dir, 'server/src/theirs.js', 'export {};\n');
+        commit('Released in the other repository');
+        write(dir, 'server/VERSION', '6.0\n');
+        write(dir, 'CHANGELOG.md', '# Changelog\n\n## v20261114.6.0 (2026-12-22)\n\n- Theirs\n');
+        commit('Release v20261114.6.0');
+        write(dir, 'server/src/ours.js', 'export {};\n');
+        commit('Our server change');
+
+        const first = plan(dir);
+        expect(first.tag).toBe('v20261114.7.0');
+        expect(first.section).toContain('Our server change');
+        expect(first.section).not.toContain('Released in the other repository');
+
+        git('tag', 'v20261114.8.0');
+        write(dir, 'server/src/more.js', 'export {};\n');
+        commit('After a newer tag');
+        expect(plan(dir).tag).toBe('v20261114.9.0');
+    });
+
     it('releases nothing for tests and docs alone', () => {
         const { dir, commit } = makeRepo();
         write(dir, 'src/stores/__tests__/activity.test.js', 'it("x", () => {});\n');
@@ -389,6 +410,8 @@ describe('planning against a repository', { timeout: 30_000 }, () => {
         });
         expect(notes).toContain('## v20261114.1.1 (2026-12-06)');
         expect(notes).toContain('- Client change');
+
+        commit('Release v20261114.1.1');
 
         // A second release goes above the first one.
         write(dir, 'server/src/db.ts', 'export {};\n');

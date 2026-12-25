@@ -104,7 +104,7 @@ namespace VRCX
                     case RegistryValueKind.Binary:
                         output[key] = new Dictionary<string, object>
                         {
-                            { "data", Encoding.ASCII.GetString((byte[])data).TrimEnd('\0') },
+                            { "data", Encoding.UTF8.GetString((byte[])data).TrimEnd('\0') },
                             { "type", TypeBinary }
                         };
                         break;
@@ -205,7 +205,7 @@ namespace VRCX
             switch (regKey.GetValueKind(name))
             {
                 case RegistryValueKind.Binary:
-                    return Encoding.ASCII.GetString((byte[])data);
+                    return Encoding.UTF8.GetString((byte[])data);
 
                 case RegistryValueKind.DWord:
                     // Unity stores floats as an 8-byte REG_DWORD, which .NET surfaces as a long

@@ -82,7 +82,8 @@ export async function restoreTempAutoAccept() {
 }
 
 function persist() {
-    const state = { enabled: tempAutoAcceptEnabled.value, userIds: tempAutoAcceptUserIds.value };
+    // a plain copy: IPC cannot clone the reactive array
+    const state = { enabled: tempAutoAcceptEnabled.value, userIds: [...tempAutoAcceptUserIds.value] };
     try {
         const electron = window.electron;
         if (electron?.setTempAutoAccept) {

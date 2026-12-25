@@ -29,7 +29,7 @@ Patch-Name: desktop-opt-in-headless-mode
  2 files changed, 29 insertions(+), 2 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 8fe3c7665447900da6c4d5d6bad7fd13dd79db7d..bc79fdb5cad3735982f01a70a8567b198772dd94 100644
+index 56fcb282196eb1ff3127121d2db643d0833ef76f..fb8e68670b2b4d808e28d049c28c1038817a9313 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -211,6 +211,8 @@ interopApi.getDotNetObject('ProgramElectron').Init();

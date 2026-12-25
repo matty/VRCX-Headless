@@ -1,0 +1,29 @@
+name: Release version
+description: >-
+  Computes the build's version, `<vrcx-date-no-dots>.<minor>.<patch>`
+  (docs/release.md), and fails on a tag that is not exactly `v<version>`: the
+  image tags and the release name come from the tag, the version inside the
+  builds from the files. Needs the vrcx submodule (prepare-vrcx).
+
+outputs:
+  version:
+    description: The version, without a leading `v`.
+    value: ${{ steps.version.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: |
+        set -euo pipefail
+        version="$(tr -d '.\r\n' < vrcx/Version).$(tr -d '\r\n' < server/VERSION)"
+        if ! [[ "$version" =~ ^[0-9]{8}\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is not <vrcx-date>.<minor>.<patch>; check vrcx/Version and server/VERSION."
+            exit 1
+        fi
+        if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the version in the files, v$version."
+            exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"

@@ -110,6 +110,18 @@ namespace VRCX.Tests
         }
 
         [Fact]
+        public void BuildJson_keeps_text_that_is_not_ascii()
+        {
+            var json = VrcRegistryCodec.BuildJson(new (string, RegistryValueKind, object)[]
+            {
+                ("note_h1", RegistryValueKind.Binary, Encoding.UTF8.GetBytes("éz日")),
+            });
+
+            var write = Assert.Single(VrcRegistryCodec.ParseJson(json));
+            Assert.Equal(Encoding.UTF8.GetBytes("éz日"), VrcRegistryCodec.ToBinary(write.Data));
+        }
+
+        [Fact]
         public void BuildJson_skips_unhashed_names_null_data_and_other_kinds()
         {
             var json = VrcRegistryCodec.BuildJson(new (string, RegistryValueKind, object)[]

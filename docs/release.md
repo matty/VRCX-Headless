@@ -20,6 +20,8 @@
 
 A MINOR that changes a message on `/api/sync` also raises `PROTOCOL` in `shared/protocol/version.ts`. The server closes a client of another protocol with code 4002, whose reason says which side is newer and gives the server's version, and the client stops reconnecting and says so. A desktop also compares its own MAJOR.MINOR with the server's (`GET /api/update-info`) before it opens the socket or sends an RPC: an app newer than its server sends nothing ([`architecture/sync-channel.md`](architecture/sync-channel.md)).
 
+Both release workflows fail on a tag that is not `v` plus the version in the files (`.github/actions/release-version`).
+
 The bump is **derived from the changed files** by `server/scripts/release-plan.ts`, in the Release Plan workflow. Unrecognised paths count as server, since an unneeded redeploy is cheap and a client-only build against unbumped server code is not. A new upstream date in `vrcx-patched/Version` (a `vrcx:bump` to a new release) restarts at `<new-date>.1.0`. A patch counts as the upstream paths it touches, an overlay file as its path in `vrcx-patched/`, and any other pin move as a server change. Docs, tests and release tooling produce no release, nor does the fork's root tooling the image never loads (`scripts/**`, `.githooks/**`, `tsconfig*.json`, the knip and dependency-cruiser configs, `server/vitest*.config.ts`, `*.d.ts`).
 
 Sources:
@@ -38,6 +40,15 @@ Docker tags:
 - `main`, `sha-<short>`: dev builds, on every push to `main`.
 
 A PATCH release still gets a tag and runs both release workflows (the image is republished unchanged apart from its web bundle), but nobody needs to redeploy: desktop clients self-update and the running server installs the release's web bundle (§9).
+
+### Releasing from another repository
+
+A fork of this repository can publish its own releases with the same workflows:
+
+- **Updates:** the release workflows run `scripts/set-update-repo.mts`, so a build updates from the repository that published it. The source keeps naming `WentTheFox/VRCX-Headless`.
+- **Version:** the planner continues from the newest fork tag, or from the newest `CHANGELOG.md` section when that is newer, because releases merged from here arrive without their tags. Two repositories can still give the same version to different builds.
+- **Settings:** enable the Release Plan, Release Publish, Release Tag, Server Container and Desktop Client Release workflows, and the pull-request setting below. The release PR's checks wait only for workflows that are enabled.
+- **Packages:** without the `WINGET_TOKEN` and `PACMAN_REPO_TOKEN` secrets the winget and Arch steps skip themselves.
 
 ### Cutting a release
 

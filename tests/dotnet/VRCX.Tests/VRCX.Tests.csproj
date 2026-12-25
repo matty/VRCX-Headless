@@ -19,6 +19,7 @@
   <ItemGroup>
     <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\WindowsRegistry.cs" Link="Linked\WindowsRegistry.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\WindowsShell.cs" Link="Linked\WindowsShell.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\ProtonWine.cs" Link="Linked\ProtonWine.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\VrcDefaultPaths.cs" Link="Linked\VrcDefaultPaths.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\Overlay\Electron\WindowsOverlay.cs" Link="Linked\WindowsOverlay.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\Overlay\Electron\GLContextWindows.cs" Link="Linked\GLContextWindows.cs" />

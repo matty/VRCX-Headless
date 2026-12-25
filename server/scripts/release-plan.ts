@@ -47,6 +47,9 @@
  * node server/scripts/release-plan.ts --notes v20261114.13.0
  * print one release's changelog section
  *
+ * The last release is the newest fork tag, or the newest `CHANGELOG.md` section when that is newer (releases merged
+ * from another repository arrive without their tags).
+ *
  * Options: `--from <tag>`, `--to <ref>`, `--date <YYYY-MM-DD>`, `--no-prs`
  * (list commits instead of looking up their pull requests).
  */
@@ -264,12 +267,38 @@ export function forkTags(): string[] {
         .split('\n')
         .map((line) => line.trim())
         .filter((line) => FORK_TAG_RE.test(line));
-    tags.sort((a, b) => {
-        const left = parseForkTag(a);
-        const right = parseForkTag(b);
-        return left.major - right.major || left.minor - right.minor || left.patch - right.patch;
-    });
-    return tags;
+    return tags.toSorted(compareForkTags);
+}
+
+function compareForkTags(a: string, b: string): number {
+    const left = parseForkTag(a);
+    const right = parseForkTag(b);
+    return left.major - right.major || left.minor - right.minor || left.patch - right.patch;
+}
+
+/**
+ * The newest release `CHANGELOG.md` records at `to`, and the commit that recorded it. A repository that merged releases
+ * cut in another one has their changelog and `server/VERSION` but not their tags, so its newest tag alone would plan a
+ * version older than the one it already carries.
+ */
+export function recordedRelease(to: string, cwd: string = REPO_ROOT): { tag: string; commit: string } | null {
+    let changelog: string;
+    try {
+        changelog = execFileSync('git', ['show', `${to}:CHANGELOG.md`], {
+            cwd,
+            encoding: 'utf8',
+            maxBuffer: 64 * 1024 * 1024,
+            stdio: ['ignore', 'pipe', 'ignore']
+        });
+    } catch {
+        return null;
+    }
+    const tag = /^## (v\d{8}\.\d+\.\d+)\b/m.exec(changelog)?.[1];
+    if (!tag) {
+        return null;
+    }
+    const commit = gitOutput(['log', '-1', '--format=%H', `-S## ${tag} `, to, '--', 'CHANGELOG.md'], cwd).trim();
+    return commit ? { tag, commit } : null;
 }
 
 /**
@@ -562,7 +591,10 @@ export async function planRelease({
     excludeUpstream?: boolean;
 } = {}) {
     const tags = forkTags();
-    const lastTag = from ?? tags.at(-1) ?? null;
+    const newestTag = tags.at(-1) ?? null;
+    const recorded = from ? null : recordedRelease(to);
+    const untagged = recorded && (!newestTag || compareForkTags(recorded.tag, newestTag) > 0) ? recorded : null;
+    const lastTag = from ?? untagged?.tag ?? newestTag;
     if (!lastTag) {
         throw new Error('No fork release tag (v<date>.<minor>.<patch>) found; pass --from.');
     }
@@ -574,12 +606,12 @@ export async function planRelease({
     // After an upstream sync the range would otherwise contain thousands of
     // upstream commits, which are not fork changes and have no place in this
     // changelog. Start at the commit that brought the new base in instead.
-    let rangeFrom = lastTag;
+    let rangeFrom = untagged?.commit ?? lastTag;
     let syncCommit = null;
     if (newBase) {
         // `vrcx` is the submodule pin; `Version` was upstream's file at the
         // root before the submodule.
-        syncCommit = gitOutput(['log', '-1', '--format=%H', `${lastTag}..${to}`, '--', 'vrcx', 'Version']).trim();
+        syncCommit = gitOutput(['log', '-1', '--format=%H', `${rangeFrom}..${to}`, '--', 'vrcx', 'Version']).trim();
         if (syncCommit) {
             rangeFrom = syncCommit;
         }

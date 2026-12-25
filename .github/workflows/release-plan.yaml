@@ -109,8 +109,9 @@ jobs:
           # GitHub user, and a bot commit is not one. The PR is still
           # created by the bot, so the owner can approve it; only the
           # commit attribution changes.
-          git config user.name "WentTheFox"
-          git config user.email "mail@went.tf"
+          owner_id="$(gh api "users/$GITHUB_REPOSITORY_OWNER" --jq .id)"
+          git config user.name "$GITHUB_REPOSITORY_OWNER"
+          git config user.email "$owner_id+$GITHUB_REPOSITORY_OWNER@users.noreply.github.com"
           git checkout -B release/next
           node server/scripts/release-plan.ts --write --exclude-upstream > /dev/null
           node server/scripts/release-plan.ts --notes "$tag" > release-notes.md
@@ -151,6 +152,12 @@ jobs:
           set -euo pipefail
           head="$(git rev-parse HEAD)"
           for workflow in ci.yaml server-docker.yaml fork-format.yaml coverage.yaml; do
+              # A repository may keep some of these switched off.
+              state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow" --jq .state)"
+              if [ "$state" != active ]; then
+                  echo "::notice::$workflow is $state; not waiting for its run."
+                  continue
+              fi
               run_id=""
               for _ in $(seq 1 15); do
                   run_id="$(gh run list --workflow "$workflow" --branch release/next \

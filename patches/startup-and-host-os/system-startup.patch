@@ -22,7 +22,7 @@ Patch-Name: system-startup
  3 files changed, 146 insertions(+), 13 deletions(-)
 
 diff --git a/Dotnet/AppApi/Electron/AppApiElectron.cs b/Dotnet/AppApi/Electron/AppApiElectron.cs
-index 4b5620a7126393d5a46657d81215094d6f73091b..f2bf463674d1dddbf152d4fd5cea916b6690eb03 100644
+index 4b5620a7126393d5a46657d81215094d6f73091b..8cf4883d23eb7153282fca6be3414f44090d6e7a 100644
 --- a/Dotnet/AppApi/Electron/AppApiElectron.cs
 +++ b/Dotnet/AppApi/Electron/AppApiElectron.cs
 @@ -1,7 +1,9 @@
@@ -94,7 +94,7 @@ index 4b5620a7126393d5a46657d81215094d6f73091b..f2bf463674d1dddbf152d4fd5cea916b
 +
 +        /// <summary>
 +        /// Writes (or removes) an XDG autostart entry. The entry is a copy of the launcher entry
-+        /// src-electron/main.js's updateDesktopFile() installs on every startup, with "--startup"
++        /// src-electron/main.js's updateDesktopFile() installs, with "--startup"
 +        /// appended to its Exec= line, so it inherits that line's ozone/NODE_EXTRA_CA_CERTS
 +        /// workarounds instead of re-deriving them here. Falls back to a minimal entry pointing at
 +        /// $APPIMAGE when no launcher entry exists yet (e.g. --no-desktop). Called on every
