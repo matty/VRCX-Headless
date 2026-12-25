@@ -11,7 +11,7 @@
                     v-for="{ key, swatch } in accentSwatches"
                     :key="key"
                     type="button"
-                    class="grid size-7 cursor-pointer place-items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                    class="grid size-8 cursor-pointer place-items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
                     :aria-pressed="currentAccent === key"
                     :aria-label="accentName(t, key)"
                     :title="accentName(t, key)"
