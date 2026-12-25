@@ -76,7 +76,7 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 - **Empty states** say what would fill the page or how to undo the filter, in one sentence.
 - **Avoid:** gradients, glows, blurred glass, emoji as icons, cards inside cards, and a caption that repeats what the control already says. Icons are Lucide, 16 px, with a label or an `aria-label`.
 
-**The window.** On the desktop client the window has no system title bar. `src-electron/windowFrame.js` draws one in each page the window loads, 36 px in the menu's colour, with its own minimise, maximise and close buttons: thin icons, a tint under the pointer, red for close. A window's frame is fixed when it is created, so turning the New UI on or off changes it at the next start.
+**The window.** On the desktop client the window has no system title bar. `src-electron/windowFrame.js` draws one in each page the window loads, 36 px in the menu's colour (near black, `--window-bar`, when a dark page is _Flush_, whose menu is lighter), with its own minimise, maximise and close buttons: thin icons, a tint under the pointer, red for close. Their straight lines are borders, which stay sharp at any zoom, unlike an SVG's. What fills the window's height (a side panel, the full-screen image) starts below the bar. A window's frame is fixed when it is created, so turning the New UI on or off changes it at the next start.
 
 **Switches.** A 14 px knob in a 36 by 20 px track. On, the track is the accent, darkened if need be so that the white knob shows; off, both are grey.
 

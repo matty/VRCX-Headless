@@ -116,6 +116,10 @@ describe('the New UI against upstream', () => {
         ['components/ui/avatar/AvatarFallback.vue', 'data-slot="avatar-fallback"'],
         ['components/ui/badge/Badge.vue', 'data-slot="badge"'],
         ['components/ui/button/Button.vue', 'data-slot="button"'],
+        // Kept below the window's own title bar (src-electron/windowFrame.js)
+        ['components/ui/sheet/SheetContent.vue', 'data-slot="sheet-content"'],
+        ['components/ui/sheet/SheetContent.vue', 'inset-y-0 right-0 h-full'],
+        ['components/FullscreenImagePreview.vue', 'class="fixed inset-0 p-6'],
         ['components/ui/switch/Switch.vue', 'data-slot="switch"'],
         ['components/ui/data-table/DataTableLayout.vue', 'data-table'],
         ['components/ui/data-table/DataTableLayout.vue', "'rounded-md border'"],

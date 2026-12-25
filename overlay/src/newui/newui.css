@@ -65,6 +65,8 @@
     --card: #1a1a1a;
     --profile-card: #1a1a1a;
     --room-heading: #212121;
+    /* The desktop window's title bar (src-electron/windowFrame.js), darker than the panels under it */
+    --window-bar: #080808;
     --sidebar: #181818;
     --sidebar-accent: #2c2c2c;
 }
