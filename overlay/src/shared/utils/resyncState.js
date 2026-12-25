@@ -41,6 +41,27 @@ export function setResyncing(value) {
     }
 }
 
+/** The notification store's alert calls the update flows make, doing nothing. */
+const SILENT_ALERTS = Object.freeze({
+    queueFeedNoty() {},
+    queueFriendLogNoty() {}
+});
+
+/**
+ * The notification store for a flow that raises its alert only after waiting
+ * for something (a world's name, VRChat's answer). By then the flag may have
+ * been cleared, so whether the change is old news is decided when the flow
+ * starts: for one started while muted, the alert calls do nothing.
+ *
+ * @template T
+ * @param {T} notificationStore
+ * @param {boolean} [muted] Whether the change happened during a mute, for a flow run later
+ * @returns {T}
+ */
+export function alertsAsOfNow(notificationStore, muted = resyncing) {
+    return muted ? /** @type {T} */ (/** @type {unknown} */ (SILENT_ALERTS)) : notificationStore;
+}
+
 /**
  * Runs `fn` with the flag set, and clears it when `fn` settles, also when it throws.
  *

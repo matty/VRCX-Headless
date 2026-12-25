@@ -20,6 +20,7 @@
     <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\WindowsRegistry.cs" Link="Linked\WindowsRegistry.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\WindowsShell.cs" Link="Linked\WindowsShell.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\ProtonWine.cs" Link="Linked\ProtonWine.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\WineRegistry.cs" Link="Linked\WineRegistry.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\VrcDefaultPaths.cs" Link="Linked\VrcDefaultPaths.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\Overlay\Electron\WindowsOverlay.cs" Link="Linked\WindowsOverlay.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\Overlay\Electron\GLContextWindows.cs" Link="Linked\GLContextWindows.cs" />
@@ -27,6 +28,9 @@
     <Compile Include="..\..\..\vrcx-patched\Dotnet\Overlay\OpenVR\openvr_api.cs" Link="Linked\openvr_api.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\LogWatcher.cs" Link="Linked\LogWatcher.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\LogLineReader.cs" Link="Linked\LogLineReader.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\AppImageFile.cs" Link="Linked\AppImageFile.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\WholeFile.cs" Link="Linked\WholeFile.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\JsonFileSerializer.cs" Link="Linked\JsonFileSerializer.cs" />
     <Compile Include="..\Shared\ProgramStub.cs" Link="Shared\ProgramStub.cs" />
   </ItemGroup>
 

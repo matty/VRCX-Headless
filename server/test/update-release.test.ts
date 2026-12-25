@@ -155,6 +155,32 @@ describe('getUpdateInfo', () => {
         expect(result.release).toBeNull();
     });
 
+    it('finds a release that newer MINORs have pushed off the first page', async () => {
+        const all = [
+            ...Array.from({ length: 130 }, (_, i) => ({ tag_name: `v20260718.12.${129 - i}`, assets: [] })),
+            { tag_name: 'v20260718.11.1', assets: [] },
+            { tag_name: 'v20260718.11.0', assets: [] },
+            ...Array.from({ length: 200 }, (_, i) => ({ tag_name: `v20260718.10.${199 - i}`, assets: [] }))
+        ];
+        (https.get as any).mockImplementation((address, _options, callback) => {
+            const { searchParams } = new URL(address);
+            const perPage = Math.min(100, Number(searchParams.get('per_page') ?? 30));
+            const from = (Number(searchParams.get('page') ?? 1) - 1) * perPage;
+            const res: any = new EventEmitter();
+            res.statusCode = 200;
+            callback(res);
+            res.emit('data', JSON.stringify(all.slice(from, from + perPage)));
+            res.emit('end');
+            return new EventEmitter();
+        });
+
+        const result = await getUpdateInfo({ force: true });
+
+        expect(result.release?.tag).toBe('v20260718.11.1');
+        // Older MINORs follow it, so there is no need to read on to the end.
+        expect(https.get).toHaveBeenCalledTimes(2);
+    });
+
     it('caches the result and does not re-fetch within the TTL', async () => {
         mockGithubResponses({
             '/repos/WentTheFox/VRCX-Headless/releases': [

@@ -26,8 +26,9 @@ otherwise terminate TLS in a reverse proxy.
 - **Local cache first.** Routes read `VRCX.sqlite3` and the already-logged-in
   user in memory. The one exception is `GET /api/v1/users/{userId}`, which may
   fetch a single unknown user from VRChat and cache it (see below); bulk routes
-  never call VRChat, and lookups are deduplicated and failures remembered, so a
-  consumer can't burn the account's rate limit.
+  never call VRChat, and lookups are deduplicated, failures remembered and requests
+  to VRChat limited to 30 a minute over all keys, so a consumer can't burn the
+  account's rate limit.
 - **Hand-written allowlist.** Each route names one scope and shapes its own
   response; internal DB/config details never become a public contract.
 - **Key format** `vrcx_<id>_<secret>`: `id` is 8 hex characters (a public
@@ -134,7 +135,8 @@ single form resolves a user in this order: in-memory cache, then the persistent 
 like `discord_ids`; it holds the full user objects the server has seen, written from VRChat responses only, but the
 API only ever returns the four fields above; rows under 24 h old are used as is), then a live VRChat
 `users/{id}` fetch which is stored in that table (needs a logged-in server; concurrent requests share one fetch and a
-failure is not retried for 5 minutes). A stale row is served if VRChat fails. `404` if none has the user.
+failure is not retried for 5 minutes). At most 30 such fetches are made a minute, over all keys. A stale row is served if
+VRChat fails or that limit is reached. `404` if none has the user, `429` if the limit kept the server from asking VRChat.
 
 `POST /api/v1/users` is the same lookup with the ids in a JSON body, for lists
 that would overflow a URL: `{ "ids": ["usr_…", …] }` (1-50 `usr_` ids, duplicates

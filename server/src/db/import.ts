@@ -28,7 +28,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import { copyFileSync, createWriteStream, existsSync, renameSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -226,6 +227,8 @@ export function stageImportFile(file: string, databasePath: string): { bytes: nu
     if (!existsSync(file)) {
         throw new ImportError(400, `${file} does not exist.`);
     }
+    // A new install's data directory may not exist yet.
+    mkdirSync(path.dirname(databasePath), { recursive: true });
     const partial = partialImportPath(databasePath);
     try {
         copyFileSync(file, partial);
@@ -386,8 +389,10 @@ export async function applyPendingImport(databasePath: string, { keep = 1 }: { k
             });
         }
         // An import replaces everything, so the backup is not optional even
-        // when startup backups are switched off.
-        backedUp = (await backupDatabaseBeforeStartup(databasePath, { keep: Math.max(1, keep) })) !== null;
+        // when startup backups are switched off, and the startup backups that
+        // follow do not rotate it out.
+        const kept = { keep: Math.max(1, keep), kind: 'before-import' } as const;
+        backedUp = (await backupDatabaseBeforeStartup(databasePath, kept)) !== null;
     }
 
     writeServerState(pending, owned, revoked, {

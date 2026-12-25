@@ -16,7 +16,8 @@ import type { SQLiteContract } from '../../src/db/database.ts';
 import { migrate, openDatabase } from '../../src/db/database.ts';
 import { setServerTotp } from '../../src/http-auth.ts';
 import { createHttpServer, type HttpServerOptions } from '../../src/http-server.ts';
-import { generateTotpCode, generateTotpSecret } from '../../src/totp.ts';
+import { generateTotpSecret } from '../../src/totp.ts';
+import { loginCode } from '../helpers/login-code.ts';
 
 export async function scratchDatabase(prefix = 'vrcx-device-') {
     const dir = mkdtempSync(path.join(tmpdir(), prefix));
@@ -121,7 +122,7 @@ export async function signedInServer(options: HttpServerOptions = {}) {
     const login = await fetch(`${origin}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: generateTotpCode(secret) })
+        body: JSON.stringify({ code: loginCode(secret) })
     });
     const token: string = (await login.json()).token;
     const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];

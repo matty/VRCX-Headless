@@ -176,7 +176,7 @@ export function createDeviceChannel(sql: () => SQLiteContract, options: DeviceCh
             return queue.run(deviceId, async () => {
                 await registry.load();
                 await sessions.release(registry.get(deviceId), 'device forgotten');
-                seat.forget(deviceId);
+                seat.leave(deviceId);
                 return { forgotten: await registry.forget(deviceId) };
             });
         },

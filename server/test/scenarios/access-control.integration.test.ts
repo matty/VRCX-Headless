@@ -15,8 +15,14 @@ import { expect } from 'vitest';
 
 import { DEFAULT_FORK_REPO } from '../../src/update-release.ts';
 import { PASSWORD_PLACEHOLDER } from '../../src/saved-credentials.ts';
-import { generateTotpCode } from '../../src/totp.ts';
-import { fakeFriend, rawRequest, waitFor, type FakeRequest, type ServerUnderTest } from '../harness/index.ts';
+import {
+    fakeFriend,
+    nextLoginCode,
+    rawRequest,
+    waitFor,
+    type FakeRequest,
+    type ServerUnderTest
+} from '../harness/index.ts';
 import { scenario } from './scenario.ts';
 import { scenarioServer, seedAvatarHistory, syncWhenReady, waitForSignedIn } from './setup.ts';
 
@@ -50,7 +56,7 @@ function sessionCookie(setCookie: string | string[] | undefined): string {
 async function bearerToken(server: ServerUnderTest): Promise<string> {
     const reply = await rawRequest(server.origin, 'POST', '/api/login', {
         headers: { 'Content-Type': 'application/json' },
-        body: { code: generateTotpCode(server.totpSecret) }
+        body: { code: nextLoginCode(server) }
     });
     expect(reply.status).toBe(200);
     return JSON.parse(reply.body).token;

@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: A save cut short no longer loses VRCX.json
+
+Saving emptied VRCX.json and then wrote it, and every error was ignored. If
+the machine lost power or the app was killed in between, the next start read a
+damaged file as no settings at all: a desktop paired with a server opened as a
+new local install with an empty database, and saved that over the file.
+
+The new contents are now written beside the file and swapped in whole. A file
+that still cannot be read is logged and kept as VRCX.json.corrupt. Both live
+in a fork class (overlay Dotnet/WholeFile.cs), called from upstream's
+serialiser, which VRCXStorage uses directly.
+
+Patch-Topic: other-features
+Patch-Name: whole-settings-file
+---
+ Dotnet/JsonFileSerializer.cs | 17 ++++++++++++-----
+ 1 file changed, 12 insertions(+), 5 deletions(-)
+
+diff --git a/Dotnet/JsonFileSerializer.cs b/Dotnet/JsonFileSerializer.cs
+index 7c953ed5d14db7de02031a704cfc483cb5b987a4..c18709f60f241b428bc34c6381c5cc5f67e048b4 100644
+--- a/Dotnet/JsonFileSerializer.cs
++++ b/Dotnet/JsonFileSerializer.cs
+@@ -1,16 +1,20 @@
++using System;
+ using System.IO;
+ using System.Text;
+ using Newtonsoft.Json;
++using NLog;
+ 
+ namespace VRCX
+ {
+     public static class JsonFileSerializer
+     {
++        private static readonly Logger logger = LogManager.GetCurrentClassLogger();
++
+         public static void Serialize<T>(string path, T obj)
+         {
+             try
+             {
+-                using (var file = File.Open(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
++                using (var file = File.Open(WholeFile.TempPath(path), FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
+                 using (var stream = new StreamWriter(file, Encoding.UTF8))
+                 using (var writer = new JsonTextWriter(stream))
+                 {
+@@ -18,9 +22,11 @@ namespace VRCX
+                     serializer.Formatting = Formatting.Indented;
+                     serializer.Serialize(writer, obj, typeof(T));
+                 }
++                WholeFile.Commit(path);
+             }
+-            catch
++            catch (Exception ex)
+             {
++                logger.Error(ex, "Failed to save {0}", path);
+             }
+         }
+ 
+@@ -28,21 +34,22 @@ namespace VRCX
+         {
+             try
+             {
+-                using (var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
++                using (var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                 using (var stream = new StreamReader(file, Encoding.UTF8))
+                 using (var reader = new JsonTextReader(stream))
+                 {
+                     var o = Newtonsoft.Json.JsonSerializer.CreateDefault().Deserialize<T>(reader);
+                     if (o == null)
+                     {
+-                        o = new T();
++                        throw new JsonException("The file is empty");
+                     }
+                     obj = o;
+                     return true;
+                 }
+             }
+-            catch
++            catch (Exception ex)
+             {
++                WholeFile.KeepUnreadable(path, ex);
+             }
+             return false;
+         }

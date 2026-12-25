@@ -1,0 +1,105 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: VRChat's settings on Linux go through Wine's own files
+
+Upstream wrote VRChat's settings to its Wine prefix through a shell command
+line with the setting's name in it, or by editing user.reg directly, and read
+them by splitting `wine reg query` output on spaces. So:
+- the name of a setting in a backup file was not treated purely as data;
+- with no VRChat key in the prefix, which is when the automatic restore runs,
+  the numbers listed before the first text were dropped and the restore still
+  reported success, and Wine could overwrite an edit of user.reg;
+- settings with a space in their name (Unity's window settings) were missing
+  from backups, or saved under their first word;
+- text outside ASCII was read as question marks.
+
+On Linux these methods now hand over to a fork class (overlay
+Dotnet/AppApi/Electron/WineRegistry.cs), as they already do on Windows. It
+starts Wine with no shell and passes every name and value in a .reg file, read
+and written by `wine reg`. A restore that fails now says so. Upstream's own
+lines are left as they are and no longer run on Linux. The dispatch has to sit
+in upstream's methods, which the app's AppApi class defines.
+
+Patch-Topic: security
+Patch-Name: vrchat-settings-through-wine-files
+---
+ Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs | 23 +++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs b/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs
+index 29b11794855aef994ce14514c693a3e9e68b58f7..eed92a14d133fce133f13faf67b08b5f103f6b82 100644
+--- a/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs
++++ b/Dotnet/AppApi/Electron/RegistryPlayerPrefs.cs
+@@ -473,6 +473,8 @@ namespace VRCX
+         {
+             if (OperatingSystem.IsWindows())
+                 return WinGetVRChatRegistryKey(key);
++            if (OperatingSystem.IsLinux())
++                return _wineRegistry.GetValue(key);
+ 
+             try
+             {
+@@ -517,6 +519,8 @@ namespace VRCX
+         {
+             if (OperatingSystem.IsWindows())
+                 return WinSetVRChatRegistryKey(key, value, typeInt);
++            if (OperatingSystem.IsLinux())
++                return _wineRegistry.SetValue(key, value, typeInt);
+ 
+             var type = (RegistryValueKind)typeInt;
+             var keyName = AddHashToKeyName(key);
+@@ -611,6 +615,11 @@ namespace VRCX
+                 WinSetVRChatRegistryKeyBytes(key, value);
+                 return;
+             }
++            if (OperatingSystem.IsLinux())
++            {
++                _wineRegistry.SetBinary(key, value);
++                return;
++            }
+ 
+             var keyName = AddHashToKeyName(key);
+             var data = BitConverter.ToString(value).Replace("-", "");
+@@ -631,6 +640,8 @@ namespace VRCX
+         {
+             if (OperatingSystem.IsWindows())
+                 return WinGetVRChatRegistryJson();
++            if (OperatingSystem.IsLinux())
++                return _wineRegistry.ToJson();
+ 
+             var registry = new Dictionary<string, Dictionary<string, object>>();
+             const string regCommand = "query \"HKEY_CURRENT_USER\\SOFTWARE\\VRChat\\VRChat\"";
+@@ -743,6 +754,11 @@ namespace VRCX
+                 WinSetVRChatRegistry(json);
+                 return;
+             }
++            if (OperatingSystem.IsLinux())
++            {
++                _wineRegistry.FromJson(json);
++                return;
++            }
+ 
+             var dict = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, object>>>(json);
+             foreach (var item in dict)
+@@ -791,6 +807,8 @@ namespace VRCX
+         {
+             if (OperatingSystem.IsWindows())
+                 return WinHasVRChatRegistryFolder();
++            if (OperatingSystem.IsLinux())
++                return _wineRegistry.Exists();
+ 
+             string regCommand = "query \"HKEY_CURRENT_USER\\SOFTWARE\\VRChat\\VRChat\"";
+             var queryResult = GetWineRegCommand(regCommand);
+@@ -813,6 +831,11 @@ namespace VRCX
+                 WinDeleteVRChatRegistryFolder();
+                 return;
+             }
++            if (OperatingSystem.IsLinux())
++            {
++                _wineRegistry.Delete();
++                return;
++            }
+ 
+             string regCommand = "delete \"HKEY_CURRENT_USER\\SOFTWARE\\VRChat\\VRChat\" /f";
+             GetWineRegCommand(regCommand);

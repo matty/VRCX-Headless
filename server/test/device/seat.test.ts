@@ -93,13 +93,57 @@ describe('the seat', () => {
             const device = hello();
             waiting.push(device);
             await scratch.channel.hello(device);
-            expect((await scratch.channel.events(batch(device, 1, []))).body).toMatchObject({ wait: true });
+            expect((await scratch.channel.events(batch(device, 1, [logEvent(1)]))).body).toMatchObject({ wait: true });
         }
         expect(scratch.channel.seat.waiting()).toHaveLength(WAIT_QUEUE_PLACES);
         now += WAIT_PLACE_TIMEOUT_MS / 2;
-        await scratch.channel.events(batch(waiting[1], 1, []));
+        await scratch.channel.events(batch(waiting[1], 1, [logEvent(1)]));
         now += WAIT_PLACE_TIMEOUT_MS / 2 + 1;
         expect(scratch.channel.seat.waiting().map((place) => place.id)).toEqual([waiting[1].deviceId]);
+    });
+
+    // Two idle desktops that queued on their keep-alives would take turns making each other wait, and the next game
+    // start with them.
+    it('gives an idle device no place, and takes back the one it had', async () => {
+        const a = await play();
+        const b = hello({ name: 'B' });
+        await scratch.channel.hello(b);
+        expect((await scratch.channel.events(batch(b, 1, [logEvent(1)]))).body).toMatchObject({ wait: true });
+        await scratch.channel.events(batch(a, 2, [stateEvent(2, false)]));
+        expect((await scratch.channel.events(batch(b, 1, [logEvent(1)]))).body).toEqual({ acked: 1 });
+        for (const [device, next] of [
+            [a, 3],
+            [b, 2],
+            [a, 3],
+            [b, 2]
+        ] as const) {
+            // oxlint-disable-next-line no-await-in-loop -- in turn, as the two desktops send them
+            expect((await scratch.channel.events(batch(device, next, []))).body).toEqual({ acked: next - 1 });
+        }
+        expect(scratch.channel.seat.waiting()).toEqual([]);
+        expect((await scratch.channel.events(batch(b, 2, [stateEvent(2, true)]))).body).toEqual({ acked: 2 });
+
+        // A had queued behind B, and has nothing left to deliver.
+        await scratch.channel.events(batch(a, 3, [logEvent(3)]));
+        expect(scratch.channel.seat.waiting().map((place) => place.id)).toEqual([a.deviceId]);
+        expect((await scratch.channel.events(batch(a, 3, []))).body).toEqual({ acked: 2 });
+        expect(scratch.channel.seat.waiting()).toEqual([]);
+    });
+
+    it('opens no session at a keep-alive while another device is ahead in line', async () => {
+        const first = await play();
+        const b = hello({ name: 'B' });
+        const c = hello({ name: 'C', gameRunning: true });
+        await scratch.channel.hello(b);
+        await scratch.channel.hello(c);
+        await scratch.channel.events(batch(b, 1, [logEvent(1)]));
+        await scratch.channel.releaseSeat(first.deviceId);
+        const keepAlive = () => scratch.channel.events(batch(c, 1, [], { gameRunning: true }));
+        expect((await keepAlive()).body).toEqual({ acked: 0, wait: true });
+        expect(scratch.channel.seat.holder()).toBeNull();
+        await scratch.channel.events(batch(b, 1, [logEvent(1)]));
+        expect((await keepAlive()).body).toEqual({ acked: 0 });
+        expect(scratch.channel.seat.holder()?.id).toBe(c.deviceId);
     });
 
     it('is freed by release seat, which answers false for a device without it', async () => {

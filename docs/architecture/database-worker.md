@@ -183,11 +183,13 @@ There is no `PRAGMA optimize` timer of the fork's: upstream's update loop runs `
 5. Close the worker; terminate it if it does not confirm within 2 s (`CLOSE_DEADLINE_MS`).
 6. Release the lock.
 
+A stop during start-up (`startup-stop.ts` listens from the command's first line) abandons the step in progress if it only waits or reads, or if closing the database cuts it off cleanly (the wait for another container's lock, the safety copy, the account's restore), then runs steps 2 to 6 and exits 0. A schema upgrade that failed ends start-up with exit code 1 (`assertDatabaseUpgraded`), so nothing runs on the older schema.
+
 A start-up that fails after the database opened goes through `closeAfterFailedStart`: what is queued is written and the worker closed before the lock is released.
 
 A `SIGKILL` during a long statement (Docker sends one 10 s after `SIGTERM` by default; nothing in the repository changes it) is covered by SQLite's own recovery: a `VACUUM` is one transaction and an interrupted checkpoint leaves the log to be replayed. The lock file is left behind and taken over by the stale-lock rules: at once when the pid check can tell the old process is gone, otherwise after 60 s.
 
-Tests: `server/test/db/shutdown.test.ts`, `server/test/db/worker-mode.test.ts`, `server/test/backfill-shutdown.test.ts`.
+Tests: `server/test/db/shutdown.test.ts`, `server/test/db/worker-mode.test.ts`, `server/test/backfill-shutdown.test.ts`, `server/test/startup-stop.test.ts`, `server/test/cli.integration.test.ts`.
 
 ## Fork-owned tables
 

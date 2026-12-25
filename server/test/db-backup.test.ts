@@ -249,6 +249,30 @@ describe('backupDatabaseBeforeStartup', () => {
         }
     });
 
+    it('rotates the copies taken before an import apart from the startup ones', async () => {
+        const source = createWalDatabase();
+        try {
+            const take = (day: string, kind: 'startup' | 'before-import') =>
+                backupDatabaseBeforeStartup(databasePath, { keep: 1, kind, now: new Date(`2026-12-${day}T10:00:00Z`) });
+            await take('01', 'startup');
+            await take('02', 'before-import');
+            await take('03', 'startup');
+            await take('04', 'startup');
+            const files = () => readdirSync(backupDirectoryFor(databasePath)).toSorted();
+            expect(files()).toEqual([
+                'VRCX-2026-12-02T10-00-00-000Z-before-import.sqlite3.gz',
+                'VRCX-2026-12-04T10-00-00-000Z.sqlite3.gz'
+            ]);
+            await take('05', 'before-import');
+            expect(files()).toEqual([
+                'VRCX-2026-12-04T10-00-00-000Z.sqlite3.gz',
+                'VRCX-2026-12-05T10-00-00-000Z-before-import.sqlite3.gz'
+            ]);
+        } finally {
+            source.close();
+        }
+    });
+
     it('does nothing when backups are disabled', async () => {
         const source = createWalDatabase();
         try {

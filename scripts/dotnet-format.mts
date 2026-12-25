@@ -39,6 +39,8 @@ if (touched && !check) {
  * patch stays small and keeps applying (invariant 7).
  */
 const UNFORMATTED_BY_DESIGN = new Set([
+    // Upstream's line parsing sits in a try/catch so one bad line cannot stop the game log.
+    'Dotnet/LogWatcher.cs',
     // The overlay loop body sits in a try/catch so an exception cannot kill the app.
     'Dotnet/Overlay/Electron/VRCXVRElectron.cs'
 ]);

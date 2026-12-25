@@ -99,7 +99,11 @@ export function useModalStore() {
                     );
                 }
             }
-            value ??= await ask(label);
+            value ??= await ask(label).catch((err: Error) => {
+                // Upstream drops the rejection; without this the operator sees only a login that times out.
+                log.warn(err.message);
+                throw err;
+            });
             return { ok: !!value, reason: value ? 'ok' : 'cancel', value };
         }
     };

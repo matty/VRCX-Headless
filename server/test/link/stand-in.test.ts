@@ -156,6 +156,113 @@ describe('pipeline stand-in', () => {
         expect(onHoldOverflow).toHaveBeenCalledTimes(1);
     });
 
+    // The friends list of an account with thousands of friends takes over a minute to load, and upstream opens its socket
+    // only then. Dropping the frames would load it all again.
+    it('keeps frames however long a sign-in takes, delivering the old ones muted', async () => {
+        let now = 0;
+        let signedIn = false;
+        const seen: string[] = [];
+        let muted = false;
+        const onHoldOverflow = vi.fn();
+        const standIn = createPipelineStandIn({
+            NativeWebSocket: NativeSocket,
+            onHoldOverflow,
+            now: () => now,
+            limits: { maxAgeMs: 1_000, maxBytes: 100 },
+            isSignedIn: () => signedIn,
+            muteLateFrames: (on) => {
+                muted = on;
+            }
+        });
+        standIn.deliver('just before');
+        signedIn = true;
+        now = 500;
+        standIn.deliver('early');
+        now = 5_000;
+        standIn.deliver('late');
+        const socket: any = new standIn.WebSocket(STAND_IN_SENTINEL);
+        socket.onmessage = ({ data }) => seen.push(`${data} muted=${muted}`);
+        await tick();
+        expect(seen).toEqual(['just before muted=true', 'early muted=true', 'late muted=false']);
+        expect(muted).toBe(false);
+        expect(onHoldOverflow).not.toHaveBeenCalled();
+    });
+
+    it('drops frames kept by a sign-in that ended, once they are old and the user is signed out', async () => {
+        let now = 0;
+        let signedIn = true;
+        const onHoldOverflow = vi.fn();
+        const standIn = createPipelineStandIn({
+            NativeWebSocket: NativeSocket,
+            onHoldOverflow,
+            now: () => now,
+            limits: { maxAgeMs: 1_000, maxBytes: 100 },
+            isSignedIn: () => signedIn
+        });
+        standIn.deliver('during the first sign-in');
+        signedIn = false;
+        now = 500;
+        standIn.deliver('signed out');
+        now = 5_000;
+        signedIn = true;
+        const socket: any = new standIn.WebSocket(STAND_IN_SENTINEL);
+        socket.onmessage = vi.fn();
+        await tick();
+        expect(socket.onmessage).not.toHaveBeenCalled();
+        expect(onHoldOverflow).toHaveBeenCalledTimes(1);
+    });
+
+    it('still mutes old frames left over when the socket closes while they are delivered', async () => {
+        let now = 0;
+        let muted = false;
+        const seen: string[] = [];
+        const standIn = createPipelineStandIn({
+            NativeWebSocket: NativeSocket,
+            onHoldOverflow: vi.fn(),
+            now: () => now,
+            limits: { maxAgeMs: 1_000, maxBytes: 100 },
+            isSignedIn: () => true,
+            muteLateFrames: (on) => {
+                muted = on;
+            }
+        });
+        standIn.deliver('a');
+        standIn.deliver('b');
+        now = 5_000;
+        const first: any = new standIn.WebSocket(STAND_IN_SENTINEL);
+        first.onmessage = ({ data }) => {
+            seen.push(`${data} muted=${muted}`);
+            first.close();
+        };
+        await tick();
+        const second: any = new standIn.WebSocket(STAND_IN_SENTINEL);
+        second.onmessage = ({ data }) => seen.push(`${data} muted=${muted}`);
+        await tick();
+        expect(seen).toEqual(['a muted=true', 'b muted=true']);
+    });
+
+    it('still drops frames that had waited too long before the sign-in began', async () => {
+        let now = 0;
+        let signedIn = false;
+        const onHoldOverflow = vi.fn();
+        const standIn = createPipelineStandIn({
+            NativeWebSocket: NativeSocket,
+            onHoldOverflow,
+            now: () => now,
+            limits: { maxAgeMs: 1_000, maxBytes: 100 },
+            isSignedIn: () => signedIn
+        });
+        standIn.deliver('signed out');
+        now = 5_000;
+        signedIn = true;
+        standIn.deliver('signing in');
+        const socket: any = new standIn.WebSocket(STAND_IN_SENTINEL);
+        socket.onmessage = vi.fn();
+        await tick();
+        expect(socket.onmessage).not.toHaveBeenCalled();
+        expect(onHoldOverflow).toHaveBeenCalledTimes(1);
+    });
+
     it('holds frames while upstream has closed and not reopened', async () => {
         const { standIn } = setUp();
         const first: any = new standIn.WebSocket(STAND_IN_SENTINEL);

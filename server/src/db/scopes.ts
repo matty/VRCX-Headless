@@ -34,6 +34,11 @@ export class Scope {
      * (a backfill's batch loop) does not keep every one it ever issued.
      */
     readonly statements: Set<Promise<unknown>> = new Set();
+    /**
+     * Set when whoever opened the scope answers for its statements' failures
+     * (an RPC reply that waits for them): see {@link failureIsReported}.
+     */
+    reportsFailures = false;
     /** How many statements the scope has tracked, settled or not */
     tracked = 0;
     /** The first failure, in the order the statements were issued */
@@ -62,6 +67,18 @@ export class Scope {
     }
 }
 
+const reportedFailures: WeakSet<object> = new WeakSet();
+
+/**
+ * Whether `err` is a statement's failure that the statement's caller is told
+ * about ({@link Scope.reportsFailures}). Many upstream facade methods drop the
+ * promise of the statement they issue, so the same error also reaches the
+ * process as an unhandled rejection, after it was marked here.
+ */
+export function failureIsReported(err: unknown): boolean {
+    return err !== null && typeof err === 'object' && reportedFailures.has(err);
+}
+
 /**
  * Counts a statement as part of the current scope's work, if a scope is open.
  * The gateway calls this for every statement it is given; a direct connection
@@ -79,7 +96,12 @@ export function trackStatement<T>(outcome: T): T {
         scope.track(
             Promise.resolve(outcome).then(
                 () => null,
-                (err) => err ?? new Error('A statement failed')
+                (err) => {
+                    if (scope.reportsFailures && err !== null && typeof err === 'object') {
+                        reportedFailures.add(err);
+                    }
+                    return err ?? new Error('A statement failed');
+                }
             )
         );
     }

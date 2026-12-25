@@ -90,6 +90,13 @@ export async function processBatch(batch: DeviceBatchType, deps: BatchDeps): Pro
     if (batch.events.length > 0) {
         device.nextN = Math.max(device.nextN, batch.first + batch.events.length);
     }
+    if (batch.events.length === 0 && !batch.gameRunning && !device.sessionOpen) {
+        // An idle device: nothing to deliver and no game to open, so it takes no place in the queue, and gives up one it
+        // has. Queued, two idle devices would each make the other wait, and the next game start with them.
+        deps.seat.leave(device.id);
+        await deps.registry.save(device);
+        return { status: 200, body: { acked: device.lastN } };
+    }
     if (deps.seat.admit(device.id) === 'wait') {
         // Nothing is processed while another device plays, but its state is kept: it is the game state now.
         // Only a time that goes with the game state the batch reports now: a replayed state event can be an earlier game's.

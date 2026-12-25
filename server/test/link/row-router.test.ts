@@ -117,6 +117,31 @@ describe('row router', () => {
         expect(actions.addFeedEntry).toHaveBeenCalledTimes(ROW_ROUTER_LIMITS.burstRows + 2);
     });
 
+    // A slow lookup may have read the table before the rows were stored, and rows dropped as a burst come only from it.
+    it('reloads once more when asked while a reload is still reading, and only once', async () => {
+        const { actions, router } = setup();
+        const reads: (() => void)[] = [];
+        actions.reloadTable.mockImplementation(() => new Promise<void>((resolve) => reads.push(resolve)));
+        const burst = (from: number) => {
+            for (let id = from; id < from + ROW_ROUTER_LIMITS.burstRows + 50; id++) {
+                router.applyRow({ set: 'feed.gps', rows: [gps(id)] });
+            }
+        };
+        burst(1);
+        await vi.advanceTimersByTimeAsync(ROW_ROUTER_LIMITS.burstWindowMs);
+        expect(actions.reloadTable).toHaveBeenCalledTimes(1);
+        burst(1_000);
+        await vi.advanceTimersByTimeAsync(ROW_ROUTER_LIMITS.burstWindowMs);
+        router.reload('feed');
+        expect(actions.reloadTable).toHaveBeenCalledTimes(1);
+        reads[0]();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(actions.reloadTable).toHaveBeenCalledTimes(2);
+        reads[1]();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(actions.reloadTable).toHaveBeenCalledTimes(2);
+    });
+
     it('rows spread over seconds are not a burst', async () => {
         const { actions, router } = setup();
         for (let id = 1; id <= 300; id++) {

@@ -27,8 +27,8 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { expect, test, type ConsoleMessage, type Page, type Request, type Response } from '@playwright/test';
 
-import { generateTotpCode } from '../../src/totp.ts';
 import {
+    nextLoginCode,
     fakeFriend,
     prepareTemplateDatabase,
     repoRoot,
@@ -228,7 +228,7 @@ test('signs in, loads the app with no error, and shows a real language in Settin
     // The sign-in form of the bundle built with this server, not the stale one installed beside it.
     const code = page.locator('input[autocomplete="one-time-code"]');
     await expect(code).toBeVisible();
-    await code.fill(generateTotpCode(server.totpSecret));
+    await code.fill(nextLoginCode(server));
     const signedIn = page.waitForResponse((response) => response.url().endsWith('/api/web/login') && response.ok());
     await page.getByRole('button', { name: 'Connect' }).click();
     await signedIn;

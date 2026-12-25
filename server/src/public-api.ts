@@ -4,8 +4,9 @@
  * Everything here reads the server's local cache — the SQLite database and
  * the already-logged-in VRChat user. The one exception is a user the cache
  * lacks or holds stale: `resolveUser` fetches it once, shares the request
- * between concurrent callers and remembers a failure for a while, so a
- * misbehaving consumer can't burn the account's rate limit.
+ * between concurrent callers, remembers a failure for a while and makes at
+ * most a few dozen requests a minute, so a misbehaving consumer can't burn the
+ * account's rate limit.
  *
  * Deliberately a hand-written allowlist of endpoints, not a window onto
  * `/api/rpc`: each route (`./public-api-routes.ts`, which also generates the
@@ -121,7 +122,8 @@ export async function handlePublicApi(
         resolveUser: (id) =>
             resolveUser(id, {
                 getCachedUser: (uid) => options.getCachedUser?.(uid) ?? null,
-                fetchUser: options.fetchUser
+                // Signed out, no request is made: neither the limit nor the failures count one.
+                fetchUser: options.getCurrentUser?.()?.id ? options.fetchUser : undefined
             }),
         getFriends: () => options.getFriends?.() ?? [],
         noteFor: (id) => (key.scopes.includes('notes:read') ? { note: options.getNote?.(id) || null } : {}),

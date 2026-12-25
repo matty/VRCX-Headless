@@ -11,7 +11,7 @@
 import type { DeviceHelloType } from '../../../shared/protocol/device.ts';
 import type { SQLiteContract } from '../db/database.ts';
 import { log } from '../log.ts';
-import { unseenDeviceCursor } from './cursor-query.ts';
+import { FUTURE_TOLERANCE_MS, unseenDeviceCursor } from './cursor-query.ts';
 import { forgetDevice, listDevices, putDevice, type DeviceRecord } from './store.ts';
 
 /** The most desktops one server keeps; a new one beyond it must wait for another to be forgotten. */
@@ -26,6 +26,8 @@ export type DeviceEntry = DeviceRecord & {
     stateAt: string | null;
     /** Whether the device's last `hello` reported its game running */
     runningAtHello: boolean;
+    /** How far the device's clock is ahead of the server's, from its last `hello`; null when that gave no time */
+    clockAheadMs: number | null;
     /** How the instance was chosen when the device's session last opened */
     seed: { rule: string; reason: string } | null;
 };
@@ -41,12 +43,21 @@ function entryOf(record: DeviceRecord): DeviceEntry {
         steamVRRunning: false,
         stateAt: null,
         runningAtHello: false,
+        clockAheadMs: null,
         seed: null
     };
 }
 
 function recordOf(entry: DeviceEntry): DeviceRecord {
-    const { gameRunning: _g, steamVRRunning: _s, stateAt: _a, runningAtHello: _h, seed: _seed, ...record } = entry;
+    const {
+        gameRunning: _g,
+        steamVRRunning: _s,
+        stateAt: _a,
+        runningAtHello: _h,
+        clockAheadMs: _c,
+        seed: _seed,
+        ...record
+    } = entry;
     return record;
 }
 
@@ -57,6 +68,20 @@ function asIsoTime(value: string | null): string | null {
     }
     const time = Date.parse(value);
     return Number.isNaN(time) ? null : new Date(time).toJSON();
+}
+
+/**
+ * Whether a line's time is ahead of the device's own clock: stamped while the
+ * clock ran ahead and was then corrected, or in the hour that repeats when
+ * daylight saving time ends. Such a time must not become the cursor, or every
+ * line until the clock passes it would count as read. A time the server's
+ * clock has passed is not ahead: then it is the device's clock that is behind,
+ * as one just started can be. False when the device gave no time.
+ */
+export function aheadOfDeviceClock(device: DeviceEntry, time: string, now: number = Date.now()): boolean {
+    return (
+        device.clockAheadMs !== null && Date.parse(time) > now + Math.max(0, device.clockAheadMs) + FUTURE_TOLERANCE_MS
+    );
 }
 
 export class DeviceRegistry {
@@ -121,7 +146,9 @@ export class DeviceRegistry {
      * Registers a device or its new stream, and says where its replay starts.
      * The cursor is the stored one, or for a device with none the unseen-device
      * cursor; a device's new stream keeps its cursor, since that marks what the
-     * server has stored, not what the stream numbered.
+     * server has stored, not what the stream numbered. A cursor ahead of the
+     * device's clock is dropped, and the device starts as an unseen one: the
+     * lines it sends again are kept once by the tables' unique keys.
      */
     async hello(body: DeviceHelloType): Promise<HelloResult> {
         await this.load();
@@ -167,8 +194,21 @@ export class DeviceRegistry {
         device.stateAt = null;
         device.runningAtHello = body.gameRunning;
         device.nextN = Math.max(device.nextN, device.lastN + 1);
+        const deviceNow = body.at === undefined ? now : Date.parse(body.at);
+        device.clockAheadMs = body.at === undefined ? null : deviceNow - now;
+        if (device.cursorSecond !== null && aheadOfDeviceClock(device, device.cursorSecond, now)) {
+            log.warn("A desktop's log cursor is ahead of its clock; starting it again from the stored rows", {
+                deviceId: device.id,
+                cursor: device.cursorSecond,
+                deviceTime: body.at
+            });
+            device.cursorSecond = null;
+            device.cursorHashes = null;
+            device.replayMatched = null;
+        }
         await this.save(device);
-        const cursor = asIsoTime(device.cursorSecond) ?? (await unseenDeviceCursor(this.#sql(), now));
+        const cursor =
+            asIsoTime(device.cursorSecond) ?? (await unseenDeviceCursor(this.#sql(), now, Math.max(now, deviceNow)));
         return { ok: true, device, cursor, lastN: device.lastN, nextN: device.nextN };
     }
 

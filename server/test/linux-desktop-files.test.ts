@@ -7,7 +7,7 @@ import path from 'node:path';
 // CommonJS modules of the Electron main process
 const require = createRequire(import.meta.url);
 const { removeOldExtractions } = require('../../vrcx-patched/src-electron/extractedAppImages.js');
-const { refreshLauncherCaCert } = require('../../vrcx-patched/src-electron/launcherEntry.js');
+const { quoteExecArgument, refreshLauncherCaCert } = require('../../vrcx-patched/src-electron/launcherEntry.js');
 
 let root: string;
 beforeEach(() => {
@@ -84,6 +84,29 @@ describe('the CA certificate in the launcher entry', () => {
         fs.rmSync(cert);
         refreshLauncherCaCert(file, cert);
         expect(fs.readFileSync(file, 'utf8')).toBe(entry(command));
+    });
+
+    it('quotes a path with a space, and replaces the line an older version wrote', () => {
+        const file = path.join(root, 'VRCX-Headless.desktop');
+        const cert = path.join(root, 'my certs', 'custom-ca.pem');
+        fs.mkdirSync(path.dirname(cert));
+        fs.writeFileSync(cert, 'pem');
+        const command = `${quoteExecArgument('/home/me/My Apps/VRCX.AppImage')} --x11`;
+        expect(command).toBe('"/home/me/My Apps/VRCX.AppImage" --x11');
+        fs.writeFileSync(file, entry(`env NODE_EXTRA_CA_CERTS=${cert} ${command}`));
+
+        refreshLauncherCaCert(file, cert);
+        expect(fs.readFileSync(file, 'utf8')).toBe(entry(`env "NODE_EXTRA_CA_CERTS=${cert}" ${command}`));
+
+        fs.rmSync(cert);
+        refreshLauncherCaCert(file, cert);
+        expect(fs.readFileSync(file, 'utf8')).toBe(entry(command));
+    });
+
+    it('leaves a plain path as it is and escapes what the specification asks for', () => {
+        expect(quoteExecArgument('/home/me/VRCX.AppImage')).toBe('/home/me/VRCX.AppImage');
+        expect(quoteExecArgument('/a/50%/x')).toBe('/a/50%%/x');
+        expect(quoteExecArgument('/a/$b')).toBe('"/a/\\\\$b"');
     });
 
     it('creates no entry for an app that was never installed', () => {

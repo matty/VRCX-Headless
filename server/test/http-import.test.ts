@@ -16,7 +16,8 @@ import { hasPendingImport } from '../src/db/import.ts';
 import { openDatabase } from '../src/db/database.ts';
 import { setServerTotp } from '../src/http-auth.ts';
 import { createHttpServer } from '../src/http-server.ts';
-import { generateTotpCode, generateTotpSecret } from '../src/totp.ts';
+import { generateTotpSecret } from '../src/totp.ts';
+import { loginCode } from './helpers/login-code.ts';
 
 let dir: string;
 let handle: any;
@@ -45,7 +46,7 @@ beforeAll(async () => {
     const login = await fetch(`${origin}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: generateTotpCode(secret) })
+        body: JSON.stringify({ code: loginCode(secret) })
     });
     token = (await login.json()).token;
 
@@ -82,7 +83,7 @@ describe('PUT /api/import', () => {
         const login = await fetch(`${origin}/api/web/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: generateTotpCode(secret) })
+            body: JSON.stringify({ code: loginCode(secret) })
         });
         const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];
         expect(cookie).toMatch(/^vrcx_session=./);

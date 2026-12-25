@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Keep unset launch arguments empty
+
+Saving the Launch Options dialog on a profile that had never set launch
+arguments stored the text "null", which was then passed to VRChat at every
+launch and shown in the dialog. Unset arguments now stay empty, and a "null"
+an earlier version stored counts as none, in the dialog and at launch.
+
+Upstream reads and writes the setting inside the dialog and the launch store.
+
+Patch-Topic: other-features
+Patch-Name: launch-arguments-null
+---
+ src/stores/launch.js                               | 3 ++-
+ src/views/Settings/dialogs/LaunchOptionsDialog.vue | 8 +++++++-
+ 2 files changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/src/stores/launch.js b/src/stores/launch.js
+index cff8d4e077e2e4ef4dab096c4b673230c9851d27..07c2909d5beba96dea0be5f5b8ca97995c554828 100644
+--- a/src/stores/launch.js
++++ b/src/stores/launch.js
+@@ -135,7 +135,8 @@ export const useLaunchStore = defineStore('Launch', () => {
+             args.push(previousArguments);
+         } else {
+             const launchArguments = await configRepository.getString('launchArguments');
+-            if (launchArguments) {
++            // Fork: 'null' was stored for a profile that had never set any (see LaunchOptionsDialog.vue).
++            if (launchArguments && launchArguments !== 'null') {
+                 args.push(launchArguments);
+             }
+             if (desktopMode) {
+diff --git a/src/views/Settings/dialogs/LaunchOptionsDialog.vue b/src/views/Settings/dialogs/LaunchOptionsDialog.vue
+index 0118ed7730233af400e55140529504aad929d97b..c35fab4fc748b6b3b0356d8ea957397852491e96 100644
+--- a/src/views/Settings/dialogs/LaunchOptionsDialog.vue
++++ b/src/views/Settings/dialogs/LaunchOptionsDialog.vue
+@@ -108,7 +108,13 @@
+     function init() {
+         configRepository
+             .getString('launchArguments')
+-            .then((launchArguments) => (launchOptionsDialog.value.launchArguments = launchArguments));
++            .then((launchArguments) => (launchOptionsDialog.value.launchArguments = launchArguments))
++            .then((launchArguments) => {
++                // Fork: null when never set; 'null' when an older version saved that.
++                if (launchArguments === null || launchArguments === 'null') {
++                    launchOptionsDialog.value.launchArguments = '';
++                }
++            });
+ 
+         configRepository.getString('vrcLaunchPathOverride').then((vrcLaunchPathOverride) => {
+             if (vrcLaunchPathOverride === null || vrcLaunchPathOverride === 'null') {

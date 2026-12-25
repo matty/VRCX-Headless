@@ -168,6 +168,57 @@ describe('the device reader', () => {
         await eventually(() => expect(sent()).toEqual(['p3']));
     });
 
+    // LogWatcher fills some fields from an earlier line, and gives null when that line is before its start time. Dropped,
+    // a world join would leave the players after it in the previous instance.
+    it('stores a line with an empty field, once, whichever way it is read', async () => {
+        const { native, reader, server, online } = await setup({
+            cursor: at(0),
+            items: [['output_log_a.txt', at(1), 'location', 'wrld_a:1', null]]
+        });
+        await online();
+        native.write([['output_log_a.txt', at(2), 'location', 'wrld_b:1', null], line(3)]);
+        native.pass();
+        await reader.tick();
+        await reader.Get();
+        await eventually(() => expect(summary(server.all())).toContain('p3'));
+        const joins = server.all().filter((event) => event.kind === 'log' && event.item[2] === 'location');
+        expect(joins.map((event) => (event.kind === 'log' ? event.item.slice(3) : null))).toEqual([
+            ['wrld_a:1', ''],
+            ['wrld_b:1', '']
+        ]);
+    });
+
+    // The clock ran ahead, was put right while the app was closed, and VRChat went on logging: the stored cursor says
+    // nothing about those lines.
+    it('reads the lines logged while the app was closed, after the clock it stored its cursor by was put right', async () => {
+        const storage = memoryStorage();
+        const files = memoryFiles();
+        const ahead = line(6 * 3_600, 'player-joined', 'output_log_a.txt', 'ahead');
+        const first = await setup({ storage, files, cursor: at(0), now: BASE + 6 * 3_600_000 });
+        await first.online();
+        first.native.write([ahead]);
+        first.native.pass();
+        await first.reader.tick();
+        await eventually(() => expect(summary(first.server.all())).toContain('ahead'));
+        await first.sender.stop();
+
+        const second = await setup({
+            storage,
+            files,
+            cursor: at(0),
+            now: BASE + 60_000,
+            items: [ahead, line(10), line(20)]
+        });
+        second.server.streams.set('stream-1', first.server.stream('stream-1'));
+        await second.online();
+        await eventually(() => expect(summary(second.server.all())).toContain('p20'));
+        expect(summary(second.server.all()).filter((name) => !name.startsWith('state'))).toEqual([
+            'ahead',
+            'p10',
+            'p20'
+        ]);
+    });
+
     // Every line after the first pass reaches both Get() and the live queue; each is stored and handed over once.
     it('drops live lines already taken from Get(), and hands upstream only new ones', async () => {
         const { native, reader, server } = await setup({ cursor: at(0) });

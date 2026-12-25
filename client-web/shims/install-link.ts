@@ -11,7 +11,13 @@ import { createPipelineStandIn, pinPipelineAddress } from '../../shared/link/sta
 import { createBrowserTransport } from '../../shared/link/transport-browser.ts';
 import { AppDebug } from '../../vrcx-patched/src/services/appConfig.js';
 import { rowRouter } from './database.ts';
-import { buildWebLinkActions, loadGroupInstancesOnSignIn, setPipelineConnected } from './link-actions.ts';
+import {
+    buildWebLinkActions,
+    isSignedIn,
+    loadGroupInstancesOnSignIn,
+    muteLateFrames,
+    setPipelineConnected
+} from './link-actions.ts';
 import { clientId, setRpcLink } from './rpc-client.ts';
 import { serverTempAutoAccept } from './temp-auto-accept.ts';
 
@@ -68,6 +74,8 @@ export function installLink({
     const standIn = createPipelineStandIn({
         NativeWebSocket: WebSocketImpl,
         onHoldOverflow: () => link?.requestResync(),
+        isSignedIn,
+        muteLateFrames,
         onOpened: () => void setPipelineConnected(link?.state === 'connected').catch(() => {})
     });
     const actions = wrapActions(

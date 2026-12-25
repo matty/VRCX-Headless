@@ -6,8 +6,8 @@
  *
  * Originally a static password (scrypt-hashed); replaced with a rotating
  * 6-digit TOTP code (`./totp.ts`, RFC 6238) at the user's request, mid-phase-5
- * session — a sniffed *code* is worthless outside its 30s window, unlike a
- * sniffed static password, which matters given the common deployment is a
+ * session — a sniffed *code* signs nobody in once it has been used, or after
+ * about 90 s, unlike a sniffed static password, which matters given the common deployment is a
  * home-network Docker container over plain HTTP (`server/README.md`'s own
  * security notes). The *secret* is still the one long-lived credential
  * (same threat model a password hash had), so `VRCX.sqlite3` remains
@@ -57,7 +57,7 @@ import crypto from 'node:crypto';
 
 import sqliteService from '../../vrcx-patched/src/services/sqlite.js';
 import { log } from './log.ts';
-import { verifyTotpCode } from './totp.ts';
+import { matchingTotpSteps } from './totp.ts';
 
 const TOTP_CONFIG_KEY = 'VRCX_ServerTotpSecret';
 export const SESSION_SECRET_CONFIG_KEY = 'VRCX_ServerSessionSecret';
@@ -152,15 +152,88 @@ export async function hasServerTotp(handle: import('./db/database.ts').DatabaseH
     return (await getStoredTotpSecret(handle)) !== null;
 }
 
+const enrolments: WeakMap<import('./db/database.ts').DatabaseHandle, Promise<unknown>> = new WeakMap();
+
+/**
+ * Stores a first secret, unless one is configured by now. The check and the
+ * write are one step to other enrolments, however long each request took to
+ * arrive, so the first one to complete is the only one.
+ *
+ * @returns Whether `secret` is now the server's
+ */
+export function enrolServerTotp(handle: import('./db/database.ts').DatabaseHandle, secret: string): Promise<boolean> {
+    const enrol = async () => {
+        if (await hasServerTotp(handle)) {
+            return false;
+        }
+        await setServerTotp(handle, secret);
+        return true;
+    };
+    const turn = (enrolments.get(handle) ?? Promise.resolve()).then(enrol, enrol);
+    enrolments.set(handle, turn);
+    return turn;
+}
+
+/**
+ * The time steps whose code has signed someone in, for the secret they belong
+ * to. In memory: a code outlives its acceptance by two minutes at most.
+ */
+let usedSteps: WeakMap<import('./db/database.ts').DatabaseHandle, { secret: string; steps: Set<number> }> =
+    new WeakMap();
+
+/**
+ * Takes a right code, once: RFC 6238 (5.2) has a verifier accept each time
+ * step's code only once, so a code seen on the network is of no use after its
+ * owner signed in with it. Each step counts by itself rather than ruling out
+ * the ones before it, so a second device can sign in with any other code the
+ * app has shown in the last minute.
+ *
+ * Synchronous, so of two sign-ins with one code exactly one gets it.
+ */
+export function takeTotpCode(
+    handle: import('./db/database.ts').DatabaseHandle,
+    secret: string,
+    code: unknown
+): 'ok' | 'wrong' | 'used' {
+    const matching = matchingTotpSteps(secret, code);
+    if (matching.length === 0) {
+        return 'wrong';
+    }
+    let used = usedSteps.get(handle);
+    if (used?.secret !== secret) {
+        used = { secret, steps: new Set() };
+        usedSteps.set(handle, used);
+    }
+    const { steps } = used;
+    const step = matching.find((candidate) => !steps.has(candidate));
+    if (step === undefined) {
+        return 'used';
+    }
+    for (const old of steps) {
+        // Long past the window in which its code is accepted.
+        if (old < step - 10) {
+            steps.delete(old);
+        }
+    }
+    steps.add(step);
+    return 'ok';
+}
+
+/** Test hook: sign in again without waiting for the next code. */
+export function forgetUsedTotpCodesForTests() {
+    usedSteps = new WeakMap();
+}
+
 /**
  * @param code The 6-digit code from the user's authenticator app
+ * @returns `ok` for a right code, which is used up by it; `used` for one that already was
  */
-export async function checkTotpCode(handle: import('./db/database.ts').DatabaseHandle, code: string): Promise<boolean> {
+export async function checkTotpCode(
+    handle: import('./db/database.ts').DatabaseHandle,
+    code: string
+): Promise<'ok' | 'wrong' | 'used'> {
     const secret = process.env.VRCX_SERVER_TOTP_SECRET || (await getStoredTotpSecret(handle));
-    if (!secret) {
-        return false;
-    }
-    return verifyTotpCode(secret, code);
+    return secret ? takeTotpCode(handle, secret, code) : 'wrong';
 }
 
 /**

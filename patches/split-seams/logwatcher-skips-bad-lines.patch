@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: LogWatcher skips a line it cannot parse
+
+One line that made a parser throw stopped the game log for the rest of the
+VRChat session. The only catch was around the whole pass, which saves its
+position at the end, so each later pass read the same lines again, reported
+the ones before the bad line again and stopped at it once more. In headless
+mode the desktop could send those repeats to the server, where a repeated
+location line reset the instance. Worlds can write to VRChat's log, so a world
+could cause this for its visitors.
+
+A line that fails is now logged and skipped on its own. The catch sits inside
+upstream's loop, so it cannot be an overlay file. Upstream's lines inside it
+are left unindented to keep the conflict surface small.
+
+Patch-Topic: split-seams
+Patch-Name: logwatcher-skips-bad-lines
+---
+ Dotnet/LogWatcher.cs | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/Dotnet/LogWatcher.cs b/Dotnet/LogWatcher.cs
+index b905a5eb7c9dd95bdf5164f395366e039c43dd97..918923625c79ea0d62d1a2f2a7ef7a4ebcd061dd 100644
+--- a/Dotnet/LogWatcher.cs
++++ b/Dotnet/LogWatcher.cs
+@@ -202,6 +202,11 @@ namespace VRCX
+                     // 2020.10.31 23:36:28 Log        -  [VRCFlowManagerVRC] Destination fetching: wrld_4432ea9b-729c-46e3-8eaf-846aa0a37fdd
+                     // 2021.02.03 10:18:58 Log        -  [ǄǄǅǅǅǄǄǅǅǄǅǅǅǅǄǄǄǅǅǄǄǅǅǅǅǄǅǅǅǅǄǄǄǄǄǅǄǅǄǄǄǅǅǄǅǅǅ] Destination fetching: wrld_4432ea9b-729c-46e3-8eaf-846aa0a37fdd
+ 
++                    // Fork: any world can write to the log, so a line no parser can read is skipped on its own. The
++                    // catch around the loop would leave the position before it, and every pass would stop there again.
++                    // Not re-indented, to keep upstream's lines as they are.
++                    try
++                    {
+                     if (ParseLogUdonException(fileInfo, line))
+                         continue;
+ 
+@@ -285,6 +290,11 @@ namespace VRCX
+                         {
+                         }
+                     }
++                    }
++                    catch (Exception ex) when (ex is not ThreadInterruptedException)
++                    {
++                        logger.Warn(ex, "Skipped a log line that could not be parsed: {0} {1}", fileInfo.Name, line);
++                    }
+                 }
+             }
+             catch (Exception ex)

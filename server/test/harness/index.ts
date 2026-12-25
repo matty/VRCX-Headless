@@ -8,3 +8,4 @@ export * from './large-db.ts';
 export * from './launcher.ts';
 export * from './scripted-client.ts';
 export * from './scripted-device.ts';
+export * from './sign-in.ts';

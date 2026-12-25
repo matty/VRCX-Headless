@@ -178,6 +178,69 @@ describe('the device sender', () => {
         expect(summary(server.received('stream-a'))).toEqual(['41:state:initial']);
     });
 
+    // A power loss can cost the outbox its newest records after the server has taken them. Started without the server,
+    // the sender gives those numbers to new events; taken for acknowledged at the first hello, they would be lost.
+    it.each([
+        { name: 'in the same run', restarts: false },
+        { name: 'in the run after', restarts: true }
+    ])('sends events that got numbers the server had already taken, found $name', async ({ restarts }) => {
+        const { files, storage } = await storedUnsent('stream-a', 1, 15);
+        const server = fakeServer(CURSOR);
+        server.streams.set('stream-a', { lastN: 22, received: [] });
+        server.down = true;
+        const replayed: string[] = [];
+        let context: Awaited<ReturnType<typeof setup>>;
+        const sender = {
+            newStreamId: () => 'stream-b',
+            replay: async (cursor: string) => {
+                replayed.push(cursor);
+                await context.sender.append({ ...logLine(30), replay: true });
+                return { newestAt: '2026-12-10T10:00:30.000Z' };
+            }
+        };
+        context = await setup({ files, storage, server, sender });
+        context.sender.start();
+        await context.sender.append(logLine(30));
+        await context.sender.append(stateAt('2026-12-10T10:00:40.000Z', true));
+        if (restarts) {
+            await context.sender.stop();
+            context = await setup({ files, storage, server, sender });
+            context.sender.start();
+        }
+        server.down = false;
+        context.sender.reconnect();
+        await eventually(() => expect(server.received('stream-b')).toHaveLength(3));
+        expect(summary(server.received('stream-b'))).toEqual(['1:location', '2:state', '3:state:initial']);
+        expect(server.received('stream-a')).toEqual([]);
+        expect(replayed).toEqual([CURSOR]);
+    });
+
+    // The mark on numbers given before a hello ends with the hello: events the server then takes are not sent again on
+    // a new stream after a restart that lost the reply.
+    it('keeps its stream when the server took the events after the hello that confirmed their numbers', async () => {
+        const { files, storage } = await storedUnsent('stream-a', 1, 2);
+        const server = fakeServer(CURSOR);
+        server.streams.set('stream-a', { lastN: 1, received: [] });
+        server.down = true;
+        const first = await setup({ files, storage, server });
+        first.sender.start();
+        await first.sender.append(logLine(3));
+        await first.sender.append(logLine(4));
+        server.down = false;
+        server.dropReply = 1;
+        first.sender.reconnect();
+        await eventually(() => expect(server.received('stream-a').length).toBeGreaterThanOrEqual(3));
+        server.down = true;
+        await first.sender.stop();
+        server.down = false;
+        const second = await setup({ files, storage, server });
+        second.sender.start();
+        await eventually(() => expect(second.outbox.peek(10)).toEqual([]));
+        expect([...server.streams.keys()]).toEqual(['stream-a']);
+        const received = numbers(server.received('stream-a'));
+        expect(received).toEqual(Array.from({ length: received.length }, (_, i) => i + 2));
+    });
+
     // The rule that every retry begins with hello, so the server's lastN decides what is sent again.
     it('says hello again before retrying a failed request, on reconnect, and after the server was unavailable', async () => {
         const { server, sender } = await setup();
@@ -290,6 +353,28 @@ describe('the device sender', () => {
         await advanceTo(refusedAt + 7_000);
         expect(server.helloCount()).toBe(6);
         expect(server.requests.findLast((r) => r.route === 'hello').at - refusedAt).toBe(7_000);
+    });
+
+    // While the game runs, lines come every second or faster: each cutting the back-off short would send a request a line
+    // to a server that is down. A game start or stop, and the server's return, still do.
+    it('keeps to the back-off while new lines are stored', async () => {
+        const { server, sender } = await setup();
+        server.down = true;
+        sender.start();
+        for (let i = 0; i < 100; i++) {
+            // oxlint-disable-next-line no-await-in-loop -- ten lines a second
+            await sender.append(logLine(i));
+            // oxlint-disable-next-line no-await-in-loop -- as above
+            await vi.advanceTimersByTimeAsync(100);
+        }
+        // At 0, 1, 3 and 7 s.
+        expect(server.helloCount()).toBe(4);
+        sender.gameStateChanged();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(server.helloCount()).toBe(5);
+        server.down = false;
+        sender.reconnect();
+        await eventually(() => expect(server.received('stream-1')).toHaveLength(101));
     });
 
     // On restart the events the log cannot give again (state events, crash lines) go into the new stream after the

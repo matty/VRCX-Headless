@@ -10,13 +10,41 @@
 const fs = require('fs');
 
 /**
+ * One argument of an `Exec=` line, quoted when it has to be, as the desktop
+ * entry specification asks: a path with a space would otherwise be read as two.
+ *
+ * @param {string} argument
+ * @returns {string}
+ */
+function quoteExecArgument(argument) {
+    const escaped = argument.replaceAll('%', '%%');
+    if (!/[\s"'\\><~|&;$*?#()`]/.test(escaped)) {
+        return escaped;
+    }
+    // Quoting takes one backslash and the file's own string escape another.
+    return `"${escaped.replace(/["`$\\]/g, '\\$&').replaceAll('\\', '\\\\')}"`;
+}
+
+/**
+ * What an `Exec=` line starts with when a CA certificate was imported.
+ *
+ * @param {string} caCertPath
+ * @returns {string}
+ */
+function caCertPrefix(caCertPath) {
+    return `env ${quoteExecArgument(`NODE_EXTRA_CA_CERTS=${caCertPath}`)} `;
+}
+
+/**
  * @param {string} contents The desktop file
  * @param {string} caCertPath
  * @param {boolean} hasCaCert
  * @returns {string}
  */
 function withCaCert(contents, caCertPath, hasCaCert) {
-    const prefix = `env NODE_EXTRA_CA_CERTS=${caCertPath} `;
+    const prefix = caCertPrefix(caCertPath);
+    // How versions before the quoting wrote it.
+    const unquoted = `env NODE_EXTRA_CA_CERTS=${caCertPath} `;
     let inMainGroup = false;
     return contents
         .split('\n')
@@ -28,7 +56,8 @@ function withCaCert(contents, caCertPath, hasCaCert) {
                 return line;
             }
             const command = line.slice('Exec='.length);
-            const bare = command.startsWith(prefix) ? command.slice(prefix.length) : command;
+            const written = [prefix, unquoted].find((p) => command.startsWith(p)) ?? '';
+            const bare = command.slice(written.length);
             return `Exec=${hasCaCert ? prefix : ''}${bare}`;
         })
         .join('\n');
@@ -56,4 +85,4 @@ function refreshLauncherCaCert(desktopFilePath, caCertPath) {
     }
 }
 
-module.exports = { refreshLauncherCaCert, withCaCert };
+module.exports = { caCertPrefix, quoteExecArgument, refreshLauncherCaCert, withCaCert };

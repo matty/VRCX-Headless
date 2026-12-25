@@ -12,12 +12,12 @@ Patch-Topic: startup-and-host-os
 Patch-Name: start-with-steamvr
 ---
  Dotnet/AppApi/Common/AppApiCommonBase.cs     |   1 +
- Dotnet/AppApi/Electron/AppApiElectron.cs     | 111 +++++++++++++++++++
+ Dotnet/AppApi/Electron/AppApiElectron.cs     | 109 +++++++++++++++++++
  Dotnet/Update.cs                             |   2 +-
  src/stores/settings/notifications.js         |  22 ++++
  src/types/globals.d.ts                       |   1 +
  src/views/Settings/components/Tabs/VrTab.vue |  13 +++
- 6 files changed, 149 insertions(+), 1 deletion(-)
+ 6 files changed, 147 insertions(+), 1 deletion(-)
 
 diff --git a/Dotnet/AppApi/Common/AppApiCommonBase.cs b/Dotnet/AppApi/Common/AppApiCommonBase.cs
 index 057c19f02d07fec4c5721a354c1ad2c452986861..189a900c77049b9dc86345c8b7a846989a6ade54 100644
@@ -32,10 +32,10 @@ index 057c19f02d07fec4c5721a354c1ad2c452986861..189a900c77049b9dc86345c8b7a84698
          public abstract void FlashWindow();
          public abstract void SetUserAgent();
 diff --git a/Dotnet/AppApi/Electron/AppApiElectron.cs b/Dotnet/AppApi/Electron/AppApiElectron.cs
-index 8cf4883d23eb7153282fca6be3414f44090d6e7a..8e789cf0b6aeac989fc9786ba48aa08bd42949b2 100644
+index 676071ab5dde5705747eadffb3ced48a37ac373f..12cfc4864f0ee8731ede3ba4b720223ed13d9305 100644
 --- a/Dotnet/AppApi/Electron/AppApiElectron.cs
 +++ b/Dotnet/AppApi/Electron/AppApiElectron.cs
-@@ -210,6 +210,117 @@ namespace VRCX
+@@ -210,6 +210,115 @@ namespace VRCX
              }
          }
  
@@ -114,9 +114,7 @@ index 8cf4883d23eb7153282fca6be3414f44090d6e7a..8e789cf0b6aeac989fc9786ba48aa08b
 +            if (OperatingSystem.IsLinux())
 +            {
 +                // An AppImage runs from a temporary copy of itself, so ProcessPath is gone after a reboot
-+                var appImage = string.IsNullOrEmpty(Update.AppImagePath)
-+                    ? Environment.GetEnvironmentVariable("APPIMAGE")
-+                    : Update.AppImagePath;
++                var appImage = AppImageFile.CurrentPath(Update.AppImagePath);
 +                if (!string.IsNullOrEmpty(appImage))
 +                    path = appImage;
 +                arguments = "--ozone-platform-hint=auto --startup";

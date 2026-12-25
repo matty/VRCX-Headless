@@ -17,7 +17,6 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 
-import { generateTotpCode } from '../../src/totp.ts';
 import {
     DEVICE_ROUTES,
     isForwardedType,
@@ -35,6 +34,7 @@ import {
 } from './device-types.ts';
 import { repoRoot } from './launcher.ts';
 import type { HarnessServer } from './scripted-client.ts';
+import { mintSession, nextLoginCode } from './sign-in.ts';
 
 /** A device route answered something other than a 200 with JSON. */
 export class DeviceRequestError extends Error {
@@ -270,11 +270,12 @@ export function createScriptedDevice(options: ScriptedDeviceOptions): ScriptedDe
     let lastBatchBody: string | null = null;
 
     async function login(): Promise<string> {
-        const reply = await post(
-            new URL('/api/login', server.origin),
-            {},
-            JSON.stringify({ code: generateTotpCode(server.totpSecret) })
-        );
+        const code = nextLoginCode(server);
+        if (code === null) {
+            token = mintSession(server);
+            return token;
+        }
+        const reply = await post(new URL('/api/login', server.origin), {}, JSON.stringify({ code }));
         const parsed = JSON.parse(reply.body || '{}');
         if (reply.status !== 200 || typeof parsed.token !== 'string') {
             throw new DeviceRequestError('/api/login', reply.status, reply.body);

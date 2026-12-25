@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DB_CLIENT_METHODS } from '../../shared/protocol/access.ts';
 import {
     classifyDbCall,
+    DB_CONSTANTS,
     DB_MANIFEST,
     emptyDbValue,
     FRIEND_LOG_TYPES_DERIVED,
@@ -65,6 +66,11 @@ describe('the manifest and the facade', () => {
         // Installed onto the facade by the server at start, not by upstream.
         expect(methods).toContain('getSeenAvatarsByOwner');
         expect(compare(methods, DB_MANIFEST)).toEqual({ unclassified: [], stale: [] });
+    });
+
+    it('carries every member that is no method, which a client would otherwise be given a function for', () => {
+        const constants = Object.entries(handle.database).filter(([, value]) => typeof value !== 'function');
+        expect(Object.fromEntries(constants)).toEqual(DB_CONSTANTS);
     });
 
     it('notices an entry deleted by hand, and fails on an empty facade', () => {
