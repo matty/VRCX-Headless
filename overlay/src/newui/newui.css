@@ -413,10 +413,12 @@ html[data-ui='new'].dark .x-container {
     position: absolute;
     bottom: calc(100% + 4px);
     left: 50%;
-    padding: 4px 8px;
-    border-radius: 4px;
-    background: var(--foreground);
-    color: var(--background);
+    padding: 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 11%, transparent);
+    border-radius: 8px;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 14%);
     font-size: 12px;
     white-space: nowrap;
     opacity: 0;
@@ -463,8 +465,10 @@ html[data-ui='new'].dark .x-container {
     > span:last-child {
     position: static;
     padding: 0;
+    border: 0;
     background: none;
     color: inherit;
+    box-shadow: none;
     font-size: inherit;
     opacity: 1;
     translate: none;
@@ -648,6 +652,277 @@ html[data-ui='new'].dark .x-container {
 
 [data-ui='new'] .noty_bar.noty_type__error {
     border-color: var(--destructive);
+}
+
+/* Pop-ups: menus, lists to choose from, popovers, hover cards and tooltips are one family. They float, so they have a
+   thin edge and a soft shadow, and rounder corners than what is on the page. */
+[data-ui='new']
+    :is(
+        [data-slot='dropdown-menu-content'],
+        [data-slot='dropdown-menu-sub-content'],
+        [data-slot='context-menu-content'],
+        [data-slot='context-menu-sub-content'],
+        [data-slot='select-content'],
+        [data-slot='popover-content'],
+        [data-slot='hover-card-content']
+    ) {
+    border-color: color-mix(in srgb, var(--foreground) 11%, transparent);
+    border-radius: 12px;
+    box-shadow:
+        0 2px 6px rgb(0 0 0 / 6%),
+        0 14px 36px rgb(0 0 0 / 16%);
+}
+
+[data-ui='new'].dark
+    :is(
+        [data-slot='dropdown-menu-content'],
+        [data-slot='dropdown-menu-sub-content'],
+        [data-slot='context-menu-content'],
+        [data-slot='context-menu-sub-content'],
+        [data-slot='select-content'],
+        [data-slot='popover-content'],
+        [data-slot='hover-card-content']
+    ) {
+    box-shadow:
+        0 2px 6px rgb(0 0 0 / 30%),
+        0 18px 44px rgb(0 0 0 / 60%);
+}
+
+/* By upstream's own padding, as a menu of sliders sets another one. */
+[data-ui='new']
+    :is(
+        [data-slot='dropdown-menu-content'],
+        [data-slot='dropdown-menu-sub-content'],
+        [data-slot='context-menu-content'],
+        [data-slot='context-menu-sub-content'],
+        [data-reka-select-viewport]
+    ).p-1 {
+    padding: 6px;
+}
+
+/* A submenu stands beside its menu, its first row level with the one that opened it, or its last near the window's foot. A long one scrolls. */
+[data-ui='new'] :is([data-slot='dropdown-menu-sub-content'], [data-slot='context-menu-sub-content']) {
+    max-height: var(--reka-popper-available-height);
+    overflow-y: auto;
+}
+
+[data-ui='new']
+    :is([data-slot='dropdown-menu-sub-content'], [data-slot='context-menu-sub-content'])[data-align='start'] {
+    margin-top: -7px;
+}
+
+[data-ui='new'] :is([data-slot='dropdown-menu-sub-content'], [data-slot='context-menu-sub-content'])[data-align='end'] {
+    margin-bottom: -7px;
+}
+
+[data-ui='new']
+    :is([data-slot='dropdown-menu-sub-content'], [data-slot='context-menu-sub-content'])[data-side='right'] {
+    margin-left: 11px;
+}
+
+[data-ui='new'] :is([data-slot='dropdown-menu-sub-content'], [data-slot='context-menu-sub-content'])[data-side='left'] {
+    margin-right: 11px;
+}
+
+[data-ui='new']
+    :is(
+        [data-slot='dropdown-menu-item'],
+        [data-slot='dropdown-menu-checkbox-item'],
+        [data-slot='dropdown-menu-radio-item'],
+        [data-slot='dropdown-menu-sub-trigger'],
+        [data-slot='context-menu-item'],
+        [data-slot='context-menu-checkbox-item'],
+        [data-slot='context-menu-radio-item'],
+        [data-slot='context-menu-sub-trigger'],
+        [data-slot='select-item']
+    ) {
+    gap: 10px;
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: 7px;
+}
+
+[data-ui='new']
+    :is(
+        [data-slot='dropdown-menu-item'],
+        [data-slot='dropdown-menu-sub-trigger'],
+        [data-slot='context-menu-item'],
+        [data-slot='context-menu-sub-trigger']
+    )[data-inset] {
+    padding-left: 36px;
+}
+
+/* The gap is the row's; upstream gives the icon of some a margin as well. */
+[data-ui='new'] :is([data-slot='dropdown-menu-sub-trigger'], [data-slot='context-menu-sub-trigger']) > svg:first-child {
+    margin-right: 0;
+}
+
+/* The row under the pointer, or reached with the arrow keys, has a ground; the keys add a ring. */
+[data-ui='new']
+    :is(
+        [data-slot='dropdown-menu-item'],
+        [data-slot='dropdown-menu-checkbox-item'],
+        [data-slot='dropdown-menu-radio-item'],
+        [data-slot='dropdown-menu-sub-trigger'],
+        [data-slot='context-menu-item'],
+        [data-slot='context-menu-checkbox-item'],
+        [data-slot='context-menu-radio-item'],
+        [data-slot='context-menu-sub-trigger'],
+        [data-slot='select-item']
+    ):is(:focus, [data-highlighted], [data-state='open']) {
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+    color: var(--foreground);
+}
+
+[data-ui='new']
+    :is(
+        [data-slot='dropdown-menu-item'],
+        [data-slot='dropdown-menu-checkbox-item'],
+        [data-slot='dropdown-menu-radio-item'],
+        [data-slot='dropdown-menu-sub-trigger'],
+        [data-slot='context-menu-item'],
+        [data-slot='context-menu-checkbox-item'],
+        [data-slot='context-menu-radio-item'],
+        [data-slot='context-menu-sub-trigger'],
+        [data-slot='select-item']
+    ):focus-visible:not(:hover) {
+    outline: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
+    outline-offset: -1px;
+}
+
+[data-ui='new']
+    :is(
+        [data-slot='context-menu-item'],
+        [data-slot='context-menu-checkbox-item'],
+        [data-slot='context-menu-radio-item'],
+        [data-slot='context-menu-sub-trigger'],
+        [data-slot='dropdown-menu-checkbox-item'],
+        [data-slot='dropdown-menu-radio-item']
+    )
+    svg:not([class*='text-']) {
+    color: var(--muted-foreground);
+}
+
+/* What is chosen has its mark at the right, whichever side upstream puts it. */
+[data-ui='new']
+    :is(
+        [data-slot='dropdown-menu-checkbox-item'],
+        [data-slot='dropdown-menu-radio-item'],
+        [data-slot='context-menu-checkbox-item'],
+        [data-slot='context-menu-radio-item'],
+        [data-slot='select-item']
+    ) {
+    padding-right: 36px;
+}
+
+[data-ui='new']
+    :is(
+        [data-slot='dropdown-menu-checkbox-item'],
+        [data-slot='dropdown-menu-radio-item'],
+        [data-slot='context-menu-checkbox-item'],
+        [data-slot='context-menu-radio-item'],
+        [data-slot='select-item']
+    )
+    > .absolute:first-child {
+    right: 10px;
+    left: auto;
+}
+
+[data-ui='new']
+    :is(
+        [data-slot='dropdown-menu-checkbox-item'],
+        [data-slot='dropdown-menu-radio-item'],
+        [data-slot='context-menu-checkbox-item'],
+        [data-slot='context-menu-radio-item'],
+        [data-slot='select-item']
+    )
+    > .absolute:first-child
+    svg {
+    color: var(--foreground);
+}
+
+/* A row that deletes something, or logs out, turns red only when it is about to be used. Upstream colours it through
+   these variables, its icon with an `!important` that nothing here could outrank. */
+[data-ui='new']
+    :is([data-slot='dropdown-menu-item'], [data-slot='context-menu-item']):is(
+        [data-variant='destructive'],
+        .text-destructive
+    ):not(:focus, [data-highlighted]) {
+    --destructive: var(--muted-foreground);
+    --destructive-foreground: var(--muted-foreground);
+}
+
+[data-ui='new']
+    :is([data-slot='dropdown-menu-item'], [data-slot='context-menu-item']):is(
+        [data-variant='destructive'],
+        .text-destructive
+    ):is(:focus, [data-highlighted]) {
+    --destructive-foreground: var(--destructive);
+
+    background: color-mix(in srgb, var(--destructive) 10%, transparent);
+    color: color-mix(in srgb, var(--destructive) 85%, var(--foreground));
+}
+
+/* Groups are told apart by a gap. With no height, two dividers in a row leave one gap. */
+[data-ui='new']
+    :is([data-slot='dropdown-menu-separator'], [data-slot='context-menu-separator'], [data-slot='select-separator']) {
+    height: 0;
+    margin: 8px 0;
+    background: transparent;
+}
+
+[data-ui='new'] :is([data-slot='dropdown-menu-label'], [data-slot='context-menu-label'], [data-slot='select-label']) {
+    padding: 8px 10px 6px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* A label that stays in view over a long list covers the rows that pass under it. */
+[data-ui='new'] [data-slot='dropdown-menu-label'].sticky {
+    top: -6px;
+    background: var(--popover);
+}
+
+/* What divides a panel of settings is quieter here than on the page. */
+[data-ui='new'] [data-slot='popover-content'] [data-slot='separator'] {
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+/* A list with a search field over it (`VirtualCombobox.vue`) is one pop-up, not a box in a box. */
+[data-ui='new'] [data-slot='popover-content'] > .overflow-auto.rounded-md.border {
+    border: 0;
+}
+
+[data-ui='new'] [data-slot='popover-content'] > .overflow-auto.rounded-md.border .absolute > button {
+    padding: 0 10px;
+    border-radius: 7px;
+}
+
+[data-ui='new']
+    [data-slot='popover-content']
+    > .overflow-auto.rounded-md.border
+    .absolute
+    > button:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+/* A tooltip is a small one of the family, not a block of the text colour with an arrow. */
+[data-ui='new'] [data-slot='tooltip-content'] {
+    padding: 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 11%, transparent);
+    border-radius: 8px;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 14%);
+}
+
+[data-ui='new'].dark [data-slot='tooltip-content'] {
+    box-shadow: 0 6px 18px rgb(0 0 0 / 50%);
+}
+
+[data-ui='new'] [data-slot='tooltip-content'] .fill-foreground {
+    visibility: hidden;
 }
 
 /* The status bar is a quiet line of the page. */

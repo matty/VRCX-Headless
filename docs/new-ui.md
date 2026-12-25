@@ -38,7 +38,7 @@ The values are upstream's own CSS variables with new contents (`overlay/src/newu
 
 ## Shape and spacing
 
-- **Corners are 4 px** (`--radius`), 6 px on a room or a panel. Two things are round because the shape is the meaning: a status dot and a switch.
+- **Corners are 4 px** (`--radius`), 6 px on a room or a panel. What floats, a menu or a popover, has 12 px. Two things are round because the shape is the meaning: a status dot and a switch.
 - **Ground, not lines.** Panels are set apart by their ground and 12 px between them; so are the page and the frame of menu, friends panel and status bar around it. Table rows have nothing between them. A line is for one job: between the rows of a settings panel, where it ties a control at the right to its name at the left. Only something that floats over the page (a menu, a dialog) has an outline. Midnight's flush page is the one exception (below).
 - **The page style is the person's to pick**, in Settings > Interface, and kept on the device (`pageStyle.js`). _Raised_, the default, is a panel with 8 px corners and a gap around it, on a darker frame. _Flush_ runs from panel to panel, and in dark the frame is the lighter of the two. Midnight's frame is black in both, so there a flush page has a hairline at each side instead. A phone shows one panel at a time and has neither.
 - **Fill the space.** A page has no maximum width, and a grid uses `auto-fill`, so a wider window shows more instead of more emptiness. Settings stops at 1000 px, past which a switch is too far from its name.
@@ -70,6 +70,7 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 - **Table:** a panel with a quieter heading row and no lines; the row under the pointer has a ground. What kind of row it is, is a muted word, not a badge.
 - **Table widths:** a column stops at the width its heading needs (`src/lib/table/readableColumns.js`). A table wider than the page scrolls sideways; what an empty one says stays in the middle of what is in view.
 - **Notification Center:** what needs an answer is a card with labelled buttons, an invite's under its world's picture (`notificationWords.js` decides which). Everything else is a plain row that says what happened in words; deleting it shows under the pointer.
+- **Pop-ups** (menus, right-click menus, lists to choose from, popovers, hover cards): 12 px corners, a thin edge and a soft shadow. Rows are 34 px with 7 px corners, 6 px in from the edge, and have a ground under the pointer or the arrow keys, which add a ring. Groups are 8 px apart, without a line; a label is small and muted; what is chosen has a check at the right. A row that deletes something is muted until it is pointed at, then red. A tooltip is a small one, with 8 px corners and no arrow.
 - **Fields, lists and secondary buttons:** a tint of what they stand on, without an outline. One that cannot be used fades.
 - **Settings:** the sections in a list at the left, the open one's groups in a single column: a heading, then a panel with one row per setting, its name at the left and its control at the right.
 - **Dialogs:** a side column with the picture and the facts, beside a page of panels. What is behind is dimmed. A close button stands at the right, level with the tabs.
