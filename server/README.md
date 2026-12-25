@@ -114,7 +114,7 @@ pnpm run server -- login
 - `import <file>`: replace this server's database with a desktop `VRCX.sqlite3` (see [Importing a desktop database](#importing-a-desktop-database))
 - `serve`: start the HTTP/WS server and the `updateLoop` daemon
 
-Options: `--db=PATH`, `--user=ID`, `--create`, `--force`, `--apply`, `--json`, `--username=NAME`, `--endpoint=URL`, `--websocket=URL`, `--tls-cert=PATH`, `--tls-key=PATH`, `--db-backups=N`.
+Options: `--db=PATH`, `--user=ID`, `--create`, `--force`, `--apply`, `--json`, `--username=NAME`, `--endpoint=URL`, `--websocket=URL`, `--tls-cert=PATH`, `--tls-key=PATH`, `--db-backups=N`, `--trust-proxy`. A value can also follow as its own argument (`--db PATH`). An unknown option, an option without its value (`--db=` from an unset variable, say) or an argument the command does not read stops the command with exit code 2, before it opens anything.
 
 `--user` is only needed to create tables for an account the database has never seen; `login` does it for you.
 
@@ -167,7 +167,7 @@ It prints the secret and an `otpauth://` URI and asks for the current code befor
 **Resetting.** Run `setup-totp` again: CLI only, so a compromised browser session can never reset it. It overwrites the secret without asking. With neither your 2FA device nor shell access there is no recovery; with `serve` stopped, clear the secret directly and re-enroll:
 
 ```bash
-sqlite3 ~/.config/VRCX/VRCX.sqlite3 "DELETE FROM configs WHERE name = 'VRCX_ServerTotpSecret'"
+sqlite3 ~/.config/VRCX/VRCX.sqlite3 "DELETE FROM configs WHERE key = 'config:vrcx_servertotpsecret'"
 ```
 
 (The CLI's `query` is read-only, so it can't do this.)
@@ -264,7 +264,9 @@ Cookies and saved credentials use the .NET app's format, so both can read the fi
 
 > **Back up `VRCX.sqlite3` before pointing the server at a real install**, and never run the desktop app and the server on the same file at once. VRCX assumes it is the only writer.
 
-`serve` and `pipeline` take an exclusive lock (`<database>.lock`, a PID file) when they open the database, so a second one on the same file refuses to start ("already running (pid N)"). `migrate` refuses to run under a live writer unless `--force`. The lock is released on a clean shutdown and cleaned up after a crash. It also works between containers sharing a volume: the holder refreshes it every 10 s, and another container's lock counts as held until it has gone 60 s without a refresh, so after a hard kill (`docker kill`, OOM, power loss) the restarted `serve` waits up to a minute. If a server finds its lock taken over (e.g. the process was suspended for over a minute), it exits non-zero rather than write alongside the new holder. Delete `<database>.lock` by hand only if you're sure nothing uses the database. An upstream desktop build knows nothing of this lock, hence the warning above.
+`serve` and `pipeline` take an exclusive lock (`<database>.lock`, a PID file) when they open the database, so a second one on the same file refuses to start ("already running (pid N)"). `migrate` refuses to run under a live writer unless `--force`. A symbolic link to the database file counts as the file it points to: the lock, `backups/` and a staged import sit next to that file, whichever name the server was given. The lock is released on a clean shutdown and cleaned up after a crash. It also works between containers sharing a volume: the holder refreshes it every 10 s, and another container's lock counts as held until it has gone 60 s without a refresh, so after a hard kill (`docker kill`, OOM, power loss) the restarted `serve` waits up to a minute. If a server finds its lock taken over (e.g. the process was suspended for over a minute), it exits non-zero rather than write alongside the new holder. Delete `<database>.lock` by hand only if you're sure nothing uses the database. An upstream desktop build knows nothing of this lock, hence the warning above.
+
+A stop during start-up (a wait for another container's lock, a migration, VRChat not answering) ends it the same way, releasing the lock. If a schema upgrade fails (a full disk, say), `serve` and the other commands that sign in exit with code 1 instead of running on the old schema, and the next start tries again.
 
 On `docker stop` (or Ctrl-C) the server stops listening, stops the VRChat pipeline, saves the VRChat session's cookies (up to 1 s), gives queued database writes up to 5 s to finish, closes the database (terminating its worker thread after 2 more seconds) and only then releases the lock. With the 2 s it allows open connections to close, that can reach Docker's default 10 s before it kills the process, hence `stop_grace_period` in the compose example above (or `docker stop -t`); a write or `VACUUM` still running then is rolled back by SQLite when the database next opens, and the next start may wait up to 60 s for the stale lock.
 

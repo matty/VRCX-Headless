@@ -11,13 +11,14 @@
  * node --import ./server/register-hooks.mts server/src/cli.ts <command>
  * or, from the repo root:  npm run server -- <command>
  */
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { clearActivityCache, resetActivityCacheIfRulesChanged } from './activity-cache.ts';
 import { removeObjectStrings } from './config-repair.ts';
 import { mountHeadlessApp } from './app.ts';
+import { checkArguments, parseArgs, UsageError } from './cli-args.ts';
 import { attachSettingsStores } from './commit/settings-apply.ts';
 import { useTrayDotSettingsStore } from '../../vrcx-patched/src/stores/settings/trayDot.js';
 import {
@@ -34,6 +35,7 @@ import { installNotificationRelay } from './sync/notification-relay.ts';
 import { backupDatabaseBeforeStartup, resolveBackupCount } from './db/backup.ts';
 import { applyPendingImport, hasPendingImport, ImportError, IMPORT_EXIT_CODE, stageImportFile } from './db/import.ts';
 import {
+    assertDatabaseUpgraded,
     migrate,
     openDatabase,
     closeAfterFailedStart,
@@ -59,7 +61,7 @@ import { loadOidcConfig } from './oidc.ts';
 import { createPublicApiServer, isApiEnabled } from './public-api.ts';
 import { acquireLock, installLockReleaseOnExit, isLocked, releaseLock, waitForForeignLock } from './lock.ts';
 import { log } from './log.ts';
-import { resolveDatabasePath } from './paths.ts';
+import { databaseFileFor, resolveDatabasePath } from './paths.ts';
 import { ask, askHidden } from './prompt.ts';
 import { warnPrimaryPasswordStored } from './rpc-access.ts';
 import {
@@ -83,6 +85,7 @@ import { parseMajorMinor } from '../../shared/protocol/version.ts';
 import { fenceSQLite } from './db/connection.ts';
 import { FENCE_MESSAGE, fenceFlag } from './db/fence.ts';
 import { generateTotpSecret, totpProvisioningUri, verifyTotpCode } from './totp.ts';
+import { listenForStop, StartupStopped } from './startup-stop.ts';
 import { checkForUpdate } from './update-check.ts';
 import { publicOriginFromEnv } from './request-origin.ts';
 import { assertUpdateRepoEnv, warnIgnoredUpdateRepo } from './update-release.ts';
@@ -164,7 +167,7 @@ Transport:
   serve                Start the HTTP/WS server (TOTP auth, /api/rpc,
                         /api/sync) and the updateLoop daemon
 
-Options:
+Options (a value can also follow as its own argument: --db PATH):
   --db=PATH            Use this database file instead of the resolved one
   --db-backups=N       Keep N gzip-compressed startup safety copies of the
                         database, in a \`backups/\` folder next to it (default 5;
@@ -236,30 +239,25 @@ Environment:
   for TLS instead, or provide both here directly.
 `;
 
-function parseArgs(argv: string[]) {
-    const flags: Record<string, string | true> = {};
-    const positional: string[] = [];
-    for (const arg of argv) {
-        if (arg.startsWith('--')) {
-            const [key, value] = arg.slice(2).split('=');
-            flags[key] = value ?? true;
-        } else {
-            positional.push(arg);
-        }
-    }
-    return { flags, positional };
-}
-
 /**
  * Everything the VRChat-session commands need: `window.SQLite` (via
  * `openDatabase`, already done by the caller), `window.WebApi`, and the
  * mounted app so `login()`/`autoLoginAfterMounted()`/etc. can actually run.
+ *
+ * @throws When the schema migration that mounting runs failed
  */
 async function bootstrapSession(
     handle: import('./db/database.ts').DatabaseHandle
 ): Promise<Awaited<ReturnType<typeof mountHeadlessApp>>> {
     await installWebApi(handle, { userAgent: buildUserAgent(readVersion()) });
-    return mountHeadlessApp();
+    const app = await mountHeadlessApp();
+    // Mounting runs the schema migration in the background. Nothing may read or write the account's tables before it
+    // is done, and nothing in this process runs it again after it failed.
+    if (!(await app.stores.vrcx.waitForDatabaseInit())) {
+        await assertDatabaseUpgraded(handle);
+        log.warn('Upstream did not finish initialising; the server signs in to VRChat only after a restart');
+    }
+    return app;
 }
 
 /**
@@ -395,7 +393,7 @@ function writerExitSignal(): { exited: Promise<void>; report: (err: Error) => vo
 }
 
 /**
- * Waits for Ctrl-C/SIGTERM, or for the write lock to be lost (`lock.ts` has
+ * Waits for Ctrl-C/SIGTERM (`stopRequested`), or for the write lock to be lost (`lock.ts` has
  * already logged that), or for the database writer to die.
  *
  * @param [importStaged] Resolves once a database import is staged: a clean stop, so it is applied on
@@ -403,13 +401,13 @@ function writerExitSignal(): { exited: Promise<void>; report: (err: Error) => vo
  * @returns Whether it was the lock: the process must then exit non-zero, with nothing to flush
  */
 function waitForShutdown(
+    stopRequested: Promise<void>,
     lockLost: Promise<void>,
     writerExited: Promise<void>,
     importStaged: Promise<void> = new Promise(() => {})
 ): Promise<boolean> {
     return new Promise((resolve) => {
-        process.on('SIGINT', () => resolve(false));
-        process.on('SIGTERM', () => resolve(false));
+        void stopRequested.then(() => resolve(false));
         void lockLost.then(() => resolve(true));
         void writerExited.then(() => resolve(true));
         void importStaged.then(() => resolve(false));
@@ -418,20 +416,40 @@ function waitForShutdown(
 
 /** The file `openDatabase` would open for `--db`, so a command can check its lock before opening it. */
 function targetDatabasePath(databasePath: string | undefined): string {
-    return databasePath ? path.resolve(databasePath) : resolveDatabasePath().databasePath;
+    return databasePath ? databaseFileFor(databasePath) : resolveDatabasePath().databasePath;
 }
 
 /** How long shutdown waits for the cookie jar's last save. */
 const COOKIE_FLUSH_MS = 1000;
 
+function saveCookies(): Promise<void> {
+    return Promise.race([flushCookies(), delay(COOKIE_FLUSH_MS, undefined, { ref: false })]);
+}
+
+/**
+ * Ends a start-up the process was told to stop: as a normal shutdown does,
+ * but for what never started. The lock goes last.
+ */
+async function endStoppedStart(handle: import('./db/database.ts').DatabaseHandle, databasePath: string) {
+    console.log('\nTold to stop during start-up; shutting down.');
+    closeWebSocket();
+    quietShutdownErrors();
+    await saveCookies();
+    await closeAfterFailedStart(handle, databasePath);
+}
+
 async function main() {
     const { flags, positional } = parseArgs(process.argv.slice(2));
     const command = positional[0];
 
-    if (!command || flags.help) {
+    if (flags.help || (!command && Object.keys(flags).length === 0)) {
         console.log(USAGE);
         return 0;
     }
+    if (!command) {
+        throw new UsageError('No command given.');
+    }
+    checkArguments(command, positional.slice(1));
 
     // Before anything opens the file, so `serve` refuses before its backup,
     // the import and the database. `check-update` never opens it.
@@ -687,15 +705,14 @@ async function main() {
     }
 
     if (command === 'pipeline') {
-        const databasePath = openOptions.databasePath
-            ? path.resolve(openOptions.databasePath)
-            : resolveDatabasePath().databasePath;
+        const stop = listenForStop();
+        const databasePath = targetDatabasePath(openOptions.databasePath);
         if (!existsSync(databasePath)) {
             // Its usual "No VRCX database at ..." error, before the lock.
             await openDatabase({ ...openOptions, create: false });
         }
         // The lock before the writer opens the file, as `serve` does.
-        await waitForForeignLock(databasePath);
+        await stop.during(() => waitForForeignLock(databasePath));
         const lockLoss = lockLossSignal();
         const writerExit = writerExitSignal();
         acquireLock(databasePath, { onLost: lockLoss.report, fence: fenceFlag });
@@ -714,13 +731,17 @@ async function main() {
         }
         let stores: Awaited<ReturnType<typeof bootstrapSession>>['stores'];
         try {
-            ({ stores } = await bootstrapSession(handle));
-            const user = await restoreSession(stores);
+            ({ stores } = await stop.during(() => bootstrapSession(handle)));
+            const user = await stop.during(() => restoreSession(stores));
             if (!user?.id) {
                 throw new Error('Not logged in, or the stored session is no longer valid. Run `login`.');
             }
-            await waitForPipelineConnected();
+            await stop.during(() => waitForPipelineConnected());
         } catch (err) {
+            if (err instanceof StartupStopped) {
+                await endStoppedStart(handle, databasePath);
+                return 0;
+            }
             // As `serve` does: what is queued is written before the lock goes.
             await closeAfterFailedStart(handle, databasePath);
             throw err;
@@ -738,7 +759,7 @@ async function main() {
             lastMessageCount = wsState.messageCount;
             console.log(`pipeline messages received: ${wsState.messageCount}`);
         }, 1000);
-        const lostLock = await waitForShutdown(lockLoss.lost, writerExit.exited);
+        const lostLock = await waitForShutdown(stop.requested, lockLoss.lost, writerExit.exited);
         clearInterval(interval);
         // Same order as `serve`: producers stop, the database drains and closes, then the lock goes.
         closeWebSocket();
@@ -786,9 +807,7 @@ async function main() {
             console.error('Usage: import <file>\n');
             return 2;
         }
-        const databasePath = openOptions.databasePath
-            ? path.resolve(openOptions.databasePath)
-            : resolveDatabasePath().databasePath;
+        const databasePath = targetDatabasePath(openOptions.databasePath);
         try {
             const staged = stageImportFile(path.resolve(file), databasePath);
             console.log(`Staged ${staged.bytes} bytes (schema version ${staged.version}).`);
@@ -800,7 +819,6 @@ async function main() {
             console.log('serve/pipeline is running: the import is applied the next time serve starts.');
             return 0;
         }
-        mkdirSync(path.dirname(databasePath), { recursive: true });
         acquireLock(databasePath);
         try {
             await applyPendingImport(databasePath, { keep: resolveBackupCount({ flags }) });
@@ -812,13 +830,12 @@ async function main() {
     }
 
     if (command === 'serve') {
+        const stop = listenForStop();
         const tls = resolveTlsOptions(flags);
         const trustProxy = resolveTrustProxy(flags);
         const oidc = loadOidcConfig(); // throws on a half-configured setup
         const publicOrigin = publicOriginFromEnv(); // throws on a value that is not a URL
-        const databasePath = openOptions.databasePath
-            ? path.resolve(openOptions.databasePath)
-            : resolveDatabasePath().databasePath;
+        const databasePath = targetDatabasePath(openOptions.databasePath);
 
         // `serve` never creates a database, and the lockfile can't be written
         // into a directory that does not exist either. Let `openDatabase()`
@@ -832,7 +849,7 @@ async function main() {
         // no other `serve`/`pipeline` can write while the snapshot is taken,
         // and a second instance fails here instead of after binding the port.
         // A lock left by a hard-killed container is waited out first.
-        await waitForForeignLock(databasePath);
+        await stop.during(() => waitForForeignLock(databasePath));
         const lockLoss = lockLossSignal();
         const writerExit = writerExitSignal();
         acquireLock(databasePath, { onLost: lockLoss.report, fence: fenceFlag });
@@ -966,13 +983,18 @@ async function main() {
 
             // A database staged by `PUT /api/import` or the `import` command
             // replaces the current one before anything opens it.
-            await applyPendingImport(databasePath, { keep: resolveBackupCount({ flags }) });
+            await stop.during(() => applyPendingImport(databasePath, { keep: resolveBackupCount({ flags }) }));
 
             // Before `openDatabase`: mounting the app below runs the migration
             // layer, so this is the last point where the database is untouched.
             try {
-                await backupDatabaseBeforeStartup(databasePath, { keep: resolveBackupCount({ flags }) });
+                await stop.during(() =>
+                    backupDatabaseBeforeStartup(databasePath, { keep: resolveBackupCount({ flags }) })
+                );
             } catch (err) {
+                if (err instanceof StartupStopped) {
+                    throw err;
+                }
                 // A failed safety copy must not stop the server from running;
                 // the operator still gets a clear warning.
                 log.warn('Startup database backup failed', {
@@ -999,7 +1021,7 @@ async function main() {
             await resetActivityCacheIfRulesChanged(handle);
             // Before the stores load, so none reads a value a misreading client stored.
             await removeObjectStrings(handle);
-            const bootstrapped = await bootstrapSession(handle);
+            const bootstrapped = await stop.during(() => bootstrapSession(handle));
             stores = bootstrapped.stores;
             await installRestObservation(stores, (message) => syncHub.publish(message));
             // The close rules read the account's presence from here on.
@@ -1029,16 +1051,18 @@ async function main() {
             // sees the false -> true -> false transitions.
             stopSupervisor = superviseSession(stores, handle);
 
-            const user = await restoreSession(stores).catch(() => null);
+            const user = await stop.during(() => restoreSession(stores).catch(() => null));
             if (user?.id) {
                 syncAccountId = user.id;
             }
             // Device requests wait for it; it waits for the friends list when signed in.
             void deviceIngest.rebuildAfterSignIn(Boolean(user?.id));
             if (user?.id) {
-                await waitForPipelineConnected().catch((err) => {
-                    log.warn('Pipeline did not connect', { message: err.message });
-                });
+                await stop.during(() =>
+                    waitForPipelineConnected().catch((err) => {
+                        log.warn('Pipeline did not connect', { message: err.message });
+                    })
+                );
                 startUpdateLoopOnce(stores);
             } else {
                 log.warn('Not logged in to VRChat; serving db/config RPC only. Run `login` for the pipeline stream.');
@@ -1081,6 +1105,11 @@ async function main() {
             });
         } catch (err) {
             markFailed(err);
+            if (err instanceof StartupStopped) {
+                stopSupervisor();
+                await endStoppedStart(handle, databasePath);
+                return 0;
+            }
             await closeAfterFailedStart(handle, databasePath);
             throw err;
         }
@@ -1114,7 +1143,7 @@ async function main() {
             );
         }
 
-        const lostLock = await waitForShutdown(lockLoss.lost, writerExit.exited, importStaged);
+        const lostLock = await waitForShutdown(stop.requested, lockLoss.lost, writerExit.exited, importStaged);
 
         console.log(
             importWasStaged
@@ -1155,7 +1184,7 @@ async function main() {
         quietShutdownErrors();
         // Before the database stops taking writes: the pipeline and clients are gone, so the jar changes no more.
         if (!lostLock) {
-            await Promise.race([flushCookies(), delay(COOKIE_FLUSH_MS, undefined, { ref: false })]);
+            await saveCookies();
         }
         // Writes what is still queued, for at most a few seconds, unless the
         // lock is gone: the fence fails it all at once. The lock goes only
@@ -1176,9 +1205,16 @@ async function main() {
 main()
     .then((code) => process.exit(code))
     .catch((err) => {
+        // Told to stop before it held anything, while waiting for another container's lock.
+        if (err instanceof StartupStopped) {
+            process.exit(0);
+        }
         // The stack is noise for expected conditions like "no database here";
         // VRCX_LOG_LEVEL=debug brings it back.
         log.error(err.message);
         log.debug('stack', err.stack);
-        process.exit(1);
+        if (err instanceof UsageError) {
+            console.error('Run with --help for the commands and their options.');
+        }
+        process.exit(err instanceof UsageError ? 2 : 1);
     });

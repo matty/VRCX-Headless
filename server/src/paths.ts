@@ -12,7 +12,7 @@
  * `SpecialFolder.ApplicationData` — %APPDATA% on Windows, and
  * $XDG_CONFIG_HOME (default ~/.config) elsewhere.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -51,13 +51,38 @@ export function readDatabaseLocationOverride(appDataDirectory: string): string |
     }
 }
 
+/**
+ * The absolute path of the database file `file` names, following it when it is
+ * a symbolic link. The write lock, the backups and a staged import are files
+ * named after the database, so two names for one database must give one path,
+ * or each name would have a lock of its own. A link in the directory part
+ * needs nothing: those files are then the same ones by either name.
+ */
+export function databaseFileFor(file: string): string {
+    const absolute = path.resolve(file);
+    try {
+        if (!lstatSync(absolute).isSymbolicLink()) {
+            return absolute;
+        }
+    } catch {
+        // Nothing there yet.
+        return absolute;
+    }
+    try {
+        return realpathSync(absolute);
+    } catch {
+        // The link's target does not exist yet; SQLite would create it there.
+        return path.resolve(realpathSync(path.dirname(absolute)), readlinkSync(absolute));
+    }
+}
+
 export function resolveDatabasePath(): { appDataDirectory: string; databasePath: string; source: string } {
     const appDataDirectory = resolveAppDataDirectory();
 
     if (process.env.VRCX_DATABASE) {
         return {
             appDataDirectory,
-            databasePath: path.resolve(process.env.VRCX_DATABASE),
+            databasePath: databaseFileFor(process.env.VRCX_DATABASE),
             source: 'VRCX_DATABASE env var'
         };
     }
@@ -66,14 +91,14 @@ export function resolveDatabasePath(): { appDataDirectory: string; databasePath:
     if (override) {
         return {
             appDataDirectory,
-            databasePath: path.resolve(override),
+            databasePath: databaseFileFor(override),
             source: 'VRCX_DatabaseLocation in VRCX.json'
         };
     }
 
     return {
         appDataDirectory,
-        databasePath: path.join(appDataDirectory, 'VRCX.sqlite3'),
+        databasePath: databaseFileFor(path.join(appDataDirectory, 'VRCX.sqlite3')),
         source: 'default app data location'
     };
 }
