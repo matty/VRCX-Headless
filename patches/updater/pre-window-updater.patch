@@ -13,11 +13,11 @@ Electron's main process has no alias layer.
 Patch-Topic: updater
 Patch-Name: pre-window-updater
 ---
- src-electron/main.js | 43 +++++++++++++++++++++++++++++++++++++++----
- 1 file changed, 39 insertions(+), 4 deletions(-)
+ src-electron/main.js | 42 ++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 38 insertions(+), 4 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 469510ba87b74df5b2b7d7eae7b1e1d0b77d662c..dcdaedca20ed6f6cfc1cd634d6f6a454a5c23c4c 100644
+index 469510ba87b74df5b2b7d7eae7b1e1d0b77d662c..c6e2d192801d2c1b3ca11334dbc9aeb6f9153733 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -100,6 +100,15 @@ const noDesktop = args.includes('--no-desktop');
@@ -36,7 +36,7 @@ index 469510ba87b74df5b2b7d7eae7b1e1d0b77d662c..dcdaedca20ed6f6cfc1cd634d6f6a454
  if (app.isPackaged && process.defaultApp && process.platform !== 'win32') {
      if (process.argv.length >= 2) {
          app.setAsDefaultProtocolClient(VRCX_URI_PREFIX, process.execPath, [path.resolve(process.argv[1])]);
-@@ -393,6 +402,16 @@ function tryRelaunchWithArgs(args) {
+@@ -393,6 +402,15 @@ function tryRelaunchWithArgs(args) {
      app.exit(0);
  }
  
@@ -45,7 +45,6 @@ index 469510ba87b74df5b2b7d7eae7b1e1d0b77d662c..dcdaedca20ed6f6cfc1cd634d6f6a454
 +    getAppImagePath: () => appImagePath,
 +    getVRCXPath,
 +    rootDir,
-+    x11,
 +    interopApi,
 +    serverConnection,
 +    scheduleForceExitFallback,
@@ -53,7 +52,7 @@ index 469510ba87b74df5b2b7d7eae7b1e1d0b77d662c..dcdaedca20ed6f6cfc1cd634d6f6a454
  });
  
  /**
-@@ -839,9 +858,15 @@ async function installVRCX() {
+@@ -839,9 +857,15 @@ async function installVRCX() {
          }
      }
  
@@ -72,7 +71,7 @@ index 469510ba87b74df5b2b7d7eae7b1e1d0b77d662c..dcdaedca20ed6f6cfc1cd634d6f6a454
          const result = dialog.showMessageBoxSync(mainWindow, {
              type: 'question',
              title: 'VRCX Headless Desktop',
-@@ -1141,7 +1166,17 @@ function applyWindowState() {
+@@ -1141,7 +1165,17 @@ function applyWindowState() {
      }
  }
  

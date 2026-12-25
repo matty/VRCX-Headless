@@ -24,12 +24,12 @@ through the main process.
 Patch-Topic: split-seams
 Patch-Name: desktop-opt-in-headless-mode
 ---
- src-electron/main.js    | 20 ++++++++++++++++++--
+ src-electron/main.js    | 21 +++++++++++++++++++--
  src-electron/preload.js | 11 +++++++++++
- 2 files changed, 29 insertions(+), 2 deletions(-)
+ 2 files changed, 30 insertions(+), 2 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 56fcb282196eb1ff3127121d2db643d0833ef76f..fb8e68670b2b4d808e28d049c28c1038817a9313 100644
+index 3ad0453df67ec5ee1722c4958d9cb2abefab8f17..228f9a6c68467c788286d9719d9ae9102293074c 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -211,6 +211,8 @@ interopApi.getDotNetObject('ProgramElectron').Init();
@@ -41,7 +41,7 @@ index 56fcb282196eb1ff3127121d2db643d0833ef76f..fb8e68670b2b4d808e28d049c28c1038
  interopApi.getDotNetObject('AppApiElectron').Init();
  interopApi.getDotNetObject('Discord').Init();
  interopApi.getDotNetObject('LogWatcher').Init();
-@@ -272,6 +274,19 @@ const serverConnection = require('./serverConnection').install({
+@@ -272,6 +274,20 @@ const serverConnection = require('./serverConnection').install({
      loadRealApp,
      restartApp
  });
@@ -54,14 +54,15 @@ index 56fcb282196eb1ff3127121d2db643d0833ef76f..fb8e68670b2b4d808e28d049c28c1038
 +        loadRealApp,
 +        restartApp,
 +        callDotNetMethodChecked,
-+        rootDir
++        rootDir,
++        vrcxPath: getVRCXPath()
 +    },
 +    serverConnection
 +);
  
  /** @type {Electron.CrossProcessExports.BrowserWindow} */
  let mainWindow = undefined;
-@@ -613,7 +628,8 @@ function createWindow() {
+@@ -612,7 +628,8 @@ function createWindow() {
          title: 'VRCX Headless Desktop',
          webPreferences: {
              backgroundThrottling: false,
@@ -71,7 +72,7 @@ index 56fcb282196eb1ff3127121d2db643d0833ef76f..fb8e68670b2b4d808e28d049c28c1038
          }
      });
      // The real app's own build/html/index.html (upstream, untouched) still
-@@ -643,7 +659,7 @@ function createWindow() {
+@@ -642,7 +659,7 @@ function createWindow() {
      // single-server key — loadServers() also handles migrating an older
      // install's VRCX_ServerUrl/VRCX_ServerToken into that list the first
      // time it runs.

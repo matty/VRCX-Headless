@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Replace the AppImage without risking the installed one
+
+The update renamed the installed AppImage away, moved the download into its
+place and ran chmod with the path unquoted, checking neither result. With a
+space in the path the new file stayed non-executable while the update was
+reported as done, so VRCX closed for the update and never came back. When the
+app and its data folder are on different drives the move is a copy, and one
+that failed (a full disk) left a cut-off file where the app had been.
+
+The fork's updater runs this at start-up with no confirmation. A fork class
+(overlay Dotnet/AppImageFile.cs) gets the new file ready beside the installed
+one, then swaps them, and puts the old one back if that fails. The call sits
+at the end of upstream's download method, so it cannot be an overlay file.
+
+Patch-Topic: updater
+Patch-Name: safe-appimage-swap
+---
+ Dotnet/Update.cs | 15 +--------------
+ 1 file changed, 1 insertion(+), 14 deletions(-)
+
+diff --git a/Dotnet/Update.cs b/Dotnet/Update.cs
+index baaef9dd2710fa845cef7b9d9e01fb430c41bfd3..ba20ad5fe5e99206dcbe62a4b2d0b53654b80112 100644
+--- a/Dotnet/Update.cs
++++ b/Dotnet/Update.cs
+@@ -251,20 +251,7 @@ namespace VRCX
+             else
+             {
+                 // Linux
+-                if (File.Exists(AppImagePathOld))
+-                    File.Delete(AppImagePathOld);
+-                File.Move(AppImagePath, AppImagePathOld);
+-                File.Move(TempDownload, AppImagePath);
+-                var process = new Process
+-                {
+-                    StartInfo = new ProcessStartInfo
+-                    {
+-                        FileName = "chmod",
+-                        Arguments = $"+x {AppImagePath}"
+-                    }
+-                };
+-                process.Start();
+-                await process.WaitForExitAsync();
++                AppImageFile.Replace(AppImagePath, TempDownload, AppImagePathOld);
+             }
+ 
+             UpdateProgress = 0;

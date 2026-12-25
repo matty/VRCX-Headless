@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Starting VRCX again brings its window back
+
+With "close to tray" on, starting VRCX while it was already running seemed to
+do nothing: the second launch handed its command to the first and exited, and
+the first kept its window hidden. The same went for vrcx:// links. On a
+desktop that shows no tray icons the window could not be brought back at all.
+
+The window is shown and focused by a fork module (overlay
+src-electron/showWindow.js), except when the second launch is one made at
+system or SteamVR start. Only main.js receives these events.
+
+Patch-Topic: startup-and-host-os
+Patch-Name: second-launch-shows-window
+---
+ src-electron/main.js | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src-electron/main.js b/src-electron/main.js
+index 7ff702083c0d02d7f504d5ba8c564e6783283ee3..dd9435083142587b84b20886a59a4a8c6e752bca 100644
+--- a/src-electron/main.js
++++ b/src-electron/main.js
+@@ -22,6 +22,7 @@ const { applyZoomLevel, handleZoomCall } = require('./zoom');
+ const { assertUpdateDownloadAllowed } = require('./updateDownloadGuard');
+ const { scheduleForceExitFallback } = require('./forceExitFallback');
+ const { showPersistentNotification } = require('./persistentNotification');
++const { showWindow } = require('./showWindow');
+ const {
+     getOverlayFrameTransport,
+     getOverlayShmPath,
+@@ -320,6 +321,7 @@ if (!gotTheLock) {
+     app.quit();
+ } else {
+     app.on('second-instance', (_event, commandLine, _workingDirectory) => {
++        showWindow(mainWindow, commandLine);
+         if (mainWindow && commandLine.length >= 2) {
+             try {
+                 mainWindow.webContents.send(
+@@ -333,6 +335,7 @@ if (!gotTheLock) {
+     });
+ 
+     app.on('open-url', (_event, url) => {
++        showWindow(mainWindow);
+         if (mainWindow && url) {
+             mainWindow.webContents.send('launch-command', url.replace(strip_vrcx_prefix_regex, ''));
+         }

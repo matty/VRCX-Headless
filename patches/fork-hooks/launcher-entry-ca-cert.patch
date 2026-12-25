@@ -17,7 +17,7 @@ Patch-Name: launcher-entry-ca-cert
  1 file changed, 9 insertions(+), 3 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 2d1a56fb152f3c3115fa30a06b63ccda417935a9..01b2b0378a9d53ac7c713943436848626c936ce7 100644
+index 9e584062d57dba9ac5b4f7033bb1d9af40d9b645..7ff702083c0d02d7f504d5ba8c564e6783283ee3 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -127,6 +127,12 @@ const homePath = getHomePath();

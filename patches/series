@@ -87,3 +87,5 @@ fork-hooks/proton-wine-from-prefix.patch
 other-features/registry-text-utf8.patch
 fork-hooks/remove-old-appimage-extractions.patch
 fork-hooks/launcher-entry-ca-cert.patch
+startup-and-host-os/second-launch-shows-window.patch
+updater/safe-appimage-swap.patch

@@ -20,7 +20,7 @@ Patch-Name: persistent-invite-notifications
  6 files changed, 63 insertions(+), 11 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 081d2f395bdb3690de76582f46c27da14a7397fc..b5aa97597083f5bb51cf3d5a0be7bd41d59fe4c8 100644
+index fa97eca023df58ed5c60626e95d1d758cc54f770..7fe123ff69950fa493bc5c8096bfaf42b738d7cd 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -19,6 +19,7 @@ const { applyApiKeysFrameOverride } = require('./apiKeysFrame');

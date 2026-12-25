@@ -22,7 +22,7 @@ Patch-Name: system-startup
  3 files changed, 146 insertions(+), 13 deletions(-)
 
 diff --git a/Dotnet/AppApi/Electron/AppApiElectron.cs b/Dotnet/AppApi/Electron/AppApiElectron.cs
-index 4b5620a7126393d5a46657d81215094d6f73091b..8cf4883d23eb7153282fca6be3414f44090d6e7a 100644
+index 4b5620a7126393d5a46657d81215094d6f73091b..676071ab5dde5705747eadffb3ced48a37ac373f 100644
 --- a/Dotnet/AppApi/Electron/AppApiElectron.cs
 +++ b/Dotnet/AppApi/Electron/AppApiElectron.cs
 @@ -1,7 +1,9 @@
@@ -139,7 +139,7 @@ index 4b5620a7126393d5a46657d81215094d6f73091b..8cf4883d23eb7153282fca6be3414f44
 +                }
 +                else
 +                {
-+                    var appImage = Environment.GetEnvironmentVariable("APPIMAGE");
++                    var appImage = AppImageFile.CurrentPath(Update.AppImagePath);
 +                    if (string.IsNullOrEmpty(appImage))
 +                    {
 +                        logger.Warn("Not running from an AppImage and no launcher entry found, skipping autostart registration");

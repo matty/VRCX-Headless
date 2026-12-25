@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import http from 'node:http';
 import { createRequire } from 'node:module';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -22,7 +22,10 @@ require.cache[require.resolve('electron')] = {
     id: 'electron',
     filename: 'electron',
     loaded: true,
-    exports: { ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) } }
+    exports: {
+        app: { whenReady: () => Promise.resolve(), hasSingleInstanceLock: () => true },
+        ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) }
+    }
 } as any;
 
 const desktopMode = require('../../vrcx-patched/src-electron/desktopMode.js');
@@ -93,6 +96,8 @@ describe('the move to a server', () => {
     let host;
     let storage;
     let connection;
+    let snapshot;
+    let snapshotDirMode;
 
     beforeEach(async () => {
         handlers.clear();
@@ -140,6 +145,7 @@ describe('the move to a server', () => {
             loadRealApp: vi.fn(),
             restartApp: vi.fn(),
             rootDir: dir,
+            vrcxPath: dir,
             callDotNetMethodChecked: vi.fn(async (className, method, args) => {
                 if (className === 'SQLite') {
                     // What node-api-dotnet needs for the IDictionary parameter.
@@ -147,6 +153,9 @@ describe('the move to a server', () => {
                         throw new Error('JSValue cannot be casted to target type JSMap.');
                     }
                     local.exec(args[0]);
+                    snapshot = /'(.*)'/.exec(args[0])[1];
+                    // Windows has no such modes; the user's own folder is what keeps others out there.
+                    snapshotDirMode = process.platform === 'win32' ? 0 : statSync(path.dirname(snapshot)).mode;
                 }
             })
         };
@@ -168,6 +177,10 @@ describe('the move to a server', () => {
         expect(host.callDotNetMethodChecked).toHaveBeenCalledWith('WebApi', 'SaveCookies', []);
         expect(received.headers.authorization).toBe('Bearer tok');
         expect(received.headers['x-vrcx-sha256']).toBe(createHash('sha256').update(received.body).digest('hex'));
+        // It holds the VRChat session, so no other user may open its folder, and nothing stays behind.
+        expect(path.dirname(path.dirname(snapshot))).toBe(dir);
+        expect(snapshotDirMode & 0o077).toBe(0);
+        await vi.waitFor(() => expect(existsSync(path.dirname(snapshot))).toBe(false));
         // What arrived is the database, not a stand-in.
         const copy = path.join(dir, 'received.sqlite3');
         writeFileSync(copy, received.body);

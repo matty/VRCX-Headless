@@ -18,7 +18,7 @@ Patch-Name: relaunch-after-update
  3 files changed, 41 insertions(+), 3 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 920a3b6f4834c2e284bc5789dfaccb23633c9298..081d2f395bdb3690de76582f46c27da14a7397fc 100644
+index 94d9646859e3a7fb020fe414a69ddef58060d173..fa97eca023df58ed5c60626e95d1d758cc54f770 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -18,6 +18,7 @@ const os = require('os');
@@ -82,7 +82,7 @@ index 920a3b6f4834c2e284bc5789dfaccb23633c9298..081d2f395bdb3690de76582f46c27da1
  });
  
  ipcMain.handle('app:getOverlayWindow', () => {
-@@ -1259,6 +1296,7 @@ app.on('before-quit', function () {
+@@ -1258,6 +1295,7 @@ app.on('before-quit', function () {
  
      // Mark it as a quitting state to make macOS Dock's "Quit" action take effect.
      appIsQuitting = true;
