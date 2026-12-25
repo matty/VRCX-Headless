@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRequire } from 'node:module';
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 
 import HeadlessApiKeysDialog from '../HeadlessApiKeysDialog.vue';
@@ -17,13 +19,66 @@ vi.mock('@/components/ui/dialog', () => ({
 }));
 
 const SERVER = 'https://pi.example:9010';
-const rpc = vi.fn();
 let wrapper;
+
+/** What the server got on `/api/rpc`, and what it answers. */
+const rpc = vi.fn();
+let agent;
+let apiKeysService;
+
+/**
+ * The desktop client's real path to the server, with only `electron`, `ws`
+ * and the network replaced: the shim, the link, the preload and the main
+ * process's `vrcx-rpc` handler. A mocked `rpc` would accept any arguments.
+ */
+async function loadDesktop() {
+    const require = createRequire(import.meta.url);
+    const handlers = new Map();
+    const exposed = {};
+    const replaceModule = (id, exports) => {
+        const filename = require.resolve(id);
+        require.cache[filename] = { id: filename, filename, loaded: true, exports };
+    };
+    replaceModule('electron', {
+        app: { getVersion: () => '20261114.10.2' },
+        shell: {},
+        ipcMain: { on() {}, handle: (channel, handler) => handlers.set(channel, handler) },
+        ipcRenderer: {
+            on() {},
+            send() {},
+            // Arguments and replies are cloned, as Electron does.
+            invoke: async (channel, ...args) =>
+                structuredClone(await handlers.get(channel)({}, ...structuredClone(args)))
+        },
+        contextBridge: { exposeInMainWorld: (name, api) => (exposed[name] = api) }
+    });
+    replaceModule('ws', { WebSocket: class {} });
+    const storage = new Map([['VRCX_Servers', JSON.stringify([{ url: SERVER, token: 'token-1', isDefault: true }])]]);
+    const connection = require('../../../src-electron/serverConnection.js').install({
+        getMainWindow: () => ({ isDestroyed: () => false, webContents: { send() {} } }),
+        getVRCXStorage: () => ({ Get: (key) => storage.get(key) ?? '', Set: (k, v) => storage.set(k, v), Save() {} }),
+        loadRealApp() {},
+        loadServerSetup() {},
+        restartApp() {},
+        callDotNetMethodChecked() {}
+    });
+    require('../../../src-electron/preload.js');
+    expect(await connection.connectDefaultServer()).toBe(true);
+    agent = exposed.vrcxDesktopAgent;
+    ({ apiKeysService } = await import('../../../../client-desktop/shims/api-keys-service.ts'));
+}
+
+async function serverFetch(url, init) {
+    if (url === `${SERVER}/api/session/refresh`) {
+        return Response.json({ ok: true, token: 'token-2' });
+    }
+    return Response.json(url === `${SERVER}/api/rpc` ? await rpc(JSON.parse(init.body)) : {});
+}
 
 async function mountOpen() {
     wrapper = mount(HeadlessApiKeysDialog, { props: { open: false }, attachTo: document.body });
     await wrapper.setProps({ open: true });
-    await flushPromises();
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('headless_api_keys_loading'));
     return wrapper;
 }
 
@@ -39,15 +94,23 @@ afterEach(() => {
     wrapper?.unmount();
     wrapper = null;
     delete window.vrcxDesktopAgent;
+    delete window.apiKeysService;
     vi.unstubAllGlobals();
     document.documentElement.classList.remove('dark');
 });
 
 describe('HeadlessApiKeysDialog.vue (desktop)', () => {
+    beforeAll(async () => {
+        vi.stubGlobal('fetch', serverFetch);
+        await loadDesktop();
+    });
+
     beforeEach(() => {
+        vi.stubGlobal('fetch', serverFetch);
         rpc.mockReset();
         rpc.mockResolvedValue({ ok: true, result: { keys: [], scopes: {} } });
-        window.vrcxDesktopAgent = { getServerStatus: async () => ({ url: `${SERVER}/` }), rpc };
+        window.vrcxDesktopAgent = agent;
+        window.apiKeysService = apiKeysService;
     });
 
     it("frames the connected server's own page, passing the theme", async () => {
@@ -72,43 +135,45 @@ describe('HeadlessApiKeysDialog.vue (desktop)', () => {
         expect(wrapper.find('[role="alert"]').text()).toContain('Not authenticated');
     });
 
-    it('forwards the three key methods from its own frame and answers it', async () => {
+    it.each([
+        ['list', [], { keys: [], scopes: {} }],
+        ['create', [{ name: 'n', scopes: ['profile:read'] }], { key: 'vrcx_x_y', record: {} }],
+        ['revoke', ['key-1'], true]
+    ])('forwards %s from its own frame to the server and answers the frame', async (method, args, result) => {
         await mountOpen();
+        expect(rpc.mock.calls).toEqual([[{ target: 'apikeys', method: 'list', args: [] }]]);
         const contentWindow = wrapper.find('iframe').element.contentWindow;
         const post = vi.spyOn(contentWindow, 'postMessage');
         rpc.mockClear();
-        rpc.mockResolvedValueOnce({ ok: true, result: { key: 'vrcx_x_y', record: {} } });
+        rpc.mockResolvedValueOnce({ ok: true, result });
 
         await sendMessage({
-            data: {
-                type: 'vrcx-apikeys-rpc',
-                id: 7,
-                method: 'create',
-                args: [{ name: 'n', scopes: ['profile:read'] }]
-            },
+            data: { type: 'vrcx-apikeys-rpc', id: 7, method, args },
             origin: SERVER,
             source: contentWindow
         });
+        await vi.waitFor(() => expect(post).toHaveBeenCalled());
 
-        expect(rpc).toHaveBeenCalledWith('apikeys', 'create', [{ name: 'n', scopes: ['profile:read'] }]);
+        expect(rpc.mock.calls).toEqual([[{ target: 'apikeys', method, args }]]);
         // Answered to the server's origin only, never '*'.
         expect(post).toHaveBeenCalledWith(
-            { type: 'vrcx-apikeys-rpc-result', id: 7, result: { ok: true, result: { key: 'vrcx_x_y', record: {} } } },
+            { type: 'vrcx-apikeys-rpc-result', id: 7, result: { ok: true, result } },
             SERVER
         );
     });
 
-    it('turns a rejected call into an error reply instead of leaving the frame hanging', async () => {
+    it('turns a failed call into an error reply instead of leaving the frame hanging', async () => {
         await mountOpen();
         const contentWindow = wrapper.find('iframe').element.contentWindow;
         const post = vi.spyOn(contentWindow, 'postMessage');
-        rpc.mockRejectedValueOnce(new Error('Connection lost'));
+        rpc.mockResolvedValueOnce({ ok: false, error: 'Unknown scope' });
         await sendMessage({
             data: { type: 'vrcx-apikeys-rpc', id: 1, method: 'list', args: [] },
             origin: SERVER,
             source: contentWindow
         });
-        expect(post.mock.calls[0][0].result).toEqual({ ok: false, error: 'Connection lost' });
+        await vi.waitFor(() => expect(post).toHaveBeenCalled());
+        expect(post.mock.calls[0][0].result).toEqual({ ok: false, error: 'Unknown scope' });
     });
 
     it('ignores messages from other windows, other origins, other methods or other shapes', async () => {
@@ -124,7 +189,11 @@ describe('HeadlessApiKeysDialog.vue (desktop)', () => {
         await sendMessage({ data: { ...ok, type: 'other' }, origin: SERVER, source: contentWindow });
         await sendMessage({ data: null, origin: SERVER, source: contentWindow });
 
-        expect(rpc).not.toHaveBeenCalled();
+        // A served one, sent last: once it is answered, any call before it would have reached the server.
+        const post = vi.spyOn(contentWindow, 'postMessage');
+        await sendMessage({ data: { ...ok, method: 'revoke', args: ['last'] }, origin: SERVER, source: contentWindow });
+        await vi.waitFor(() => expect(post).toHaveBeenCalled());
+        expect(rpc.mock.calls).toEqual([[{ target: 'apikeys', method: 'revoke', args: ['last'] }]]);
     });
 
     it('stops serving the frame, and drops it, once closed', async () => {
@@ -132,13 +201,14 @@ describe('HeadlessApiKeysDialog.vue (desktop)', () => {
         const contentWindow = wrapper.find('iframe').element.contentWindow;
         await wrapper.setProps({ open: false });
         await flushPromises();
-        rpc.mockClear();
+        const list = vi.spyOn(apiKeysService, 'list');
         await sendMessage({
             data: { type: 'vrcx-apikeys-rpc', id: 1, method: 'list', args: [] },
             origin: SERVER,
             source: contentWindow
         });
-        expect(rpc).not.toHaveBeenCalled();
+        expect(list).not.toHaveBeenCalled();
+        list.mockRestore();
         expect(wrapper.find('iframe').exists()).toBe(false);
     });
 });
