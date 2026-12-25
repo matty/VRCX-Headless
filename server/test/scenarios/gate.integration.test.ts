@@ -511,10 +511,20 @@ scenario('S41', "The server's pipeline drops and reconnects while three friends 
     const { server, fake } = await world.get();
     const [watcher] = await signedInClients(server, 1);
     const stream = await watcher.sync();
-    const clients = [await world.headless(server), await world.headless(server)];
+    const clients = [await world.headless(server), await world.headless(server, 'desktop')];
     for (const client of clients) {
-        await client.waitForState('watchState.isLoggedIn', (value) => value === true, 120_000);
+        await client.waitForState('watchState.isFriendsLoaded', (value) => value === true, 120_000);
     }
+    // Alerts wait for the world's name, so they can come after the catch-up's mute has ended: the desktop is set to
+    // show every one as a desktop notification.
+    const [, desktop] = clients;
+    await desktop.setState('stores.notificationsSettings.desktopToast', 'Always');
+    for (const type of ['GPS', 'Online', 'Status']) {
+        await desktop.setState(`stores.notificationsSettings.sharedFeedFilters.noty.${type}`, 'Friends');
+    }
+    const notified = async () =>
+        (await desktop.getRecords()).filter((record) => /Notification/.test(record.variant ?? '')).length;
+    const notifiedBefore = await notified();
     const tables = ['feed_gps', 'feed_online_offline', 'feed_status'];
     const total = () =>
         tables.reduce((sum, table) => sum + countRows(server, `SELECT 1 FROM ${userTable(fake, table)}`), 0);
@@ -541,6 +551,13 @@ scenario('S41', "The server's pipeline drops and reconnects while three friends 
         );
         expect(alerts).toEqual([]);
     }
+    expect(await notified()).toBe(notifiedBefore);
+
+    // The same change live is announced, so the check above can fail.
+    const next = `${WORLD}:413`;
+    fake.updateFriend(ALICE.id, { location: next });
+    fake.pushFrame(friendLocation(ALICE, next));
+    await expect.poll(notified, { timeout: 15_000 }).toBeGreaterThan(notifiedBefore);
 });
 
 // Last: it reads the record of every scenario above, and drives one more round of its own.

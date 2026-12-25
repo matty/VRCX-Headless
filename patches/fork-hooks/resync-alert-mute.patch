@@ -20,12 +20,123 @@ directly from it, so no alias or overlay module can reach them: the early
 return has to sit in their bodies. A contract test checks that every alert
 sink in the app is reached only through these two.
 
+Some changes raise their alert only after a wait: a friend's move, coming
+online or going offline waits for the world's name (going offline for the
+offline delay before that), a friend added or removed for VRChat's answer.
+By then the flag may be clear, and each came out as if it had just
+happened. So these flows take the notification store through the fork's
+alertsAsOfNow, which decides when the change is applied whether it is old
+news; a pending offline change keeps that decision until its delay ends.
+The store is taken inside upstream's own flow functions, which no alias
+can reach.
+
 Patch-Topic: fork-hooks
 Patch-Name: resync-alert-mute
 ---
- src/stores/notification/index.js | 7 +++++++
- 1 file changed, 7 insertions(+)
+ src/coordinators/friendPresenceCoordinator.js     | 11 +++++++----
+ src/coordinators/friendRelationshipCoordinator.js |  5 +++--
+ src/coordinators/userEventCoordinator.js          |  3 ++-
+ src/stores/notification/index.js                  |  7 +++++++
+ 4 files changed, 19 insertions(+), 7 deletions(-)
 
+diff --git a/src/coordinators/friendPresenceCoordinator.js b/src/coordinators/friendPresenceCoordinator.js
+index 76670d81b434d7b297b4ee6e234f73806212c7a1..235b54b37dccaf5778365111003098b27f1c199c 100644
+--- a/src/coordinators/friendPresenceCoordinator.js
++++ b/src/coordinators/friendPresenceCoordinator.js
+@@ -1,4 +1,5 @@
+ import { getGroupName, getWorldName, isRealInstance } from '../shared/utils';
++import { alertsAsOfNow, isResyncing } from '../shared/utils/resyncState'; // fork
+ import { AppDebug } from '../services/appConfig';
+ import { database } from '../services/database';
+ import { useFeedStore } from '../stores/feed';
+@@ -18,17 +19,18 @@ import { watchState } from '../services/watchState';
+  * @param {object} [options] Test seams.
+  * @param {function} [options.now] Timestamp provider.
+  * @param {function} [options.nowIso] ISO timestamp provider.
++ * @param {boolean} [options.muted] Fork: the change happened during a resync, so it raises no alert.
+  */
+ export async function runUpdateFriendDelayedCheckFlow(
+     ctx,
+     newState,
+     location,
+     $location_at,
+-    { now = Date.now, nowIso = () => new Date().toJSON() } = {}
++    { now = Date.now, nowIso = () => new Date().toJSON(), muted = isResyncing() } = {}
+ ) {
+     const friendStore = useFriendStore();
+     const feedStore = useFeedStore();
+-    const notificationStore = useNotificationStore();
++    const notificationStore = alertsAsOfNow(useNotificationStore(), muted);
+     const sharedFeedStore = useSharedFeedStore();
+     const { friends, localFavoriteFriends } = friendStore;
+ 
+@@ -228,7 +230,8 @@ export async function runUpdateFriendFlow(
+             startTime,
+             newState: stateInput,
+             previousLocation: location,
+-            previousLocationAt: $location_at
++            previousLocationAt: $location_at,
++            muted: isResyncing()
+         });
+         ctx.pendingOffline = true;
+         ctx.pendingOfflineSince = startTime;
+@@ -281,7 +284,7 @@ export async function runPendingOfflineTickFlow({ now = Date.now, nowIso = () =>
+                 pending.newState,
+                 pending.previousLocation,
+                 pending.previousLocationAt,
+-                { now, nowIso }
++                { now, nowIso, muted: pending.muted }
+             );
+         }
+     }
+diff --git a/src/coordinators/friendRelationshipCoordinator.js b/src/coordinators/friendRelationshipCoordinator.js
+index 8cd9dd5ea9e6b9f71a48804f5600edbc5862b169..6adac89e2e4abbd129719339f71a39d3046e014e 100644
+--- a/src/coordinators/friendRelationshipCoordinator.js
++++ b/src/coordinators/friendRelationshipCoordinator.js
+@@ -1,5 +1,6 @@
+ import { i18n } from '../plugins/i18n';
+ 
++import { alertsAsOfNow } from '../shared/utils/resyncState'; // fork
+ import { database } from '../services/database';
+ import { friendRequest, userRequest } from '../api';
+ import { getNameColour } from '../shared/utils';
+@@ -177,7 +178,7 @@ function deleteFriendRequest(userId) {
+ export function addFriendship(id) {
+     const friendStore = useFriendStore();
+     const userStore = useUserStore();
+-    const notificationStore = useNotificationStore();
++    const notificationStore = alertsAsOfNow(useNotificationStore());
+     const sharedFeedStore = useSharedFeedStore();
+     const uiStore = useUiStore();
+ 
+@@ -416,7 +417,7 @@ export function updateUserCurrentStatus(ref) {
+ export function runDeleteFriendshipFlow(id, { nowIso = () => new Date().toJSON() } = {}) {
+     const friendStore = useFriendStore();
+     const userStore = useUserStore();
+-    const notificationStore = useNotificationStore();
++    const notificationStore = alertsAsOfNow(useNotificationStore());
+     const sharedFeedStore = useSharedFeedStore();
+     const uiStore = useUiStore();
+     const appearanceSettingsStore = useAppearanceSettingsStore();
+diff --git a/src/coordinators/userEventCoordinator.js b/src/coordinators/userEventCoordinator.js
+index 3f921003d56af504bbe20fca0f975447092be904..102331f108f1d8a23396effda096e8ef8e8e65c0 100644
+--- a/src/coordinators/userEventCoordinator.js
++++ b/src/coordinators/userEventCoordinator.js
+@@ -1,4 +1,5 @@
+ import { getGroupName, getWorldName, parseLocation } from '../shared/utils';
++import { alertsAsOfNow } from '../shared/utils/resyncState'; // fork
+ import { AppDebug } from '../services/appConfig';
+ import { database } from '../services/database';
+ import { getAvatarName } from './avatarCoordinator';
+@@ -28,7 +29,7 @@ export async function runHandleUserUpdateFlow(ref, props, { now = Date.now, nowI
+     const groupStore = useGroupStore();
+     const instanceStore = useInstanceStore();
+     const feedStore = useFeedStore();
+-    const notificationStore = useNotificationStore();
++    const notificationStore = alertsAsOfNow(useNotificationStore());
+     const sharedFeedStore = useSharedFeedStore();
+ 
+     const { state, userDialog, applyUserDialogLocation, checkNote } = userStore;
 diff --git a/src/stores/notification/index.js b/src/stores/notification/index.js
 index 77c0eed0702e5544744ccdd52e32b78b9012ac25..5b0acc1aaaf11bff8aa8978761f49d564225c4c9 100644
 --- a/src/stores/notification/index.js
