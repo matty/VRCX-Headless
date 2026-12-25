@@ -54,7 +54,7 @@ describe('the accent colour', () => {
         expect(readableAccent('#a78bfa', 'dark').accent).toBe('#a78bfa');
     });
 
-    it("keeps the stylesheet's green until another is picked", async () => {
+    it("keeps the stylesheet's default until another is picked", async () => {
         const { useAccent } = await load();
         const { pickAccent, currentAccent } = useAccent();
         expect(root.hasAttribute('data-new-ui-accent')).toBe(false);
@@ -74,6 +74,18 @@ describe('the accent colour', () => {
         root.removeAttribute('style');
         await load();
         expect(root.style.getPropertyValue('--new-ui-accent-dark')).toBe('#5b9dff');
+    });
+
+    it("draws a custom colour that is the grey of the default's swatch", async () => {
+        const { DEFAULT_ACCENT, useAccent } = await load();
+        const { setOwnAccent } = useAccent();
+        expect(root.hasAttribute('data-new-ui-accent')).toBe(false);
+        setOwnAccent(DEFAULT_ACCENT);
+        await nextTick();
+        expect(root.hasAttribute('data-new-ui-accent')).toBe(true);
+        setOwnAccent(null);
+        await nextTick();
+        expect(root.hasAttribute('data-new-ui-accent')).toBe(false);
     });
 
     it('drops the custom colour when a named one is picked, the one it replaced included', async () => {

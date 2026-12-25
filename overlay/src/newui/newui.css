@@ -9,84 +9,84 @@
  */
 
 :root[data-ui='new'][data-ui] {
-    --background: #eceeee;
-    --foreground: #141516;
+    --background: #eeeeee;
+    --foreground: #151515;
     --card: #ffffff;
-    --card-foreground: #141516;
+    --card-foreground: #151515;
     --profile-card: #ffffff;
     --popover: #ffffff;
-    --room-heading: #f7f8f8;
-    --popover-foreground: #141516;
-    --secondary: #dfe2e3;
-    --secondary-foreground: #141516;
-    --muted: #e4e6e7;
-    --muted-foreground: #4e5356;
-    --accent: #e4e6e7;
-    --accent-foreground: #141516;
-    --border: #d0d3d4;
-    --input: #c2c6c8;
-    --sidebar: #eceeee;
-    --sidebar-foreground: #141516;
-    --sidebar-accent: #dcdfe0;
-    --sidebar-accent-foreground: #141516;
-    --sidebar-border: #d0d3d4;
+    --room-heading: #f8f8f8;
+    --popover-foreground: #151515;
+    --secondary: #e2e2e2;
+    --secondary-foreground: #151515;
+    --muted: #e6e6e6;
+    --muted-foreground: #535353;
+    --accent: #e6e6e6;
+    --accent-foreground: #151515;
+    --border: #d3d3d3;
+    --input: #c6c6c6;
+    --sidebar: #eeeeee;
+    --sidebar-foreground: #151515;
+    --sidebar-accent: #dfdfdf;
+    --sidebar-accent-foreground: #151515;
+    --sidebar-border: #d3d3d3;
     --status-online: #4b8a00;
     --radius: 4px;
 }
 
 :root[data-ui='new'][data-ui].dark {
-    --background: #0e0f10;
-    --foreground: #f1f2f2;
-    --card: #17191b;
-    --card-foreground: #f1f2f2;
-    --profile-card: #17191b;
-    --popover: #1c1e20;
-    --room-heading: #1d2022;
-    --popover-foreground: #f1f2f2;
-    --secondary: #25272a;
-    --secondary-foreground: #f1f2f2;
-    --muted: #25272a;
-    --muted-foreground: #a5a9ac;
-    --accent: #25272a;
-    --accent-foreground: #f1f2f2;
-    --border: #2d3033;
-    --input: #3a3e42;
-    --sidebar: #0e0f10;
-    --sidebar-foreground: #f1f2f2;
-    --sidebar-accent: #22262a;
-    --sidebar-accent-foreground: #f1f2f2;
-    --sidebar-border: #2d3033;
+    --background: #0f0f0f;
+    --foreground: #f2f2f2;
+    --card: #191919;
+    --card-foreground: #f2f2f2;
+    --profile-card: #191919;
+    --popover: #1e1e1e;
+    --room-heading: #202020;
+    --popover-foreground: #f2f2f2;
+    --secondary: #272727;
+    --secondary-foreground: #f2f2f2;
+    --muted: #272727;
+    --muted-foreground: #a9a9a9;
+    --accent: #272727;
+    --accent-foreground: #f2f2f2;
+    --border: #303030;
+    --input: #3e3e3e;
+    --sidebar: #0f0f0f;
+    --sidebar-foreground: #f2f2f2;
+    --sidebar-accent: #262626;
+    --sidebar-accent-foreground: #f2f2f2;
+    --sidebar-border: #303030;
     --status-online: #8fe04a;
 }
 
 /* Midnight stays the darker of the two. */
 :root[data-ui='new'][data-ui].dark[data-theme='midnight'] {
     --background: #000000;
-    --card: #0c0d0e;
-    --profile-card: #0c0d0e;
-    --room-heading: #131516;
+    --card: #0d0d0d;
+    --profile-card: #0d0d0d;
+    --room-heading: #151515;
     --sidebar: #000000;
 }
 
-/* The brand green is the default accent. A person who picked another accent colour keeps it. */
+/* No hue unless one is picked: the default accent is the text colour. A person who picked an accent colour keeps it. */
 :root[data-ui='new'][data-ui]:not([data-theme-color]),
 :root[data-ui='new'][data-ui][data-theme-color='default'] {
-    --primary: #08734a;
+    --primary: #151515;
     --primary-foreground: #ffffff;
-    --ring: #08734a;
-    --sidebar-primary: #08734a;
+    --ring: #151515;
+    --sidebar-primary: #151515;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-ring: #08734a;
+    --sidebar-ring: #151515;
 }
 
 :root[data-ui='new'][data-ui].dark:not([data-theme-color]),
 :root[data-ui='new'][data-ui].dark[data-theme-color='default'] {
-    --primary: #34d391;
-    --primary-foreground: #04180f;
-    --ring: #34d391;
-    --sidebar-primary: #34d391;
-    --sidebar-primary-foreground: #04180f;
-    --sidebar-ring: #34d391;
+    --primary: #f2f2f2;
+    --primary-foreground: #151515;
+    --ring: #f2f2f2;
+    --sidebar-primary: #f2f2f2;
+    --sidebar-primary-foreground: #151515;
+    --sidebar-ring: #f2f2f2;
 }
 
 /* Another accent (accent.js): the shade of it that can be read on each theme. */

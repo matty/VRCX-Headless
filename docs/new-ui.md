@@ -6,29 +6,30 @@ This guide has two parts: what the design is, for anyone building a page, and ho
 
 ## The look in one paragraph
 
-Near-black grey with one green. The page fills the window from the menu to the friends panel. On it, everything that happens in an instance is a **room**: one panel, headed by the world's picture, with its people or events inside. A table, a group of settings, a tool or a favourite is a panel of the same kind. Pictures of worlds and people carry the colour; everything else stays grey, and green is a small signal.
+Near-black, neutral grey, with no hue of its own. The page fills the window from the menu to the friends panel. On it, everything that happens in an instance is a **room**: one panel, headed by the world's picture, with its people or events inside. A table, a group of settings, a tool or a favourite is a panel of the same kind. Pictures of worlds and people carry the colour; everything else stays grey, and the accent, white on dark and black on light until a person picks a colour, is a small signal.
 
 ## Colour
 
 The values are upstream's own CSS variables with new contents (`overlay/src/newui/newui.css`), so use the Tailwind names (`bg-card`, `text-muted-foreground`, `bg-primary`) and never write a hex value in a component.
 
-| Variable               | Dark      | Light     | Use it for                                                                 |
-| ---------------------- | --------- | --------- | -------------------------------------------------------------------------- |
-| `--background`         | `#0e0f10` | `#eceeee` | The page                                                                   |
-| `--card`               | `#17191b` | `#ffffff` | A room or any other panel                                                  |
-| `--popover`            | `#1c1e20` | `#ffffff` | Menus, dialogs, tooltips                                                   |
-| `--room-heading`       | `#1d2022` | `#f7f8f8` | The top of a room: the world's picture, its name and its counts            |
-| `--secondary`          | `#25272a` | `#dfe2e3` | Secondary buttons, a row under the pointer                                 |
-| `--border`             | `#2d3033` | `#d0d3d4` | The few dividing lines                                                     |
-| `--input`              | `#3a3e42` | `#c2c6c8` | The outline of a checkbox                                                  |
-| `--foreground`         | `#f1f2f2` | `#141516` | Text                                                                       |
-| `--muted-foreground`   | `#a5a9ac` | `#4e5356` | Second-level text: times, counts, labels                                   |
-| `--primary`            | `#34d391` | `#08734a` | The accent: the open page's icon, unread counts, the main button           |
-| `--primary-foreground` | `#04180f` | `#ffffff` | Text on the accent                                                         |
-| `--status-online`      | `#8fe04a` | `#4b8a00` | The online dot, kept yellower than the accent so the two never read as one |
+| Variable               | Dark      | Light     | Use it for                                                                       |
+| ---------------------- | --------- | --------- | -------------------------------------------------------------------------------- |
+| `--background`         | `#0f0f0f` | `#eeeeee` | The page                                                                         |
+| `--card`               | `#191919` | `#ffffff` | A room or any other panel                                                        |
+| `--popover`            | `#1e1e1e` | `#ffffff` | Menus, dialogs, tooltips                                                         |
+| `--room-heading`       | `#202020` | `#f8f8f8` | The top of a room: the world's picture, its name and its counts                  |
+| `--secondary`          | `#272727` | `#e2e2e2` | Secondary buttons, a row under the pointer                                       |
+| `--border`             | `#303030` | `#d3d3d3` | The few dividing lines                                                           |
+| `--input`              | `#3e3e3e` | `#c6c6c6` | The outline of a checkbox                                                        |
+| `--foreground`         | `#f2f2f2` | `#151515` | Text                                                                             |
+| `--muted-foreground`   | `#a9a9a9` | `#535353` | Second-level text: times, counts, labels                                         |
+| `--primary`            | `#f2f2f2` | `#151515` | The accent: the open page's icon, unread counts, the main button                 |
+| `--primary-foreground` | `#151515` | `#ffffff` | Text on the accent                                                               |
+| `--status-online`      | `#8fe04a` | `#4b8a00` | The online dot, kept yellower than the green accent so the two never read as one |
 
 - **The accent is a signal, not a fill.** It marks the open page's icon, what is unread and the main action. A picked filter or tab is filled with the text colour instead.
-- **The accent is the person's to pick**, in Settings > Interface or in the menu under Manage: eight named colours, which are upstream's Theme Colour setting with shades of our own, or a custom one kept on the device. `accent.js` moves a colour that could not be read on a theme just far enough, so use `--primary` with `--primary-foreground` and never assume it is green.
+- **The accent is the person's to pick**, in Settings > Interface or in the menu under Manage: eight named colours, which are upstream's Theme Colour setting with shades of our own, or a custom one kept on the device. `accent.js` moves a colour that could not be read on a theme just far enough, so use `--primary` with `--primary-foreground` and never assume a colour. The default, Mono, has none.
+- **Greys are neutral**: red, green and blue are equal in each. A test checks it.
 - **Midnight** keeps a true black page.
 - **Contrast** is at least 4.5:1 for text on every surface above; a test checks it. Rank colours are the user's own, so the stylesheet mixes them towards the text colour where they colour a name.
 - **Status** is never colour alone: a dot sits beside a name, a label or a description.
@@ -109,7 +110,7 @@ Every page has the new look. All but the Feed are upstream's own, restyled, with
 
 | Surface                                             | What is different                                                                                                                          |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Feed                                                | Rebuilt: where friends are now, above upstream's table                                                                                     |
+| Feed                                                | Rebuilt: a header with how many friends are online, above upstream's table                                                                 |
 | Friends Locations                                   | A room per instance with its friends in it                                                                                                 |
 | Game Log                                            | A room per visit, folded from its heading; the table view is a table like the others                                                       |
 | Current Instance, Player List                       | The world as the heading of a large room, then everyone in it                                                                              |

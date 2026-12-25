@@ -53,7 +53,7 @@
             return null;
         }
         const { location, worldName } = snapshot.value;
-        const described = describeRoom({ location, friends: [], isHere: true });
+        const described = describeRoom(location);
         return { ...described, worldName: worldName || described.worldName };
     });
     const detail = computed(() => {
