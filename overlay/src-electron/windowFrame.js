@@ -151,12 +151,13 @@ function installTitleBar(window, storage, platform) {
 /**
  * @param {{
  *     ipcMain: Pick<import('electron').IpcMain, 'handle'>;
- *     storage: { Get(key: string): string; Set(key: string, value: string): unknown };
+ *     getVRCXStorage: () => { Get(key: string): string; Set(key: string, value: string): unknown };
  *     getMainWindow: () => import('electron').BrowserWindow | undefined;
  * }} options
  */
-function registerWindowFrame({ ipcMain, storage, getMainWindow }) {
+function registerWindowFrame({ ipcMain, getVRCXStorage, getMainWindow }) {
     ipcMain.handle('vrcx-window-frame-set', (_event, own) => {
+        const storage = getVRCXStorage();
         const value = String(own === true);
         if (storage.Get(FRAME_STORAGE_KEY) !== value) {
             storage.Set(FRAME_STORAGE_KEY, value);
