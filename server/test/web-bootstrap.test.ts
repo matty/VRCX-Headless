@@ -75,6 +75,27 @@ describe('web client bootstrap', () => {
         expect(app.loaded).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['Invalid code', 'Wrong code.'],
+        ['This code has already been used.', 'This code has already been used.']
+    ])('answers a refused code (%s) with "%s"', async (error, shown) => {
+        stubFetch({
+            '/api/web/session/refresh': { status: 401 },
+            '/api/totp/setup': { status: 403 },
+            '/api/web/login': { status: 401, body: { ok: false, error } }
+        });
+        await import('../../client-web/bootstrap.ts');
+        const form = await vi.waitFor(() => {
+            const found = document.querySelector<HTMLFormElement>('#root form');
+            expect(found).not.toBeNull();
+            return found;
+        });
+        form.querySelector('input').value = '123456';
+        form.dispatchEvent(new Event('submit', { cancelable: true }));
+        await vi.waitFor(() => expect(document.querySelector('#root form')?.textContent).toContain(shown));
+        expect(app.loaded).not.toHaveBeenCalled();
+    });
+
     it('shows the login form with the error when the server cannot be reached', async () => {
         vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
         await import('../../client-web/bootstrap.ts');

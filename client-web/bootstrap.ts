@@ -216,6 +216,7 @@ function renderSetupForm(secret: string, uri: string, error?: string) {
     root.append(wrapper);
 }
 
+/** @returns Whether the code signed in; throws the server's own words when it was refused for more than being wrong */
 async function login(code: string): Promise<boolean> {
     // /api/web/login, not /api/login: the cookie-only mirror never hands
     // the raw session token back in the response body — the whole point
@@ -228,6 +229,12 @@ async function login(code: string): Promise<boolean> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code })
     });
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        if (body?.error && body.error !== 'Invalid code') {
+            throw new Error(body.error);
+        }
+    }
     return response.ok;
 }
 

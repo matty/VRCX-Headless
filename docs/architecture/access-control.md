@@ -133,6 +133,8 @@ Both answers carry `repoLocked`, and Settings shows the server's repository, loc
 
 ## Requests and sessions
 
+**TOTP codes** (`takeTotpCode` in the same file) sign in once each; a repeat gets a 401 that says so and is not counted as a wrong code. The first secret is stored by whichever enrolment completes first (`enrolServerTotp`), checked again when the request has fully arrived, and an enrolment from another site's page is refused like a cookie request from one.
+
 **Sessions** (`server/src/http-auth.ts`) are HS256-signed tokens with a 180-day expiry, signed with a secret kept in the server-only `VRCX_ServerSessionSecret`. The browser gets the token only as an `HttpOnly; SameSite=Strict` cookie (`Secure` over HTTPS) from the `/api/web/*` routes, which never return it in a body; the desktop gets it in the body of `/api/login` (or of `/api/totp/confirm` or `/api/oidc/device/poll`) and sends it as a bearer token. A request with a bearer header is authenticated by that header alone; the cookie is read only without one.
 
 **Bearer-only routes.** A route that returns a token or acts for a desktop reads only `Authorization`, so a page cannot trade its cookie for a bearer token or act as a desktop:

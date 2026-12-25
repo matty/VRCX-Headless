@@ -18,7 +18,8 @@ import { rpcCall as webRpcCall } from '../../client-web/shims/rpc-client.ts';
 import { migrate, openDatabase } from '../src/db/database.ts';
 import { setServerTotp } from '../src/http-auth.ts';
 import { createHttpServer } from '../src/http-server.ts';
-import { generateTotpCode, generateTotpSecret } from '../src/totp.ts';
+import { generateTotpSecret } from '../src/totp.ts';
+import { loginCode } from './helpers/login-code.ts';
 
 const TEST_USER_ID = 'usr_12345678-1234-1234-1234-123456789abc';
 
@@ -46,7 +47,7 @@ beforeAll(async () => {
     const login = await realFetch(`${origin}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: generateTotpCode(secret) })
+        body: JSON.stringify({ code: loginCode(secret) })
     });
     token = (await login.json()).token;
 

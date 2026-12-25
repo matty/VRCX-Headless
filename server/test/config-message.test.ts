@@ -17,7 +17,8 @@ import { createHttpServer } from '../src/http-server.ts';
 import { SERVER_ONLY_CONFIG_KEYS } from '../src/rpc-access.ts';
 import { PASSWORD_PLACEHOLDER } from '../src/saved-credentials.ts';
 import { createSyncHub } from '../src/sync/hub.ts';
-import { generateTotpCode, generateTotpSecret } from '../src/totp.ts';
+import { generateTotpSecret } from '../src/totp.ts';
+import { loginCode } from './helpers/login-code.ts';
 
 /** Upstream's repository: `configMessage` reads the written string through its getters. */
 const repository = new ConfigRepository();
@@ -179,7 +180,7 @@ describe('publishing on the sync hub', () => {
             await fetch(`${origin}/api/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ code: generateTotpCode(secret) })
+                body: JSON.stringify({ code: loginCode(secret) })
             }).then((r) => r.json())
         ).token;
     });

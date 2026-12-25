@@ -9,7 +9,8 @@ import { openDatabase } from '../src/db/database.ts';
 import { setServerTotp } from '../src/http-auth.ts';
 import { createHttpServer } from '../src/http-server.ts';
 import { LOGIN_MAX_FAILURES } from '../src/login-throttle.ts';
-import { generateTotpCode, generateTotpSecret } from '../src/totp.ts';
+import { generateTotpSecret } from '../src/totp.ts';
+import { loginCode } from './helpers/login-code.ts';
 
 let dir: string;
 let handle: any;
@@ -51,7 +52,7 @@ const signIn = async (code: string) =>
 it('counts right codes for nothing, and checks no more wrong codes sent together than the limit', async () => {
     for (let i = 0; i <= LOGIN_MAX_FAILURES; i++) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- one sign-in after another
-        expect(await signIn(generateTotpCode(secret))).toBe(200);
+        expect(await signIn(loginCode(secret))).toBe(200);
     }
     const statuses = await Promise.all(Array.from({ length: LOGIN_MAX_FAILURES * 3 }, () => signIn('wrong')));
     expect(statuses.filter((status) => status === 401)).toHaveLength(LOGIN_MAX_FAILURES);

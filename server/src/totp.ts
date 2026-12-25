@@ -6,8 +6,8 @@
  * (Bitwarden, Google Authenticator, 1Password, Authy, …) instead. The win
  * is specifically against passive capture — the common deployment is a
  * home-network Docker container over plain HTTP (`server/README.md`'s own
- * security notes) — a sniffed code is worthless outside its 30s window,
- * unlike a sniffed static password. The shared secret itself is still the
+ * security notes) — a sniffed code signs nobody in once its owner has used
+ * it, or after about 90 s, unlike a sniffed static password. The shared secret itself is still the
  * one long-lived credential (same threat model as a password hash), so
  * `VRCX.sqlite3` remains something to treat as a secret regardless.
  */
@@ -22,6 +22,7 @@ const DIGITS = 6;
 // practice (RFC 6238 itself recommends allowing a small number of steps for
 // exactly this), not a security hole: it only ever widens the 30s window,
 // never removes it, and 60s either side is still a short-lived credential.
+// A code is accepted once all the same (`http-auth.ts`).
 const VERIFY_WINDOW_STEPS = 2;
 
 export function base32Encode(bytes: Buffer): string {
@@ -111,17 +112,26 @@ function timingSafeStringEqual(a: string, b: string): boolean {
 }
 
 export function verifyTotpCode(base32Secret: string, code: unknown, at: number = Date.now()): boolean {
+    return matchingTotpSteps(base32Secret, code, at).length > 0;
+}
+
+/**
+ * @returns The time steps around `at` that `code` is right for: none for a wrong code, and nearly always one (two
+ *   steps can share a code by chance)
+ */
+export function matchingTotpSteps(base32Secret: string, code: unknown, at: number = Date.now()): number[] {
     if (typeof code !== 'string' || !/^\d{6}$/.test(code)) {
-        return false;
+        return [];
     }
     const secretBytes = base32Decode(base32Secret);
     const counter = Math.floor(at / 1000 / STEP_SECONDS);
+    const matching: number[] = [];
     for (let delta = -VERIFY_WINDOW_STEPS; delta <= VERIFY_WINDOW_STEPS; delta++) {
         if (timingSafeStringEqual(hotp(secretBytes, counter + delta), code)) {
-            return true;
+            matching.push(counter + delta);
         }
     }
-    return false;
+    return matching;
 }
 
 /**

@@ -17,8 +17,8 @@ import { WebSocket } from 'ws';
 
 import { decodeRpcValue, rpcReplacer } from '../../../shared/protocol/codec.ts';
 import { PROTOCOL } from '../../../shared/protocol/version.ts';
-import { generateTotpCode } from '../../src/totp.ts';
 import { asText } from '../../../shared/protocol/text.ts';
+import { mintSession, nextLoginCode } from './sign-in.ts';
 
 export type RpcTarget =
     | 'db'
@@ -59,7 +59,7 @@ export type SyncStream = {
     close: () => Promise<void>;
 };
 
-export type HarnessServer = { origin: string; totpSecret: string };
+export type HarnessServer = { origin: string; totpSecret: string; scratch?: { databasePath: string } };
 
 export type HttpReply = { status: number; headers: http.IncomingHttpHeaders; body: string };
 
@@ -212,6 +212,23 @@ function parseFrame(data: unknown): unknown {
     }
 }
 
+async function sessionCookie(server: HarnessServer): Promise<string> {
+    const code = nextLoginCode(server);
+    if (code === null) {
+        return `vrcx_session=${mintSession(server)}`;
+    }
+    const login = await send(new URL('/api/web/login', server.origin), 'POST', {
+        headers: sameOriginHeaders(server.origin, null),
+        body: JSON.stringify({ code })
+    });
+    const setCookie = [login.headers['set-cookie'] ?? []].flat();
+    const session = setCookie.map((value) => value.split(';')[0]).find((pair) => pair.startsWith('vrcx_session='));
+    if (login.status !== 200 || !session) {
+        throw new Error(`Login refused: ${login.status} ${login.body}`);
+    }
+    return session;
+}
+
 /**
  * Logs in with a fresh TOTP code and keeps the session cookie.
  *
@@ -222,16 +239,7 @@ export async function connect(
     { clientId = `scripted-${Math.random().toString(36).slice(2, 10)}` }: { clientId?: string } = {}
 ): Promise<ScriptedClient> {
     const { origin } = server;
-    const login = await send(new URL('/api/web/login', origin), 'POST', {
-        headers: sameOriginHeaders(origin, null),
-        body: JSON.stringify({ code: generateTotpCode(server.totpSecret) })
-    });
-    const setCookie = [login.headers['set-cookie'] ?? []].flat();
-    const session = setCookie.map((value) => value.split(';')[0]).find((pair) => pair.startsWith('vrcx_session='));
-    if (login.status !== 200 || !session) {
-        throw new Error(`Login refused: ${login.status} ${login.body}`);
-    }
-    const cookie = session;
+    const cookie = await sessionCookie(server);
     const syncs = new Set<SyncConnection | SyncStream>();
 
     const request = async (method: string, path: string, body?: unknown) =>

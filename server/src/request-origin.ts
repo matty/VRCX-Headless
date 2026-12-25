@@ -116,6 +116,25 @@ export function refuseCookieRequest(req: http.IncomingMessage, ctx: OriginContex
     if (hasBearerToken(req) || readSessionCookie(req.headers.cookie) === undefined) {
         return null;
     }
+    return refuseUnlessOwnPage(req, ctx);
+}
+
+/**
+ * The same rule for a request that needs no session, and which another site's
+ * page could therefore send without the user's cookie. Only a browser sends
+ * `Sec-Fetch-Site` or `Origin`; a request with neither (the desktop app, a
+ * script) passes.
+ *
+ * @returns Why the request is refused, or null
+ */
+export function refuseForeignPage(req: http.IncomingMessage, ctx: OriginContext): string | null {
+    if (req.headers['sec-fetch-site'] === undefined && req.headers.origin === undefined) {
+        return null;
+    }
+    return refuseUnlessOwnPage(req, ctx);
+}
+
+function refuseUnlessOwnPage(req: http.IncomingMessage, ctx: OriginContext): string | null {
     const method = (req.method ?? 'GET').toUpperCase();
     const upgrade = isUpgrade(req);
     if (!upgrade && (method === 'GET' || method === 'HEAD')) {

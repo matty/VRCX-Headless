@@ -14,7 +14,8 @@ import { openDatabase } from '../../src/db/database.ts';
 import { setServerTotp } from '../../src/http-auth.ts';
 import { createHttpServer } from '../../src/http-server.ts';
 import { createSyncHub } from '../../src/sync/hub.ts';
-import { generateTotpCode, generateTotpSecret } from '../../src/totp.ts';
+import { generateTotpSecret } from '../../src/totp.ts';
+import { loginCode } from '../helpers/login-code.ts';
 
 // The server speaks protocol 2 here, so a client can be older as well as newer.
 vi.mock('../../../shared/protocol/version.ts', async (importOriginal) => ({
@@ -72,7 +73,7 @@ describe('/api/sync upgrade', () => {
         const response = await fetch(`${origin}${route}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: generateTotpCode(secret) })
+            body: JSON.stringify({ code: loginCode(secret) })
         });
         const body = await response.json();
         return { token: body.token, cookie: response.headers.get('set-cookie')?.split(';')[0] };
@@ -179,7 +180,10 @@ describe('/api/sync upgrade', () => {
     });
 
     it('refuses a ninth connection for one session and a thirty-third in all with 503', async () => {
-        const tokens = await Promise.all(Array.from({ length: 5 }, () => login().then((l) => l.token)));
+        const tokens: string[] = [];
+        for (let i = 0; i < 5; i++) {
+            tokens.push((await login()).token);
+        }
         const sockets: WebSocket[] = [];
         for (let i = 0; i < 8; i++) {
             const outcome = await connect(`protocol=${P}&client=caps-a-${i}0000`, bearer(tokens[0]));

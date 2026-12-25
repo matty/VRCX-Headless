@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { openDatabase } from '../src/db/database.ts';
 import {
     checkTotpCode,
+    enrolServerTotp,
     createSession,
     destroySession,
     hasServerTotp,
@@ -355,15 +356,37 @@ describe('TOTP secret source precedence', () => {
 
     it('reports no secret configured until one is set', async () => {
         expect(await hasServerTotp(handle)).toBe(false);
-        expect(await checkTotpCode(handle, '123456')).toBe(false);
+        expect(await checkTotpCode(handle, '123456')).toBe('wrong');
     });
 
     it('accepts a code generated from a secret set via setServerTotp', async () => {
         const secret = generateTotpSecret();
         await setServerTotp(handle, secret);
         expect(await hasServerTotp(handle)).toBe(true);
-        expect(await checkTotpCode(handle, generateTotpCode(secret))).toBe(true);
-        expect(await checkTotpCode(handle, '000000')).toBe(false);
+        expect(await checkTotpCode(handle, generateTotpCode(secret))).toBe('ok');
+        expect(await checkTotpCode(handle, '000000')).toBe('wrong');
+    });
+
+    it('takes each code once, and other codes of the moment still', async () => {
+        const secret = generateTotpSecret();
+        await setServerTotp(handle, secret);
+        const code = generateTotpCode(secret);
+        const both = await Promise.all([checkTotpCode(handle, code), checkTotpCode(handle, code)]);
+        expect(both.toSorted()).toEqual(['ok', 'used']);
+        // The code before it, from a second device whose user was slower to type.
+        expect(await checkTotpCode(handle, generateTotpCode(secret, Date.now() - 30_000))).toBe('ok');
+        expect(await checkTotpCode(handle, code)).toBe('used');
+    });
+
+    it('stores one secret when two enrolments finish together', async () => {
+        await handle.configRepository.remove('VRCX_ServerTotpSecret');
+        const [first, second] = [generateTotpSecret(), generateTotpSecret()];
+        expect(await Promise.all([enrolServerTotp(handle, first), enrolServerTotp(handle, second)])).toEqual([
+            true,
+            false
+        ]);
+        expect(await checkTotpCode(handle, generateTotpCode(second))).toBe('wrong');
+        expect(await checkTotpCode(handle, generateTotpCode(first))).toBe('ok');
     });
 
     it('prefers VRCX_SERVER_TOTP_SECRET over the stored secret', async () => {
@@ -371,7 +394,7 @@ describe('TOTP secret source precedence', () => {
         const envSecret = generateTotpSecret();
         await setServerTotp(handle, storedSecret);
         process.env.VRCX_SERVER_TOTP_SECRET = envSecret;
-        expect(await checkTotpCode(handle, generateTotpCode(storedSecret))).toBe(false);
-        expect(await checkTotpCode(handle, generateTotpCode(envSecret))).toBe(true);
+        expect(await checkTotpCode(handle, generateTotpCode(storedSecret))).toBe('wrong');
+        expect(await checkTotpCode(handle, generateTotpCode(envSecret))).toBe('ok');
     });
 });
