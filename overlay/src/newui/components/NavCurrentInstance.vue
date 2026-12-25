@@ -3,7 +3,7 @@
         v-if="isNewUi && room"
         type="button"
         class="nav-room"
-        :data-size="isCollapsed ? 'icon' : isInGame ? 'full' : 'row'"
+        :data-size="isCollapsed ? 'icon' : 'full'"
         :title="isCollapsed ? room.worldName : undefined"
         :aria-label="[room.worldName, detail].join(', ')"
         :aria-current="isOpen ? 'page' : undefined"
@@ -18,8 +18,8 @@
 
 <script setup>
     /**
-     * The instance you are in, at the top of the menu, and the way to its page. Out of the game it shrinks to the
-     * last one you were in.
+     * The instance you are in, at the top of the menu, and the way to its page. Nothing out of the game: the last one
+     * you were in is under Tools.
      */
     import { computed } from 'vue';
     import { storeToRefs } from 'pinia';
@@ -47,9 +47,8 @@
     const { describeRoom } = useRooms();
 
     const isOpen = computed(() => router.currentRoute.value.name === 'current-instance');
-    const isInGame = computed(() => snapshot.value?.gameRunning === true);
     const room = computed(() => {
-        if (!snapshot.value) {
+        if (!snapshot.value?.gameRunning) {
             return null;
         }
         const { location, worldName } = snapshot.value;
@@ -57,9 +56,6 @@
         return { ...described, worldName: worldName || described.worldName };
     });
     const detail = computed(() => {
-        if (!isInGame.value) {
-            return t('new_ui.menu.last_instance');
-        }
         const { location, players } = snapshot.value;
         const present = players.filter((player) => !player.leftTime);
         // No request for the number: what this client already holds, or how many people alone.

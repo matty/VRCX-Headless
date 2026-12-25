@@ -88,7 +88,7 @@ describe.each(Object.entries(surfaces))('the %s colours', (theme, colours) => {
 describe('the New UI against upstream', () => {
     it('scopes every rule to the switch', () => {
         const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g);
-        for (const rule of rules.map((selector) => selector.trim()).filter((s) => !s.startsWith('@media'))) {
+        for (const rule of rules.map((selector) => selector.trim()).filter((s) => !/^@(media|container)\b/.test(s))) {
             expect(rule).toMatch(/^((html|:root)?\[data-ui='new'\]|(:is\()?\[data-new-ui-page)/);
         }
     });
@@ -226,10 +226,19 @@ describe('the New UI against upstream', () => {
         ['views/GameLog/components/GameLogSessions.vue', 'border-b border-border px-0 pb-4'],
         ['views/GameLog/components/GameLogSessions.vue', 'class="flex-1 overflow-y-auto"'],
         ['views/GameLog/components/GameLogSessions.vue', 'class="w-60 shrink-0"'],
-        ['views/GameLog/components/GameLogSessionsSegment.vue', 'class="sticky top-0'],
-        ['views/GameLog/components/GameLogSessionsSegment.vue', '<InstanceHeadingPicture'],
-        ['views/GameLog/components/GameLogSessionsSegment.vue', 'class="text-sm min-w-0"'],
-        ['views/GameLog/components/GameLogSessionsSegment.vue', 'ml-auto shrink-0'],
+        ['views/GameLog/components/GameLogSessions.vue', '<GameLogTimeline'],
+        ['views/Sidebar/components/NotificationItem.vue', ':data-notice='],
+        ['views/Sidebar/components/NotificationItem.vue', '<div class="flex h-full shrink-0 flex-col items-end'],
+        ['views/Sidebar/components/NotificationItem.vue', 'rounded-full bg-blue-500'],
+        ['views/Sidebar/components/NotificationItem.vue', '<Trash2'],
+        ['views/Sidebar/components/NotificationItem.vue', '<X class'],
+        ['views/Sidebar/components/NotificationList.vue', ':data-index='],
+        ['views/Sidebar/components/NotificationList.vue', '<Separator class="flex-1"'],
+        ['views/Sidebar/components/NotificationList.vue', 'uppercase'],
+        ['views/Sidebar/components/ToastHistoryList.vue', 'data-testid="toast-history-entry"'],
+        ['components/ui/empty/Empty.vue', 'data-slot="empty"'],
+        ['components/ui/data-table/DataTableLayout.vue', 'max-w-full overflow-auto relative'],
+        ['components/ui/data-table/DataTableLayout.vue', 'v-if="$slots.toolbar" class="mb-2"'],
         ['views/GameLog/components/GameLogSessionsEvent.vue', 'min-h-7'],
         ['views/GameLog/components/GameLogSessionsEvent.vue', 'class="min-w-28 shrink-0"'],
         ['views/CurrentInstance/CurrentInstance.vue', '<InstanceCard'],
