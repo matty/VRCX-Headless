@@ -7,16 +7,17 @@ The tab lists avatars the author was seen wearing, from the server's
 seen_avatars index, ahead of the external avatar database. For your own
 profile, entries missing from the API list render faded. Seen and
 external-lookup results are kept per user, so they survive opening an avatar
-and coming back.
+and coming back; the lookup's also survive closing the profile, because the
+app does not repeat the lookup when it is opened again.
 
 Patch-Topic: friends-and-users
 Patch-Name: seen-avatars-tab
 ---
- .../UserDialog/UserDialogAvatarsTab.vue       | 108 ++++++++++++++++--
- 1 file changed, 101 insertions(+), 7 deletions(-)
+ .../UserDialog/UserDialogAvatarsTab.vue       | 110 ++++++++++++++++--
+ 1 file changed, 103 insertions(+), 7 deletions(-)
 
 diff --git a/src/components/dialogs/UserDialog/UserDialogAvatarsTab.vue b/src/components/dialogs/UserDialog/UserDialogAvatarsTab.vue
-index 8b8958aaf2781d7820b820f0ec593b4e01c999fe..309a54696c63474eb4a579056af4d8e19b1ea7f8 100644
+index 8b8958aaf2781d7820b820f0ec593b4e01c999fe..4f8963e115fb4600dd1dce1e61d20d589e96b3db 100644
 --- a/src/components/dialogs/UserDialog/UserDialogAvatarsTab.vue
 +++ b/src/components/dialogs/UserDialog/UserDialogAvatarsTab.vue
 @@ -23,7 +23,7 @@
@@ -56,7 +57,7 @@ index 8b8958aaf2781d7820b820f0ec593b4e01c999fe..309a54696c63474eb4a579056af4d8e1
      import { useI18n } from 'vue-i18n';
      import { storeToRefs } from 'pinia';
  
-@@ -131,7 +137,9 @@
+@@ -131,7 +137,10 @@
      const { userDialog, currentUser } = storeToRefs(userStore);
      const { sortUserDialogAvatars, sortUserDialogLicensedAvatars } = userStore;
  
@@ -64,10 +65,11 @@ index 8b8958aaf2781d7820b820f0ec593b4e01c999fe..309a54696c63474eb4a579056af4d8e1
 +    import { showAvatarDialog, showAvatarAuthorDialog, lookupAvatars } from '../../../coordinators/avatarCoordinator';
 +    import { database } from '../../../services/database';
 +    import { extractFileId } from '../../../shared/utils';
++    import { remoteAvatarsOf, rememberRemoteAvatars } from './remoteAvatars.js';
      const { cachedAvatars } = useAvatarStore();
  
      const { avatarRemoteDatabase } = storeToRefs(useAdvancedSettingsStore());
-@@ -148,9 +156,42 @@
+@@ -148,9 +157,41 @@
          }
          return avatars;
      });
@@ -82,7 +84,6 @@ index 8b8958aaf2781d7820b820f0ec593b4e01c999fe..309a54696c63474eb4a579056af4d8e1
 +    // fetched before has to come back with it instead of being dropped.
 +    const seenByUser = shallowReactive(new Map());
 +    const seenAvatars = computed(() => seenByUser.get(userDialog.value.id) ?? []);
-+    const remoteByUser = new Map();
 +    const allUserDialogAvatars = computed(() => {
 +        if (!seenAvatars.value.length) {
 +            return userDialogAvatars.value;
@@ -172,31 +173,31 @@ index 8b8958aaf2781d7820b820f0ec593b4e01c999fe..309a54696c63474eb4a579056af4d8e1
 +        }
 +        // Results of an earlier external lookup: the remote refresh is skipped when
 +        // coming back to the same user, so without this they would be lost.
-+        for (const ref of remoteByUser.get(userId) ?? []) {
++        for (const ref of remoteAvatarsOf(userId)) {
 +            if (!avatars.has(ref.id)) {
 +                userDialog.value.avatars.push(ref);
 +                avatars.add(ref.id);
              }
          }
          sortUserDialogAvatars(userDialog.value.avatars);
-@@ -192,17 +283,20 @@
+@@ -192,8 +283,12 @@
              userDialogAvatars.value.forEach((avatar) => {
                  avatars.add(avatar.id);
              });
-+            const fetched = [];
++            const found = [];
              if (data && typeof data === 'object') {
                  data.forEach((avatar) => {
++                    if (avatar.id && avatar.authorId === userId) {
++                        found.push(avatar);
++                    }
                      if (avatar.id && !avatars.has(avatar.id)) {
                          if (avatar.authorId === userId) {
                              userDialog.value.avatars.push(avatar);
-+                            fetched.push(avatar);
-                         } else {
-                             console.error(`Avatar authorId mismatch for ${avatar.id} - ${avatar.name}`);
-                         }
+@@ -203,6 +298,7 @@
                      }
                  });
              }
-+            remoteByUser.set(userId, fetched);
++            rememberRemoteAvatars(userId, found);
              userDialog.value.isAvatarsLoading = false;
          }
          sortUserDialogAvatars(userDialog.value.avatars);
