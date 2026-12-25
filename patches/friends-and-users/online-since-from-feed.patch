@@ -12,9 +12,9 @@ friends without upstream's login flow, can run it too.
 Patch-Topic: friends-and-users
 Patch-Name: online-since-from-feed
 ---
- src/coordinators/friendSyncCoordinator.js | 63 +++++++++++++++++++
- src/services/database/feed.js             | 75 +++++++++++++++++++++++
- 2 files changed, 138 insertions(+)
+ src/coordinators/friendSyncCoordinator.js | 63 +++++++++++++++++++++
+ src/services/database/feed.js             | 68 +++++++++++++++++++++++
+ 2 files changed, 131 insertions(+)
 
 diff --git a/src/coordinators/friendSyncCoordinator.js b/src/coordinators/friendSyncCoordinator.js
 index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..09f2d210f89ca86d93b36562b3b4805cdd081026 100644
@@ -98,10 +98,10 @@ index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..09f2d210f89ca86d93b36562b3b4805c
      // remove old data from json file and migrate to SQLite (July 2021)
      if (await VRCXStorage.Get(`${userId}_friendLogUpdatedAt`)) {
 diff --git a/src/services/database/feed.js b/src/services/database/feed.js
-index 9f89d1565a9c0b1771d24cc0593b5321515575cd..4839278cc58de227a98df983cf5daadba8d8bfcc 100644
+index 9f89d1565a9c0b1771d24cc0593b5321515575cd..669e9ad10bec6e1cbe40309139f4bdfa7fce5e2b 100644
 --- a/src/services/database/feed.js
 +++ b/src/services/database/feed.js
-@@ -126,6 +126,81 @@ const feed = {
+@@ -126,6 +126,74 @@ const feed = {
          return rowId ? { ...entry, rowId } : undefined;
      },
  
@@ -117,22 +117,18 @@ index 9f89d1565a9c0b1771d24cc0593b5321515575cd..4839278cc58de227a98df983cf5daadb
 +        if (!userIds?.length) {
 +            return result;
 +        }
-+        const params = {};
-+        const placeholders = userIds.map((id, i) => {
-+            params[`@u${i}`] = id;
-+            return `@u${i}`;
-+        });
++        // The newest row of each user by its own lookup in the user_id index.
 +        await sqliteService.execute(
 +            (dbRow) => {
 +                result.set(dbRow[0], { type: dbRow[1], created_at: dbRow[2] });
 +            },
-+            `SELECT user_id, type, created_at FROM ${dbVars.userPrefix}_feed_online_offline
-+            WHERE id IN (
-+                SELECT MAX(id) FROM ${dbVars.userPrefix}_feed_online_offline
-+                WHERE user_id IN (${placeholders.join(', ')})
-+                GROUP BY user_id
++            `SELECT f.user_id, f.type, f.created_at
++            FROM json_each(@userIds) u
++            CROSS JOIN ${dbVars.userPrefix}_feed_online_offline f ON f.id = (
++                SELECT id FROM ${dbVars.userPrefix}_feed_online_offline
++                WHERE user_id = u.value ORDER BY id DESC LIMIT 1
 +            )`,
-+            params
++            { '@userIds': JSON.stringify(userIds) }
 +        );
 +        return result;
 +    },
@@ -151,12 +147,6 @@ index 9f89d1565a9c0b1771d24cc0593b5321515575cd..4839278cc58de227a98df983cf5daadb
 +        if (!userIds?.length) {
 +            return result;
 +        }
-+        const params = {};
-+        const placeholders = userIds.map((id, i) => {
-+            params[`@u${i}`] = id;
-+            return `@u${i}`;
-+        });
-+        const inList = placeholders.join(', ');
 +        await sqliteService.execute(
 +            (dbRow) => {
 +                const prev = result.get(dbRow[0]);
@@ -164,18 +154,21 @@ index 9f89d1565a9c0b1771d24cc0593b5321515575cd..4839278cc58de227a98df983cf5daadb
 +                    result.set(dbRow[0], { location: dbRow[1], created_at: dbRow[2] });
 +                }
 +            },
-+            `SELECT user_id, location, created_at FROM ${dbVars.userPrefix}_feed_gps
-+            WHERE id IN (
-+                SELECT MAX(id) FROM ${dbVars.userPrefix}_feed_gps
-+                WHERE user_id IN (${inList}) GROUP BY user_id
++            `SELECT f.user_id, f.location, f.created_at
++            FROM json_each(@userIds) u
++            CROSS JOIN ${dbVars.userPrefix}_feed_gps f ON f.id = (
++                SELECT id FROM ${dbVars.userPrefix}_feed_gps
++                WHERE user_id = u.value ORDER BY id DESC LIMIT 1
 +            )
 +            UNION ALL
-+            SELECT user_id, location, created_at FROM ${dbVars.userPrefix}_feed_online_offline
-+            WHERE type = 'Online' AND id IN (
-+                SELECT MAX(id) FROM ${dbVars.userPrefix}_feed_online_offline
-+                WHERE user_id IN (${inList}) GROUP BY user_id
-+            )`,
-+            params
++            SELECT f.user_id, f.location, f.created_at
++            FROM json_each(@userIds) u
++            CROSS JOIN ${dbVars.userPrefix}_feed_online_offline f ON f.id = (
++                SELECT id FROM ${dbVars.userPrefix}_feed_online_offline
++                WHERE user_id = u.value ORDER BY id DESC LIMIT 1
++            )
++            WHERE f.type = 'Online'`,
++            { '@userIds': JSON.stringify(userIds) }
 +        );
 +        return result;
 +    },
