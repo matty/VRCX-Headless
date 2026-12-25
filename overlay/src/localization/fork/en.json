@@ -22,21 +22,6 @@
             "join": "Join",
             "unnamed_world": "World"
         },
-        "friends_locations": {
-            "summary": "in {rooms} world | in {rooms} worlds",
-            "show": "Which friends to show",
-            "segments": {
-                "online": "Online",
-                "favorites": "Favorites",
-                "active": "Active",
-                "offline": "Offline"
-            },
-            "elsewhere": "Private or traveling",
-            "active": "Active on the website",
-            "offline": "Offline",
-            "no_match": "No friends match. Try a name, a status or a world.",
-            "nobody": "Nobody on this list right now."
-        },
         "game_log": {
             "sessions": "Sessions",
             "table": "Table",

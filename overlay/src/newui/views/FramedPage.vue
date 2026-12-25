@@ -2,7 +2,7 @@
     <div
         :class="isFramed ? 'flex h-full min-h-0 flex-col bg-background' : 'contents'"
         :data-new-ui-page="isFramed ? name : undefined">
-        <PageHeader v-if="isFramed" :title="t(title)">
+        <PageHeader v-if="isFramed && title" :title="t(title)">
             <template v-if="isTool" #back>
                 <Button variant="ghost" size="sm" class="-ml-2" @click="router.push({ name: 'tools' })">
                     <ArrowLeft />
@@ -29,8 +29,8 @@
         page: { type: Object, required: true },
         /** Its route name. */
         name: { type: String, required: true },
-        /** String key of the title. */
-        title: { type: String, required: true },
+        /** String key of the title; without one there is no header. */
+        title: { type: String, default: '' },
         /** False while the switch is off, for a page that stays mounted: the frame then has no box of its own. */
         isFramed: { type: Boolean, default: true },
         isTool: { type: Boolean, default: false }

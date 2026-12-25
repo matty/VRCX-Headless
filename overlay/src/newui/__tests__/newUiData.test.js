@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { arrangeFriends, friendMatches, pickedFavoriteIds } from '../friendSections';
 import { buildPresence, spanStyle } from '../presence';
 import { groupFriendRooms } from '../friendRooms';
 import { orderPeople } from '../orderPeople';
@@ -134,61 +133,5 @@ describe('orderPeople', () => {
     it('does not reorder its argument', () => {
         orderPeople(people, 'newest');
         expect(people[0].user.displayName).toBe('d');
-    });
-});
-
-describe('Friends Locations sections', () => {
-    const nowhere = { location: '', friendList: new Map() };
-    const at = (id, state, location = '') => ({
-        id,
-        state,
-        ref: { displayName: id, location, $location: { tag: location } }
-    });
-    const ids = (list) => list.map((friend) => friend.id);
-
-    it('puts each friend in one section, once, in the order given', () => {
-        const room = 'wrld_1:123';
-        const both = at('b', 'online', room);
-        const sections = arrangeFriends(
-            [
-                both,
-                at('p', 'online', 'private'),
-                both,
-                at('t', 'online', 'traveling'),
-                at('a', 'active'),
-                at('o', 'offline'),
-                at('u')
-            ],
-            nowhere
-        );
-        expect(sections.rooms.map((entry) => ids(entry.friends))).toEqual([['b']]);
-        expect(ids(sections.elsewhere)).toEqual(['p', 't']);
-        expect(ids(sections.active)).toEqual(['a']);
-        expect(ids(sections.offline)).toEqual(['o', 'u']);
-    });
-
-    it('keeps a friend with a hidden location in your room when your game log saw them', () => {
-        const here = { location: 'wrld_1:123', friendList: new Map([['p', {}]]) };
-        const sections = arrangeFriends([at('p', 'online', 'private')], here);
-        expect(ids(sections.rooms[0].friends)).toEqual(['p']);
-        expect(sections.elsewhere).toEqual([]);
-    });
-
-    it('takes the favourites from the picked groups, or all of them', () => {
-        const all = new Set(['a', 'b', 'c']);
-        const remote = { 'friend:group_0': [{ id: 'a' }] };
-        const local = { Crew: ['c'] };
-        expect(pickedFavoriteIds([], all, remote, local)).toBe(all);
-        expect(pickedFavoriteIds(['friend:group_0', 'local:Crew', 'local:Gone'], all, remote, local)).toEqual(
-            new Set(['a', 'c'])
-        );
-    });
-
-    it('searches name, nickname, status and world', () => {
-        const friend = { $nickName: 'Bee', ref: { displayName: 'Mika', statusDescription: 'Building' } };
-        for (const needle of ['mik', 'bee', 'build', 'pug']) {
-            expect(friendMatches(friend, 'The Great Pug', needle)).toBe(true);
-        }
-        expect(friendMatches({ name: 'Mika' }, '', 'pug')).toBe(false);
     });
 });

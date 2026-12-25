@@ -16,18 +16,18 @@ import './newui.css';
 /** Route name to the loader of its rebuilt page: loaded the first time it is shown, never with the switch off. */
 export const NEW_UI_PAGES = {
     feed: () => import('./views/NewFeed.vue'),
-    'friends-locations': () => import('./views/NewFriendsLocations.vue'),
     'game-log': () => import('./views/NewGameLog.vue'),
     'current-instance': () => import('./views/NewCurrentInstance.vue')
 };
 
 /**
- * Upstream's page, whole, under the New UI's page header and reshaped by newui.css. `title` is a string key;
- * `isTool` adds the way back to Tools, which upstream shows beside the title these pages carry themselves.
- * `staysMounted` keeps the page as it is when the switch is flipped: it is in Settings, and flipping it must not
- * throw a person back to the first tab.
+ * Upstream's page, whole, under the New UI's page header and reshaped by newui.css. `title` is a string key; a page
+ * without one starts with its own controls and gets no header. `isTool` adds the way back to Tools, which upstream
+ * shows beside the title these pages carry themselves. `staysMounted` keeps the page as it is when the switch is
+ * flipped: it is in Settings, and flipping it must not throw a person back to the first tab.
  */
 export const FRAMED_PAGES = {
+    'friends-locations': {},
     'player-list': { title: 'nav_tooltip.player_list' },
     'explore-instances': { title: 'nav_tooltip.explore_instances' },
     search: { title: 'nav_tooltip.search' },

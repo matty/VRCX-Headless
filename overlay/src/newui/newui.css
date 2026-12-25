@@ -203,6 +203,112 @@ html[data-ui='new'].dark .x-container {
     padding-top: 0;
 }
 
+/* Friends Locations: a toolbar row, a world's picture beside each instance, and compact cards: the status under the
+   name, beside the picture. Every size follows the page's own Scale and Spacing settings. Both
+   attributes, to outrank the page's scoped styles, which load after this file. */
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view {
+    gap: 0;
+    padding: 0;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__toolbar {
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__scroll {
+    padding: 8px 16px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-slot='tabs-list'] {
+    height: 36px;
+    padding: 0;
+    background: var(--secondary);
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-slot='tabs-trigger'] {
+    height: 100%;
+    padding-inline: 14px;
+    border: 0;
+    box-shadow: none;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] [data-slot='tabs-trigger'][data-state='active'] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-header {
+    gap: 10px;
+    padding: 6px 0 2px;
+    font-size: 16px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-header .text-xs {
+    min-width: 0;
+    font-size: inherit;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__instance-count {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view__virtual-row--header {
+    padding-inline: 4px;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card {
+    display: grid;
+    grid-template-columns: calc(40px * var(--card-scale)) minmax(0, 1fr) calc(12px * var(--card-scale));
+    align-content: start;
+    gap: 0 calc(12px * var(--card-scale));
+    padding: calc(12px * var(--card-scale)) !important;
+    border: 0;
+    border-radius: 2px;
+    box-shadow: none;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card > :is(.friend-card__header, .friend-card__body) {
+    display: contents;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__header > .size-9 {
+    grid-row: 1 / 3;
+    width: calc(40px * var(--card-scale));
+    height: calc(40px * var(--card-scale));
+    margin: 0;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__name {
+    grid-area: 1 / 2;
+    align-self: end;
+    font-size: calc(15px * var(--card-scale));
+    line-height: 1.35;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__signature {
+    grid-area: 2 / 2;
+    padding: 0;
+    font-size: calc(13px * var(--card-scale));
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__status-dot {
+    position: static;
+    grid-area: 1 / 3 / 3;
+    align-self: center;
+    box-shadow: none;
+}
+
+[data-ui='new'] [data-new-ui-page='friends-locations'] .friend-card__world {
+    grid-area: 3 / 1 / auto / -1;
+    margin-top: calc(10px * var(--card-scale) * var(--card-spacing));
+    padding: 0;
+    font-size: calc(13px * var(--card-scale));
+}
+
 /* Tools: rows of tools from edge to edge, a line between them. */
 [data-new-ui-page='tools'] .x-container.new-ui-fill {
     padding: 0;

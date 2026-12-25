@@ -104,6 +104,17 @@ describe('the New UI against upstream', () => {
         ['views/Favorites/FavoritesWorld.vue', "'is-active'"],
         ['views/Favorites/FavoritesWorld.vue', 'class="flex flex-col gap-2"'],
         ['views/Favorites/components/FavoritesFriendItem.vue', 'favorites-item'],
+        ['components/ui/tabs/TabsList.vue', 'data-slot="tabs-list"'],
+        ['components/ui/tabs/TabsTrigger.vue', 'data-slot="tabs-trigger"'],
+        ['views/FriendsLocations/FriendsLocations.vue', 'class="friend-view x-container"'],
+        ['views/FriendsLocations/FriendsLocations.vue', 'class="friend-view__toolbar"'],
+        ['views/FriendsLocations/FriendsLocations.vue', 'class="friend-view__instance-header"'],
+        ['views/FriendsLocations/FriendsLocations.vue', '<InstanceHeadingPicture'],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'class="friend-card '],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'class="friend-card__header grid'],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'class="friend-card__body grid"'],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'relative inline-block flex-none size-9'],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'friend-card__status-dot'],
         ['views/Tools/Tools.vue', '<span class="header">'],
         ['views/Tools/Tools.vue', 'mt-5 px-5'],
         ['views/Tools/Tools.vue', 'class="mb-6"'],
@@ -149,9 +160,9 @@ describe('the New UI against upstream', () => {
         expect(new Set(names)).toEqual(new Set([...Object.keys(NEW_UI_PAGES), ...Object.keys(FRAMED_PAGES)]));
     });
 
-    it('has a title for every framed page', () => {
+    it('has the title each framed page names', () => {
         const strings = JSON.parse(read('localization/en.json'));
-        for (const { title } of Object.values(FRAMED_PAGES)) {
+        for (const { title } of Object.values(FRAMED_PAGES).filter((page) => 'title' in page)) {
             expect(
                 title.split('.').reduce((node, key) => node?.[key], strings),
                 title
