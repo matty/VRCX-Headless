@@ -2900,3 +2900,10 @@ html[data-ui='new'].dark .x-container {
 [data-ui='new'] .user-dialog-scrollbars .\@container .justify-between.text-xs > .text-muted-foreground:last-child {
     color: var(--foreground);
 }
+
+/* A dialog opened after a key press takes the focus itself, and closing one with Escape can hand it to the friends
+   panel's list. The browser would outline the whole of either. */
+[data-ui='new'] :is([data-slot='dialog-content'], .x-aside-container [role='tabpanel']):focus-visible {
+    outline: none;
+    box-shadow: none;
+}
