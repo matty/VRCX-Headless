@@ -71,14 +71,31 @@
     --sidebar-accent: #2c2c2c;
 }
 
-/* Midnight keeps a true black page, so there it is the frame that is lighter, whichever the page style. The doubled
-   attribute outranks the one above. */
+/* Midnight is for a screen whose black pixels are off: the menu, the friends panel, the status bar and the window's bar
+   are black, and every surface over them is an even step of grey. A flush page is black too, and a hairline stands
+   where its edges would be. The doubled attribute outranks the one above. */
 :root[data-ui='new'][data-ui].dark[data-theme='midnight'][data-new-ui-page-style] {
+    --background: #080808;
+    --card: #111111;
+    --profile-card: #111111;
+    --popover: #1b1b1b;
+    --room-heading: #191919;
+    --secondary: #222222;
+    --muted: #222222;
+    --accent: #282828;
+    --border: #262626;
+    --input: #3d3d3d;
+    /* The dark theme's red: upstream's Midnight has one too dark to read as text */
+    --destructive: #ff6467;
+    --destructive-foreground: #ff6467;
+    --window-bar: #000000;
+    --sidebar: #000000;
+    --sidebar-accent: #1c1c1c;
+    --sidebar-border: #1c1c1c;
+}
+
+:root[data-ui='new'][data-ui].dark[data-theme='midnight'][data-new-ui-page-style='flush'] {
     --background: #000000;
-    --card: #0d0d0d;
-    --profile-card: #0d0d0d;
-    --room-heading: #151515;
-    --sidebar: #141414;
 }
 
 /* No hue unless one is picked: the default accent is the text colour. A person who picked an accent colour keeps it. */
@@ -153,6 +170,33 @@
         border-radius: 8px;
         background: var(--background);
     }
+}
+
+@media (min-width: 769px) {
+    [data-ui='new'].dark[data-theme='midnight'][data-new-ui-page-style='flush']
+        .group\/main-layout
+        > [data-slot='resizable-panel']:first-child {
+        border-inline: 1px solid var(--sidebar-border);
+    }
+
+    [data-ui='new'].dark[data-theme='midnight'][data-new-ui-page-style='flush']
+        .group\/main-layout.aside-collapsed
+        > [data-slot='resizable-panel']:first-child {
+        border-right-width: 0;
+    }
+}
+
+/* Over a black page, dimming what is behind sets nothing apart: a dialog and a side panel are a step lighter. */
+[data-ui='new'].dark[data-theme='midnight']
+    :is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='sheet-content']) {
+    --background: #0e0e0e;
+    --card: #171717;
+    --profile-card: #171717;
+    --room-heading: #1f1f1f;
+    --secondary: #292929;
+    --muted: #292929;
+    --accent: #2f2f2f;
+    --border: #2b2b2b;
 }
 
 /* Pages fill what they are in: no margins, no card around the page. */

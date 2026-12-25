@@ -30,7 +30,23 @@ const themes = {
 };
 const flush = { ...themes.dark, ...variablesOf(`${ROOT}.dark[data-new-ui-page-style='flush']`) };
 const midnight = `${ROOT}.dark[data-theme='midnight'][data-new-ui-page-style]`;
-const surfaces = { ...themes, 'dark flush': flush, midnight: { ...flush, ...variablesOf(midnight) } };
+const midnightRaised = { ...themes.dark, ...variablesOf(midnight) };
+const midnightFlush = {
+    ...flush,
+    ...midnightRaised,
+    ...variablesOf(`${ROOT}.dark[data-theme='midnight'][data-new-ui-page-style='flush']`)
+};
+const midnightDialog = {
+    ...midnightRaised,
+    ...variablesOf(":is([data-slot='dialog-content'], [data-slot='alert-dialog-content'], [data-slot='sheet-content'])")
+};
+const surfaces = {
+    ...themes,
+    'dark flush': flush,
+    'midnight raised': midnightRaised,
+    'midnight flush': midnightFlush,
+    'midnight dialog': midnightDialog
+};
 
 function luminance(hex) {
     const [r, g, b] = [1, 3, 5]
@@ -55,6 +71,8 @@ describe.each(Object.entries(surfaces))('the %s colours', (theme, colours) => {
         ['--muted-foreground', '--card'],
         ['--muted-foreground', '--popover'],
         ['--muted-foreground', '--secondary'],
+        ['--foreground', '--accent'],
+        ['--muted-foreground', '--accent'],
         ['--foreground', '--sidebar'],
         ['--foreground', '--sidebar-accent'],
         ['--muted-foreground', '--sidebar'],
@@ -66,14 +84,31 @@ describe.each(Object.entries(surfaces))('the %s colours', (theme, colours) => {
         expect(contrast(colours[text], colours[surface])).toBeGreaterThanOrEqual(4.5);
     });
 
-    it('are neutral greys, but for the online dot', () => {
-        for (const [name, hex] of Object.entries(colours).filter(([name]) => name !== '--status-online')) {
+    it('are neutral greys, but for the online dot and the red of what cannot be undone', () => {
+        const coloured = ['--status-online', '--destructive', '--destructive-foreground'];
+        for (const [name, hex] of Object.entries(colours).filter(([name]) => !coloured.includes(name))) {
             expect(hex, name).toMatch(/^#([0-9a-f]{2})\1\1$/);
         }
     });
 
+    // Midnight's flush page is as black as the panels, with a hairline between them instead.
     it('set the page apart from the panels beside it', () => {
-        expect(colours['--sidebar']).not.toBe(colours['--background']);
+        const edge = theme === 'midnight flush' ? '--sidebar-border' : '--background';
+        expect(colours['--sidebar']).not.toBe(colours[edge]);
+    });
+
+    it.runIf(theme.startsWith('midnight'))('have a red that reads', () => {
+        for (const surface of ['--background', '--card', '--popover', '--secondary']) {
+            expect(contrast(colours['--destructive'], colours[surface]), surface).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it.runIf(theme.startsWith('midnight'))('are a black frame under surfaces that only get lighter', () => {
+        expect(colours['--sidebar']).toBe('#000000');
+        expect(colours['--window-bar']).toBe('#000000');
+        const steps = ['--background', '--card', '--room-heading', '--secondary', '--accent', '--input'];
+        const levels = steps.map((name) => luminance(colours[name]));
+        expect(levels).toEqual([...new Set(levels)].sort((a, b) => a - b));
     });
 
     it.runIf(theme in themes)('are the ones the style guide lists', () => {
@@ -118,6 +153,8 @@ describe('the New UI against upstream', () => {
         ['components/ui/button/Button.vue', 'data-slot="button"'],
         // Kept below the window's own title bar (src-electron/windowFrame.js)
         ['components/ui/sheet/SheetContent.vue', 'data-slot="sheet-content"'],
+        ['components/ui/dialog/DialogContent.vue', 'data-slot="dialog-content"'],
+        ['components/ui/alert-dialog/AlertDialogContent.vue', 'data-slot="alert-dialog-content"'],
         ['components/ui/sheet/SheetContent.vue', 'inset-y-0 right-0 h-full'],
         ['components/FullscreenImagePreview.vue', 'class="fixed inset-0 p-6'],
         ['components/ui/switch/Switch.vue', 'data-slot="switch"'],
