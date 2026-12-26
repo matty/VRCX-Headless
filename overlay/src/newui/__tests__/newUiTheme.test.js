@@ -149,6 +149,7 @@ describe('the New UI against upstream', () => {
         ['components/ui/toggle-group/ToggleGroupItem.vue', 'data-slot="toggle-group-item"'],
         ['components/ui/avatar/Avatar.vue', 'data-slot="avatar"'],
         ['components/ui/avatar/AvatarFallback.vue', 'data-slot="avatar-fallback"'],
+        ['components/IconFrame.vue', 'h-[130%]'],
         ['components/ui/badge/Badge.vue', 'data-slot="badge"'],
         ['components/ui/button/Button.vue', 'data-slot="button"'],
         // Kept below the window's own title bar (src-electron/windowFrame.js)

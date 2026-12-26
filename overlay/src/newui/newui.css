@@ -162,6 +162,14 @@
     mask-image: none;
 }
 
+/* VRChat draws an icon frame (IconFrame.vue) around a round picture, so the picture of someone who has one is round
+   while frames are shown. The second selector outranks the square one of a profile's picture. */
+[data-ui='new'] :has(> img.h-\[130\%\]) > [data-slot='avatar'],
+[data-ui='new'] :has(> img.h-\[130\%\]) > [data-slot='avatar'] > [data-slot='avatar-fallback'],
+[data-ui='new'] .x-dialog .flex-none.w-77 .size-24:has(> img.h-\[130\%\]) > .rounded-full {
+    border-radius: 9999px;
+}
+
 /* The raised page: a panel on the ground the menu, the friends panel and the status bar share. A phone shows one panel
    at a time. */
 @media (min-width: 769px) {

@@ -38,7 +38,7 @@ The values are upstream's own CSS variables with new contents (`overlay/src/newu
 
 ## Shape and spacing
 
-- **Corners are 4 px** (`--radius`), 6 px on a room or a panel. What floats, a menu or a popover, has 12 px. Four things are round because the shape is the meaning: a status dot, a switch, a slider's knob and a radio button.
+- **Corners are 4 px** (`--radius`), 6 px on a room or a panel. What floats, a menu or a popover, has 12 px. Four things are round because the shape is the meaning: a status dot, a switch, a slider's knob and a radio button. A person's picture is round too while it wears a VRChat icon frame, which is drawn around a circle.
 - **Ground, not lines.** Panels are set apart by their ground and 12 px between them; so are the page and the frame of menu, friends panel and status bar around it. Table rows have nothing between them. A line is for one job: between the rows of a settings panel, where it ties a control at the right to its name at the left. Only something that floats over the page (a menu, a dialog) has an outline. Midnight's flush page is the one exception (below).
 - **The page style is the person's to pick**, in Settings > Interface, and kept on the device (`pageStyle.js`). _Raised_, the default, is a panel with 8 px corners and a gap around it, on a darker frame. _Flush_ runs from panel to panel, and in dark the frame is the lighter of the two. Midnight's frame is black in both, so there a flush page has a hairline at each side instead. A phone shows one panel at a time and has neither.
 - **Fill the space.** A page has no maximum width, and a grid uses `auto-fill`, so a wider window shows more instead of more emptiness. Settings stops at 1000 px, past which a switch is too far from its name.
