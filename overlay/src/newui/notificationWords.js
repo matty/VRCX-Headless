@@ -17,6 +17,12 @@ const SENTENCES = {
     'group.invite': 'group_invite'
 };
 
+/** VRChat words its answers as whole sentences, too long for a button. Its tooltip still says all of it. */
+const SHORT_ANSWERS = [
+    { says: /^acknowledge and dismiss\b/i, key: 'dismiss' },
+    { says: /^unsubscribe from\b/i, key: 'unsubscribe' }
+];
+
 /**
  * @param {any} notification
  * @param {{ isUnseen: boolean; isExpired: boolean; now?: number }} state
@@ -79,4 +85,14 @@ export function sectionRows(rows, t) {
  */
 export function notificationSentence(type, label, t) {
     return isNewUi.value && SENTENCES[type] ? t(`new_ui.notifications.sentences.${SENTENCES[type]}`) : label;
+}
+
+/**
+ * @param {{ text?: string }} response One of the answers VRChat offers on a notification
+ * @param {(key: string) => string} t
+ * @returns {string | undefined} A word for its button; undefined to show VRChat's own text
+ */
+export function shortAnswer(response, t) {
+    const short = isNewUi.value && SHORT_ANSWERS.find(({ says }) => says.test(response.text ?? ''));
+    return short ? t(`new_ui.notifications.${short.key}`) : undefined;
 }

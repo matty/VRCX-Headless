@@ -60,6 +60,8 @@
             "open_all": "All notifications",
             "join": "Join",
             "reply": "Reply",
+            "dismiss": "Dismiss",
+            "unsubscribe": "Unsubscribe",
             "people": "{count} person | {count} people",
             "sentences": {
                 "invite": "invited you",

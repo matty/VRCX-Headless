@@ -4,7 +4,7 @@ import { ref } from 'vue';
 vi.mock('../newUi', () => ({ isNewUi: ref(true) }));
 
 import { isNewUi } from '../newUi';
-import { needsAnswer, notificationSentence, sectionRows } from '../notificationWords';
+import { needsAnswer, notificationSentence, sectionRows, shortAnswer } from '../notificationWords';
 
 const t = (key) => {
     expect(key).toBeTypeOf('string');
@@ -52,10 +52,20 @@ describe('the Notification Center of the New UI', () => {
         expect(notificationSentence('group.queueReady', 'Queue Ready', t)).toBe('Queue Ready');
     });
 
+    it("shortens VRChat's long answers, and leaves the ones it does not know", () => {
+        const label = (text) => shortAnswer({ text }, t);
+        expect(label('Acknowledge and dismiss this notification')).toBe('dismiss');
+        expect(label("Unsubscribe from this group's announcements")).toBe('unsubscribe');
+        expect(label("Unsubscribe from this group's event announcements")).toBe('unsubscribe');
+        expect(label('Accept')).toBeUndefined();
+        expect(label(undefined)).toBeUndefined();
+    });
+
     it("leaves upstream's rows and labels with the New UI off", () => {
         isNewUi.value = false;
         const rows = [row('invite', 'invite', true), HEADING];
         expect(sectionRows(rows, t)).toBe(rows);
         expect(notificationSentence('boop', 'Boop', t)).toBe('Boop');
+        expect(shortAnswer({ text: 'Acknowledge and dismiss this notification' }, t)).toBeUndefined();
     });
 });
