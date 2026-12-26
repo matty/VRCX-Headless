@@ -418,6 +418,26 @@ describe('the download', () => {
         expect(await failure()).toMatch(/did not arrive complete/);
     });
 
+    it('stops a server that sends more than it announced, before it fills the disk', async () => {
+        let hungUp = false;
+        answer = (_req, res) => {
+            res.writeHead(200);
+            res.write('{"status":"ready","size":4096,"sha256":"0","schemaVersion":18}\n');
+            const flood = setInterval(() => res.write(Buffer.alloc(4096)), 1);
+            res.once('close', () => {
+                clearInterval(flood);
+                hungUp = true;
+            });
+        };
+        expect(await failure()).toMatch(/more data than it announced/);
+        await vi.waitFor(() => expect(hungUp).toBe(true));
+    });
+
+    it('refuses a copy announced as empty', async () => {
+        answer = (_req, res) => send(res, Buffer.alloc(0));
+        expect(await failure()).toMatch(/does not understand/);
+    });
+
     it('changes nothing when the copy is cut short', async () => {
         answer = (_req, res) => send(res, copy.subarray(0, 4096), { size: copy.length });
         expect(await failure()).toMatch(/did not arrive complete/);

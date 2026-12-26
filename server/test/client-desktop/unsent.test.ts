@@ -6,11 +6,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createDeviceOutboxService } from '../../../client-desktop/device/unsent.ts';
 
-function channel(sizes: number[], waiting = false): any {
+function channel(sizes: number[], waiting = false, unstored = 0): any {
     let events = sizes[0];
     return {
         next: async () => void (events = sizes.shift() ?? events),
         outbox: { size: () => ({ events, bytes: 0, skipped: 0 }) },
+        reader: { unstoredEvents: () => unstored },
         sender: { state: () => ({ waiting }) }
     };
 }
@@ -38,6 +39,11 @@ describe('waitUntilSent', () => {
         const running = channel([4], true);
         expect(await createDeviceOutboxService(async () => running, sleep).waitUntilSent()).toBe(4);
         expect(sleep).not.toHaveBeenCalled();
+    });
+
+    it('counts what the reader could not write to the outbox', async () => {
+        const running = channel([0], true, 3);
+        expect(await createDeviceOutboxService(async () => running).waitUntilSent()).toBe(3);
     });
 
     it('has nothing to report without a device channel', async () => {

@@ -1032,6 +1032,8 @@ export function createDeviceReader(options: ReaderOptions) {
             seat = reply.seat;
         },
         gameState: (): GameState => ({ ...state }),
+        /** How many events were read but could not be written to the outbox yet. */
+        unstoredEvents: () => unstored.length + unstoredStates.length,
         holdsSeat: () => seat,
         started: () => startedSignal,
 

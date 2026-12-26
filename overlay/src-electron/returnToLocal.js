@@ -144,6 +144,10 @@ async function receive(response, file) {
                 continue;
             }
             received += chunk.length;
+            // Before it is written: a server that sends more than it announced could fill the disk.
+            if (received > expected.size) {
+                throw new Error('The server sent more data than it announced.');
+            }
             hash.update(chunk);
             await out.writeFile(chunk);
             if (Date.now() - reported > PROGRESS_INTERVAL_MS) {
@@ -176,7 +180,8 @@ function readLine(text) {
     if (message?.status === 'error') {
         throw new Error(message.error);
     }
-    if (message?.status !== 'ready' || !Number.isSafeInteger(message.size) || typeof message.sha256 !== 'string') {
+    const { status, size, sha256 } = message ?? {};
+    if (status !== 'ready' || !Number.isSafeInteger(size) || size <= 0 || typeof sha256 !== 'string') {
         throw new Error('The server sent an answer this app does not understand.');
     }
     return message;

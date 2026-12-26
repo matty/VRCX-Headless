@@ -51,7 +51,9 @@ const suites = [
             'shared/**/*.ts',
             // Its fork branches (WEB, Electron) are compiled out of the root
             // suite, which defines WINDOWS as true: server/test/interop-api.test.ts.
-            'vrcx-patched/src/plugins/interopApi.js'
+            'vrcx-patched/src/plugins/interopApi.js',
+            // Its queries need a real SQLite, which only this suite has: server/test/recap.test.ts.
+            'vrcx-patched/src/services/recap.js'
         ],
         // Passing an exclude list replaces Vitest's defaults, so this one is
         // complete on its own.

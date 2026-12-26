@@ -8,6 +8,10 @@ import { currentDeviceChannel, type DeviceChannel } from './reader.ts';
 
 const POLL_MS = 250;
 
+type UnsentChannel = Pick<DeviceChannel, 'outbox' | 'sender'> & {
+    reader: Pick<DeviceChannel['reader'], 'unstoredEvents'>;
+};
+
 export type DeviceOutboxService = {
     /**
      * Gives the sender up to `timeoutMs` to deliver what waits. Ends at once
@@ -19,7 +23,7 @@ export type DeviceOutboxService = {
 };
 
 export function createDeviceOutboxService(
-    channel: () => Promise<Pick<DeviceChannel, 'outbox' | 'sender'> | null> | null = currentDeviceChannel,
+    channel: () => Promise<UnsentChannel | null> | null = currentDeviceChannel,
     sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 ): DeviceOutboxService {
     return {
@@ -28,13 +32,15 @@ export function createDeviceOutboxService(
             if (!running) {
                 return 0;
             }
-            const { outbox, sender } = running;
+            const { outbox, sender, reader } = running;
+            // The reader still holds what it could not write to the outbox (a full disk, say).
+            const waiting = () => outbox.size().events + reader.unstoredEvents();
             const deadline = Date.now() + timeoutMs;
-            while (outbox.size().events > 0 && !sender.state().waiting && Date.now() < deadline) {
+            while (waiting() > 0 && !sender.state().waiting && Date.now() < deadline) {
                 // oxlint-disable-next-line eslint/no-await-in-loop -- polls until the sender is done
                 await sleep(POLL_MS);
             }
-            return outbox.size().events;
+            return waiting();
         }
     };
 }
