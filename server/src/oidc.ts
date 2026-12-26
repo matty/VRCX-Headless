@@ -45,7 +45,7 @@ export type OidcConfig = {
  * @throws {Error} When it is half configured, so a typo isn't silently "off".
  */
 export function loadOidcConfig(env: NodeJS.ProcessEnv = process.env): OidcConfig | null {
-    const issuer = (env.VRCX_OIDC_ISSUER ?? '').trim().replace(/\/+$/, '');
+    const issuer = withoutTrailingSlash((env.VRCX_OIDC_ISSUER ?? '').trim());
     const clientId = (env.VRCX_OIDC_CLIENT_ID ?? '').trim();
     const redirectBase = (env.VRCX_OIDC_REDIRECT_BASE ?? '').trim().replace(/\/+$/, '');
     if (!issuer && !clientId && !redirectBase) {
@@ -69,6 +69,8 @@ export function loadOidcConfig(env: NodeJS.ProcessEnv = process.env): OidcConfig
 export function webRedirectUri(config: OidcConfig) {
     return `${config.redirectBase}/api/web/oidc/callback`;
 }
+
+const withoutTrailingSlash = (url: string) => url.replace(/\/+$/, '');
 
 const base64url = (buffer) => buffer.toString('base64url');
 
@@ -106,7 +108,8 @@ export async function discover(config: OidcConfig): Promise<Record<string, any>>
     if (status !== 200 || !body) {
         throw new Error(`OIDC discovery failed (HTTP ${status})`);
     }
-    if (body.issuer !== config.issuer) {
+    // The configured issuer has lost its trailing slash, which some providers' own issuer ends in.
+    if (typeof body.issuer !== 'string' || withoutTrailingSlash(body.issuer) !== config.issuer) {
         throw new Error(`OIDC issuer mismatch: configured ${config.issuer}, provider says ${body.issuer}`);
     }
     discoveryCache.set(config.issuer, { at: Date.now(), doc: body });
