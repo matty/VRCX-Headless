@@ -17,9 +17,24 @@ function variables(css, start) {
     );
 }
 
+/** The New UI's colours in a theme, with the default accent, which has rules of its own. */
+const newUi = (dark) => ({
+    ...variables(theme, `[data-ui]${dark} {`),
+    ...variables(theme, `[data-ui]${dark}[data-theme-color='default'] {`)
+});
+
 function expectColours(actual, expected) {
     const shared = Object.keys(actual).filter((name) => name in expected);
-    expect(shared).toEqual(expect.arrayContaining(['--background', '--card', '--secondary', '--sidebar']));
+    expect(shared).toEqual(
+        expect.arrayContaining([
+            '--background',
+            '--card',
+            '--secondary',
+            '--sidebar',
+            '--primary',
+            '--primary-foreground'
+        ])
+    );
     for (const name of shared) {
         expect([name, actual[name]]).toEqual([name, expected[name]]);
     }
@@ -87,8 +102,8 @@ describe('the connection screens of the desktop client', () => {
     ])("%s has the New UI's colours, dark and light", (path, selector) => {
         const page = read(path);
         const light = page.slice(page.indexOf('(prefers-color-scheme: light) {'));
-        expectColours(variables(page, selector), variables(theme, '[data-ui].dark {'));
-        expectColours(variables(light, selector), variables(theme, '[data-ui] {'));
+        expectColours(variables(page, selector), newUi('.dark'));
+        expectColours(variables(light, selector), newUi(''));
     });
 
     it('reuses the stored session of a picked server', async () => {

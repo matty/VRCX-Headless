@@ -200,8 +200,15 @@
                 display: flex;
                 gap: 8px;
             }
+            /* A sign-in provider's name can be long: it wraps rather than leave the panel. */
             .actions .primary {
                 flex: 1;
+                min-width: 0;
+                height: auto;
+                min-height: 36px;
+                padding-block: 8px;
+                white-space: normal;
+                overflow-wrap: anywhere;
             }
             .servers {
                 display: flex;
