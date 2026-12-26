@@ -39,6 +39,8 @@ cacheModule('ws', { WebSocket: class extends EventEmitter {} });
 type Sent = { url: string; init: RequestInit };
 const sent: Sent[] = [];
 let reply: (url: string, init: RequestInit) => Promise<Response> = async () => Response.json({});
+const refreshed = () => Response.json({ ok: true, token: 'token-2' });
+let refreshReply: () => Response = refreshed;
 const realFetch = globalThis.fetch;
 const realEnv = { APPDATA: process.env.APPDATA, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
 let dataDir: string;
@@ -53,7 +55,7 @@ beforeAll(async () => {
     process.env.XDG_CONFIG_HOME = dataDir;
     globalThis.fetch = async (url: any, init?: RequestInit) => {
         if (String(url).endsWith('/api/session/refresh')) {
-            return Response.json({ ok: true, token: 'token-2' });
+            return refreshReply();
         }
         sent.push({ url: String(url), init: init ?? {} });
         return reply(String(url), init ?? {});
@@ -98,6 +100,7 @@ afterAll(() => {
 
 beforeEach(() => {
     sent.length = 0;
+    refreshReply = refreshed;
     reply = async () => Response.json({});
 });
 
@@ -192,6 +195,19 @@ async function switchTo(url: string) {
 
 // S26's desktop half, through the real main-process handlers, outbox and sender: with events of server A waiting,
 // switching to server B and back keeps them on disk for A, and B is sent none of them.
+describe('switching to a server that refuses', () => {
+    it.each([
+        [503, /not available right now \(HTTP 503\)/],
+        [401, /no longer valid/]
+    ])('says why for a %i', async (status, error) => {
+        refreshReply = () => new Response('', { status });
+        expect(await invoke('vrcx-switch-server', OTHER_SERVER)).toEqual({
+            ok: false,
+            error: expect.stringMatching(error)
+        });
+    });
+});
+
 describe('switching servers with events waiting', () => {
     it("keeps A's waiting events for A, and gives B none of them", async () => {
         const waiting: DeviceEvent[] = [

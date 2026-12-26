@@ -1050,6 +1050,13 @@ ipcMain.handle('vrcx-switch-server', async (_event, url) => {
             error: `Could not reach ${target.url}: ${err.message}`
         };
     }
+    if (response.status >= 500) {
+        // The server, or a proxy in front of it, is in trouble: that says nothing about the session.
+        return {
+            ok: false,
+            error: `${target.url} is not available right now (HTTP ${response.status}). Try again in a moment.`
+        };
+    }
     if (response.status !== 200 || !response.body?.ok || !response.body.token) {
         return {
             ok: false,
