@@ -165,7 +165,7 @@ describe.skipIf(process.platform === 'win32')('a server that updates itself', ()
         expect(runs()).toEqual(['28.0 serve', '29.0 serve']);
         expect(read('VRCX.sqlite3')).toBe('original');
         expect(installed()).toEqual([NEW]);
-        expect(read('VRCX.sqlite3.before-update')).toBeNull();
+        await until(() => expect(read('VRCX.sqlite3.before-update')).toBeNull());
         expect(await stop()).toBe(0);
 
         // A command run beside it knows the same database, and its exit code is the container's.
@@ -267,7 +267,8 @@ describe.skipIf(process.platform === 'win32')('a server that updates itself', ()
         writeFileSync(at('VRCX.sqlite3.before-update'), 'original');
         start();
         await until(() => expect(state()).toEqual({ current: NEW }));
-        expect(read('VRCX.sqlite3.before-update')).toBeNull();
+        // Dropped only once the new version is on record.
+        await until(() => expect(read('VRCX.sqlite3.before-update')).toBeNull());
     });
 
     it('refuses to run beside another one, and leaves its trial alone', async () => {
