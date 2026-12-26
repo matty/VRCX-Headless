@@ -113,3 +113,4 @@ fork-hooks/new-ui-popups.patch
 recap/recap-tool.patch
 fork-hooks/tray-menu.patch
 split-seams/return-to-local-setting.patch
+fork-hooks/request-error-toast.patch
