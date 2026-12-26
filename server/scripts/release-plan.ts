@@ -140,9 +140,10 @@ const WIRE_PATTERNS = [
 const CLIENT_ONLY_PATTERNS = [
     /^src\/components\//,
     /^src\/views\//,
-    // Reached only through views, components and the router, which the server
-    // replaces; the boot test fails if it loads one.
+    // Both reached only through views, components and the router, which the
+    // server replaces; the boot test fails if it loads one.
     /^src\/newui\//,
+    /^src\/lib\/table\//,
     /^src\/styles\//,
     /^src\/assets\//,
     /^src\/types\//,
