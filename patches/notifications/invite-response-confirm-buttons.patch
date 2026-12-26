@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Draw the invite response confirmation's buttons
+
+Replying to an invite with a message asks "Are you sure you want to send?",
+and its Cancel and Confirm showed as plain text run together, with nothing to
+say they were buttons. Upstream's dialog uses the app's button without
+importing it, so the browser drew bare ones.
+
+The missing import is in upstream's component, so no alias or overlay file can
+add it. Drop this at the sync after upstream fixes it.
+
+Patch-Topic: notifications
+Patch-Name: invite-response-confirm-buttons
+---
+ .../Notifications/dialogs/SendInviteResponseConfirmDialog.vue    | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/views/Notifications/dialogs/SendInviteResponseConfirmDialog.vue b/src/views/Notifications/dialogs/SendInviteResponseConfirmDialog.vue
+index 1722f05e7cb10b5b40b73f93aa7ddd557522c547..b13115d1d98a0dde83046cb5143ce4fe15246899 100644
+--- a/src/views/Notifications/dialogs/SendInviteResponseConfirmDialog.vue
++++ b/src/views/Notifications/dialogs/SendInviteResponseConfirmDialog.vue
+@@ -22,6 +22,7 @@
+ 
+ <script setup>
+     import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
++    import { Button } from '@/components/ui/button';
+     import { storeToRefs } from 'pinia';
+     import { toast } from 'vue-sonner';
+     import { useI18n } from 'vue-i18n';
