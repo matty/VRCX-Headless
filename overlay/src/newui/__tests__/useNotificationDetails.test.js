@@ -50,8 +50,11 @@ vi.mock('../useRooms', () => ({
 
 import { useNotificationDetails } from '../useNotificationDetails';
 
-const describeToast = (toast, ids = [1]) =>
-    useNotificationDetails().describe(/** @type {any} */ ({ toast, ids, firstAt: 1 }));
+function describeToast(toast, ids = [1]) {
+    const { describe: details, remember } = useNotificationDetails();
+    remember(toast);
+    return details(/** @type {any} */ ({ toast, ids, firstAt: 1 }));
+}
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -78,6 +81,15 @@ describe('what a card adds to its toast', () => {
         expect(mocks.showUserDialog).toHaveBeenCalledWith('usr_1');
         card.actions[1].run();
         expect(mocks.openDialog).toHaveBeenCalledWith('autoChangeStatus');
+    });
+
+    it('keeps the place an invite was sent to when the user moves on', () => {
+        const { describe: details, remember } = useNotificationDetails();
+        const toast = { type: 'info', title: 'Auto invite sent to Mika' };
+        remember(toast);
+        mocks.snapshot = { ...mocks.snapshot, worldName: 'The Great Pug' };
+        remember(toast);
+        expect(details(/** @type {any} */ ({ toast, ids: [1], firstAt: 1 })).line).toContain('The Black Cat');
     });
 
     it('offers to stop the temporary list when that is what sent it', () => {

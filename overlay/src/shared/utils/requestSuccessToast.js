@@ -26,20 +26,18 @@ function ownConfirmations() {
 }
 
 /**
- * Call when the request starts, so that a confirmation raised for something
- * else before it does not count.
- *
  * @param {string} endpoint
  * @returns {(text: string, customMsg?: string) => void} Shows the message; `customMsg`, the caller's own wording, is
  *   always shown
  */
 export function successToastFor(endpoint) {
-    const before = new Set(HIDES_NOTIFICATION.test(endpoint) ? [] : ownConfirmations());
     return (text, customMsg) => {
         if (customMsg) {
             toast.success(customMsg);
             return;
         }
+        // What is up when the answer arrives belongs to something else, such as a link copied while it was awaited.
+        const before = new Set(HIDES_NOTIFICATION.test(endpoint) ? [] : ownConfirmations());
         // The caller's own `.then` runs after this, in the same turn.
         setTimeout(() => {
             if (!ownConfirmations().some((id) => !before.has(id))) {

@@ -62,7 +62,7 @@
     });
 
     const { t } = useI18n();
-    const { describe } = useNotificationDetails();
+    const { describe, remember } = useNotificationDetails();
 
     const stack = createNotificationStack({
         dismiss: (id) => toast.dismiss(id),
@@ -93,6 +93,9 @@
                 .filter((item) => !closed.has(item.id))
                 .toReversed()
         );
+        for (const card of stack.state.cards) {
+            remember(card.toast);
+        }
     }
     watch(activeToasts, takeToasts, { immediate: true });
 

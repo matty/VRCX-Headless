@@ -98,6 +98,21 @@ describe('link rpc retries', () => {
         ]);
     });
 
+    it('reports a change whose first attempt hangs, but not one that waits on VRChat', async () => {
+        const slowly = () =>
+            new Promise<RpcTransportResult>((resolve) => setTimeout(() => resolve(ok('stored')), 10_000));
+        const { link, actions } = setUp(slowly);
+        await settle(link.rpc(...WRITE), 20_000);
+        expect(vi.mocked(actions.onSaving).mock.calls.map(([progress]) => progress)).toEqual([
+            { waiting: 1, attempt: 1, waitedMs: 2_000, limitMs: 60_000 },
+            { waiting: 1, attempt: 1, waitedMs: 7_000, limitMs: 60_000 },
+            { waiting: 0, attempt: 1, waitedMs: 10_000, limitMs: 60_000, outcome: 'saved' }
+        ]);
+        const vrchat = setUp(slowly);
+        await settle(vrchat.link.rpc('webapi', 'Execute', [{ method: 'PUT' }]), 20_000);
+        expect(vrchat.actions.onSaving).not.toHaveBeenCalled();
+    });
+
     it('says a slow change failed before the toast that says why', async () => {
         const { link, actions } = setUp(() => ({ kind: 'refused' }));
         await settle(link.rpc(...WRITE));

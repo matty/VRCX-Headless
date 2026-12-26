@@ -9,6 +9,7 @@ vi.mock('vue-i18n', () => ({
 }));
 vi.mock('../useNotificationDetails', () => ({
     useNotificationDetails: () => ({
+        remember: () => {},
         describe: (card) => ({
             tone: card.toast.type,
             title: card.toast.title,

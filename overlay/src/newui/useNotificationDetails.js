@@ -52,6 +52,16 @@ export function useNotificationDetails() {
         };
     }
 
+    /** Where the user was when a toast arrived: they may have moved on while its card is read or waits. */
+    const placeOf = new WeakMap();
+
+    /** @param {any} toast One that has just arrived */
+    function remember(toast) {
+        if (!placeOf.has(toast) && relayedAct(textOf(toast.title))) {
+            placeOf.set(toast, whereYouAre());
+        }
+    }
+
     /** @param {string} name */
     function person(name) {
         return findUserByDisplayName(userStore.cachedUsers, name, userStore.cachedUserIdsByDisplayName);
@@ -67,10 +77,10 @@ export function useNotificationDetails() {
 
     /**
      * @param {{ kind: string; subject: string }} act
+     * @param {ReturnType<typeof whereYouAre>} where
      * @returns {Partial<Details>}
      */
-    function describeAct({ kind, subject }) {
-        const where = whereYouAre();
+    function describeAct({ kind, subject }, where) {
         if (kind === 'autoStatus') {
             return {
                 title: t('new_ui.popups.auto_status.title', { status: getStatusInfo(subject, false, t).statusName }),
@@ -155,7 +165,7 @@ export function useNotificationDetails() {
             tone,
             actions: [],
             ...details,
-            ...(act ? describeAct(act) : {}),
+            ...(act ? describeAct(act, placeOf.get(toast) ?? null) : {}),
             ...(tone === 'loading' && toast.saving ? describeSaving(toast.saving) : {})
         };
         if (tone !== 'loading' && (canCopy || said.facts.length > 0 || card.ids.length > 1)) {
@@ -182,5 +192,5 @@ export function useNotificationDetails() {
         return said;
     }
 
-    return { describe };
+    return { describe, remember };
 }

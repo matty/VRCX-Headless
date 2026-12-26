@@ -38,6 +38,14 @@ describe('the message VRChat sends with a successful answer', () => {
         expect(titles()).toEqual(['Link copied', 'Group blocked']);
     });
 
+    test('is still shown beside a confirmation raised for something else while it was awaited', () => {
+        const show = successToastFor('groups/grp_1/block');
+        toast.success('Link copied');
+        show('Group blocked');
+        vi.runAllTimers();
+        expect(titles()).toEqual(['Link copied', 'Group blocked']);
+    });
+
     test.each(['auth/user/notifications/not_1/hide', 'notifications/not_1'])(
         'gives way when %s only clears an answered notification',
         (endpoint) => {

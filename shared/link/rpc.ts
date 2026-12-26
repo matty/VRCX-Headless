@@ -40,6 +40,8 @@ export const RPC_TIMINGS = {
     backoffMaxMs: 5_000,
     /** A change still being tried after this long is reported as slow (`onSaving`). */
     slowAfterMs: 2_000,
+    /** How often it is reported again while its first attempt has no answer. */
+    hangingEveryMs: 5_000,
     /** `request.status` answers "running" at most this often in a row before the link waits for the next connection. */
     runningAsksMax: 15
 };
@@ -241,6 +243,18 @@ export function createLinkRpc({
                 reportSaving(attempts, firstAttemptAt, outcome);
             }
         };
+        // The first attempt can hang for its whole timeout. Not for what waits on VRChat or on a long job: slow there is
+        // no sign that the server is away.
+        const reportHanging = () => {
+            if (attempts === 0) {
+                slow.add(id);
+                reportSaving(1, firstAttemptAt);
+                timers.setTimeout(reportHanging, RPC_TIMINGS.hangingEveryMs);
+            }
+        };
+        if (write && target !== 'webapi' && timeoutMs !== null) {
+            timers.setTimeout(reportHanging, RPC_TIMINGS.slowAfterMs);
+        }
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt follows the last's failure
             const attempt = classify(await transport.rpc(body, headers, { timeoutMs }), name, write);
