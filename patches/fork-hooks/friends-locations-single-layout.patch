@@ -1,0 +1,118 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Lay out Friends Locations once when it opens, and keep it when left
+
+The page built its cards twice each time it was opened: first as a single
+column, because it did not know its own width yet, and then again as the
+grid. Leaving the page threw the cards away, as a page off the document
+reads as having no size, so coming back built everything twice once more.
+
+It now waits for its width before it builds any card, and ignores the sizes
+it reads while it is hidden. Coming back shows the same cards at the same
+place in the list.
+
+The width, the rows and the list's options are state inside upstream's page
+with nothing to hook from outside, and an alias would replace the whole page.
+What the list does while hidden is in an overlay module.
+
+Patch-Topic: fork-hooks
+Patch-Name: friends-locations-single-layout
+---
+ .../FriendsLocations/FriendsLocations.vue     | 25 ++++++++++++++++---
+ 1 file changed, 22 insertions(+), 3 deletions(-)
+
+diff --git a/src/views/FriendsLocations/FriendsLocations.vue b/src/views/FriendsLocations/FriendsLocations.vue
+index 7cdadcf6852d23a01536f81c382b34994bdf41a5..1cc48e3319b326f07e6511ae32a9e269e56fa6d7 100644
+--- a/src/views/FriendsLocations/FriendsLocations.vue
++++ b/src/views/FriendsLocations/FriendsLocations.vue
+@@ -143,7 +143,7 @@
+                     </div>
+                 </template>
+             </div>
+-            <div v-else class="friend-view__empty">
++            <div v-else-if="isGridMeasured" class="friend-view__empty">
+                 <DataTableEmpty type="nomatch" />
+             </div>
+         </div>
+@@ -155,7 +155,7 @@
+ 
+ <script setup>
+     import { useResizeObserver } from '@vueuse/core';
+-    import { computed, nextTick, onBeforeMount, onMounted, reactive, ref, watch } from 'vue';
++    import { computed, nextTick, onActivated, onBeforeMount, onMounted, reactive, ref, watch } from 'vue';
+     import { ChevronDown, Loader2, Settings } from 'lucide-vue-next';
+     import { Field, FieldContent, FieldLabel } from '@/components/ui/field';
+     import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+@@ -177,6 +177,7 @@
+     import InstanceHeadingPicture from '../../newui/components/InstanceHeadingPicture.vue'; // fork
+     import { isNewUi } from '../../newui/newUi'; // fork
+     import { roomPart } from '../../newui/roomParts'; // fork
++    import { keptAliveVirtualizerOptions } from './keptAliveVirtualizer'; // fork
+     import configRepository from '../../services/config.js';
+ 
+     const { t } = useI18n();
+@@ -284,16 +285,19 @@
+ 
+     const scrollbarRef = ref();
+     const gridWidth = ref(0);
++    const isGridMeasured = ref(false); // fork: no rows before the width that lays them out is known
+     let measureScheduled = false;
+     let pendingGridWidthUpdate = false;
+ 
+     const updateGridWidth = () => {
+         const wrap = scrollbarRef.value;
+-        if (!wrap) {
++        // fork: a page KeepAlive holds off the document reads 0 wide
++        if (!wrap || (isGridMeasured.value && !wrap.isConnected)) {
+             return;
+         }
+ 
+         gridWidth.value = wrap.clientWidth ?? 0;
++        isGridMeasured.value = true;
+     };
+ 
+     const setupResizeHandling = () => {
+@@ -307,6 +311,9 @@
+ 
+     useResizeObserver(scrollbarRef, (entries) => {
+         const [entry] = entries;
++        if (!scrollbarRef.value?.isConnected) {
++            return;
++        }
+         gridWidth.value = entry?.contentRect?.width ?? scrollbarRef.value?.clientWidth ?? 0;
+     });
+ 
+@@ -712,6 +719,10 @@
+         /** @type {VirtualRow[]} */
+         const rows = [];
+ 
++        if (!isGridMeasured.value) {
++            return rows;
++        }
++
+         if (isSameInstanceView.value) {
+             for (const group of sameInstanceGroupsForVirtual.value) {
+                 rows.push({
+@@ -847,6 +858,7 @@
+ 
+     const virtualizer = useVirtualizer(
+         computed(() => ({
++            ...keptAliveVirtualizerOptions,
+             count: virtualRows.value.length,
+             getScrollElement: () => scrollbarRef.value,
+             estimateSize: (index) => estimateRowSize(virtualRows.value[index]),
+@@ -911,6 +923,13 @@
+         });
+     });
+ 
++    // fork: the rows are kept, but the browser forgets the scroll position of a page taken off the document
++    onActivated(() => {
++        if (scrollbarRef.value) {
++            scrollbarRef.value.scrollTop = virtualizer.value?.scrollOffset ?? 0;
++        }
++    });
++
+     async function loadInitialSettings() {
+         try {
+             const [storedScale, storedSpacing, storedShowSameInstance, storedShowCosmetics] = await Promise.all([
