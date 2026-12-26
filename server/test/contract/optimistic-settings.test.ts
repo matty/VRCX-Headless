@@ -75,6 +75,10 @@ const WRITES: Record<string, string> = {
         'createOptimisticSetting: the stored hours are read back and shown after a failed write',
     'stores/settings/trayDot.js#write':
         'createOptimisticSetting: the stored rules are read back and shown after a failed write',
+    'views/YearRecap/yearRecapState.js#write':
+        'createOptimisticSetting: the stored switch is read back and shown after a failed write',
+    'views/YearRecap/yearRecapState.js#offerYear':
+        'not shown as a setting: which year was offered. The recap stays closed, and is offered again later',
     'stores/currentInstance.js#publish':
         'not a person’s edit: the snapshot publisher logs a failed write and the next change writes it again'
 };

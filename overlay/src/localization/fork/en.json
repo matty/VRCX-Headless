@@ -214,6 +214,10 @@
             "last_known": "Not in game · last seen {time} ago"
         },
         "settings": {
+            "search": {
+                "placeholder": "Search settings",
+                "empty": "No setting found. Try another word."
+            },
             "vr": {
                 "vr_core": {
                     "start_with_steamvr": "Start with SteamVR",
@@ -496,5 +500,54 @@
         "server_update_unchanged": "The server is still on {from}",
         "server_update_unchanged_detail": "It was asked to update five minutes ago.",
         "server_update_by_hand": "Update it by hand."
+    },
+    "year_recap": {
+        "title": "Your {year} in VRChat",
+        "portal": "{name}, {year} is through here",
+        "enter": "Step into your year",
+        "hours_before": "You spent",
+        "hours_after": "hour in VRChat | hours in VRChat",
+        "hours_in_days": "That is {days} days, day and night.",
+        "recorded_since": "VRCX's records start on {date}.",
+        "month": "{month} was your biggest month",
+        "month_detail": "{time} in that month alone.",
+        "longest_day": "Longest day",
+        "worlds": "You stayed longest in one world | Out of {count} worlds, you stayed longest in",
+        "people_before": "You crossed paths with",
+        "people_after": "people",
+        "people_lights": "There is one light here for each of them.",
+        "closest": "{name} stayed closest",
+        "closest_detail": "The nearer the light, the more hours you spent together.",
+        "friends": "new friend | new friends",
+        "end": "That was",
+        "finish": "Into {year}",
+        "again": "Play again",
+        "close": "Close the recap",
+        "next": "Next",
+        "time_hours": "{count} hour | {count} hours",
+        "time_minutes": "{count} minute | {count} minutes",
+        "total_hours": "hour | hours",
+        "total_worlds": "world | worlds",
+        "total_people": "person | people",
+        "chapters": {
+            "portal": "The portal",
+            "hours": "Your hours",
+            "days": "Your days",
+            "worlds": "Your worlds",
+            "people": "Everyone you met",
+            "closest": "Who stayed closest",
+            "friends": "New friends",
+            "end": "The whole year"
+        },
+        "settings": {
+            "header": "Year recap",
+            "play_label": "Your {year} in VRChat",
+            "play_description": "The last finished year, from what VRCX has recorded.",
+            "play": "Play",
+            "empty": "VRCX recorded nothing in {year}.",
+            "failed": "Could not load the year. Try again.",
+            "offer": "Show the recap when a new year starts",
+            "offer_description": "Once, the first time you open VRCX in the new year."
+        }
     }
 }

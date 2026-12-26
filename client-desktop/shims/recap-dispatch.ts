@@ -7,10 +7,12 @@ import { getRecap as getLocalRecap } from '../../vrcx-patched/src/services/recap
 import { rpcCall } from './agent-rpc.ts';
 import { isLocalDesktopMode } from './mode.ts';
 
-/** @param range The period, in epoch milliseconds; its midnights are this device's */
-export function getRecap(range: { from: number; to: number }) {
+/** @param range The period, in epoch milliseconds, and the days to split it into; the midnights are this device's */
+export function getRecap(range: { from: number; to: number; days?: number[] }) {
     if (isLocalDesktopMode()) {
         return getLocalRecap(range);
     }
-    return rpcCall('recap', 'get', [{ from: range.from, to: range.to }]);
+    return rpcCall('recap', 'get', [
+        range.days ? { from: range.from, to: range.to, days: range.days } : { from: range.from, to: range.to }
+    ]);
 }

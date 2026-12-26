@@ -170,6 +170,60 @@ describe('the visits', () => {
     });
 });
 
+describe('the days', () => {
+    const DAYS = [0, 1, 2, 3, 4, 5, 6].map((n) => FROM + n * DAY);
+    const daysOf = async (range: object, clock = LATER) => (await getRecap(range as any, clock)).days;
+
+    it('are left out unless asked for', async () => {
+        await visit(FROM + HOUR, HOUR);
+        expect(await getRecap(RANGE, LATER)).not.toHaveProperty('days');
+    });
+
+    it('split a visit at each midnight it crosses, and add up to the total', async () => {
+        await visit(FROM - 2 * HOUR, 3 * HOUR, 1);
+        await visit(FROM + DAY - HOUR, 26 * HOUR, 2);
+        await visit(FROM + 3 * DAY, 2 * HOUR, 1);
+        await visit(FROM + 3 * DAY + 5 * HOUR, HOUR, 1);
+        await visit(TO - HOUR, 4 * HOUR, 1);
+        const recap = await getRecap({ ...RANGE, days: DAYS }, LATER);
+        expect(recap.days).toEqual([2 * HOUR, DAY, HOUR, 3 * HOUR, 0, 0, HOUR]);
+        expect(recap.days.reduce((sum, time) => sum + time, 0)).toBe(recap.timeMs);
+    });
+
+    it("follow the person's own midnights, a day of 23 hours included", async () => {
+        const days = [FROM, FROM + 23 * HOUR, FROM + 47 * HOUR];
+        await visit(FROM + 22 * HOUR, 2 * HOUR);
+        expect(await daysOf({ from: FROM, to: FROM + 71 * HOUR, days })).toEqual([HOUR, HOUR, 0]);
+    });
+
+    it('count the visit in progress up to now, and one without an end not at all', async () => {
+        await visit(FROM + HOUR, 0);
+        await visit(FROM + DAY, 0, 2);
+        const openVisit = { location: inst(2), startedAt: FROM + DAY, now: FROM + DAY + 3 * HOUR };
+        expect(await daysOf({ ...RANGE, days: DAYS }, { now: openVisit.now, openVisit } as any)).toEqual([
+            0,
+            3 * HOUR,
+            0,
+            0,
+            0,
+            0,
+            0
+        ]);
+    });
+
+    it.each([
+        ['no list', 'all'],
+        ['an empty list', []],
+        ['too many', Array.from({ length: 367 }, (_, i) => FROM + i)],
+        ['a fraction', [FROM + 0.5]],
+        ['days out of order', [FROM + DAY, FROM]],
+        ['a day before the period', [FROM - DAY]],
+        ['a day after it', [TO]]
+    ])('refuse %s', async (_name, days) => {
+        await expect(daysOf({ ...RANGE, days })).rejects.toThrow(/recap/);
+    });
+});
+
 describe('the people', () => {
     it('sums the time together, without me, and counts each person once', async () => {
         await joined(FROM + HOUR, 1);
@@ -430,12 +484,16 @@ describe('the clients', () => {
         const shim = await import('../../client-web/shims/recap.ts');
         expect(await shim.getRecap(RANGE)).toEqual({ from: 'the server' });
         expect(rpcCall).toHaveBeenCalledWith('recap', 'get', [RANGE]);
+        await shim.getRecap({ ...RANGE, days: [FROM] });
+        expect(rpcCall).toHaveBeenLastCalledWith('recap', 'get', [{ ...RANGE, days: [FROM] }]);
     });
 
     it('the desktop asks the server in headless mode', async () => {
         const shim = await import('../../client-desktop/shims/recap-dispatch.ts');
         expect(await shim.getRecap(RANGE)).toEqual({ from: 'the server' });
         expect(rpcCall).toHaveBeenCalledWith('recap', 'get', [RANGE]);
+        await shim.getRecap({ ...RANGE, days: [FROM] });
+        expect(rpcCall).toHaveBeenLastCalledWith('recap', 'get', [{ ...RANGE, days: [FROM] }]);
     });
 
     it('the desktop reads its own database in local mode', async () => {

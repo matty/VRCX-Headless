@@ -322,6 +322,7 @@ describe('the New UI against upstream', () => {
         ['views/Tools/VRChatStore.vue', '<span class="header">'],
         ['views/Settings/Settings.vue', 'max-w-2xl'],
         ['views/Settings/Settings.vue', 'class="shrink-0 p-1.5"'],
+        ['views/Settings/components/SettingsSearch.vue', 'settings-search'],
         ['views/Settings/components/Tabs/SystemTab.vue', 'class="flex flex-col gap-10 py-2"'],
         ['views/Settings/components/SettingsGroup.vue', '<CardContent'],
         ['views/Settings/components/SettingsGroup.vue', '<h3 '],
