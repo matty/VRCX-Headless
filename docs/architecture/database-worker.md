@@ -146,7 +146,7 @@ A write's messages to clients must not leave before its transaction commits. `Ga
 
 The lock can be dropped without an error, so: never read or copy `<database>-lock` from the server's process, never delete it, and keep a reference to its connection. The header of `lock.ts` says why.
 
-Servers from before this lock know only `<database>.lock`, a JSON record they touch every 10 s and believe for 60 s (`RECORD_STALE_MS`). `lock.ts` keeps one too, so an old server refuses to start beside a new one, and honours an old server's: `waitForOldServer` waits for a killed one's to go stale. The record also names the holder in messages.
+Servers from before this lock know only `<database>.lock`, a JSON record they touch every 10 s and believe for 60 s (`RECORD_STALE_MS`). `lock.ts` keeps one too, so an old server refuses to start beside a new one, and honours an old server's: `waitForOldServer` waits for a killed one's to go stale. If an old server takes the record over from a new one paused for over a minute, the new one notices within 10 s of resuming and exits with code 1, dropping what is still queued. The record also names the holder in messages.
 
 If the writer worker dies, every statement fails from then on, and the process shuts down, releases the lock and exits with code 1.
 

@@ -700,7 +700,8 @@ async function main() {
         // A lock left by a killed server of an older version is waited out first.
         await stop.during(() => waitForOldServer(databasePath));
         const writerExit = writerExitSignal();
-        acquireLock(databasePath);
+        // Nothing queued may be written once an older server has the database, so no clean shutdown.
+        acquireLock(databasePath, () => process.exit(1));
 
         // Filled in by `openDatabase()` below. The HTTP listener starts
         // before that (and before the startup backup) so a client connecting

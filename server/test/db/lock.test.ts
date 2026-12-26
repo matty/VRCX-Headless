@@ -200,6 +200,34 @@ describe('servers from before the lock', () => {
         expect(warn).not.toHaveBeenCalled();
     });
 
+    it('keep this one out while they are still writing their record', () => {
+        writeFileSync(`${databasePath}.lock`, '');
+        expect(isLocked(databasePath).locked).toBe(true);
+        expect(() => acquireLock(databasePath)).toThrow(/already has/);
+        const old = new Date(Date.now() - RECORD_STALE_MS);
+        utimesSync(`${databasePath}.lock`, old, old);
+        acquireLock(databasePath);
+    });
+
+    it('stop this one when they take the record over while it is paused', () => {
+        const error = vi.spyOn(log, 'error').mockImplementation(() => {});
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+            const onReplaced = vi.fn();
+            acquireLock(databasePath, onReplaced);
+            vi.advanceTimersByTime(10_000);
+            expect(onReplaced).not.toHaveBeenCalled();
+            writeOldRecord(5000);
+            const before = statSync(`${databasePath}.lock`).mtimeMs;
+            vi.advanceTimersByTime(30_000);
+            expect(onReplaced).toHaveBeenCalledTimes(1);
+            expect(error).toHaveBeenCalledWith(expect.stringMatching(/older server took over/), { pid: 1 });
+            expect(statSync(`${databasePath}.lock`).mtimeMs).toBe(before);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("keep a record they wrote over this one's", () => {
         acquireLock(databasePath);
         writeOldRecord();

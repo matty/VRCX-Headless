@@ -22,7 +22,9 @@
  * holder touches every 10 s and others believe for 60 s. So that an old and a
  * new server never run together across an upgrade or a rollback, this one
  * honours an old server's file and keeps one of its own, which also names the
- * holder in messages.
+ * holder in messages. An old server can still take that file over from a new
+ * one paused for over a minute; the new one notices within 10 s of resuming and must
+ * stop (`onReplaced`).
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -67,11 +69,17 @@ function tryLock(databasePath: string, timeout: number): DatabaseSync | null {
 
 function readRecord(databasePath: string): LockRecord | null {
     const file = recordPathFor(databasePath);
+    let mtimeMs: number;
     try {
-        const { mtimeMs } = statSync(file);
-        return { ...JSON.parse(readFileSync(file, 'utf8')), mtimeMs };
+        mtimeMs = statSync(file).mtimeMs;
     } catch {
         return null;
+    }
+    try {
+        return { ...JSON.parse(readFileSync(file, 'utf8')), mtimeMs };
+    } catch {
+        // An old server may be in the middle of writing it: it counts as one's until it is stale.
+        return { mtimeMs };
     }
 }
 
@@ -125,8 +133,12 @@ export async function waitForOldServer(databasePath: string, { pollMs = 2000 }: 
     }
 }
 
-/** @throws If another process holds the lock */
-export function acquireLock(databasePath: string) {
+/**
+ * @param [onReplaced] Called if an old server takes `<database>.lock` over: it
+ *   is writing to the database, so this process must stop at once
+ * @throws If another process holds the lock
+ */
+export function acquireLock(databasePath: string, onReplaced?: () => void) {
     const connection = held.has(databasePath) ? null : tryLock(databasePath, ACQUIRE_TIMEOUT_MS);
     const record = readRecord(databasePath);
     if (connection === null) {
@@ -141,15 +153,22 @@ export function acquireLock(databasePath: string) {
         // `ns` names no PID namespace, so an old server judges this record by its age alone.
         const ns = `${hostname()}/kernel-lock`;
         const startedAt = new Date().toISOString();
-        writeFileSync(
-            file,
-            JSON.stringify({ pid: process.pid, startedAt, ns, token, heartbeat: true, kernelLock: true })
-        );
+        const content = JSON.stringify({ pid: process.pid, startedAt, ns, token, heartbeat: true, kernelLock: true });
+        rmSync(file, { force: true });
+        // Fails if an old server created its own in the meantime.
+        writeFileSync(file, content, { flag: 'wx' });
     } catch (err) {
         connection.close();
-        throw err;
+        throw err.code === 'EEXIST' ? heldError(databasePath, readRecord(databasePath)) : err;
     }
     const refresh = setInterval(() => {
+        const current = readRecord(databasePath);
+        if (current?.token !== undefined && current.token !== token) {
+            clearInterval(refresh);
+            log.error(`An older server took over ${file} while this one was paused; stopping`, { pid: current.pid });
+            onReplaced?.();
+            return;
+        }
         try {
             utimesSync(file, new Date(), new Date());
         } catch {
