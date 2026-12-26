@@ -9,12 +9,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { openDatabase } from '../src/db/database.ts';
 import { setServerTotp } from '../src/http-auth.ts';
 import { createHttpServer } from '../src/http-server.ts';
-import { loadOidcConfig, resetOidcState } from '../src/oidc.ts';
+import { discover, loadOidcConfig, resetOidcState } from '../src/oidc.ts';
 import { generateTotpSecret } from '../src/totp.ts';
 
 const CLIENT_ID = 'vrcx-client';
@@ -25,7 +25,9 @@ async function startProvider() {
         groups: ['vrcx'],
         challenge: null as string | null,
         devicePolls: 0,
-        deviceDecision: 'ok' as 'ok' | 'denied'
+        deviceDecision: 'ok' as 'ok' | 'denied',
+        /** What the provider's own issuer ends in */
+        issuerSuffix: ''
     };
     const server = http.createServer((req, res) => {
         const url = new URL(req.url, 'http://x');
@@ -40,7 +42,7 @@ async function startProvider() {
             const base = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
             if (url.pathname === '/.well-known/openid-configuration') {
                 return json(200, {
-                    issuer: base,
+                    issuer: base + state.issuerSuffix,
                     authorization_endpoint: `${base}/authorize`,
                     token_endpoint: `${base}/token`,
                     userinfo_endpoint: `${base}/userinfo`,
@@ -123,6 +125,38 @@ describe('loadOidcConfig', () => {
             group: 'vrcx',
             name: 'single sign-on'
         });
+    });
+});
+
+describe('discover', () => {
+    let provider: Awaited<ReturnType<typeof startProvider>>;
+
+    beforeEach(async () => {
+        resetOidcState();
+        provider = await startProvider();
+    });
+
+    afterEach(() => {
+        provider.server.close();
+    });
+
+    const configured = (issuer: string) =>
+        loadOidcConfig({
+            VRCX_OIDC_ISSUER: issuer,
+            VRCX_OIDC_CLIENT_ID: 'c',
+            VRCX_OIDC_REDIRECT_BASE: 'https://vrcx.example'
+        });
+
+    it.each(['', '/'])('takes a provider whose issuer ends in a slash, configured with "%s" after it', async (end) => {
+        provider.state.issuerSuffix = '/';
+        await expect(discover(configured(provider.origin + end))).resolves.toMatchObject({
+            issuer: `${provider.origin}/`
+        });
+    });
+
+    it('refuses another issuer', async () => {
+        provider.state.issuerSuffix = '/other';
+        await expect(discover(configured(provider.origin))).rejects.toThrow('OIDC issuer mismatch');
     });
 });
 
