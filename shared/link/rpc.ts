@@ -14,7 +14,7 @@ import { randomId as newRandomId } from './random-id.ts';
 import { decodeRpcValue, stringifyRpc } from '../protocol/codec.ts';
 import { CONFIG_READS, DB_MAINTENANCE_METHODS } from '../protocol/access.ts';
 import { dbManifestEntry } from '../protocol/db-manifest.ts';
-import type { LinkState, ToastLevel } from './actions.ts';
+import type { LinkState, SavingProgress, ToastLevel } from './actions.ts';
 import { readTwinFor } from './read-twins.ts';
 import type { LinkTransport, RpcTransportResult } from './transport.ts';
 
@@ -38,6 +38,10 @@ export const RPC_TIMINGS = {
     windowMs: 60_000,
     backoffFirstMs: 500,
     backoffMaxMs: 5_000,
+    /** A change still being tried after this long is reported as slow (`onSaving`). */
+    slowAfterMs: 2_000,
+    /** How often it is reported again while its first attempt has no answer. */
+    hangingEveryMs: 5_000,
     /** `request.status` answers "running" at most this often in a row before the link waits for the next connection. */
     runningAsksMax: 15
 };
@@ -60,6 +64,8 @@ type Timers = { setTimeout: (fn: () => void, ms: number) => unknown };
 export class LinkRpcError extends Error {
     code: string | undefined;
     current?: unknown;
+    /** The link showed a toast for this failure, so the unhandled-rejection reporter must not show another. */
+    alreadyToasted?: boolean;
     constructor(message: string, code?: string, current?: unknown) {
         super(message);
         this.name = 'LinkRpcError';
@@ -157,6 +163,7 @@ export function createLinkRpc({
     transport,
     clientId,
     toast,
+    onSaving = () => {},
     state,
     timers,
     now = () => Date.now(),
@@ -166,6 +173,7 @@ export function createLinkRpc({
     transport: LinkTransport;
     clientId: string;
     toast: (level: ToastLevel, text: string) => void;
+    onSaving?: (progress: SavingProgress) => void;
     state: () => LinkState;
     timers: Timers;
     /** The wall clock: it keeps counting while the machine sleeps, as `heldFor` must. */
@@ -174,6 +182,27 @@ export function createLinkRpc({
     log?: Pick<Console, 'warn'>;
 }) {
     const kept = new Map<string, Kept>();
+
+    /** The changes reported as slow and not ended yet. */
+    const slow = new Set<string>();
+
+    function reportSaving(attempt: number, firstAttemptAt: number, outcome?: SavingProgress['outcome']) {
+        const waitedMs = Math.max(0, now() - firstAttemptAt);
+        onSaving({
+            waiting: slow.size,
+            attempt,
+            waitedMs,
+            limitMs: RPC_TIMINGS.windowMs,
+            ...(outcome ? { outcome } : {})
+        });
+    }
+
+    /** Shows what became of a call, and marks its error so nothing else reports it. */
+    function shown(error: LinkRpcError, level: ToastLevel, text: string): LinkRpcError {
+        toast(level, text);
+        error.alreadyToasted = true;
+        return error;
+    }
 
     function sleep(ms: number) {
         return new Promise<void>((resolve) => timers.setTimeout(resolve, ms));
@@ -208,44 +237,65 @@ export function createLinkRpc({
         let delay = RPC_TIMINGS.backoffFirstMs;
         let mayHaveRun = false;
         let lastError = '';
+        let attempts = 0;
+        const endSlow = (outcome: 'saved' | 'failed') => {
+            if (slow.delete(id)) {
+                reportSaving(attempts, firstAttemptAt, outcome);
+            }
+        };
+        // The first attempt can hang for its whole timeout. Not for what waits on VRChat or on a long job: slow there is
+        // no sign that the server is away.
+        const reportHanging = () => {
+            if (attempts === 0) {
+                slow.add(id);
+                reportSaving(1, firstAttemptAt);
+                timers.setTimeout(reportHanging, RPC_TIMINGS.hangingEveryMs);
+            }
+        };
+        if (write && target !== 'webapi' && timeoutMs !== null) {
+            timers.setTimeout(reportHanging, RPC_TIMINGS.slowAfterMs);
+        }
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt follows the last's failure
             const attempt = classify(await transport.rpc(body, headers, { timeoutMs }), name, write);
+            attempts += 1;
             if (attempt.kind === 'value') {
+                endSlow('saved');
                 return attempt.value;
             }
             if (attempt.kind === 'fail') {
+                endSlow('failed');
                 if (attempt.signedOut && write && mayHaveRun) {
                     // An earlier attempt may have run: its outcome is unknown, not refused.
                     break;
                 }
-                if (attempt.toast) {
-                    toast(...attempt.toast);
-                }
-                throw attempt.error;
+                throw attempt.toast ? shown(attempt.error, ...attempt.toast) : attempt.error;
             }
             if (attempt.kind === 'bodyUnavailable') {
+                endSlow('failed');
+                const lost = () => {
+                    const error = new LinkRpcError(attempt.error, 'bodyUnavailable');
+                    return write ? shown(error, 'success', RPC_TOASTS.savedNoReply) : error;
+                };
                 const twin = readTwinFor(target, method, args);
                 if (twin) {
                     try {
                         // oxlint-disable-next-line eslint/no-await-in-loop -- returns: the loop ends here
                         return await call(target, method, twin);
                     } catch {
-                        if (write) {
-                            toast('success', RPC_TOASTS.savedNoReply);
-                        }
-                        throw new LinkRpcError(attempt.error, 'bodyUnavailable');
+                        throw lost();
                     }
                 }
-                if (write) {
-                    toast('success', RPC_TOASTS.savedNoReply);
-                }
-                throw new LinkRpcError(attempt.error, 'bodyUnavailable');
+                throw lost();
             }
             mayHaveRun ||= attempt.mayHaveRun;
             lastError = attempt.error;
             if (now() - firstAttemptAt + delay > RPC_TIMINGS.windowMs) {
                 break;
+            }
+            if (write && now() - firstAttemptAt >= RPC_TIMINGS.slowAfterMs) {
+                slow.add(id);
+                reportSaving(attempts, firstAttemptAt);
             }
             // oxlint-disable-next-line eslint/no-await-in-loop -- the back-off between attempts
             await sleep(delay);
@@ -259,31 +309,37 @@ export function createLinkRpc({
                 // The link stopped after an attempt that may have run: say the outcome is unknown.
                 break;
             }
+            if (state() === 'stopped' || state() === 'versionMismatch') {
+                endSlow('failed');
+            }
             refuseIfStopped();
         }
+        endSlow('failed');
         if (!mayHaveRun) {
-            if (write) {
-                toast('error', RPC_TOASTS.notSaved);
-            }
-            throw new LinkRpcError(
+            const error = new LinkRpcError(
                 `Could not reach the VRCX server for ${name}${write ? '; the change was not saved' : ''}`,
                 write ? 'notSaved' : undefined
             );
+            throw write ? shown(error, 'error', RPC_TOASTS.notSaved) : error;
         }
         if (!write) {
             throw new LinkRpcError(`Lost the VRCX server's answer to ${name}: ${lastError}`, LOST_REPLY);
         }
         const entry: Kept = { firstAttemptAt, checking: false };
         kept.set(id, entry);
-        toast('warning', RPC_TOASTS.mayNotBeSaved);
+        const error = shown(
+            new LinkRpcError(
+                `Lost the VRCX server's answer to ${name}: ${lastError}; the change may not be saved`,
+                'unknownOutcome'
+            ),
+            'warning',
+            RPC_TOASTS.mayNotBeSaved
+        );
         if (state() === 'connected') {
             // No `hello` is coming to prompt the question: ask now.
             void settle(id, entry);
         }
-        throw new LinkRpcError(
-            `Lost the VRCX server's answer to ${name}: ${lastError}; the change may not be saved`,
-            'unknownOutcome'
-        );
+        throw error;
     }
 
     /**

@@ -87,6 +87,51 @@ describe('link rpc retries', () => {
         expect(sent[0].timeoutMs).toBe(30_000);
     });
 
+    it('reports a change that takes longer than two seconds, and how it ended', async () => {
+        const { link, actions } = setUp((_sent, index) =>
+            index < 4 ? { kind: 'unknown', error: 'reset' } : ok('stored')
+        );
+        await settle(link.rpc(...WRITE), 20_000);
+        expect(vi.mocked(actions.onSaving).mock.calls.map(([progress]) => progress)).toEqual([
+            { waiting: 1, attempt: 4, waitedMs: 3_500, limitMs: 60_000 },
+            { waiting: 0, attempt: 5, waitedMs: 7_500, limitMs: 60_000, outcome: 'saved' }
+        ]);
+    });
+
+    it('reports a change whose first attempt hangs, but not one that waits on VRChat', async () => {
+        const slowly = () =>
+            new Promise<RpcTransportResult>((resolve) => setTimeout(() => resolve(ok('stored')), 10_000));
+        const { link, actions } = setUp(slowly);
+        await settle(link.rpc(...WRITE), 20_000);
+        expect(vi.mocked(actions.onSaving).mock.calls.map(([progress]) => progress)).toEqual([
+            { waiting: 1, attempt: 1, waitedMs: 2_000, limitMs: 60_000 },
+            { waiting: 1, attempt: 1, waitedMs: 7_000, limitMs: 60_000 },
+            { waiting: 0, attempt: 1, waitedMs: 10_000, limitMs: 60_000, outcome: 'saved' }
+        ]);
+        const vrchat = setUp(slowly);
+        await settle(vrchat.link.rpc('webapi', 'Execute', [{ method: 'PUT' }]), 20_000);
+        expect(vrchat.actions.onSaving).not.toHaveBeenCalled();
+    });
+
+    it('says a slow change failed before the toast that says why', async () => {
+        const { link, actions } = setUp(() => ({ kind: 'refused' }));
+        await settle(link.rpc(...WRITE));
+        const last = vi.mocked(actions.onSaving).mock.calls.at(-1)?.[0];
+        expect(last).toMatchObject({ waiting: 0, outcome: 'failed' });
+        expect(vi.mocked(actions.onSaving).mock.invocationCallOrder.at(-1)).toBeLessThan(
+            vi.mocked(actions.toast).mock.invocationCallOrder[0]
+        );
+    });
+
+    it('reports neither a quick change nor a read', async () => {
+        const quick = setUp((_sent, index) => (index === 0 ? { kind: 'refused' } : ok()));
+        await settle(quick.link.rpc(...WRITE), 5_000);
+        expect(quick.actions.onSaving).not.toHaveBeenCalled();
+        const read = setUp(() => ({ kind: 'refused' }));
+        await settle(read.link.rpc(...READ));
+        expect(read.actions.onSaving).not.toHaveBeenCalled();
+    });
+
     it('gives each call its own request id', async () => {
         const { link, sent } = setUp(() => ok());
         await link.rpc(...WRITE);
@@ -127,7 +172,8 @@ describe('link rpc retries', () => {
 
     it('tells of an interrupted change, and of one done whose reply is gone, once', async () => {
         const interrupted = setUp(() => failed('stopped', 'unknownOutcome'));
-        await settle(interrupted.link.rpc(...WRITE), 1_000);
+        const { error } = await settle(interrupted.link.rpc(...WRITE), 1_000);
+        expect(error).toMatchObject({ alreadyToasted: true });
         expect(interrupted.actions.toast.mock.calls).toEqual([['warning', RPC_TOASTS.interrupted]]);
         const noBody = setUp(() => failed('done', 'doneNoBody'));
         await settle(noBody.link.rpc('apikeys', 'create', ['label']), 1_000);
@@ -145,6 +191,8 @@ describe('the end of the retry window', () => {
         expect(error?.message).toMatch(/Could not reach the VRCX server.*not saved/);
         expect(sent.length).toBeGreaterThan(5);
         expect(actions.toast.mock.calls).toEqual([['error', RPC_TOASTS.notSaved]]);
+        // Else the unhandled-rejection reporter shows a second toast for the same failure.
+        expect(error).toMatchObject({ alreadyToasted: true });
         // Nothing to ask about later.
         await link.start();
         transport.hello();
@@ -159,6 +207,7 @@ describe('the end of the retry window', () => {
         const { error } = await settle(link.rpc(...WRITE));
         expect(error?.code).toBe('unknownOutcome');
         expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ alreadyToasted: true });
         expect(actions.toast.mock.calls).toEqual([['warning', RPC_TOASTS.mayNotBeSaved]]);
         expect(RPC_TOASTS.mayNotBeSaved).toMatch(/may not be saved; checking/);
     });
@@ -416,6 +465,7 @@ describe('replies not stored in full', () => {
         const { error } = await settle(link.rpc('db', 'addFriendLogHistoryArray', [[]]), 1_000);
         expect(error?.code).toBe('bodyUnavailable');
         expect(sent).toHaveLength(1);
+        expect(error).toMatchObject({ alreadyToasted: true });
         expect(actions.toast.mock.calls).toEqual([['success', RPC_TOASTS.savedNoReply]]);
     });
 });

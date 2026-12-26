@@ -70,6 +70,53 @@
                 "boop": "booped you",
                 "group_invite": "invites you to join"
             }
+        },
+        "popups": {
+            "label": "Pop-up notifications",
+            "close": "Close",
+            "waiting": "{count} more waiting",
+            "repeated": "Shown {count} times",
+            "seconds_left": "{count} s left",
+            "paused": "Paused, {count} s left",
+            "until_closed": "Stays until you close it",
+            "until_done": "Stays until it is done",
+            "copy": "Copy details",
+            "copied": "Details copied",
+            "open_profile": "Open profile",
+            "open_settings": "Change this rule",
+            "stop_auto_accept": "Stop auto-accept",
+            "people": "{count} person there | {count} people there",
+            "fact": {
+                "time": "Time",
+                "times": "Repeats",
+                "times_since": "{count}, since {time}",
+                "asked": "Message",
+                "sent_by": "Sent by",
+                "instance": "Instance",
+                "world": "World",
+                "attempt": "Attempt",
+                "waited": "Waited"
+            },
+            "auto_invite": {
+                "title": "Invite sent to {name}",
+                "line": "To your current instance",
+                "rule": "Auto-accept for favorites",
+                "list": "Your temporary auto-accept list"
+            },
+            "auto_decline": {
+                "title": "Friend request declined",
+                "line": "From {name}, automatically"
+            },
+            "auto_status": {
+                "title": "Status is now {status}",
+                "line": "Changed automatically"
+            },
+            "saving": {
+                "title": "Saving your change",
+                "title_many": "Saving {count} changes",
+                "line": "No answer from the VRCX server yet, attempt {attempt}",
+                "waited": "{count} s, gives up after {limit} s"
+            }
         }
     },
     "instance_queue": {
