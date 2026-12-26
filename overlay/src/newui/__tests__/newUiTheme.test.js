@@ -365,6 +365,7 @@ describe('the New UI against upstream', () => {
         // Lines and edges
         ['views/Sidebar/Sidebar.vue', 'search-kbd'],
         ['views/Sidebar/Sidebar.vue', 'zero-margin-tabs'],
+        ['views/Sidebar/Sidebar.vue', 'search-container'],
         ['components/BackToTop.vue', '<ArrowUp'],
         ['components/ui/form/FormControl.vue', 'data-slot="form-control"'],
         ['components/ui/data-table/DataTableLayout.vue', 'dt-pagination-spacer'],

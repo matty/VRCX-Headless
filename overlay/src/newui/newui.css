@@ -2992,6 +2992,19 @@ html[data-ui='new'].dark .x-container {
 [data-ui='new'] .x-aside-container > div:first-child {
     align-items: center !important;
 }
+/* Beside the page: the search starts level with the menu's first row and a raised page's edge, and the tabs are level
+   with a page's filter row. */
+@media (min-width: 769px) {
+    [data-ui='new'] .x-aside-container .search-container {
+        padding-block: 0;
+    }
+    [data-ui='new'] .x-aside-container > div:first-child {
+        margin-bottom: 12px;
+    }
+    [data-ui='new'][data-new-ui-page-style='flush'] .x-aside-container > div:first-child {
+        margin-bottom: 4px;
+    }
+}
 [data-ui='new'] .x-aside-container button:has(> .lucide-bell) > span {
     top: 7px;
     right: 8px;
