@@ -1,9 +1,14 @@
 <template>
-    <WorldCover v-if="isNewUi && worldId" :world-id="worldId" class="room-picture" />
+    <span v-if="isNewUi && worldId" class="room-picture block bg-muted">
+        <WorldCover :world-id="worldId" class="size-full" />
+    </span>
 </template>
 
 <script setup>
-    /** The world's picture beside an instance's name on upstream's pages; not loaded with the switch off. */
+    /**
+     * The world's picture beside an instance's name on upstream's pages; not loaded with the switch off. Its box is
+     * there before it loads: a heading that grows later makes a virtual list measure and build its rows again.
+     */
     import { computed, defineAsyncComponent } from 'vue';
 
     import { isNewUi } from '../newUi';

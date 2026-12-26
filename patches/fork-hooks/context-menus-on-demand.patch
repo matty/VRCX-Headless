@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Build a card's right-click menus when they are first opened
+
+Friends Locations took a second or two to open with 70 friends online. Most
+of that was menus nobody had opened: every card has one for the friend and
+one for the location, and each sets up about fifteen components while
+closed. They are now built at the first right click or long press. The
+menus themselves, what opens them and where they appear are unchanged.
+
+Both components import upstream's menu by path and are used all over the
+app, so the fork's menu, which has the same names, takes its place in the
+import. An alias of the menu itself would reach every other menu too,
+including those that open as submenus or keep their own state.
+
+Patch-Topic: fork-hooks
+Patch-Name: context-menus-on-demand
+---
+ src/components/Location.vue        | 2 +-
+ src/components/UserContextMenu.vue | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/components/Location.vue b/src/components/Location.vue
+index cf900634ace730ac6e07be87422badd495a0cd12..2ac9fdafd7afc64cc44306a7a111779af59770f6 100644
+--- a/src/components/Location.vue
++++ b/src/components/Location.vue
+@@ -65,7 +65,7 @@
+     import { storeToRefs } from 'pinia';
+     import { useI18n } from 'vue-i18n';
+ 
+-    import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from './ui/context-menu';
++    import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from './ui/lazy-context-menu'; // fork
+ 
+     import {
+         getGroupName,
+diff --git a/src/components/UserContextMenu.vue b/src/components/UserContextMenu.vue
+index 4e2804aeead2b64747832089dcae70f615ea16df..c66d91ccb3c158d60aec450fe6868c92d68123ee 100644
+--- a/src/components/UserContextMenu.vue
++++ b/src/components/UserContextMenu.vue
+@@ -55,7 +55,7 @@
+         ContextMenuSeparator,
+         ContextMenuShortcut,
+         ContextMenuTrigger
+-    } from './ui/context-menu';
++    } from './ui/lazy-context-menu'; // fork
+     import { isRealInstance, parseLocation } from '../shared/utils';
+     import { useGameStore, useLaunchStore, useLocationStore, useUserStore } from '../stores';
+     import { instanceRequest, notificationRequest, queryRequest } from '../api';
