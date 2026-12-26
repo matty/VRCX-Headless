@@ -194,7 +194,7 @@ async function readPeople(args) {
                 AND NOT EXISTS (
                     SELECT 1 FROM gamelog_join_leave l
                     WHERE l.display_name = j.display_name AND l.location = j.location
-                        AND (l.created_at > j.created_at OR (l.created_at = j.created_at AND l.type = 'OnPlayerLeft'))
+                        AND (l.created_at > j.created_at OR (l.created_at = j.created_at AND l.id > j.id))
                 )
         ),
         inside AS (
@@ -255,16 +255,17 @@ async function readNotSeen(prefix, since, until) {
         `WITH met AS (
             SELECT f.user_id, f.display_name, j.created_at, ${stay('j.time')} AS stay_ms, j.type
             FROM ${prefix}_friend_log_current f CROSS JOIN gamelog_join_leave j
-            WHERE j.user_id = f.user_id AND j.created_at >= @seen_from AND j.created_at < @until
+            WHERE j.user_id = f.user_id AND j.created_at >= @seen_from AND j.created_at < @scan_to
             UNION ALL
             SELECT f.user_id, f.display_name, j.created_at, ${stay('j.time')}, j.type
             FROM ${prefix}_friend_log_current f CROSS JOIN gamelog_join_leave j
             WHERE j.display_name = f.display_name AND f.display_name != '' AND COALESCE(j.user_id, '') = ''
-                AND j.created_at >= @seen_from AND j.created_at < @until
+                AND j.created_at >= @seen_from AND j.created_at < @scan_to
         )
         SELECT user_id, COALESCE(display_name, ''), ${ms('MAX(created_at)')},
             SUM(CASE WHEN type = 'OnPlayerLeft' THEN stay_ms ELSE 0 END) AS time_ms, COUNT(*) OVER ()
         FROM met
+        WHERE created_at < @until OR (stay_ms > 0 AND ${ms('created_at')} - stay_ms < @until_ms)
         GROUP BY user_id
         HAVING MAX(created_at) < @since
         ORDER BY time_ms DESC, MAX(created_at) DESC
@@ -273,6 +274,9 @@ async function readNotSeen(prefix, since, until) {
             '@seen_from': iso(Math.max(0, since - NOT_SEEN_LOOKBACK_MS)),
             '@since': iso(since),
             '@until': iso(until),
+            '@until_ms': until,
+            // A stay is recorded when it ends, which can be after the period it covers.
+            '@scan_to': iso(until + MAX_STAY_MS),
             '@limit': TOP_ROWS
         }
     );

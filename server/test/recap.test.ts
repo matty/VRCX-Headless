@@ -217,6 +217,23 @@ describe('the people', () => {
         ]);
     });
 
+    it('counts someone who left and came back within the same second as still here', async () => {
+        const start = FROM + DAY;
+        await visit(start, 0, 1);
+        await joined(start, 1);
+        await left(start + 10 * MIN, 1, 10 * MIN);
+        await joined(start + 10 * MIN, 1);
+        // In and out again within a second: gone.
+        await joined(start + 10 * MIN, 2);
+        await left(start + 10 * MIN, 2, 0);
+        const now = start + 30 * MIN;
+        const recap = await getRecap(RANGE, { now, openVisit: { location: inst(1), startedAt: start, now } });
+        expect(recap.people.map(({ userId, timeMs }) => [userId, timeMs])).toEqual([
+            [user(1), 30 * MIN],
+            [user(2), 0]
+        ]);
+    });
+
     it('counts those still in the instance with me up to now', async () => {
         const start = FROM + DAY;
         await visit(start, 0, 1);
@@ -267,6 +284,19 @@ describe('the friends', () => {
             { userId: user(2), displayName: 'Person 2', lastSeen: FROM - 9 * DAY, timeMs: 2 * HOUR },
             { userId: user(1), displayName: 'Person 1', lastSeen: FROM - 3 * DAY, timeMs: HOUR }
         ]);
+    });
+
+    it('does not list a friend who was there from before the period until after it', async () => {
+        const day = { from: FROM, to: FROM + DAY };
+        for (const n of [1, 2, 3]) {
+            await befriend(n, FROM - 500 * DAY);
+            await joined(FROM - HOUR, n, n === 2 ? { userId: '' } : {});
+        }
+        await left(FROM + DAY + HOUR, 1, DAY + 2 * HOUR);
+        await left(FROM + DAY + HOUR, 2, DAY + 2 * HOUR, { userId: '' });
+        // Met again only after it.
+        await left(FROM + DAY + HOUR, 3, MIN);
+        expect((await getRecap(day, LATER)).notSeen).toMatchObject([{ userId: user(3), lastSeen: FROM - HOUR }]);
     });
 
     it('looks back a whole period from now while the period is still running', async () => {
