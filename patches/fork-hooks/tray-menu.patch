@@ -1,0 +1,172 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Fill the tray icon's menu and the taskbar button's
+
+Right-clicking the tray icon offered Open, DevTools and Quit. It now sets the
+VRChat status, opens the pages people go to most with their counts, opens the
+photo and data folders, marks notifications as read, rejoins the last
+instance, switches the dark icon and restarts VRCX. On Windows it is drawn in
+the app's own colours; Linux and macOS draw tray menus themselves. DevTools
+still opens with Ctrl+Shift+I.
+
+On Windows the taskbar button's right-click menu has the status, pages and
+folders too. Windows starts the app again to pick one, so the main process
+hands such a start to the menu, and a restart leaves that argument out, or it
+would set the same status again.
+
+What is in the menus is the fork's (src/composables/useTrayMenu.js, trayMenu.js
+and taskbarMenu.js in src-electron). The edits hand it the tray in place of
+upstream's fixed menu, start it from the left menu, which is there as long as
+an account is signed in and holds the actions it reuses, and package its page.
+
+Patch-Topic: fork-hooks
+Patch-Name: tray-menu
+---
+ electron-builder.config.js          |  2 ++
+ src-electron/main.js                | 47 ++++++++++++-----------------
+ src-electron/preload.js             |  3 ++
+ src/components/nav-menu/NavMenu.vue |  2 ++
+ 4 files changed, 27 insertions(+), 27 deletions(-)
+
+diff --git a/electron-builder.config.js b/electron-builder.config.js
+index 0694938394c0498a2130d89b54f5bd4cb15373f5..c41a338bb31c230e033d9c958ef536322b5f21ec 100644
+--- a/electron-builder.config.js
++++ b/electron-builder.config.js
+@@ -25,6 +25,8 @@ module.exports = {
+         'client-desktop/transfer.js',
+         'client-desktop/splash.html',
+         'client-desktop/splash.js',
++        'client-desktop/tray-menu.html',
++        'client-desktop/tray-menu.js',
+         'node_modules/qrcode-generator/dist/qrcode.js',
+         'images/VRCX.png',
+         'images/VRCX.ico',
+diff --git a/src-electron/main.js b/src-electron/main.js
+index 60ab5584995887a92acb95d975b525738775bb17..4046fcc6f37d1e49561bbad983aa22450cf1b81f 100644
+--- a/src-electron/main.js
++++ b/src-electron/main.js
+@@ -6,7 +6,6 @@ const {
+     app,
+     clipboard,
+     Tray,
+-    Menu,
+     dialog,
+     Notification: ElectronNotification,
+     nativeImage,
+@@ -294,6 +293,20 @@ const { installTitleBar, registerWindowFrame, windowFrameOptions } = require('./
+ const { iconName, registerDarkIcon } = require('./darkIcon');
+ registerDarkIcon({ ipcMain, getVRCXStorage: () => VRCXStorage, onChange: () => refreshIcons() });
+ registerWindowFrame({ ipcMain, getVRCXStorage: () => VRCXStorage, getMainWindow: () => mainWindow });
++// Fork: the tray icon's menu (trayMenu.js) and, on Windows, the taskbar button's.
++const { withoutPick } = require('./taskbarMenu');
++const trayMenu = require('./trayMenu').createTrayMenu({
++    electron: require('electron'),
++    rootDir,
++    getMainWindow: () => mainWindow,
++    showMainWindow: () => showWindow(mainWindow),
++    getIconFile: () => `${iconName(VRCXStorage)}.png`,
++    restart: restartApp,
++    quit: () => {
++        appIsQuitting = true;
++        app.quit();
++    }
++});
+ require('./headlessTransfer').install(
+     {
+         getMainWindow: () => mainWindow,
+@@ -328,6 +341,9 @@ if (!gotTheLock) {
+     app.quit();
+ } else {
+     app.on('second-instance', (_event, commandLine, _workingDirectory) => {
++        if (trayMenu.takeLaunch(commandLine)) {
++            return; // fork: an entry of the taskbar button's menu
++        }
+         showWindow(mainWindow, commandLine);
+         if (mainWindow && commandLine.length >= 2) {
+             try {
+@@ -426,7 +442,7 @@ function restartApp() {
+         destroyTray();
+         app.exit(0);
+     } else {
+-        app.relaunch();
++        app.relaunch({ args: withoutPick(process.argv.slice(1)) }); // fork: taskbarMenu.js
+         app.quit();
+     }
+ }
+@@ -936,32 +952,8 @@ function getTrayIconForColor(color) {
+ function createTray() {
+     trayIcon = getTrayIconForColor(null);
+     tray = new Tray(trayIcon);
+-    const contextMenu = Menu.buildFromTemplate([
+-        {
+-            label: 'Open',
+-            type: 'normal',
+-            click: function () {
+-                mainWindow.show();
+-            }
+-        },
+-        {
+-            label: 'DevTools',
+-            type: 'normal',
+-            click: function () {
+-                mainWindow.webContents.openDevTools();
+-            }
+-        },
+-        {
+-            label: 'Quit VRCX Headless Desktop',
+-            type: 'normal',
+-            click: function () {
+-                appIsQuitting = true;
+-                app.quit();
+-            }
+-        }
+-    ]);
+     tray.setToolTip('VRCX Headless Desktop');
+-    tray.setContextMenu(contextMenu);
++    trayMenu.attach(tray); // fork
+ 
+     tray.on('click', () => {
+         mainWindow.show();
+@@ -1347,6 +1339,7 @@ app.whenReady().then(async () => {
+     }
+     createWindow();
+     createTray();
++    trayMenu.takeLaunch(process.argv); // fork
+     installVRCX();
+ 
+     // only initialise when the app is ready otherwise it could get called early and crash the app
+diff --git a/src-electron/preload.js b/src-electron/preload.js
+index 9b9e6f07dbad9d38184ed8b1427de25e24cdecd4..b8fc3f0fdea1503a3bac0bd813ee52521a725a6a 100644
+--- a/src-electron/preload.js
++++ b/src-electron/preload.js
+@@ -122,6 +122,9 @@ contextBridge.exposeInMainWorld('electron', {
+     setWindowFrame: (custom) => ipcRenderer.invoke('vrcx-window-frame-set', custom),
+     windowAction: (action) => ipcRenderer.invoke('vrcx-window-action', action),
+     setDarkIcon: (dark) => ipcRenderer.invoke('vrcx-dark-icon-set', dark), // fork: darkIcon.js
++    // Fork: the tray menu's entries, and the one picked (trayMenu.js)
++    setTrayMenu: (menu) => ipcRenderer.invoke('vrcx-tray-menu-set', menu),
++    onTrayMenuPicked: (callback) => registerManagedListener('trayMenuPicked', callback),
+     setThemeSource: (source) => ipcRenderer.invoke('app:setThemeSource', source),
+     onSystemThemeChanged: (callback) => registerManagedListener('systemThemeChanged', callback),
+     openFileDialog: () => ipcRenderer.invoke('dialog:openFile'),
+diff --git a/src/components/nav-menu/NavMenu.vue b/src/components/nav-menu/NavMenu.vue
+index 7b53fafe6d6fb27ecd37ce6c7fdc5c5f33e1113f..f14174345b4d18e6fd32a38c2c7050e57ed4dbf5 100644
+--- a/src/components/nav-menu/NavMenu.vue
++++ b/src/components/nav-menu/NavMenu.vue
+@@ -178,6 +178,7 @@
+     import { useNavTheme } from './composables/useNavTheme';
+     import { useToolActions } from '../../composables/useToolActions';
+     import { useToolNavPinning } from '../../composables/useToolNavPinning';
++    import { useTrayMenu } from '../../composables/useTrayMenu'; // fork
+     import { Kbd } from '@/components/ui/kbd';
+     import {
+         ContextMenu,
+@@ -240,6 +241,7 @@
+ 
+     const { directAccessPaste } = useSearchStore();
+     const { triggerTool } = useToolActions();
++    useTrayMenu({ triggerTool }); // fork
+     const { unpinToolFromNav } = useToolNavPinning();
+     const { logout } = useAuthStore();
+     const modalStore = useModalStore();
