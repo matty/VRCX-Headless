@@ -2,6 +2,14 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.26.2 (2026-12-26)
+
+No server changes: this release is client-only and needs no redeploy.
+
+### Client-only changes
+
+- Redesign the New UI's profile, Game Log, notifications and menus ([#87](https://github.com/matty/VRCX-Headless/pull/87)) by [@matty](https://github.com/matty)
+
 ## v20261114.26.1 (2026-12-25)
 
 No server changes: this release is client-only and needs no redeploy.
