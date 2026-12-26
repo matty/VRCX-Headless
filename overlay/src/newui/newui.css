@@ -276,11 +276,42 @@ html[data-ui='new'].dark .x-container {
 
 /* A folder is a heading over its pages, which line up with the ones above. Its icon goes, but not the dot in it. */
 [data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] {
+    position: relative;
     margin-top: 8px;
     background: transparent;
     color: var(--muted-foreground);
     font-size: 12px;
     font-weight: 500;
+}
+
+/* The heading of a section, in the menu and in a pop-up one, has a faint line under it, as wide as the text of its rows. */
+[data-ui='new']
+    :is(
+        .group\/collapsible > [data-sidebar='menu-button'],
+        [data-slot='dropdown-menu-label'],
+        [data-slot='context-menu-label'],
+        [data-slot='select-label'],
+        [data-slot='command-group-heading'],
+        [data-slot='popover-content'] > .overflow-auto.rounded-md.border .absolute > .text-xs.font-medium,
+        [data-slot='popover-content'] .text-\[11px\].uppercase:not([data-state='closed'])
+    )::after {
+    content: '';
+    position: absolute;
+    right: var(--heading-line-inset, 10px);
+    bottom: var(--heading-line-bottom, 0);
+    left: var(--heading-line-inset, 10px);
+    height: 1px;
+    background: color-mix(in srgb, var(--foreground) 10%, transparent);
+    pointer-events: none;
+}
+
+[data-ui='new']
+    :is(
+        .group\/collapsible > [data-sidebar='menu-button'],
+        .manage-panel [data-slot='dropdown-menu-label'],
+        [data-slot='command-group-heading']
+    ) {
+    --heading-line-inset: 8px;
 }
 
 [data-ui='new'] .group\/collapsible > [data-sidebar='menu-button']:hover {
@@ -309,7 +340,7 @@ html[data-ui='new'].dark .x-container {
 [data-ui='new'] [data-slot='sidebar-menu-sub'] {
     gap: 4px;
     margin: 0;
-    padding: 0;
+    padding: 4px 0 0;
     border: 0;
 }
 
@@ -427,6 +458,7 @@ html[data-ui='new'].dark .x-container {
 
 /* What Manage opens (NavManagePanel): each theme as a swatch of its ground, the accents, the densities as one switch. */
 [data-ui='new'] .manage-panel [data-slot='dropdown-menu-label'] {
+    margin-bottom: 8px;
     padding: 10px 8px 6px;
     color: var(--muted-foreground);
     font-size: 12.5px;
@@ -831,6 +863,8 @@ html[data-ui='new'].dark .x-container {
 }
 
 [data-ui='new'] :is([data-slot='dropdown-menu-label'], [data-slot='context-menu-label'], [data-slot='select-label']) {
+    position: relative;
+    margin-bottom: 4px;
     padding: 8px 10px 6px;
     color: var(--muted-foreground);
     font-size: 12px;
@@ -839,6 +873,7 @@ html[data-ui='new'].dark .x-container {
 
 /* A label that stays in view over a long list covers the rows that pass under it. */
 [data-ui='new'] [data-slot='dropdown-menu-label'].sticky {
+    position: sticky;
     top: -6px;
     background: var(--popover);
 }
@@ -846,6 +881,27 @@ html[data-ui='new'].dark .x-container {
 /* What divides a panel of settings is quieter here than on the page. */
 [data-ui='new'] [data-slot='popover-content'] [data-slot='separator'] {
     background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+/* The other headings of sections: in quick search, in a list with a search field and in a pop-up of settings. */
+[data-ui='new'] [data-slot='command-group-heading'] {
+    position: relative;
+    margin-bottom: 4px;
+}
+
+/* The list places its rows itself, so the line keeps clear of the row below from inside the heading. */
+[data-ui='new'] [data-slot='popover-content'] > .overflow-auto.rounded-md.border .absolute > .text-xs.font-medium {
+    --heading-line-bottom: 2px;
+
+    position: relative;
+    padding: 0 10px;
+}
+
+[data-ui='new'] [data-slot='popover-content'] .text-\[11px\].uppercase:not([data-state='closed']) {
+    --heading-line-inset: 0;
+
+    position: relative;
+    padding-bottom: 6px;
 }
 
 /* A list with a search field over it (`VirtualCombobox.vue`) is one pop-up, not a box in a box. */
