@@ -110,7 +110,10 @@
     /** @param {string} key @param {object} [values] */
     const text = (key, values) => t(`view.settings.general.fork_update.${key}`, values ?? {});
 
-    /** What went wrong: an update that did not install, a server without a matching release, or no answer. */
+    /**
+     * What went wrong: an update that did not install, no answer, or no matching release. The server answers the
+     * last one too when it could not reach GitHub, so its text says both.
+     */
     const failure = computed(() => {
         const client = installedForkVersion.value;
         if (forkUpdateVersion.value) {
