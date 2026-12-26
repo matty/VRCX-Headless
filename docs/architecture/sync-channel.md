@@ -158,7 +158,7 @@ Close codes are in `shared/protocol/version.ts`:
 | 4005 | the session was revoked or expired                       | stops; the browser reloads to its sign-in, the desktop logs out of the server |
 | 4006 | the server switched VRChat account and rotated its epoch | reconnects at once and resyncs in the new epoch                               |
 
-A refused upgrade reaches the link as an ordinary failed connection, retried with back-off. Revocation and expiry: each sync socket is tagged with its session's `jti` and expiry; a revocation closes its sockets with 4005, an expiry sweep does the same, and a session refresh moves the sockets to the new session instead of closing them (`server/src/http-server.ts`).
+A refused upgrade reaches the link as an ordinary failed connection, retried with back-off. A session the server does not know after a restart (its data was replaced, say) therefore never gets a 4005; an RPC the server itself answers 401 twice in a row ends the link the same way (`onSignedOut`, `shared/link/rpc.ts`). A 401 without the server's own reply, such as a proxy's, does not. Revocation and expiry: each sync socket is tagged with its session's `jti` and expiry; a revocation closes its sockets with 4005, an expiry sweep does the same, and a session refresh moves the sockets to the new session instead of closing them (`server/src/http-server.ts`).
 
 ## Protocol versions
 

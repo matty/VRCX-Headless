@@ -510,6 +510,38 @@ describe('timeouts and refusals', () => {
         expect(actions.toast.mock.calls).toEqual([['warning', RPC_TOASTS.mayNotBeSaved]]);
     });
 
+    const NOT_AUTHENTICATED = { kind: 'reply', status: 401, body: '{"ok":false,"error":"Not authenticated"}' } as const;
+
+    it('returns to sign-in once when the server refuses the session twice', async () => {
+        const { link, transport, actions, sent } = setUp(() => NOT_AUTHENTICATED);
+        await link.start();
+        transport.hello();
+        const errors = await Promise.all([1, 2].map(() => settle(link.rpc(...WRITE), 0)));
+        expect(errors.map(({ error }) => error?.message)).toEqual(
+            Array(2).fill('Not authenticated with the VRCX server')
+        );
+        expect(sent).toHaveLength(4);
+        expect(link.state).toBe('stopped');
+        expect(actions.onSessionEnded).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the session when the repeat of a refused request is accepted', async () => {
+        const { link, actions, sent } = setUp((_entry, index) =>
+            index === 0 ? NOT_AUTHENTICATED : { kind: 'reply', status: 200, body: '{"ok":true,"result":1}' }
+        );
+        expect(await link.rpc(...WRITE)).toBe(1);
+        expect(sent).toHaveLength(2);
+        expect(actions.onSessionEnded).not.toHaveBeenCalled();
+    });
+
+    it("keeps the session on a 401 that is not the server's own", async () => {
+        const { link, actions, sent } = setUp(() => ({ kind: 'reply', status: 401, body: '<html>' }));
+        const { error } = await settle(link.rpc(...WRITE), 0);
+        expect(error?.message).toMatch(/Not authenticated/);
+        expect(sent).toHaveLength(1);
+        expect(actions.onSessionEnded).not.toHaveBeenCalled();
+    });
+
     it('ends a write that may have run on the unknown outcome when a later attempt is not authenticated', async () => {
         const { link, actions, sent } = setUp((_entry, index) =>
             index === 0 ? { kind: 'unknown', error: 'reply lost' } : { kind: 'reply', status: 401, body: '' }

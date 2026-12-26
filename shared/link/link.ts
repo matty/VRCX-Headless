@@ -98,6 +98,12 @@ export function createLink({
         clientId,
         toast: (level, text) => actions.toast(level, text),
         onSaving: (progress) => actions.onSaving(progress),
+        // A restarted server cannot close a socket it never had with 4005, so its 401 says the same.
+        onSignedOut: () => {
+            if (!stopped()) {
+                stop(() => actions.onSessionEnded());
+            }
+        },
         state: () => state,
         timers,
         now,
