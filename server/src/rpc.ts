@@ -7,7 +7,8 @@
  * server's cookie jar and never talk to `api.vrchat.cloud` themselves),
  * `update` (the server-driven desktop updater, and the server's own update), the user and entity caches,
  * `tempAutoAccept` (the list
- * the server answers invite requests from), and `request`, which tells a
+ * the server answers invite requests from), `recap` (the numbers of the
+ * Recap page, computed here because the database is), and `request`, which tells a
  * client that lost a reply what became of its request
  * (`http/rpc-reliability.ts`, which also wraps this dispatcher).
  *
@@ -43,6 +44,7 @@
  */
 import { buildConfigSnapshot } from './http/config-snapshot.ts';
 import { getFreshEntity, getStoredEntity } from './entity-cache.ts';
+import { recapTarget } from './features/recap.ts';
 import { tempAutoAcceptTarget } from './features/temp-auto-accept.ts';
 import { log } from './log.ts';
 import {
@@ -137,7 +139,9 @@ const targets: Record<string, (handle: import('./db/database.ts').DatabaseHandle
     request: (_handle, options) =>
         options.requestStatus ? { status: (id, heldFor) => options.requestStatus(id, heldFor) } : null,
     // The temporary auto-accept list (`features/temp-auto-accept.ts`), once the server has loaded it.
-    tempAutoAccept: () => tempAutoAcceptTarget()
+    tempAutoAccept: () => tempAutoAcceptTarget(),
+    // The Recap page's numbers (`features/recap.ts`). Only reads.
+    recap: () => recapTarget
 };
 
 /** How long a client's `initUserTables` waits for VRChat before skipping. */

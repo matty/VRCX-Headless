@@ -24,6 +24,7 @@ import {
     refreshFavorites
 } from '@/coordinators/favoriteCoordinator.js';
 import gameLogService from '@/services/gameLog.js';
+import { getRecap } from '@/services/recap.js';
 import { setTempAutoAcceptEnabled, setTempAutoAcceptUserIds } from '@/shared/utils/tempAutoAccept.js';
 import { findUserByDisplayName } from '@/shared/utils/user.js';
 import { useGameStore } from '@/stores/game.js';
@@ -42,6 +43,7 @@ import type * as Game from '../../src/upstream/game.d.ts';
 import type * as GameLog from '../../src/upstream/game-log.d.ts';
 import type * as Group from '../../src/upstream/group.d.ts';
 import type * as Notification from '../../src/upstream/notification.d.ts';
+import type * as RecapFacade from '../../src/upstream/recap.d.ts';
 import type * as Settings from '../../src/upstream/settings.d.ts';
 import type * as TempAutoAccept from '../../src/upstream/temp-auto-accept.d.ts';
 import type * as User from '../../src/upstream/user.d.ts';
@@ -109,7 +111,9 @@ export const checks = {
     setNextClearVRCXCacheCheck: updateLoopStore.setNextClearVRCXCacheCheck satisfies ExistenceOnly,
     // temp-auto-accept.d.ts
     setTempAutoAcceptEnabled: setTempAutoAcceptEnabled satisfies TempAutoAccept.SetTempAutoAcceptEnabled,
-    setTempAutoAcceptUserIds: setTempAutoAcceptUserIds satisfies TempAutoAccept.SetTempAutoAcceptUserIds
+    setTempAutoAcceptUserIds: setTempAutoAcceptUserIds satisfies TempAutoAccept.SetTempAutoAcceptUserIds,
+    // recap.d.ts
+    getRecap: getRecap satisfies RecapFacade.GetRecap
 };
 
 // The sentinels: each assigns a wrong facade under `@ts-expect-error`. If

@@ -97,6 +97,7 @@ export function fakeActions(overrides: Partial<LinkActions> = {}): Record<keyof 
         initFriendLogHistoryTable: vi.fn(async () => {}),
         initNotifications: vi.fn(async () => {}),
         toast: vi.fn(),
+        onSaving: vi.fn(),
         onProtocolMismatch: vi.fn(),
         onSessionEnded: vi.fn(),
         ...overrides

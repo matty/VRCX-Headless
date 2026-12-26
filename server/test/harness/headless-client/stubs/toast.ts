@@ -22,6 +22,8 @@ export const toast = Object.assign(level('default'), {
     loading: level('loading'),
     custom: level('custom'),
     dismiss: () => {},
+    /** Nothing is on a screen here, so no message is held back as already showing. */
+    getToasts: () => [],
     promise: (promise: unknown) => promise
 });
 

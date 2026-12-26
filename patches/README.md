@@ -59,6 +59,7 @@ The fork's English strings live in `overlay/src/localization/fork/en.json`, laid
 - `notifications/`: Add a patch here when it changes notifications, tray and in-app dots, persistent invite toasts, game-log notifications or auto-accept.
 - `friends-and-users/`: Add a patch here when it changes friend sync, presence, the friend log, the sidebar, the user dialog or avatar lookups.
 - `current-instance/`: Add a patch here when it changes the Current Instance page or the instance card it shares with the profile tab (drift test: `src/components/__tests__/instanceCardDrift.test.js`).
+- `recap/`: Add a patch here when it changes how the Recap page is reached; the page itself is in `overlay/src/views/Recap/`.
 - `activity/`: Add a patch here when it changes the Activity tab's sessions, caches or counting.
 - `security/`: Add a patch here when it closes a security hole in upstream's own code. Offer it upstream, and drop it at the sync after upstream takes it.
 - `other-features/`: Add a patch here only when it fits no other topic.

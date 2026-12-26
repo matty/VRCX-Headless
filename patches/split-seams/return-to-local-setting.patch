@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Offer the way back to local mode in Settings
+
+A desktop attached to a server can go back to local mode, which replaces or
+leaves behind a database. That is rarely wanted and easy to regret, so it
+belongs at the end of Settings > Advanced and not in the status bar, where it
+sat one click from everyday controls.
+
+The group and its dialog are the fork's (ReturnToLocalMode.vue), and show
+nothing in a browser or in local mode. This is the line that puts them on the
+page: the tab's list of groups is upstream's, with no place to add one.
+
+Patch-Topic: split-seams
+Patch-Name: return-to-local-setting
+---
+ src/views/Settings/components/Tabs/AdvancedTab.vue | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/views/Settings/components/Tabs/AdvancedTab.vue b/src/views/Settings/components/Tabs/AdvancedTab.vue
+index c3ad3d9bb1903ca0b4a21d3238cbe89acaef551e..43c6dbba9d3ab02a7dada1338a89b99391f43d73 100644
+--- a/src/views/Settings/components/Tabs/AdvancedTab.vue
++++ b/src/views/Settings/components/Tabs/AdvancedTab.vue
+@@ -418,6 +418,8 @@
+             </SettingsGroup>
+         </template>
+ 
++        <ReturnToLocalMode />
++
+         <RegistryBackupDialog />
+         <PhotonSettings v-if="photonLoggingEnabled" />
+     </div>
+@@ -457,6 +459,7 @@
+ 
+     import PhotonSettings from '../PhotonSettings.vue';
+     import RegistryBackupDialog from '../../../Tools/dialogs/RegistryBackupDialog.vue';
++    import ReturnToLocalMode from '../ReturnToLocalMode.vue';
+     import SettingsGroup from '../SettingsGroup.vue';
+     import SettingsItem from '../SettingsItem.vue';
+     import { isHostWindows } from '../../../../shared/utils/hostOs.js';

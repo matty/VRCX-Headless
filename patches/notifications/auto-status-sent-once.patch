@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Send the automatic status once while VRChat is slow to answer
+
+Upstream's loop checks the automatic status every 3 seconds and compares it
+with the status VRChat last confirmed. When VRChat took longer than that to
+answer, the change was sent again, and each answer announced "Status
+automatically changed to ...". On the server each of those is a notice of
+its own, so every client showed the same toast twice.
+
+The function is called by upstream's update loop, which the server runs
+unmodified, and only it knows that its request is still pending.
+
+Patch-Topic: notifications
+Patch-Name: auto-status-sent-once
+---
+ src/coordinators/userCoordinator.js | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/src/coordinators/userCoordinator.js b/src/coordinators/userCoordinator.js
+index 774b3fc3e2b8d49ff2779e6447689d617c544eba..987731f0a48cfab06f3d1c4659fbea130e7be932 100644
+--- a/src/coordinators/userCoordinator.js
++++ b/src/coordinators/userCoordinator.js
+@@ -1074,6 +1074,9 @@ export function addCustomTag(data) {
+     sharedFeedStore.addTag(data.UserId, data.TagColour);
+ }
+ 
++// Fork: a status change VRChat has not answered yet.
++let autoStateChangePending = false;
++
+ export function updateAutoStateChange() {
+     const userStore = useUserStore();
+     const generalSettingsStore = useGeneralSettingsStore();
+@@ -1149,7 +1152,7 @@ export function updateAutoStateChange() {
+             : generalSettingsStore.autoStateChangeAloneStatus
+     );
+ 
+-    if (currentStatus === newStatus) {
++    if (currentStatus === newStatus || autoStateChangePending) {
+         return;
+     }
+ 
+@@ -1160,7 +1163,10 @@ export function updateAutoStateChange() {
+         params.statusDescription = generalSettingsStore.autoStateChangeAloneDesc;
+     }
+ 
+-    userRequest.saveCurrentUser(params).then(() => {
++    const saving = userRequest.saveCurrentUser(params);
++    autoStateChangePending = true;
++    saving.catch(() => {}).finally(() => (autoStateChangePending = false));
++    saving.then(() => {
+         const text = `Status automatically changed to ${newStatus}`;
+         if (AppDebug.errorNoty) {
+             toast.dismiss(AppDebug.errorNoty);

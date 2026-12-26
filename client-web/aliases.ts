@@ -34,6 +34,10 @@ export const clientWebAliases = {
     // The temporary auto-accept list is the server's: only the server
     // answers invite requests, so a browser reads and changes its list.
     'vrcx-patched/src/shared/utils/tempAutoAccept.js': 'client-web/shims/temp-auto-accept.ts',
+
+    // The Recap page's numbers come from the database, which the server has.
+    'vrcx-patched/src/services/recap.js': 'client-web/shims/recap.ts',
+
     // The phone layout: a wrapper that renders upstream's layout unchanged and adds a tab bar at phone width.
     // An overlay file, so Tailwind and `@/` imports reach it; only this alias loads it.
     'vrcx-patched/src/views/Layout/MainLayout.vue': 'vrcx-patched/src/components/mobile/MobileLayout.vue'

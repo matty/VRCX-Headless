@@ -12,8 +12,8 @@
 
 /**
  * Order is display order only; priority is user-defined. Each color needs a
- * `images/VRCX_notify_<color>.{png,ico}` and `VRCX_dark_notify_<color>.*`
- * (`scripts/generate-icons.mts`); `red` is upstream's `VRCX_notify.*`.
+ * `images/VRCX_notify_<color>.{png,ico}` (`scripts/generate-tray-icons.sh`);
+ * `red` is the original `VRCX_notify.*`.
  */
 export const TRAY_DOT_COLORS = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple'];
 

@@ -95,6 +95,8 @@ export const USERCACHE_METHODS = ['get'] as const;
 export const ENTITYCACHE_METHODS = ['get', 'getFresh'] as const;
 /** The temporary auto-accept list the server holds. */
 export const TEMP_AUTO_ACCEPT_METHODS = ['get', 'setEnabled', 'setUserIds'] as const;
+/** The Recap page's numbers for one period; only reads. */
+export const RECAP_METHODS = ['get'] as const;
 
 /** Asks the server what became of an earlier request; served once requests are recorded. */
 export const REQUEST_METHODS = ['status'] as const;

@@ -9,7 +9,7 @@
  * drops it when the process dies, however it dies, so there is nothing stale
  * to detect, and nobody can take it from a process that is only paused. It
  * works between containers on one machine. It is not relied on between
- * machines sharing a network drive (docs/decisions/0021).
+ * machines sharing a network drive (docs/decisions/0022).
  *
  * What would drop the lock without a word:
  *

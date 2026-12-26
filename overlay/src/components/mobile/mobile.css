@@ -320,8 +320,9 @@
 
     /* Toasts shown at the bottom of the screen (upstream's default) sit above the tab bar instead of over it,
        where they took its taps until they went. vue-sonner places them with an inline offset, hence the
-       !important. Toasts at the top need nothing. */
-    [data-sonner-toaster][data-y-position='bottom'] {
+       !important. Toasts at the top need nothing. The second selector is the New UI's (NotificationStack.vue). */
+    [data-sonner-toaster][data-y-position='bottom'],
+    .popups__edge[data-y-position='bottom'] {
         bottom: calc(var(--vrcx-mobile-bottom-chrome) + 0.5rem) !important;
     }
 

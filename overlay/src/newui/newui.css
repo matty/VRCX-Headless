@@ -1048,7 +1048,12 @@ html[data-ui='new'].dark .x-container {
 [data-new-ui-page='explore-instances'] .new-ui-fill > :first-child > span.header,
 [data-new-ui-page='tools'] .options-container > span.header,
 [data-new-ui-page='settings'] .new-ui-fill > div > .shrink-0:first-child,
-:is([data-new-ui-page='gallery'], [data-new-ui-page='screenshot-metadata'], [data-new-ui-page='vrchat-store'])
+:is(
+        [data-new-ui-page='gallery'],
+        [data-new-ui-page='screenshot-metadata'],
+        [data-new-ui-page='recap'],
+        [data-new-ui-page='vrchat-store']
+    )
     .new-ui-fill
     > div:first-child:has(> .header) {
     display: none;

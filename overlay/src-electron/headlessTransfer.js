@@ -15,8 +15,9 @@
  * the server session and loads the app, and this install is still local.
  *
  * The window is replaced by `client-desktop/transfer.html` for the duration so
- * nothing writes to the database being copied. Its state lives here, because
- * the page that started it is gone by then.
+ * nothing writes to the database being copied; it follows `transferProgress.js`.
+ *
+ * The other direction is `returnToLocal.js`.
  */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -27,35 +28,16 @@ const path = require('node:path');
 const { app, ipcMain } = require('electron');
 
 const { getDesktopMode, setDesktopMode } = require('./desktopMode');
+const returnToLocal = require('./returnToLocal');
+const progress = require('./transferProgress');
 const { createSnapshotPlace, removeLeftoverSnapshots } = require('./transferSnapshot');
 
-/**
- * @typedef {{
- *     phase: 'idle' | 'snapshot' | 'upload' | 'waiting' | 'error';
- *     sent: number;
- *     total: number;
- *     error: string | null;
- * }} TransferState
- */
-
-/** @type {TransferState} */
-let state = { phase: 'idle', sent: 0, total: 0, error: null };
+const { setState } = progress;
 
 /** @type {any} */
 let host;
 /** @type {any} */
 let serverConnection;
-
-/**
- * @param {Partial<TransferState>} patch
- */
-function setState(patch) {
-    state = { ...state, ...patch };
-    const win = host.getMainWindow();
-    if (win && !win.isDestroyed()) {
-        win.webContents.send('vrcx-transfer-progress', state);
-    }
-}
 
 /**
  * @param {string} file
@@ -127,6 +109,18 @@ function uploadFile(login, file, sha256, size) {
 }
 
 /**
+ * Makes the server the default one. Local mode never reads the saved servers,
+ * so they are read first: a computer that came back from headless mode still
+ * has some, and adding to an unread list would drop them.
+ *
+ * @param {{ url: string; token: string }} login
+ */
+function rememberServer(login) {
+    serverConnection.loadServers();
+    serverConnection.upsertServer(login.url, login.token, { isDefault: true });
+}
+
+/**
  * @param {{ url: string; token: string }} login
  */
 async function runTransfer(login) {
@@ -156,7 +150,7 @@ async function runTransfer(login) {
         }
 
         // From here the server is the owner; remember it and become its client.
-        serverConnection.upsertServer(login.url, login.token, { isDefault: true });
+        rememberServer(login);
         setDesktopMode(host.getVRCXStorage(), 'headless');
         setState({ phase: 'waiting', sent: size });
         host.restartApp();
@@ -177,7 +171,7 @@ function refusal(action) {
     if (getDesktopMode(host.getVRCXStorage()) !== 'local') {
         return { ok: false, error: 'Already in headless mode.' };
     }
-    if (action === 'transfer' && (state.phase === 'snapshot' || state.phase === 'upload')) {
+    if (action === 'transfer' && ['snapshot', 'upload'].includes(progress.getState().phase)) {
         return { ok: false, error: 'A transfer is already running.' };
     }
     return null;
@@ -189,7 +183,7 @@ function refusal(action) {
  * @param {{ url: string; token: string }} login
  */
 function beginTransfer(login) {
-    state = { phase: 'snapshot', sent: 0, total: 0, error: null };
+    progress.reset('to-server', 'snapshot');
     host.getMainWindow().loadFile(path.join(host.rootDir, 'client-desktop/transfer.html'));
     // Not awaited: the page that asked is replaced; transfer.html follows `vrcx-transfer-state`.
     void runTransfer(login);
@@ -201,7 +195,7 @@ function beginTransfer(login) {
  * @param {{ url: string; token: string }} login
  */
 function joinServer(login) {
-    serverConnection.upsertServer(login.url, login.token, { isDefault: true });
+    rememberServer(login);
     setDesktopMode(host.getVRCXStorage(), 'headless');
     host.restartApp();
 }
@@ -214,6 +208,8 @@ function joinServer(login) {
 function install(hostDeps, connection) {
     host = hostDeps;
     serverConnection = connection;
+    progress.install(host.getMainWindow);
+    returnToLocal.install(hostDeps, connection);
 
     app.whenReady().then(() => {
         if (app.hasSingleInstanceLock()) {
@@ -280,11 +276,9 @@ function install(hostDeps, connection) {
         return { ok: true, status: 'ok' };
     });
 
-    ipcMain.handle('vrcx-transfer-state', () => state);
-
-    // After a failed transfer: back to the app, still local, nothing was changed.
+    // After a failed transfer: back to the app, in the mode it was in; nothing was changed.
     ipcMain.handle('vrcx-transfer-abort', () => {
-        state = { phase: 'idle', sent: 0, total: 0, error: null };
+        progress.reset('to-server', 'idle');
         host.loadRealApp();
     });
 }

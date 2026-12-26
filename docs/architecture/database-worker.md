@@ -38,6 +38,7 @@ All under `server/src/db/`. Only this folder opens a SQLite connection: `oxlint.
 | `database.ts`                                 | `openDatabase`, `migrate`, `settleWrites`, `closeAfterFailedStart`, `quietShutdownErrors`.                                                                                                                                      |
 | `user-writes.ts`                              | Which client `db` calls run in one transaction of their own.                                                                                                                                                                    |
 | `rpc-request.ts`, `config-versions.ts`        | Two fork tables written inside those transactions (below).                                                                                                                                                                      |
+| `export.ts`, `export-worker.ts`               | The copy a desktop takes back to local mode, made on read-only connections in a worker thread of its own, so neither the event loop nor the writer waits for it.                                                                |
 | `backup.ts`, `import.ts`, `sqlite-version.ts` | The start-up safety copy, the database import, and the SQLite version floor.                                                                                                                                                    |
 
 ## Which command uses what
@@ -141,7 +142,7 @@ A write's messages to clients must not leave before its transaction commits. `Ga
 
 ## The write lock
 
-`serve` holds the write lock (`lock.ts`): an exclusive SQLite transaction on an empty file of its own, `<database>-lock`, on the main thread. It is taken before the writer opens the file, and released only after the writer has closed or been terminated, so no other `serve` can open the file while this one may still write to it. The operating system frees it when the process dies, so a server killed outright leaves nothing to wait for, and a process that is only paused keeps it. It works between containers on one machine, and is not relied on between machines sharing a network drive ([decision 0021](../decisions/0021-kernel-lock-on-a-local-disk.md)).
+`serve` holds the write lock (`lock.ts`): an exclusive SQLite transaction on an empty file of its own, `<database>-lock`, on the main thread. It is taken before the writer opens the file, and released only after the writer has closed or been terminated, so no other `serve` can open the file while this one may still write to it. The operating system frees it when the process dies, so a server killed outright leaves nothing to wait for, and a process that is only paused keeps it. It works between containers on one machine, and is not relied on between machines sharing a network drive ([decision 0022](../decisions/0022-kernel-lock-on-a-local-disk.md)).
 
 The lock can be dropped without an error, so: never read or copy `<database>-lock` from the server's process, never delete it, and keep a reference to its connection. The header of `lock.ts` says why.
 

@@ -60,7 +60,10 @@ export function createOptimisticSetting({ name, show, write, readStored }) {
             toast.error(t('message.settings.save_failed_unread', { name, message }));
             return;
         }
-        toast.error(t('message.settings.save_failed', { name, message }));
+        // The link has already said so when it could not reach the server.
+        if (!(/** @type {any} */ (failure)?.alreadyToasted)) {
+            toast.error(t('message.settings.save_failed', { name, message }));
+        }
         if (edit === edits) {
             show(stored);
         }

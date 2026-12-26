@@ -17,6 +17,18 @@ export type LinkState = 'connecting' | 'connected' | 'reconnecting' | 'versionMi
 
 export type ToastLevel = 'info' | 'success' | 'warning' | 'error';
 
+/** How far the link has got with changes the server has not answered. */
+export type SavingProgress = {
+    /** How many are still being sent again; at 0, `outcome` is how the last one ended. */
+    waiting: number;
+    /** The latest attempt, from 1, and how long that change has been tried, out of how long it will be. */
+    attempt: number;
+    waitedMs: number;
+    limitMs: number;
+    /** `failed` comes just before the toast that says so, if there is one. */
+    outcome?: 'saved' | 'failed';
+};
+
 /** A resync's form: `desktop` on a desktop whose game is running, `full` everywhere else. */
 export type ResyncForm = 'full' | 'desktop';
 
@@ -73,6 +85,8 @@ export type LinkActions = {
     /** The notifications, without the game-log backfill, which the resync flag skips. */
     initNotifications: () => Promise<void>;
     toast: (level: ToastLevel, text: string) => void;
+    /** A change is taking more than one attempt, or such a change has ended. */
+    onSaving: (progress: SavingProgress) => void;
     /** The server speaks another protocol; the reason says which side is newer, when the server gave one. */
     onProtocolMismatch: (reason: ProtocolCloseReasonType | null) => void;
     /** The client's session was signed out or expired. */
@@ -110,6 +124,7 @@ export function inertLinkActions(): LinkActions {
         initFriendLogHistoryTable: resolved,
         initNotifications: resolved,
         toast: noop,
+        onSaving: noop,
         onProtocolMismatch: noop,
         onSessionEnded: noop
     };

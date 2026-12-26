@@ -70,6 +70,18 @@ describe('an optimistic setting', () => {
         expect(mocks.toastError.mock.calls[0][0]).toContain('refused');
     });
 
+    // The link shows its own toast when it gives a change up. Passing proves the same failure is not told twice.
+    test('leaves a failure that was already shown to its own toast', async () => {
+        const { save, writes, reads, current } = setting();
+        const saving = save(24);
+        writes[0].reject(Object.assign(new Error('not saved'), { alreadyToasted: true }));
+        await settle();
+        reads[0].resolve(6);
+        await saving;
+        expect(current()).toBe(6);
+        expect(mocks.toastError).not.toHaveBeenCalled();
+    });
+
     // When the server cannot be reached the read-back fails too, and the control keeps a value nobody stored.
     // Passing proves the person is told that what is shown may not be saved.
     test('says what is shown may not be saved when the read-back fails too', async () => {

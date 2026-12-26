@@ -28,6 +28,7 @@
 import { installUnhandledRejectionReporting } from '../../vrcx-patched/src/shared/utils/unhandledRejectionReporting.js';
 import { createServerUpdateService } from '../../shared/link/server-update.ts';
 import { currentDeviceChannel, installDeviceReader, type DesktopDeviceAgent } from '../device/reader.ts';
+import { createDeviceOutboxService } from '../device/unsent.ts';
 import { rpcCall, rpcLinkState } from './agent-rpc.ts';
 import { isLocalDesktopMode } from './mode.ts';
 import { entityCacheTarget } from './entity-cache-target.ts';
@@ -70,6 +71,8 @@ export function installDesktopGlobals() {
             storage: window.VRCXStorage
         });
     }
+    // Whether going back to local mode would leave game-log events unsent (ReturnToLocalMode.vue).
+    window.deviceOutboxService = createDeviceOutboxService();
     window.UserCache = userCacheTarget;
     window.EntityCache = entityCacheTarget;
     window.WebApi = webApiTarget;
