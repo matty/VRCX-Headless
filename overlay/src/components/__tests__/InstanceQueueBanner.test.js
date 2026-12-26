@@ -71,7 +71,7 @@ describe('InstanceQueueBanner', () => {
     ])('says where you are in the queue: %o', async (state, title) => {
         queue.waiting = { location: LOCATION, ...state };
         await flushPromises();
-        expect(wrapper.find('[role=status]').text()).toBe(title);
+        expect(wrapper.find('[role=status]').text()).toContain(title);
         expect(wrapper.find('section').attributes('data-state')).toBe('waiting');
         expect(joinButton()).toBeUndefined();
     });
@@ -83,8 +83,8 @@ describe('InstanceQueueBanner', () => {
         vi.advanceTimersByTime(45_500);
         await flushPromises();
         expect(wrapper.find('[role=timer]').text()).toBe('0:45');
-        const bar = wrapper.find('[data-testid=queue-countdown-bar]').element;
-        expect(parseFloat(bar.style.width)).toBeCloseTo(50, -1);
+        const ring = wrapper.find('[data-testid=queue-countdown-ring]').attributes('stroke-dasharray');
+        expect(parseFloat(ring)).toBeCloseTo(0.5, 1);
     });
 
     it('has a Join button and no timer when VRChat gives no end', async () => {

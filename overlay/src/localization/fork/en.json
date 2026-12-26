@@ -64,6 +64,7 @@
         "label": "Instance queue",
         "waiting": "In the queue",
         "position": "Position {position} of {size} in the queue",
+        "of": "of {size}",
         "ready": "Your place is ready",
         "join": "Join",
         "hide": "Hide"

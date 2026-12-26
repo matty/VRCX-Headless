@@ -1,16 +1,24 @@
 <template>
-    <span role="timer" class="shrink-0 text-2xl font-bold max-sm:text-xl tabular-nums" data-testid="queue-countdown">{{
-        text
-    }}</span>
-    <span
-        class="pointer-events-none absolute inset-y-0 left-0 -z-10 bg-current/15 transition-[width] duration-250 ease-linear"
-        aria-hidden="true"
-        data-testid="queue-countdown-bar"
-        :style="{ width: `${share * 100}%` }" />
+    <span class="flex shrink-0 items-center gap-2">
+        <svg viewBox="0 0 24 24" class="text-status-online size-6 -rotate-90" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" class="opacity-25" />
+            <circle
+                cx="12"
+                cy="12"
+                r="9"
+                stroke="currentColor"
+                stroke-width="3"
+                pathLength="1"
+                class="transition-[stroke-dasharray] duration-250 ease-linear"
+                data-testid="queue-countdown-ring"
+                :stroke-dasharray="`${share} 1`" />
+        </svg>
+        <span role="timer" class="text-xl font-bold tracking-tight tabular-nums">{{ text }}</span>
+    </span>
 </template>
 
 <script setup>
-    /** Fork: how long VRChat still holds the place, as a time and as a tint that drains from the banner. */
+    /** Fork: how long VRChat still holds the place, as a time and as a ring that empties. */
     import { computed } from 'vue';
     import { useNow } from '@vueuse/core';
 
