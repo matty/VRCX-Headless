@@ -106,3 +106,5 @@ fork-hooks/new-ui-profile.patch
 fork-hooks/context-menus-on-demand.patch
 fork-hooks/friends-locations-single-layout.patch
 fork-hooks/nav-menu-labels-on-phone.patch
+fork-hooks/request-success-toast.patch
+notifications/auto-status-sent-once.patch

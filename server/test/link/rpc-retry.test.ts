@@ -127,7 +127,8 @@ describe('link rpc retries', () => {
 
     it('tells of an interrupted change, and of one done whose reply is gone, once', async () => {
         const interrupted = setUp(() => failed('stopped', 'unknownOutcome'));
-        await settle(interrupted.link.rpc(...WRITE), 1_000);
+        const { error } = await settle(interrupted.link.rpc(...WRITE), 1_000);
+        expect(error).toMatchObject({ alreadyToasted: true });
         expect(interrupted.actions.toast.mock.calls).toEqual([['warning', RPC_TOASTS.interrupted]]);
         const noBody = setUp(() => failed('done', 'doneNoBody'));
         await settle(noBody.link.rpc('apikeys', 'create', ['label']), 1_000);
@@ -145,6 +146,8 @@ describe('the end of the retry window', () => {
         expect(error?.message).toMatch(/Could not reach the VRCX server.*not saved/);
         expect(sent.length).toBeGreaterThan(5);
         expect(actions.toast.mock.calls).toEqual([['error', RPC_TOASTS.notSaved]]);
+        // Else the unhandled-rejection reporter shows a second toast for the same failure.
+        expect(error).toMatchObject({ alreadyToasted: true });
         // Nothing to ask about later.
         await link.start();
         transport.hello();
@@ -159,6 +162,7 @@ describe('the end of the retry window', () => {
         const { error } = await settle(link.rpc(...WRITE));
         expect(error?.code).toBe('unknownOutcome');
         expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ alreadyToasted: true });
         expect(actions.toast.mock.calls).toEqual([['warning', RPC_TOASTS.mayNotBeSaved]]);
         expect(RPC_TOASTS.mayNotBeSaved).toMatch(/may not be saved; checking/);
     });
@@ -416,6 +420,7 @@ describe('replies not stored in full', () => {
         const { error } = await settle(link.rpc('db', 'addFriendLogHistoryArray', [[]]), 1_000);
         expect(error?.code).toBe('bodyUnavailable');
         expect(sent).toHaveLength(1);
+        expect(error).toMatchObject({ alreadyToasted: true });
         expect(actions.toast.mock.calls).toEqual([['success', RPC_TOASTS.savedNoReply]]);
     });
 });

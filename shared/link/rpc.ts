@@ -59,6 +59,8 @@ type Timers = { setTimeout: (fn: () => void, ms: number) => unknown };
 export class LinkRpcError extends Error {
     code: string | undefined;
     current?: unknown;
+    /** The link showed a toast for this failure, so the unhandled-rejection reporter must not show another. */
+    alreadyToasted?: boolean;
     constructor(message: string, code?: string, current?: unknown) {
         super(message);
         this.name = 'LinkRpcError';
@@ -174,6 +176,13 @@ export function createLinkRpc({
 }) {
     const kept = new Map<string, Kept>();
 
+    /** Shows what became of a call, and marks its error so nothing else reports it. */
+    function shown(error: LinkRpcError, level: ToastLevel, text: string): LinkRpcError {
+        toast(level, text);
+        error.alreadyToasted = true;
+        return error;
+    }
+
     function sleep(ms: number) {
         return new Promise<void>((resolve) => timers.setTimeout(resolve, ms));
     }
@@ -218,28 +227,23 @@ export function createLinkRpc({
                     // An earlier attempt may have run: its outcome is unknown, not refused.
                     break;
                 }
-                if (attempt.toast) {
-                    toast(...attempt.toast);
-                }
-                throw attempt.error;
+                throw attempt.toast ? shown(attempt.error, ...attempt.toast) : attempt.error;
             }
             if (attempt.kind === 'bodyUnavailable') {
+                const lost = () => {
+                    const error = new LinkRpcError(attempt.error, 'bodyUnavailable');
+                    return write ? shown(error, 'success', RPC_TOASTS.savedNoReply) : error;
+                };
                 const twin = readTwinFor(target, method, args);
                 if (twin) {
                     try {
                         // oxlint-disable-next-line eslint/no-await-in-loop -- returns: the loop ends here
                         return await call(target, method, twin);
                     } catch {
-                        if (write) {
-                            toast('success', RPC_TOASTS.savedNoReply);
-                        }
-                        throw new LinkRpcError(attempt.error, 'bodyUnavailable');
+                        throw lost();
                     }
                 }
-                if (write) {
-                    toast('success', RPC_TOASTS.savedNoReply);
-                }
-                throw new LinkRpcError(attempt.error, 'bodyUnavailable');
+                throw lost();
             }
             mayHaveRun ||= attempt.mayHaveRun;
             lastError = attempt.error;
@@ -261,28 +265,30 @@ export function createLinkRpc({
             refuseIfStopped();
         }
         if (!mayHaveRun) {
-            if (write) {
-                toast('error', RPC_TOASTS.notSaved);
-            }
-            throw new LinkRpcError(
+            const error = new LinkRpcError(
                 `Could not reach the VRCX server for ${name}${write ? '; the change was not saved' : ''}`,
                 write ? 'notSaved' : undefined
             );
+            throw write ? shown(error, 'error', RPC_TOASTS.notSaved) : error;
         }
         if (!write) {
             throw new LinkRpcError(`Lost the VRCX server's answer to ${name}: ${lastError}`, LOST_REPLY);
         }
         const entry: Kept = { firstAttemptAt, checking: false };
         kept.set(id, entry);
-        toast('warning', RPC_TOASTS.mayNotBeSaved);
+        const error = shown(
+            new LinkRpcError(
+                `Lost the VRCX server's answer to ${name}: ${lastError}; the change may not be saved`,
+                'unknownOutcome'
+            ),
+            'warning',
+            RPC_TOASTS.mayNotBeSaved
+        );
         if (state() === 'connected') {
             // No `hello` is coming to prompt the question: ask now.
             void settle(id, entry);
         }
-        throw new LinkRpcError(
-            `Lost the VRCX server's answer to ${name}: ${lastError}; the change may not be saved`,
-            'unknownOutcome'
-        );
+        throw error;
     }
 
     /**

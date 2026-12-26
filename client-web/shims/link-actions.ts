@@ -277,7 +277,16 @@ export async function applyServerNotification(json: unknown, { muted = false }: 
     }
 }
 
-const showToast = (level: ToastLevel, text: string) => toast[level](text);
+/**
+ * Shows a toast from the link or the server, unless the same one is still on
+ * screen: when the server goes away, every change in flight fails with the
+ * same words.
+ */
+function showToast(level: ToastLevel, text: string) {
+    if (!toast.getToasts().some((shown) => 'title' in shown && shown.type === level && shown.title === text)) {
+        toast[level](text);
+    }
+}
 
 /** Something the server did on the user's behalf: shown as upstream would have shown it, had it run here. */
 export function applyNotice(message: NoticeType, show: (level: ToastLevel, text: string) => void) {

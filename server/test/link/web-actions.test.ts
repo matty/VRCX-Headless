@@ -20,7 +20,13 @@ const upstream = vi.hoisted(() => ({
     friendStore: null as any,
     handleConfigFrame: vi.fn(),
     revalidateConfigCache: vi.fn(async () => []),
-    toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+    toast: {
+        info: vi.fn(),
+        success: vi.fn(),
+        warning: vi.fn(),
+        error: vi.fn(),
+        getToasts: vi.fn(() => [] as unknown[])
+    },
     rpcCall: vi.fn(),
     refreshPrintTable: vi.fn(async () => {}),
     notificationStore: {
@@ -166,6 +172,19 @@ describe('web link actions', () => {
         const { actions } = build();
         actions.applyNotice({ t: 'notice', seq: 1, kind: 'toast', level: 'info', text: 'Auto invite sent to Bob' });
         expect(upstream.toast.info).toHaveBeenCalledWith('Auto invite sent to Bob');
+    });
+
+    it('shows a message once while the same one is still on screen', () => {
+        const { actions } = build();
+        const text = 'Your change was not saved: the VRCX server could not be reached.';
+        upstream.toast.error.mockClear();
+        actions.toast('error', text);
+        upstream.toast.getToasts.mockReturnValueOnce([{ id: 1, type: 'error', title: text }]);
+        actions.toast('error', text);
+        expect(upstream.toast.error).toHaveBeenCalledTimes(1);
+        // Gone from the screen: a new failure is shown again.
+        actions.toast('error', text);
+        expect(upstream.toast.error).toHaveBeenCalledTimes(2);
     });
 
     it('refreshes the prints when the server deleted an old one', async () => {
