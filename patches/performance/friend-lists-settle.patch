@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Work out the friend lists only when they change
+
+With thousands of friends the app stuttered with each event of any friend.
+The store's lists (online, active, offline, favourites, same instance)
+counted their own recalculations in a reactive object, so each list depended
+on something it changed itself and was made again on every change anywhere.
+Every update of a friend also copied and republished the sorted list, mostly
+to put them back where they were, and each page and the sidebar laid out
+their rows again.
+
+The counters are no longer reactive, and the overlay module
+src/shared/utils/sortedFriends.js replaces the sorted list only when a
+friend changes place. Both are inside the store's setup, so no alias can
+reach them.
+
+Patch-Topic: performance
+Patch-Name: friend-lists-settle
+---
+ src/stores/friend.js | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/src/stores/friend.js b/src/stores/friend.js
+index 0ec6f11e2709321bd3647fe08b12d8c67220c91b..6e7df7b99a8702f6d839ec3ff0f33496e53df982 100644
+--- a/src/stores/friend.js
++++ b/src/stores/friend.js
+@@ -1,4 +1,4 @@
+-import { computed, reactive, ref, shallowRef, watch } from 'vue';
++import { computed, markRaw, reactive, ref, shallowRef, watch } from 'vue';
+ import { defineStore } from 'pinia';
+ import { useRouter } from 'vue-router';
+ 
+@@ -26,6 +26,7 @@ import { useLocationStore } from './location';
+ import { useUserStore } from './user';
+ import { useDashboardStore } from './dashboard';
+ import { watchState } from '../services/watchState';
++import { moveSortedFriend } from '../shared/utils/sortedFriends'; // fork
+ 
+ import configRepository from '../services/config';
+ 
+@@ -55,7 +56,8 @@ export const useFriendStore = defineStore('Friend', () => {
+     let allUserMutualCountRequestId = 0;
+     let allUserMutualOptedOutRequestId = 0;
+ 
+-    const derivedDebugCounters = reactive({
++    // Fork: not reactive. Each list both reads and writes its counter, so it was its own dependency and never settled.
++    const derivedDebugCounters = markRaw({
+         allFavoriteFriendIds: 0,
+         allFavoriteOnlineFriends: 0,
+         vipFriends: 0,
+@@ -210,6 +212,10 @@ export const useFriendStore = defineStore('Friend', () => {
+             return;
+         }
+         const compare = getSortedFriendsComparator();
++        // fork: most updates leave the friend where they were
++        if (moveSortedFriend(sortedFriends, ctx, compare)) {
++            return;
++        }
+         const next = sortedFriends.value.slice();
+         const existingIndex = next.findIndex((friend) => friend.id === ctx.id);
+         if (existingIndex !== -1) {

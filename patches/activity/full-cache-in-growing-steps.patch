@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Build the activity cache in growing steps
+
+After the start, the app reads the user's whole play history into the
+Activity cache 30 days at a time, and stores all sessions found so far again
+after each step. With years of history that was thousands of inserts, and
+the app stuttered for its first minute. Each step now covers as much as is
+already stored, so a few steps do, and what is stored after each one is
+still complete.
+
+The step size is a constant inside the store, which no alias can reach.
+
+Patch-Topic: activity
+Patch-Name: full-cache-in-growing-steps
+---
+ src/stores/activity.js | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/stores/activity.js b/src/stores/activity.js
+index 6dcbc6c46a5fae0e431da578cafb9a0947a6c273..a5901918fbcd5deb88a3db762174ea37eabb80c5 100644
+--- a/src/stores/activity.js
++++ b/src/stores/activity.js
+@@ -411,7 +411,8 @@ export const useActivityStore = defineStore('Activity', () => {
+ 
+             let targetDays = currentDays;
+             while (targetDays < totalDays && !fullCacheBuildAborted) {
+-                targetDays = Math.min(targetDays + FULL_CACHE_BATCH_DAYS, totalDays);
++                // fork: every batch stores the whole cache again, so they grow with what is stored
++                targetDays = Math.min(targetDays + Math.max(FULL_CACHE_BATCH_DAYS, targetDays), totalDays);
+                 const nextTarget = targetDays;
+ 
+                 await new Promise((resolve) => {

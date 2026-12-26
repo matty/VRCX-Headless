@@ -12,9 +12,14 @@ import {
     dbVars as upstreamDbVars
 } from '../../vrcx-patched/src/services/database/index.js';
 import { database as serverDatabase, dbVars as serverDbVars } from './database.ts';
+import { createUserMemoReader } from './user-memos.ts';
 import { isLocalDesktopMode } from './mode.ts';
 
 const local = isLocalDesktopMode();
 
 export const database = local ? upstreamDatabase : serverDatabase;
+database.getUserMemo = createUserMemoReader({
+    getUserMemo: database.getUserMemo,
+    getAllUserMemos: database.getAllUserMemos
+});
 export const dbVars = local ? upstreamDbVars : serverDbVars;

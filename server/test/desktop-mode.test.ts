@@ -67,12 +67,22 @@ describe('getDesktopMode', () => {
 describe('mode hooks', () => {
     it("opens upstream's database and VRChat session only in local mode", () => {
         const init = { SQLite: vi.fn(), WebApi: vi.fn() };
-        const interop = { getDotNetObject: (name) => ({ Init: init[name] }) };
+        const worker = { Drain: vi.fn() };
+        const interop: any = {
+            createdObjects: {},
+            getDotNetObject: (name) => (name === 'SQLiteWorker' ? worker : { Init: init[name] })
+        };
         desktopMode.initLocalNative(interop, fakeStorage({ VRCX_DesktopMode: 'headless' }), tmpdir());
         expect(init.SQLite).not.toHaveBeenCalled();
         desktopMode.initLocalNative(interop, fakeStorage(), path.join(tmpdir(), 'vrcx-no-such-folder'));
         expect(init.SQLite).toHaveBeenCalledOnce();
         expect(init.WebApi).toHaveBeenCalledOnce();
+        // What the app calls `SQLite` from here on runs off the main thread, and is finished on the way out.
+        expect(interop.createdObjects.SQLite).toBe(worker);
+        const drain = process.listeners('exit').at(-1) as () => void;
+        drain();
+        expect(worker.Drain).toHaveBeenCalledOnce();
+        process.removeListener('exit', drain);
     });
 
     it('waits for a server session only in headless mode', async () => {

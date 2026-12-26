@@ -265,7 +265,9 @@ describe('the start-up hook', () => {
         const opened: unknown[] = [];
         return {
             opened,
+            createdObjects: {},
             getDotNetObject: (name) => ({
+                Drain() {},
                 Init: () => {
                     if (name === 'SQLite') {
                         opened.push(existsSync(database) ? ownerOf(database) : null);
@@ -399,7 +401,11 @@ describe('the download', () => {
         const { mode } = statSync(localDatabase.incomingPath(database));
         expect(process.platform === 'win32' ? 0 : mode & 0o077).toBe(0);
 
-        desktopMode.initLocalNative({ getDotNetObject: () => ({ Init() {} }) }, storage, dir);
+        desktopMode.initLocalNative(
+            { createdObjects: {}, getDotNetObject: () => ({ Init() {}, Drain() {} }) },
+            storage,
+            dir
+        );
         expect(ownerOf(database)).toBe('server');
     });
 
@@ -408,7 +414,11 @@ describe('the download', () => {
         storage.Set('VRCX_DatabaseLocation', custom);
         await start();
         await vi.waitFor(() => expect(host.restartApp).toHaveBeenCalledOnce());
-        desktopMode.initLocalNative({ getDotNetObject: () => ({ Init() {} }) }, storage, dir);
+        desktopMode.initLocalNative(
+            { createdObjects: {}, getDotNetObject: () => ({ Init() {}, Drain() {} }) },
+            storage,
+            dir
+        );
         expect(ownerOf(custom)).toBe('server');
         expect(existsSync(database)).toBe(false);
     });
@@ -522,7 +532,11 @@ describe('the download', () => {
         expect(handlers.get('vrcx-return-keep-local')()).toEqual({ ok: true });
         expect(storage.values.get('VRCX_DesktopMode')).toBe('local');
         expect(host.restartApp).toHaveBeenCalledOnce();
-        desktopMode.initLocalNative({ getDotNetObject: () => ({ Init() {} }) }, storage, dir);
+        desktopMode.initLocalNative(
+            { createdObjects: {}, getDotNetObject: () => ({ Init() {}, Drain() {} }) },
+            storage,
+            dir
+        );
         expect(ownerOf(database)).toBe('local');
 
         // Already there: neither way applies any more.
@@ -548,7 +562,11 @@ describe('the download', () => {
         writeFileSync(`${database}.tmp`, 'damaged');
         renameSync(`${database}.tmp`, localDatabase.incomingPath(database));
         storage.Set('VRCX_DesktopMode', 'local');
-        desktopMode.initLocalNative({ getDotNetObject: () => ({ Init() {} }) }, storage, dir);
+        desktopMode.initLocalNative(
+            { createdObjects: {}, getDotNetObject: () => ({ Init() {}, Drain() {} }) },
+            storage,
+            dir
+        );
         install();
         await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalledOnce());
         expect(dialog.showMessageBox.mock.calls[0]).toMatchObject([{ detail: expect.stringMatching(/damaged/) }]);
