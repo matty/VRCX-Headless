@@ -1,6 +1,6 @@
 <template>
-    <div class="flex flex-col gap-1.5 border-t border-border pt-3" data-testid="server-update">
-        <div class="flex items-center gap-1.5 text-[11px] font-medium text-foreground" role="status">
+    <div class="flex flex-col gap-2 rounded-md border border-border bg-muted/40 p-3" data-testid="server-update">
+        <div class="flex items-center gap-1.5 text-xs font-semibold text-foreground" role="status">
             <component
                 :is="icon.component"
                 class="size-3.5 shrink-0"
@@ -53,7 +53,12 @@
     const { t } = useI18n();
 
     const confirming = ref(false);
-    const canStart = computed(() => props.progress.phase === 'idle' && props.update?.canUpdateFromApp === true);
+    const canStart = computed(
+        () => ['idle', 'failed'].includes(props.progress.phase) && props.update?.canUpdateFromApp === true
+    );
+
+    // Known to every device, not only the one that asked, for as long as that release is the newest.
+    const rolledBack = computed(() => props.update?.failure?.reason === 'rolledBack');
 
     const icon = computed(() => {
         switch (props.progress.phase) {
@@ -65,7 +70,9 @@
             case 'unchanged':
                 return { component: CircleAlert, tone: 'text-destructive' };
             default:
-                return { component: CircleArrowUp, tone: '' };
+                return rolledBack.value
+                    ? { component: CircleAlert, tone: 'text-destructive' }
+                    : { component: CircleArrowUp, tone: '' };
         }
     });
 
@@ -83,7 +90,10 @@
             case 'unchanged':
                 return t('status_bar.server_update_unchanged', props.versions);
             default:
-                return t('status_bar.server_update_available', props.versions);
+                return t(
+                    rolledBack.value ? 'status_bar.server_update_rolled_back' : 'status_bar.server_update_available',
+                    props.versions
+                );
         }
     });
 
@@ -95,15 +105,26 @@
             case 'updating':
                 return t('status_bar.server_update_updating_detail');
             case 'failed':
-                return `${failureReason(props.progress.failure)} ${t('status_bar.server_update_by_hand')}`;
+                return failureDetail(props.progress.failure);
             case 'unchanged':
                 return `${t('status_bar.server_update_unchanged_detail')} ${t('status_bar.server_update_by_hand')}`;
             default:
-                return '';
+                return rolledBack.value ? failureDetail(props.update.failure) : '';
         }
     });
 
-    /** @param {{ reason: string; detail: string }} failure `WebhookFailure` in shared/protocol/update-info.ts */
+    function failureDetail(failure) {
+        const reason = failureReason(failure);
+        // After one of these the server is well, and doing the same by hand would end the same way.
+        return ['rolledBack', 'space', 'node'].includes(failure.reason)
+            ? reason
+            : `${reason} ${t('status_bar.server_update_by_hand')}`;
+    }
+
+    /**
+     * @param {{ reason: string; detail: string }} failure `WebhookFailure` or `SelfUpdateFailure` in
+     *   shared/protocol/update-info.ts
+     */
     function failureReason({ reason, detail: code }) {
         switch (reason) {
             case 'status':
@@ -114,6 +135,16 @@
                 return t('status_bar.server_update_failed_tls', { code });
             case 'unreachable':
                 return t('status_bar.server_update_failed_unreachable', { code });
+            case 'rolledBack':
+                return t('status_bar.server_update_failed_rolled_back');
+            case 'download':
+                return t('status_bar.server_update_failed_download', { code });
+            case 'space':
+                return t('status_bar.server_update_failed_space');
+            case 'node':
+                return t('status_bar.server_update_failed_node');
+            case 'interrupted':
+                return t('status_bar.server_update_failed_interrupted', { code });
             default:
                 return t('status_bar.server_update_failed_not_sent');
         }

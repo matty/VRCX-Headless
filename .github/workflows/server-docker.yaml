@@ -227,6 +227,39 @@ jobs:
               exit 1
           fi
 
+      # What a server that updates itself installs, proven to start before a
+      # release carries it (desktop-release.yaml attaches it).
+      - uses: ./.github/actions/server-archive
+        with:
+          version: ${{ steps.version.outputs.version }}
+
+      # With VRCX_SELF_UPDATE the entry point is another process: the server
+      # must still start under it and stop cleanly with it.
+      - name: Smoke-test the self-updating entry point
+        run: |
+          set -euo pipefail
+          docker volume create vrcx-smoke-update
+          docker run --rm -e VRCX_SELF_UPDATE=1 -v vrcx-smoke-update:/data vrcx-headless-server:smoke migrate --create
+          docker run -d --name vrcx-smoke-update -e VRCX_SELF_UPDATE=1 -v vrcx-smoke-update:/data vrcx-headless-server:smoke serve
+          booted=false
+          for _ in $(seq 1 60); do
+              out=$(docker logs vrcx-smoke-update 2>&1 || true)
+              if grep -q 'Serving on ' <<<"$out"; then
+                  booted=true
+                  break
+              fi
+              sleep 2
+          done
+          docker stop -t 30 vrcx-smoke-update >/dev/null
+          code=$(docker inspect -f '{{ .State.ExitCode }}' vrcx-smoke-update)
+          if [ "$booted" != true ] || [ "$code" != 0 ]; then
+              echo "serve under VRCX_SELF_UPDATE: booted=$booted, exit code $code" >&2
+              docker logs vrcx-smoke-update
+              exit 1
+          fi
+          docker rm vrcx-smoke-update >/dev/null
+          docker volume rm vrcx-smoke-update >/dev/null
+
       # A real `serve` boot, checking the bundled web client actually
       # serves at `/` — regression coverage for the exact bug this was
       # missing before: the image built and the API worked, but every

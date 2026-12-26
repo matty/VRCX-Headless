@@ -67,6 +67,7 @@ import { log } from './log.ts';
 import { databaseFileFor, resolveDatabasePath } from './paths.ts';
 import { ask, askHidden } from './prompt.ts';
 import { warnPrimaryPasswordStored } from './rpc-access.ts';
+import { reportStarted } from './self-update.ts';
 import {
     accountReady,
     isSignedIn,
@@ -1072,6 +1073,10 @@ async function main() {
             // itself succeeded, so nothing ever retried. Watching from the start
             // sees the false -> true -> false transitions.
             stopSupervisor = superviseSession(stores, handle);
+
+            // The database is migrated and the stores run. What is left waits on VRChat, whose being down says nothing
+            // about this version, so an update counts as done here.
+            reportStarted();
 
             const user = await stop.during(() => restoreSession(stores).catch(() => null));
             if (user?.id) {

@@ -1,11 +1,13 @@
 /**
- * The app's "Update server" button (`update.requestServerUpdate`): asks the operator's webhook to update this server.
+ * The app's "Update server" button (`update.requestServerUpdate`): has the bootstrap install the update when this
+ * server can update itself (`self-update.ts`), and otherwise asks the operator's webhook to update it.
  *
  * At most one press per {@link ASK_INTERVAL_MS} reaches the webhook, whoever presses. The time of the last one is
  * stored before the call, because the update it starts ends this process, and a client that lost the reply asks again
  * once the server is back.
  */
 import { log } from './log.ts';
+import { canSelfUpdate, isSelfUpdating, startSelfUpdate } from './self-update.ts';
 import { getUpdateInfo } from './update-release.ts';
 import { callUpdateWebhook, updateWebhook } from './update-webhook.ts';
 import type { ServerUpdateReply } from '../../shared/protocol/update-info.ts';
@@ -31,6 +33,9 @@ export function requestServerUpdate(configRepository: ConfigRepository): Promise
 }
 
 async function ask(configRepository: ConfigRepository): Promise<ServerUpdateReply> {
+    if (canSelfUpdate()) {
+        return askBootstrap();
+    }
     if (!updateWebhook()) {
         return { state: 'notConfigured' };
     }
@@ -54,4 +59,17 @@ async function ask(configRepository: ConfigRepository): Promise<ServerUpdateRepl
     await configRepository.remove(ASKED_AT_KEY);
     log.warn('The update webhook could not be used', failure);
     return { state: 'failed', ...failure } as ServerUpdateReply;
+}
+
+async function askBootstrap(): Promise<ServerUpdateReply> {
+    if (isSelfUpdating()) {
+        return { state: 'alreadyAsked' };
+    }
+    const { serverUpdate } = await getUpdateInfo();
+    if (!serverUpdate?.canUpdateFromApp) {
+        return { state: 'noUpdate' };
+    }
+    startSelfUpdate(serverUpdate.version);
+    log.info('Updating this server', { version: serverUpdate.version });
+    return { state: 'asked' };
 }

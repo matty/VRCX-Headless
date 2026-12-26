@@ -1,0 +1,318 @@
+/**
+ * The container's first process when `VRCX_SELF_UPDATE=1` (`server/docker-entrypoint.sh`): runs the server as its
+ * child and, when the app asks for an update, replaces it with the new version.
+ *
+ * An update: download and check the release's archive while the old server runs; stop it as `docker stop` would; copy
+ * the database; start the new version. Once it reports that it started, it is the current version and the copy goes. If
+ * it exits before that, or takes longer than {@link START_LIMIT_MS}, the copy is put back and the old version runs
+ * again. The state is on disk before each step, so a power cut in the middle is taken up where it was.
+ *
+ * It is the image's own file whichever version runs, and is replaced only with the image. So it does as little as it
+ * can, and what it runs must keep to `messages.ts`.
+ */
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { parseArgs } from '../cli-args.ts';
+import { databaseFileFor, resolveDatabasePath } from '../paths.ts';
+import { SELF_UPDATE_ENV, type FailedUpdate, type ToBootstrap } from './messages.ts';
+import { dropSnapshot, hasRoomForSnapshot, restoreSnapshot, takeSnapshot } from './snapshot.ts';
+import {
+    chooseRoot,
+    compareVersions,
+    IMAGE_ROOT,
+    isVersion,
+    pruneVersions,
+    readState,
+    versionOf,
+    versionRoot,
+    writeState
+} from './versions.ts';
+
+/** Backing up and migrating a large database on a Raspberry Pi takes minutes; a server that hangs takes forever. */
+const START_LIMIT_MS = Number(process.env.VRCX_SELF_UPDATE_START_LIMIT_MS) || 20 * 60_000;
+/** How long a version that hangs is given to stop by itself. */
+const STOP_LIMIT_MS = Number(process.env.VRCX_SELF_UPDATE_STOP_LIMIT_MS) || 30_000;
+/** Starts of a trial that something outside cut off (a power cut, `docker kill`) before it is given up. */
+const MAX_TRIAL_STARTS = 3;
+/** `serve` stopped to be started again on an imported database (`IMPORT_EXIT_CODE`, `db/import.ts`). */
+const RESTART_CODE = 75;
+
+const args = process.argv.slice(2);
+const isServe = args.find((arg) => !arg.startsWith('-')) === 'serve';
+
+const say = (text: string) => console.log(`[update] ${text}`);
+
+let child: ChildProcess | null = null;
+let stopping = false;
+/** The version that was downloaded and waits for the old server to stop. */
+let next: string | null = null;
+let installing = false;
+
+function stop(signal: NodeJS.Signals) {
+    stopping = true;
+    child?.kill(signal);
+}
+
+function forwardSignals() {
+    process.on('SIGTERM', stop);
+    process.on('SIGINT', (signal) => {
+        // At a terminal, Ctrl-C has reached the child already.
+        if (process.stdin.isTTY) {
+            stopping = true;
+        } else {
+            stop(signal);
+        }
+    });
+}
+
+function startServer(root: string, failed?: FailedUpdate): ChildProcess {
+    const cache = root === IMAGE_ROOT ? {} : { NODE_COMPILE_CACHE: path.join(root, 'compile-cache') };
+    return spawn(
+        process.execPath,
+        [
+            '--max-semi-space-size=8',
+            '--disable-warning=ExperimentalWarning',
+            '--import',
+            pathToFileURL(path.join(root, 'server', 'register-hooks.mts')).href,
+            path.join(root, 'server', 'src', 'cli.ts'),
+            ...args
+        ],
+        {
+            stdio: isServe ? ['inherit', 'inherit', 'inherit', 'ipc'] : 'inherit',
+            env: {
+                // The version's own, so it goes with it. An operator's setting wins.
+                ...cache,
+                ...process.env,
+                ...(isServe && { [SELF_UPDATE_ENV]: failed ? JSON.stringify(failed) : '' })
+            }
+        }
+    );
+}
+
+function databasePath(): string {
+    const { db } = parseArgs(args).flags;
+    return typeof db === 'string' ? databaseFileFor(db) : resolveDatabasePath().databasePath;
+}
+
+/** Downloads `version` while the server goes on, then stops the server to switch to it. */
+async function prepare(version: string, running: ChildProcess, runningVersion: string) {
+    if (installing || stopping || next !== null) {
+        return;
+    }
+    installing = true;
+    const failure = await install(version, runningVersion);
+    installing = false;
+    if (running !== child || stopping) {
+        return;
+    }
+    if (failure) {
+        say(`The update to ${failure.version} was not installed (${failure.reason}: ${failure.detail}).`);
+        running.send({ type: 'updateFailed', failure }, () => {});
+        return;
+    }
+    say(`Version ${version} is ready; stopping ${runningVersion}.`);
+    next = version;
+    running.kill('SIGTERM');
+}
+
+async function install(version: string, runningVersion: string): Promise<FailedUpdate | null> {
+    if (!isVersion(version) || compareVersions(version, runningVersion) <= 0) {
+        return { version, reason: 'download', detail: 'version' };
+    }
+    say(`Downloading version ${version}.`);
+    const { code, output } = await runInstaller(version);
+    if (code !== 0) {
+        try {
+            return { version, ...JSON.parse(output.trim().split('\n').at(-1)) };
+        } catch {
+            return { version, reason: 'download', detail: `exit ${code}` };
+        }
+    }
+    try {
+        return hasRoomForSnapshot(databasePath()) ? null : { version, reason: 'space', detail: 'database copy' };
+    } catch (err) {
+        return { version, reason: 'interrupted', detail: codeOf(err) };
+    }
+}
+
+function runInstaller(version: string): Promise<{ code: number | null; output: string }> {
+    return new Promise((resolve) => {
+        const script = fileURLToPath(new URL('./install.ts', import.meta.url));
+        const installer = spawn(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', script, version], {
+            stdio: ['ignore', 'pipe', 'inherit']
+        });
+        let output = '';
+        installer.stdout.on('data', (chunk) => (output += chunk));
+        installer.once('error', () => resolve({ code: null, output }));
+        installer.once('close', (code) => resolve({ code, output }));
+    });
+}
+
+const codeOf = (err: unknown) => (err as NodeJS.ErrnoException | null)?.code ?? 'unknown error';
+
+/** Runs one server to its end. `started` is whether it ever reported that it works. */
+function runServer(
+    root: string,
+    { failed, onStarted }: { failed?: FailedUpdate; onStarted?: () => void }
+): Promise<{ code: number; started: boolean }> {
+    return new Promise((resolve) => {
+        const running = startServer(root, failed);
+        child = running;
+        let started = false;
+        // Only a version on trial has another to go back to.
+        const limit =
+            onStarted &&
+            setTimeout(() => {
+                say('It has not started in time; stopping it.');
+                running.kill('SIGTERM');
+                setTimeout(() => running.kill('SIGKILL'), STOP_LIMIT_MS).unref();
+            }, START_LIMIT_MS);
+        running.on('message', (message: ToBootstrap) => {
+            if (message?.type === 'started' && !started) {
+                started = true;
+                clearTimeout(limit);
+                onStarted?.();
+            } else if (message?.type === 'update' && typeof message.version === 'string') {
+                void prepare(message.version, running, versionOf(root));
+            }
+        });
+        const end = (code: number) => {
+            clearTimeout(limit);
+            resolve({ code, started });
+        };
+        running.once('error', (err) => {
+            console.error(err.message);
+            end(1);
+        });
+        running.once('exit', (code) => end(code ?? 1));
+    });
+}
+
+/** Tries `trial` until it starts, or puts back what was there. Returns the exit code if the container should end. */
+async function runTrial(): Promise<number | null> {
+    const state = readState();
+    const { trial } = state;
+    if (trial.undo || trial.starts >= MAX_TRIAL_STARTS) {
+        undoTrial();
+        return null;
+    }
+    writeState({ ...state, trial: { ...trial, starts: trial.starts + 1 } });
+    say(`Starting version ${trial.version}.`);
+    const { code, started } = await runServer(versionRoot(trial.version), {
+        onStarted: () => {
+            writeState({ current: trial.version });
+            dropSnapshot(trial.databasePath);
+            pruneVersions([trial.version]);
+            say(`Updated to version ${trial.version}.`);
+        }
+    });
+    if (started) {
+        return afterExit(code);
+    }
+    if (stopping) {
+        // Told to stop, not broken: this start does not count, and the next one goes on with it.
+        writeState(state);
+        return code;
+    }
+    if (code !== RESTART_CODE) {
+        undoTrial();
+    }
+    return null;
+}
+
+function undoTrial() {
+    const { trial, ...state } = readState();
+    // First on disk: a restore cut off halfway must be finished, never followed by another try.
+    writeState({ ...state, trial: { ...trial, undo: true } });
+    restoreSnapshot(trial.databasePath);
+    writeState({ ...state, failed: { version: trial.version, reason: 'rolledBack', detail: '' } });
+    pruneVersions([state.current]);
+    say(`Version ${trial.version} did not start. The database is as it was before it, and the old version runs again.`);
+}
+
+/** After a server that had started has ended: the exit code to end with, or null to start again. */
+function afterExit(code: number): number | null {
+    const version = next;
+    next = null;
+    if (stopping) {
+        return code;
+    }
+    if (version !== null && code === 0) {
+        const database = databasePath();
+        const { current } = readState();
+        try {
+            takeSnapshot(database);
+            writeState({ current, trial: { version, databasePath: database, starts: 0 } });
+        } catch (err) {
+            dropSnapshot(database);
+            writeState({ current, failed: { version, reason: 'interrupted', detail: codeOf(err) } });
+            say(`The database could not be copied (${codeOf(err)}), so the old version runs again.`);
+        }
+        return null;
+    }
+    // Anything else is for Docker's restart policy, as without the bootstrap.
+    return code === RESTART_CODE || version !== null ? null : code;
+}
+
+/** Drops what a newer image has made pointless: an installed or tried version, or a note of a failed one, not newer. */
+function settleWithImage() {
+    const { current, trial, failed } = readState();
+    const image = versionOf(IMAGE_ROOT);
+    const isNewer = (version: string | undefined) => version !== undefined && compareVersions(version, image) > 0;
+    if (trial && !isNewer(trial.version)) {
+        // The trial never finished, or its undoing did not: the copy is the only database known to be whole.
+        restoreSnapshot(trial.databasePath);
+    }
+    const kept = {
+        ...(isNewer(current) && { current }),
+        ...(trial && isNewer(trial.version) && { trial }),
+        ...(failed && isNewer(failed.version) && { failed })
+    };
+    if (current || trial || failed) {
+        writeState(kept);
+    }
+    pruneVersions([kept.current, kept.trial?.version]);
+    if (!kept.trial) {
+        // One left by a power cut before the trial was on record.
+        dropSnapshot(databasePath());
+    }
+}
+
+async function main(): Promise<number> {
+    forwardSignals();
+    if (!isServe) {
+        // A command beside the server: the same version, so it knows the same database.
+        const state = readState();
+        const root = state.trial && !state.trial.undo ? versionRoot(state.trial.version) : chooseRoot(state);
+        const { code } = await runServer(root, {});
+        return code;
+    }
+    settleWithImage();
+    for (;;) {
+        if (stopping) {
+            return 0;
+        }
+        let code: number | null;
+        if (readState().trial) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- one server at a time
+            code = await runTrial();
+        } else {
+            const state = readState();
+            // oxlint-disable-next-line eslint/no-await-in-loop -- one server at a time
+            code = afterExit((await runServer(chooseRoot(state), { failed: state.failed })).code);
+        }
+        if (code !== null) {
+            return code;
+        }
+    }
+}
+
+main().then(
+    (code) => process.exit(code),
+    (err) => {
+        console.error(err instanceof Error ? err.message : err);
+        process.exit(1);
+    }
+);

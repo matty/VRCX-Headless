@@ -361,9 +361,16 @@ function normalizeEntryName(name: string): string {
  * @param destDir Must already exist
  * @returns Relative paths written
  */
-export function extractTarGz(archivePath: string, destDir: string): string[] {
+export function extractTarGz(
+    archivePath: string,
+    destDir: string,
+    {
+        maxBytes = MAX_EXTRACTED_BYTES,
+        maxEntries = MAX_ARCHIVE_ENTRIES
+    }: { maxBytes?: number; maxEntries?: number } = {}
+): string[] {
     const buffer = gunzipSync(readFileSync(archivePath), {
-        maxOutputLength: MAX_EXTRACTED_BYTES
+        maxOutputLength: maxBytes
     });
     const root = path.resolve(destDir);
     const written = [];
@@ -380,8 +387,8 @@ export function extractTarGz(archivePath: string, destDir: string): string[] {
             break;
         }
         entries += 1;
-        if (entries > MAX_ARCHIVE_ENTRIES) {
-            throw new Error(`Refusing archive with more than ${MAX_ARCHIVE_ENTRIES} entries`);
+        if (entries > maxEntries) {
+            throw new Error(`Refusing archive with more than ${maxEntries} entries`);
         }
 
         const type = header[156] === 0 ? '0' : String.fromCharCode(header[156]);
@@ -457,7 +464,8 @@ export function extractTarGz(archivePath: string, destDir: string): string[] {
     return written;
 }
 
-function downloadToFile(
+/** Downloads a release asset, failing unless its bytes match `expectedSha256`. */
+export function downloadToFile(
     url: string,
     destPath: string,
     {
@@ -512,7 +520,7 @@ function downloadToFile(
                 const declared = Number(res.headers['content-length'] ?? 0);
                 if (declared > maxBytes) {
                     res.destroy();
-                    fail(new Error(`Web bundle archive is larger than ${maxBytes} bytes`));
+                    fail(new Error(`The archive is larger than ${maxBytes} bytes`));
                     return;
                 }
                 const hash = createHash('sha256');
@@ -521,7 +529,7 @@ function downloadToFile(
                 res.on('data', (chunk) => {
                     received += chunk.length;
                     if (received > maxBytes) {
-                        res.destroy(new Error(`Web bundle archive is larger than ${maxBytes} bytes`));
+                        res.destroy(new Error(`The archive is larger than ${maxBytes} bytes`));
                         return;
                     }
                     hash.update(chunk);
@@ -537,7 +545,7 @@ function downloadToFile(
                         if (actual !== expectedSha256) {
                             fail(
                                 new Error(
-                                    `Web bundle archive failed its sha256 check (expected ${expectedSha256}, got ${actual})`
+                                    `The archive failed its sha256 check (expected ${expectedSha256}, got ${actual})`
                                 )
                             );
                             return;

@@ -278,11 +278,45 @@ jobs:
           # Same reasoning as the desktop legs: only tag runs publish.
           retention-days: ${{ !startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
 
+  # The server itself, for containers that update themselves (VRCX_SELF_UPDATE, server/src/bootstrap/).
+  build-server:
+    name: Build server archive
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      # A release updates itself from the repository that published it.
+      - name: Update from this repository
+        run: node scripts/set-update-repo.mts "$GITHUB_REPOSITORY"
+
+      - uses: ./.github/actions/prepare-vrcx
+
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+
+      - id: version
+        uses: ./.github/actions/release-version
+
+      - uses: ./.github/actions/server-archive
+        with:
+          version: ${{ steps.version.outputs.version }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: server-archive
+          path: dist/VRCX-Headless-Server_*.tar.gz
+          retention-days: ${{ !startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
+
   publish-release:
     name: Publish release
     timeout-minutes: 10
-    needs: [build, build-web]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-web.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [build, build-web, build-server]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-web.result == 'success' && needs.build-server.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -310,6 +344,11 @@ jobs:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           name: web-client
+          path: dist
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: server-archive
           path: dist
 
       - name: List collected assets
@@ -419,6 +458,8 @@ jobs:
               echo "Desktop client (Electron) build for $tag. Self-signed installers for Windows (x64/arm64), unsigned images for Linux (x64/arm64) -- see CLAUDE.md's \"Desktop client OS support\" table for what's actually verified per platform. Windows builds require a system-wide .NET 10 runtime install."
               echo
               echo "The browser client is also attached as \`VRCX-Headless-Web_*.tar.gz\`. A running server on the same MINOR.PATCH base installs a newer PATCH's bundle automatically -- no restart or redeploy (see \`server/src/web-bundle.ts\`)."
+              echo
+              echo "\`VRCX-Headless-Server_*.tar.gz\` is the server for containers that update themselves (\`VRCX_SELF_UPDATE=1\`); there is no need to download it by hand."
           } > release-notes.md
           gh release create "$tag" \
               --title "$tag" \

@@ -1,6 +1,7 @@
 /**
  * What the desktop shows when it and its server speak different versions:
- * a prompt to update, over the whole window.
+ * a screen over the whole window that updates whichever is behind, the app
+ * itself (here) or the server (`server-update-prompt.ts`).
  *
  * The link refuses every RPC from then on. At start-up that comes before the
  * app has mounted, and the app then cannot start: with table layouts an
@@ -16,8 +17,9 @@ import type { ProtocolCloseReasonType } from '../../shared/protocol/messages.ts'
 import { asText } from '../../shared/protocol/text.ts';
 import { links } from '../../vrcx-patched/src/shared/constants/link.js';
 import { compareForkVersions, getForkAssetOfInterest } from '../../vrcx-patched/src/shared/utils/forkUpdateAsset.js';
+import { offerServerUpdate } from './server-update-prompt.ts';
+import { button, createMismatchCard, MISMATCH_PROMPT_ID } from './version-mismatch-card.ts';
 
-export const MISMATCH_PROMPT_ID = 'vrcx-version-mismatch';
 const RELEASES_URL = `${links.github}/releases`;
 const PROGRESS_INTERVAL_MS = 500;
 
@@ -72,33 +74,8 @@ async function installUpdate(update: Update, onProgress: (percent: number) => vo
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : asText(err));
 
-function element(tag: string, style: string, text = '') {
-    const node = document.createElement(tag);
-    node.style.cssText = style;
-    node.textContent = text;
-    return node;
-}
-
-const BUTTON_STYLES = {
-    /** The one thing to do: a row of its own. */
-    primary:
-        'flex:1 0 100%;padding:10px 16px;background:#fafafa;color:#18181b;border:1px solid #fafafa;font-weight:600',
-    /** The alternative, below it. */
-    secondary: 'flex:1 0 100%;padding:8px 16px;background:transparent;color:#fafafa;border:1px solid #52525b',
-    /** The way out: kept quiet, below the rest. */
-    link: 'flex:1 0 100%;padding:4px;background:transparent;color:#a1a1aa;border:0;text-decoration:underline'
-};
-
-function button(text: string, style: keyof typeof BUTTON_STYLES, onClick: () => void) {
-    const node = element(
-        'button',
-        `border-radius:6px;font:inherit;cursor:pointer;white-space:nowrap;${BUTTON_STYLES[style]}`,
-        text
-    ) as HTMLButtonElement;
-    node.type = 'button';
-    node.addEventListener('click', onClick);
-    return node;
-}
+const openReleases = (style: 'primary' | 'secondary') =>
+    button('Open the downloads page', style, () => void AppApi.OpenLink(RELEASES_URL));
 
 /**
  * Shows the prompt, once; it stays until the app restarts or leaves the server.
@@ -118,56 +95,33 @@ export async function showVersionMismatchPrompt(
     }
     const older = reason?.client === 'older';
     const newer = reason?.client === 'newer';
-
-    const overlay = element(
-        'div',
-        'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;' +
-            'padding:24px;background:#18181b;color:#fafafa;font:14px/1.5 system-ui,sans-serif'
-    );
-    overlay.id = MISMATCH_PROMPT_ID;
-    overlay.setAttribute('role', 'alertdialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-labelledby', `${MISMATCH_PROMPT_ID}-title`);
-    overlay.setAttribute('aria-describedby', `${MISMATCH_PROMPT_ID}-text`);
-    const panel = element('div', 'width:100%;max-width:440px;display:flex;flex-direction:column;gap:16px');
-    const title = element(
-        'h1',
-        'margin:0;font-size:20px;font-weight:600',
+    const card = createMismatchCard(
         older
             ? 'Update VRCX to continue'
             : newer
-              ? 'Your VRCX server needs an update'
+              ? 'Your VRCX server is out of date'
               : 'VRCX and its server do not match'
     );
-    title.id = `${MISMATCH_PROMPT_ID}-title`;
-    const text = element('p', 'margin:0');
-    text.id = `${MISMATCH_PROMPT_ID}-text`;
-    const status = element('p', 'margin:0;color:#a1a1aa');
-    status.setAttribute('role', 'status');
-    const actions = element('div', 'display:flex;flex-wrap:wrap;gap:8px');
-    panel.append(title, text, status, actions);
-    overlay.append(panel);
     // Shown before anything is asked of the main process, so nothing it does can leave the window blank.
-    document.body.append(overlay);
+    document.body.append(card.overlay);
     // The app behind it cannot do anything, and must not take the keyboard.
     document.getElementById('root')?.setAttribute('inert', '');
 
     const describe = (installed: string) => {
-        const app = installed ? `This app (${installed})` : 'This app';
-        const server = reason?.serverVersion ? `your VRCX server (${reason.serverVersion})` : 'your VRCX server';
-        text.textContent = older
-            ? `${app} is older than ${server}, so they cannot work together until the app is updated.`
-            : newer
-              ? `${app} is newer than ${server}, so they cannot work together. Update the server and restart this app, or install the app version that matches the server.`
-              : `${app} and ${server} run different versions. Install the same version of both.`;
+        card.setVersions(installed, reason?.serverVersion ?? '', older ? 'app' : newer ? 'server' : null);
+        card.setText(
+            older
+                ? 'Your server runs a newer version than this app, so they cannot work together until the app is updated.'
+                : newer
+                  ? 'This app is newer than your server, so they cannot work together until the server is updated.'
+                  : 'They run different versions. Install the same version of both.'
+        );
     };
     describe('');
 
-    const openReleases = (style: 'primary' | 'secondary') =>
-        button('Open the downloads page', style, () => void AppApi.OpenLink(RELEASES_URL));
     const useAnotherServer = button('Sign out of this server', 'link', () => {
         leaveServer().catch((err) => {
-            status.textContent = `Could not sign out: ${messageOf(err)}`;
+            card.setStatus(`Could not sign out: ${messageOf(err)}`, 'bad');
         });
     });
 
@@ -175,27 +129,22 @@ export async function showVersionMismatchPrompt(
     describe(installed);
 
     if (!older) {
-        // Restarted, not reloaded: the main process remembers the server's version for a while.
-        const restart = button('Restart VRCX', 'primary', () => void window.electron.restartApp());
-        actions.append(restart, openReleases('secondary'), useAnotherServer);
-        restart.focus();
+        await offerServerUpdate(card, { installed, fallbacks: [openReleases('secondary'), useAnotherServer] });
         return;
     }
 
     const offerByHand = (why: string) => {
-        status.textContent = why;
-        const releases = openReleases('primary');
-        actions.replaceChildren(
-            releases,
+        card.setStatus(why, 'bad');
+        card.setActions(
+            openReleases('primary'),
             button('Try again', 'secondary', () => void offerUpdate()),
             useAnotherServer
         );
-        releases.focus();
     };
 
     async function offerUpdate() {
-        status.textContent = 'Looking for the update…';
-        actions.replaceChildren(useAnotherServer);
+        card.setStatus('Looking for the update…', 'busy');
+        card.setActions(useAnotherServer);
         let update: Update;
         try {
             update = await findUpdate(installed);
@@ -203,16 +152,15 @@ export async function showVersionMismatchPrompt(
             offerByHand(messageOf(err));
             return;
         }
-        status.textContent = `Version ${update.version} is ready to install.`;
+        card.setStatus(`Version ${update.version} is ready to install.`, 'good');
         const install = button('Update and restart', 'primary', () => {
-            actions.replaceChildren();
-            status.textContent = `Downloading version ${update.version}…`;
+            card.setActions();
+            card.setStatus(`Downloading version ${update.version}…`, 'busy');
             installUpdate(update, (percent) => {
-                status.textContent = `Downloading version ${update.version}… ${percent}%`;
+                card.setStatus(`Downloading version ${update.version}… ${percent}%`, 'busy');
             }).catch((err) => offerByHand(`The update failed: ${messageOf(err)}`));
         });
-        actions.replaceChildren(install, openReleases('secondary'), useAnotherServer);
-        install.focus();
+        card.setActions(install, openReleases('secondary'), useAnotherServer);
     }
     await offerUpdate();
 }

@@ -1344,6 +1344,34 @@ ipcMain.handle('vrcx-server-update-info', async () => {
     }
 });
 
+/**
+ * Asks the server to update itself, for an app newer than it: the one call such an app may make. It writes nothing of
+ * the app's, and its form is fixed so that a server of any version reads it. Answers the `ServerUpdateReply`
+ * (`shared/protocol/update-info.ts`), or `lost` when the server may have been asked but did not answer.
+ */
+ipcMain.handle('vrcx-server-request-update', async () => {
+    if (!serverUrl || !serverToken) {
+        return { ok: false, error: 'Not connected to a server' };
+    }
+    try {
+        const { status, body } = await fetchJson(`${serverUrl}/api/rpc`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${serverToken}` },
+            body: JSON.stringify({ target: 'update', method: 'requestServerUpdate', args: [] }),
+            signal: AbortSignal.timeout(RPC_TIMEOUT_DEFAULT_MS)
+        });
+        if (status !== 200 || !body?.ok) {
+            return { ok: false, error: `The server answered ${status}` };
+        }
+        return { ok: true, result: body.result };
+    } catch (err) {
+        // `fetchJson` wraps the failure it was given.
+        return classifyRpcFailure(err.cause) === 'refused'
+            ? { ok: false, error: describeFetchError(err) }
+            : { ok: true, result: { state: 'lost' } };
+    }
+});
+
 // #endregion
 
 /**

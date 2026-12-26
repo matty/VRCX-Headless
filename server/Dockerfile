@@ -165,7 +165,29 @@ RUN mkdir -p /data && chown -R node:node /data /app
 VOLUME /data
 USER node
 
-# The heap's young generation, for each thread: V8's default of 16 MiB keeps
-# about 100 MB more resident for no measurable speed here.
-ENTRYPOINT ["node", "--max-semi-space-size=8", "--disable-warning=ExperimentalWarning", "--import", "./server/register-hooks.mts", "server/src/cli.ts"]
+ENTRYPOINT ["sh", "/app/server/docker-entrypoint.sh"]
 CMD ["info"]
+
+# ---- release archive ----------------------------------------------------------
+#
+# The server as a release asset, for containers that update themselves
+# (VRCX_SELF_UPDATE, server/src/bootstrap/): the image's own /app, so what they
+# install is what the image runs. One archive serves every architecture, so the
+# build tools pnpm installs as vue-router's optional peers go, native binaries
+# with them. The server loads none of them; a native file left over fails the
+# build, and server/scripts/smoke-server-archive.ts starts the result.
+# Built with `--target archive --output type=local,dest=<dir>`.
+FROM runtime AS archive-files
+USER root
+RUN cd node_modules \
+    && rm -rf vite rolldown @rolldown @oxc-project typescript node-api-dotnet lightningcss lightningcss-* esbuild @esbuild \
+    && cd .. && rm -rf server/test \
+    && find . -type l -delete \
+    && find . -name .bin -type d -prune -exec rm -rf {} + \
+    && if find . -name '*.node' | grep .; then echo 'native files in the server archive' >&2; exit 1; fi
+
+FROM scratch AS archive
+COPY --from=archive-files /app /
+
+# Last, so a build that names no target makes the image.
+FROM runtime

@@ -366,6 +366,7 @@
     import { TooltipWrapper } from '@/components/ui/tooltip';
     import {
         dismissServerUpdate,
+        noteServerUpdateFailure,
         noteServerVersion,
         restoreServerUpdate,
         serverUpdateProgress,
@@ -530,6 +531,7 @@
         if (typeof info?.serverVersion === 'string') {
             noteServerVersion(info.serverVersion);
         }
+        noteServerUpdateFailure(serverUpdate.value);
     }
 
     /** How an update asked for here ended, for someone who has closed the panel meanwhile. */
@@ -541,7 +543,8 @@
             toast.success(t('status_bar.server_update_updated', updateNoticeVersions.value));
             dismissServerUpdate();
         } else {
-            toast.error(t('status_bar.server_update_unchanged', updateNoticeVersions.value), {
+            const key = phase === 'failed' ? 'server_update_failed' : 'server_update_unchanged';
+            toast.error(t(`status_bar.${key}`, updateNoticeVersions.value), {
                 description: t('status_bar.server_update_by_hand')
             });
         }

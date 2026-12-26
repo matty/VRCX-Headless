@@ -45,6 +45,7 @@ function fakeAgent() {
         },
         rpc: vi.fn(async () => ({ httpStatus: 200, body: JSON.stringify({ ok: true, result: INFO }) })),
         getServerUpdateInfo: vi.fn(async (): Promise<any> => ({ ok: true, result: INFO })),
+        requestServerUpdate: vi.fn(async (): Promise<any> => ({ ok: true, result: { state: 'asked' } })),
         emit: (event: SyncEvent) => listener?.(event)
     };
     return agent;
@@ -75,7 +76,7 @@ const mismatch = (agent: ReturnType<typeof fakeAgent>, client: 'older' | 'newer'
 
 beforeEach(() => {
     vi.stubGlobal('AppApi', { GetVersion: vi.fn(async () => 'VRCX 20261114.10.0') });
-    (window as any).electron = { getCanSelfUpdate: async () => true, getArch: async () => 'x64' };
+    (window as any).electron = { getCanSelfUpdate: async () => true, getArch: async () => 'x64', restartApp: vi.fn() };
 });
 
 afterEach(() => {
@@ -145,6 +146,8 @@ it('shows one prompt however often the mismatch is reported, with the app behind
         serverVersion: '20261114.9.0'
     });
     await vi.waitFor(() => expect(prompt()?.textContent).toContain('Restart VRCX'));
+    // Not by itself: the versions already match, so a restart that does not help would repeat for ever.
+    expect((window as any).electron.restartApp).not.toHaveBeenCalled();
     expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
     expect(document.getElementById('root')?.hasAttribute('inert')).toBe(true);
 });
@@ -156,4 +159,105 @@ it('asks the server over RPC while the link is not in a mismatch', async () => {
     expect(agent.rpc).toHaveBeenCalledTimes(1);
     expect(agent.getServerUpdateInfo).not.toHaveBeenCalled();
     expect(prompt()).toBeNull();
+});
+
+describe('an app newer than its server', () => {
+    const OLD = '20261114.9.0';
+    const UPDATE = { version: '20261114.10.0', url: 'https://github.com/x', publishedAt: '', canUpdateFromApp: true };
+    const serverSays = (serverVersion: string, serverUpdate?: object) => ({
+        ok: true,
+        result: { serverVersion, release: null, ...(serverUpdate && { serverUpdate }) }
+    });
+    const text = () => prompt()?.textContent;
+    const press = (label: string) =>
+        [...document.querySelectorAll('button')].find((node) => node.textContent.startsWith(label))?.click();
+    const restartApp = () => (window as any).electron.restartApp;
+
+    async function open(reply: object) {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        const agent = fakeAgent();
+        agent.getServerUpdateInfo.mockResolvedValue(reply);
+        await linkOn(agent);
+        mismatch(agent, 'newer');
+        await vi.advanceTimersByTimeAsync(0);
+        return agent;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('updates the server from the screen and restarts once it is back', async () => {
+        const agent = await open(serverSays(OLD, UPDATE));
+        expect(text()).toContain('Your VRCX server is out of date');
+        expect(text()).toContain('20261114.10.0');
+        expect(text()).toContain(OLD);
+        press('Update server to 20261114.10.0');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(agent.requestServerUpdate).toHaveBeenCalledTimes(1);
+        expect(text()).toContain('is downloading 20261114.10.0');
+        agent.getServerUpdateInfo.mockResolvedValue({ ok: false, error: 'offline' });
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(text()).toContain('is restarting');
+        expect(restartApp()).not.toHaveBeenCalled();
+        agent.getServerUpdateInfo.mockResolvedValue(serverSays('20261114.10.0'));
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(text()).toContain('now runs 20261114.10.0');
+        expect(restartApp()).toHaveBeenCalledTimes(1);
+        // Never as an ordinary call, which a newer app must not make.
+        expect(agent.rpc).not.toHaveBeenCalled();
+    });
+
+    it('says how to update by hand when the server cannot do it', async () => {
+        const agent = await open(serverSays(OLD, { ...UPDATE, canUpdateFromApp: undefined }));
+        expect(text()).toContain('docker compose pull');
+        expect(text()).not.toContain('Update server to');
+        agent.getServerUpdateInfo.mockResolvedValue(serverSays(OLD, UPDATE));
+        press('Check again');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(text()).toContain('Update server to');
+    });
+
+    it('offers a failed download again, but not a version that was undone', async () => {
+        const agent = await open(serverSays(OLD, UPDATE));
+        press('Update server');
+        const failure = { reason: 'download', detail: '503' };
+        agent.getServerUpdateInfo.mockResolvedValue(serverSays(OLD, { ...UPDATE, failure }));
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(text()).toContain('could not download the new version (503)');
+        press('Try again');
+        const undone = { ...UPDATE, canUpdateFromApp: undefined, failure: { reason: 'rolledBack', detail: '' } };
+        agent.getServerUpdateInfo.mockResolvedValue(serverSays(OLD, undone));
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(agent.requestServerUpdate).toHaveBeenCalledTimes(2);
+        expect(text()).toContain('put back the old one and its data');
+        expect(text()).not.toContain('Try again');
+        // By hand it would be the same version that did not start.
+        expect(text()).not.toContain('docker compose');
+    });
+
+    it('stops at a release that is still older than the app, and at five minutes without one', async () => {
+        const agent = await open(serverSays('20261114.8.0', { ...UPDATE, version: OLD }));
+        press('Update server');
+        agent.getServerUpdateInfo.mockResolvedValue(serverSays(OLD));
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(text()).toContain('still older than this app');
+        agent.getServerUpdateInfo.mockResolvedValue(serverSays(OLD, UPDATE));
+        press('Check again');
+        await vi.advanceTimersByTimeAsync(0);
+        press('Update server');
+        await vi.advanceTimersByTimeAsync(5 * 60_000 + 6000);
+        expect(text()).toContain('after five minutes');
+        expect(restartApp()).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [{ ok: false, error: 'The server answered 401' }, 'The server answered 401'],
+        [{ ok: true, result: { state: 'failed', reason: 'unreachable', detail: 'ECONNREFUSED' } }, 'ECONNREFUSED'],
+        [{ ok: true, result: { state: 'notConfigured' } }, 'Update server to']
+    ])('says why the server did not take the request', async (reply, expected) => {
+        const agent = await open(serverSays(OLD, UPDATE));
+        agent.requestServerUpdate.mockResolvedValue(reply);
+        press('Update server');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(text()).toContain(expected);
+    });
 });

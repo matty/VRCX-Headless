@@ -9,6 +9,7 @@
 - The image installs `server/package.json`, not `vrcx-patched/package.json` (upstream keeps everything in `devDependencies`). Its layout (`/app/{node_modules,vrcx-patched/src,server}`) mirrors a checkout so `vrcx-patched/src/**`'s bare imports resolve the same way. Versions are therefore stated twice; `server/scripts/check-deps.ts` checks them in CI.
 - Every dependency is pure JS (`node:sqlite` is built in), so Alpine/musl is safe and the QEMU arm64 build is cheap.
 - A discarded stage runs `pnpm run build-web` for `build/html-web`, pinned to `--platform=$BUILDPLATFORM` so it builds once, not per arch.
+- `docker-entrypoint.sh` starts the server, or with `VRCX_SELF_UPDATE=1` the process that updates it ([`architecture/access-control.md`](architecture/access-control.md#the-self-updating-container)). The Dockerfile's `archive` stage is the image's `/app` without build tools, native files and links: `.github/actions/server-archive` packs it as `VRCX-Headless-Server_<version>.tar.gz` and starts it (`server/scripts/smoke-server-archive.ts`), on every image build and for the release. A dependency with a native file fails that stage.
 - CI smoke-tests the native-arch image (`migrate --create`, `--help`, a real `serve` answering `GET /` and `/api/*`) before publishing.
 
 ### Server/Docker versioning
@@ -130,6 +131,7 @@ The first release in which the server writes the game log from desktops' lines, 
 
 - Windows and Linux, x64 + arm64 (4 legs): `VRCX-Headless_<version>_<arch>.AppImage` and `VRCX_Headless_<version>_Setup_<arch> (win-<arch>).exe`.
 - `build-web` packs `VRCX-Headless-Web_<version>.tar.gz` for the server's web-bundle updater.
+- `build-server` packs `VRCX-Headless-Server_<version>.tar.gz` for containers that update themselves. A release without it is announced to them without the button.
 - `publish-release` attaches all of them and **publishes immediately**. Releases are immutable once published, so every asset must be attached here (and adding `--draft` back is the way to get a manual check before publishing). A `release: published` event from `GITHUB_TOKEN` triggers no other workflow; a future release-triggered workflow would need a PAT or `workflow_run`.
 - Windows arm64 builds on a native `windows-11-arm` runner, because `node-api-dotnet`'s prebuilt binary must match the target arch and pnpm only picks it right on a matching host.
 - **.NET:** one project, `vrcx-patched/Dotnet/VRCX-Electron.csproj`; a patch adds `win-arm64` to `<RuntimeIdentifiers>`. Each leg passes `-r <rid>`, output in `vrcx-patched/build/Electron/<rid>/`. `<DefineConstants>LINUX</DefineConstants>` means "Electron build" and must stay set for every RID (§1).

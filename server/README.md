@@ -75,7 +75,7 @@ The image's `org.opencontainers.image.version` label and `info`'s `server versio
 
 ### Updating
 
-The **server never updates itself**. When a release needs it updated (a newer MINOR or VRCX date), the app marks the Headless entry in its status bar, and the entry's panel shows the versions and a link to what changed. To update, run this in the folder with the compose file:
+Unless you [set it up to](#updating-from-the-app), the **server never updates itself**. When a release needs it updated (a newer MINOR or VRCX date), the app marks the Headless entry in its status bar, and the entry's panel shows the versions and a link to what changed. To update, run this in the folder with the compose file:
 
 ```bash
 docker compose pull && docker compose up -d
@@ -91,7 +91,29 @@ To do the same every day at 05:00, add this to the crontab (`crontab -e`) of a u
 
 #### Updating from the app
 
-Give the server a webhook that updates it, and the notice gets an "Update server" button. The server calls the webhook when someone signed in presses it, so it needs no access to Docker. Any service that can redeploy a container on a web request works (see [Other services](#other-services)). With [Portainer](https://docs.portainer.io/user/docker/stacks/webhooks), whose stack webhooks need its Business Edition:
+The notice, and the screen a desktop newer than its server shows, get an "Update server" button once the server has a way to update. There are two: the container updates itself, or it calls a webhook of yours. If both are set, the container updates itself.
+
+##### The container updates itself
+
+Add this to the container's `environment` and run `docker compose up -d` once:
+
+```yaml
+VRCX_SELF_UPDATE: '1'
+```
+
+Pressing "Update server" then downloads the release's `VRCX-Headless-Server_<version>.tar.gz` from the update repository to `server-versions/` on `/data`, checks its SHA-256, and restarts the server on it. Nothing is installed without a press.
+
+- **If the new version does not start**, the old one is started again with the database as it was before the update, and the app says so. That version is not offered again; the next one is. A problem that shows only after the start is not undone: see [Going back](#going-back-and-what-else-updates).
+- **Room on `/data`**: about 100 MB for the version, plus the size of the database for as long as an update takes.
+- **`docker compose pull` still works**: the container runs the newer of the image's version and the downloaded one. Pull now and then, because Node and the system come with the image. A release that needs a newer Node says so instead of installing.
+- **Commands run beside it** (`docker compose run --rm vrcx info`, `login` and the others) use the same version. `docker exec` runs the image's version instead, so use `run`.
+- **The update repository** is `VRCX_UPDATE_REPO` or this one, never a repository chosen in the app.
+- **To turn it off**, first pull an image at least as new as the running version, since an older server refuses a database a newer one migrated. Then remove the setting and, if you like, delete `server-versions/`.
+- The server's code is then on a volume the server can write to, so recreating the container does not clear it if the server was ever broken into.
+
+##### Through a webhook
+
+Give the server a webhook that updates it. The server calls the webhook when someone signed in presses it, so it needs no access to Docker. Any service that can redeploy a container on a web request works (see [Other services](#other-services)). With [Portainer](https://docs.portainer.io/user/docker/stacks/webhooks), whose stack webhooks need its Business Edition:
 
 1. Use the image's `:latest` tag in the stack. The webhook pulls the tag the stack names, so a fixed version never changes.
 2. In the stack's **Editor** tab, turn on **Create a stack webhook** and copy its link.
@@ -271,6 +293,8 @@ Sessions from either flow are the same signed tokens as TOTP ones. Routes: `GET 
 - `VRCX_SERVER_HOST`, `VRCX_SERVER_PORT`: bind address and port (default `0.0.0.0:9000`)
 - `VRCX_UPDATE_REPO`: GitHub repo (`owner/name` or URL) desktop clients and the web bundle update from (default `WentTheFox/VRCX-Headless`). The way to choose a repository: unless `VRCX_ALLOW_CLIENT_UPDATE_REPO=1`, the repository field in clients' Settings is locked to it or the default
 - `VRCX_ALLOW_CLIENT_UPDATE_REPO`: `1` lets clients choose the update repository in Settings, as before (ignored while `VRCX_UPDATE_REPO` is set). Without it, a repository stored from Settings is kept but ignored, and `serve` logs a warning naming it
+- `VRCX_SELF_UPDATE`: `1` lets the app update the server in this container (Docker only), see "Updating from the app"
+- `VRCX_SELF_UPDATE_START_LIMIT_MS`: how long a new version may take to start before the old one is put back (default 20 minutes)
 - `VRCX_UPDATE_WEBHOOK_URL`: the http(s) URL that updates this server when it gets a `POST`; adds "Update server" to the app. A secret, see "Updating from the app"
 - `VRCX_UPDATE_WEBHOOK_METHOD`, `VRCX_UPDATE_WEBHOOK_HEADERS`, `VRCX_UPDATE_WEBHOOK_BODY`: for services that need more than a plain `POST`, see "Other services"
 - `VRCX_WEB_BUNDLE_UPDATE`: `0` disables the automatic web client update

@@ -91,10 +91,10 @@ index 94d9646859e3a7fb020fe414a69ddef58060d173..fa97eca023df58ed5c60626e95d1d758
      destroyTray();
  
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index d190661b7c1d4b738543b306eeb992f13c053f27..7c67c7eab4c4c728d5268ed24fcf1a4f96100c8a 100644
+index 95e32f2b52477e3660e029eeea0e89c4604295f2..f0a841e1d27052f4fb73644c710e979b20916063 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -105,7 +105,7 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -107,7 +107,7 @@ contextBridge.exposeInMainWorld('electron', {
      onWindowSizeChanged: (callback) => registerManagedListener('setWindowSize', callback),
      onWindowStateChange: (callback) => registerManagedListener('setWindowState', callback),
      desktopNotification: (title, body, icon) => ipcRenderer.invoke('notification:showNotification', title, body, icon),

@@ -263,6 +263,24 @@ describe('the "Update server" button', () => {
         expect(notice().text()).toContain('status_bar.server_update_by_hand');
     });
 
+    it('says why a server that updates itself did not, and offers it again unless it was undone', async () => {
+        await press();
+        answer(infoWith({ ...UPDATE, failure: { reason: 'download', detail: '503' } }));
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(notice().text()).toContain('status_bar.server_update_failed_download:{"code":"503"}');
+        expect(toast.error).toHaveBeenCalledTimes(1);
+        await press();
+        expect(request).toHaveBeenCalledTimes(2);
+        answer(infoWith({ ...SERVER_UPDATE, failure: { reason: 'rolledBack', detail: '' } }));
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(notice().text()).toContain('status_bar.server_update_failed_rolled_back');
+        expect(button(UPDATE_NOW)).toBeUndefined();
+        // Another device, or this one later, is told as well.
+        dismissServerUpdate();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(notice().text()).toContain(`status_bar.server_update_rolled_back:${versions}`);
+    });
+
     it('says when the server could not be asked at all', async () => {
         request.mockRejectedValue(new Error('Could not reach the VRCX server'));
         await press();

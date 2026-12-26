@@ -51,10 +51,10 @@ index 8da45ee9c6f5bbbd49bc87c738db22840a84e639..4fde0290df235a5070b982d238cf59e6
      mainWindow.on('session-end', () => tempAutoAcceptStore.clear());
      applyWindowState();
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index e9b4000f89190e1bb237e6d0f41d703f73b45637..fd9c8bf1de11ff7c6c7c2e49334f3a03c7feb9d3 100644
+index f3cae336f2bce3c8920dad24815dab5b174d8165..2752b3542c00d3809a9f198ed201551035c46e90 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -123,6 +123,9 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -125,6 +125,9 @@ contextBridge.exposeInMainWorld('electron', {
      getCanSelfUpdate: () => ipcRenderer.invoke('app:getCanSelfUpdate'),
      setTrayIconNotification: (color) => ipcRenderer.invoke('app:setTrayIconNotification', color),
      flashWindow: () => ipcRenderer.invoke('app:flashWindow'),
