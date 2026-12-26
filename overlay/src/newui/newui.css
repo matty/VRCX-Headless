@@ -1568,6 +1568,13 @@ html[data-ui='new'].dark .x-container {
     background: var(--secondary);
 }
 
+[data-new-ui-page='settings'] .settings-search > .absolute {
+    border-radius: 12px;
+}
+[data-new-ui-page='settings'] .settings-search [role='option'] {
+    border-radius: 7px;
+}
+
 /* Settings: the sections in a list down the side, and the open one's groups in a single column, a panel each. */
 [data-new-ui-page='settings'] .new-ui-fill > div {
     max-width: none;
@@ -1631,6 +1638,28 @@ html[data-ui='new'].dark .x-container {
     [data-new-ui-page='settings'] .new-ui-fill > div > div > .border-b {
         align-items: flex-start;
         padding: 0;
+    }
+
+    /* The search stands over the list of sections, which starts under it. */
+    [data-new-ui-page='settings'] .new-ui-fill > div {
+        position: relative;
+    }
+
+    [data-new-ui-page='settings'] .settings-search {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 184px;
+        padding: 0;
+    }
+
+    [data-new-ui-page='settings'] .settings-search > .absolute {
+        left: 0;
+        margin-top: 4px;
+    }
+
+    [data-new-ui-page='settings'] .new-ui-fill > div > div > .border-b {
+        padding-top: 44px;
     }
 
     [data-new-ui-page='settings'] .tabs-underline-viewport .w-max {
@@ -3359,6 +3388,14 @@ html[data-ui='new'].dark .x-container {
     font-size: 14px;
 }
 @media (max-width: 768px) {
+    [data-new-ui-page='settings'] .settings-search {
+        padding: 0 0 8px;
+    }
+    [data-new-ui-page='settings'] .settings-search > .absolute {
+        left: 0;
+        width: 100%;
+        max-width: none;
+    }
     [data-new-ui-page='settings'] [data-slot='card-content'] > .min-h-8 {
         gap: 16px;
     }

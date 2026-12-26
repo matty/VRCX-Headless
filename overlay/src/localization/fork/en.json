@@ -214,6 +214,10 @@
             "last_known": "Not in game · last seen {time} ago"
         },
         "settings": {
+            "search": {
+                "placeholder": "Search settings",
+                "empty": "No setting found. Try another word."
+            },
             "vr": {
                 "vr_core": {
                     "start_with_steamvr": "Start with SteamVR",
