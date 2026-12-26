@@ -75,7 +75,7 @@ In headless mode `window.LogWatcher` is the device reader (`client-desktop/devic
 
 ## Troubleshooting (Linux)
 
-**Opens to the setup screen although it was paired.** The _default_ server (★) is probably the unreachable one, e.g. an old test server. Pick another entry, and use **Set default**.
+**Opens to the setup screen although it was paired.** The _default_ server (marked **Default**) is probably the unreachable one, e.g. an old test server. Pick another entry, and use **Set default**.
 
 **Crashes at launch, or the taskbar icon appears and vanishes.** Run the AppImage from a terminal:
 

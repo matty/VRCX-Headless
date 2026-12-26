@@ -5,16 +5,276 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
         <title>VRCX Headless Desktop</title>
         <style>
-            /* Only used before a server connection exists — the real app
-               brings its own theme via @/styles/globals.css once loaded. */
+            /* Only used before a server connection exists, so before the app's stylesheet and the person's settings
+               do: these are the New UI's colours and shapes (docs/new-ui.md, src/newui/newui.css), dark or light as
+               the system is. The names are the app's, as src-electron/windowFrame.js colours its bar with them. */
+            :root {
+                color-scheme: dark;
+                --background: #141414;
+                --foreground: #f2f2f2;
+                --card: #1e1e1e;
+                --secondary: #2c2c2c;
+                --secondary-hover: #353535;
+                --muted-foreground: #a9a9a9;
+                --border: #353535;
+                --primary: #f2f2f2;
+                --primary-foreground: #151515;
+                --sidebar: #080808;
+                --destructive: #ff6467;
+            }
+            @media (prefers-color-scheme: light) {
+                :root {
+                    color-scheme: light;
+                    --background: #f3f3f3;
+                    --foreground: #151515;
+                    --card: #ffffff;
+                    --secondary: #e2e2e2;
+                    --secondary-hover: #d3d3d3;
+                    --muted-foreground: #535353;
+                    --border: #d3d3d3;
+                    --primary: #151515;
+                    --primary-foreground: #ffffff;
+                    --sidebar: #e0e0e0;
+                    --destructive: #c10007;
+                }
+            }
+            * {
+                box-sizing: border-box;
+            }
+            [hidden] {
+                display: none !important;
+            }
             body {
                 margin: 0;
-                background: #1a1a1e;
-                color: #eee;
-                font-family:
+                background: var(--background);
+                color: var(--foreground);
+                font:
+                    14px/20px Inter,
+                    'Segoe UI',
                     system-ui,
                     -apple-system,
                     sans-serif;
+            }
+            h1,
+            p {
+                margin: 0;
+            }
+            #root {
+                display: flex;
+                min-height: 100vh;
+                padding: 24px 16px;
+            }
+            /* Below the window's own title bar (src-electron/windowFrame.js). */
+            html[data-own-frame] #root {
+                padding-top: 60px;
+            }
+            /* `margin: auto` centres it, and unlike centring by the parent leaves the top reachable when it is
+               taller than the window. */
+            .screen {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                width: 100%;
+                max-width: 440px;
+                margin: auto;
+            }
+            .heading {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 4px;
+            }
+            .heading img {
+                flex: none;
+                width: 40px;
+                height: 40px;
+            }
+            .heading > div,
+            .words {
+                flex: 1;
+                min-width: 0;
+            }
+            h1 {
+                font-size: 20px;
+                font-weight: 700;
+                line-height: 28px;
+                letter-spacing: -0.025em;
+            }
+            .muted {
+                color: var(--muted-foreground);
+            }
+            .small {
+                font-size: 12px;
+                line-height: 16px;
+            }
+            .ellipsis {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .error {
+                color: var(--destructive);
+                font-size: 13px;
+                overflow-wrap: anywhere;
+            }
+            .panel {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                padding: 16px;
+                border-radius: 6px;
+                background: var(--card);
+            }
+            button,
+            input {
+                height: 36px;
+                border: 0;
+                border-radius: 4px;
+                font: inherit;
+                outline: none;
+            }
+            button {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                padding: 0 14px;
+                background: var(--secondary);
+                color: var(--foreground);
+                font-weight: 500;
+                white-space: nowrap;
+                cursor: pointer;
+            }
+            button:hover {
+                background: var(--secondary-hover);
+            }
+            button.primary {
+                background: var(--primary);
+                color: var(--primary-foreground);
+            }
+            button.primary:hover {
+                background: color-mix(in srgb, var(--primary) 88%, var(--card));
+            }
+            button:disabled {
+                opacity: 0.5;
+                cursor: default;
+            }
+            button:focus-visible,
+            input:focus-visible {
+                outline: 2px solid var(--primary);
+                outline-offset: 2px;
+            }
+            svg {
+                flex: none;
+                width: 16px;
+                height: 16px;
+                fill: none;
+                stroke: currentcolor;
+                stroke-width: 2;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+            label {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                font-weight: 500;
+            }
+            input {
+                width: 100%;
+                padding: 0 12px;
+                background: var(--secondary);
+                color: var(--foreground);
+            }
+            input::placeholder {
+                color: var(--muted-foreground);
+                opacity: 1;
+            }
+            input.code {
+                height: 48px;
+                font-size: 20px;
+                font-variant-numeric: tabular-nums;
+                letter-spacing: 0.3em;
+            }
+            .actions {
+                display: flex;
+                gap: 8px;
+            }
+            .actions .primary {
+                flex: 1;
+            }
+            .servers {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+            .server {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
+            .server .open {
+                flex: 1;
+                gap: 12px;
+                min-width: 0;
+                height: auto;
+                min-height: 60px;
+                padding: 8px 12px;
+                font-weight: 400;
+                text-align: left;
+            }
+            .server .open svg {
+                color: var(--muted-foreground);
+            }
+            .server .words > span {
+                display: block;
+            }
+            .server .name {
+                font-weight: 600;
+            }
+            .server .set-default {
+                align-self: stretch;
+                height: auto;
+                padding: 0 12px;
+                font-size: 12px;
+            }
+            /* As a group of settings: a name at the left, its control at the right, a line between rows. */
+            .options {
+                gap: 0;
+                padding: 0 16px;
+            }
+            .option {
+                display: flex;
+                align-items: center;
+                gap: 16px;
+                padding: 12px 0;
+            }
+            .option + .option {
+                border-top: 1px solid var(--border);
+            }
+            .option button {
+                height: 32px;
+                font-size: 13px;
+            }
+            .qr {
+                align-self: center;
+                max-width: 100%;
+                padding: 8px;
+                border-radius: 4px;
+                background: #fff;
+            }
+            .secret {
+                font-family: ui-monospace, Consolas, monospace;
+                text-align: center;
+                overflow-wrap: anywhere;
+                user-select: all;
+            }
+            .user-code {
+                font-size: 24px;
+                font-weight: 700;
+                line-height: 32px;
+                letter-spacing: 0.15em;
+                text-align: center;
             }
         </style>
     </head>

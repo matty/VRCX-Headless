@@ -4,9 +4,9 @@
  * `src-electron/main.js`'s `loadServerSetup()` whenever there's no already-
  * connected, still-valid server session. Same hand-rolled-DOM approach as
  * `client-web/bootstrap.ts`'s login form (no dependency on `src/**`, no
- * Vite build needed beyond bundling this file itself), plus a server URL
- * step first — "always external" (decided with the user) means there's no
- * same-origin default to assume.
+ * Vite build), styled in `setup.html` after the New UI (docs/new-ui.md),
+ * plus a server URL step first — "always external" (decided with the user)
+ * means there's no same-origin default to assume.
  *
  * Mirrors `client-web/bootstrap.ts`'s TOTP flow exactly (same one-shot
  * enrollment design, same `checkTotpSetupNeeded` status-code convention),
@@ -22,16 +22,85 @@
 
 const root = document.getElementById('root');
 
-const FORM_STYLE =
-    'display:flex;flex-direction:column;gap:0.75rem;width:22rem;padding:2rem;border-radius:0.5rem;background:#25252b;';
-const TITLE_STYLE = 'margin:0 0 0.5rem;font-size:1.25rem;';
-const FIELD_STYLE = 'padding:0.5rem;border-radius:0.25rem;border:1px solid #444;background:#1a1a1e;color:#eee;';
-const BUTTON_STYLE = 'padding:0.5rem;border-radius:0.25rem;border:none;background:#4a4af0;color:#fff;cursor:pointer;';
-const ERROR_STYLE = 'margin:0;color:#f87171;font-size:0.875rem;';
-const LINK_STYLE =
-    'align-self:center;background:none;border:none;color:#8888ff;font-size:0.8125rem;cursor:pointer;padding:0;';
-const SERVER_ITEM_STYLE =
-    'display:flex;flex-direction:column;gap:0.125rem;padding:0.625rem 0.75rem;border-radius:0.25rem;border:1px solid #444;background:#1a1a1e;color:#eee;text-align:left;cursor:pointer;';
+/** Lucide's, as in the app. */
+const ICONS = {
+    server: '<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+    open: '<path d="m9 18 6-6-6-6"/>',
+    add: '<path d="M5 12h14M12 5v14"/>'
+};
+
+/** @param {keyof typeof ICONS} name */
+function createIcon(name) {
+    const template = document.createElement('template');
+    template.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+    return template.content.firstChild;
+}
+
+/**
+ * @param {string} tag
+ * @param {string} [className] Styled in setup.html
+ * @param {string} [text]
+ * @returns {any}
+ */
+function create(tag, className = '', text = '') {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+}
+
+/**
+ * @param {string} text
+ * @param {() => void} [onClick] None for a form's own button, which submits it
+ * @param {string} [className]
+ * @returns {HTMLButtonElement}
+ */
+function createButton(text, onClick, className) {
+    const button = create('button', className, text);
+    button.type = onClick ? 'button' : 'submit';
+    if (onClick) {
+        button.addEventListener('click', onClick);
+    }
+    return button;
+}
+
+/** @param {string} [message] */
+function createError(message) {
+    const error = create('p', 'error', message);
+    error.setAttribute('role', 'alert');
+    error.hidden = !message;
+    return error;
+}
+
+/**
+ * Replaces what is shown: the heading, then a panel for each element given.
+ *
+ * @param {string} title
+ * @param {string} detail
+ * @param {...HTMLElement} panels
+ */
+function showScreen(title, detail, ...panels) {
+    const words = create('div');
+    words.append(create('h1', '', title), create('p', 'muted ellipsis', detail));
+    const icon = create('img');
+    icon.src = '../images/VRCX.png';
+    icon.alt = '';
+    const heading = create('header', 'heading');
+    heading.append(icon, words);
+    const screen = create('main', 'screen');
+    screen.append(heading, ...panels);
+    root.replaceChildren(screen);
+}
+
+/**
+ * @param {string} text
+ * @param {HTMLInputElement} input
+ */
+function createField(text, input) {
+    const label = create('label', '', text);
+    label.append(input);
+    return label;
+}
 
 /**
  * "Change server" everywhere routes back through the picker (or the bare
@@ -40,35 +109,57 @@ const SERVER_ITEM_STYLE =
  * to whichever one was just being set up isn't necessarily what "change"
  * means anymore.
  */
-function appendChangeServerLink(form) {
-    const link = document.createElement('button');
-    link.type = 'button';
-    link.textContent = 'Change server';
-    link.style.cssText = LINK_STYLE;
-    link.addEventListener('click', () => renderEntry());
-    form.append(link);
+function createChangeServerButton(text = 'Change server') {
+    return createButton(text, () => renderEntry());
+}
+
+/** @param {...HTMLElement} buttons */
+function createActions(...buttons) {
+    const actions = create('div', 'actions');
+    actions.append(...buttons);
+    return actions;
 }
 
 /**
  * @returns {HTMLInputElement}
  */
 function createCodeInput() {
-    const input = document.createElement('input');
+    const input = create('input', 'code');
     input.type = 'text';
     input.name = 'otp';
-    input.placeholder = '6-digit code';
     input.autocomplete = 'one-time-code';
     input.inputMode = 'numeric';
     input.pattern = '[0-9]*';
     input.maxLength = 6;
-    input.autofocus = true;
-    input.style.cssText = `${FIELD_STYLE}letter-spacing:0.2em;`;
     return input;
 }
 
 /**
- * Appends the "trust a self-signed CA certificate" control used by both
- * `renderUrlForm` and `renderPicker` — a self-signed server cert that's
+ * What this screen offers besides connecting, under both the server list and
+ * the URL form.
+ */
+function createOptions() {
+    const options = create('section', 'panel options');
+    options.append(createLocalModeOption(), createCaCertOption());
+    return options;
+}
+
+/**
+ * @param {string} name
+ * @param {string} detail
+ * @param {HTMLButtonElement} button
+ */
+function createOption(name, detail, button) {
+    const row = create('div', 'option');
+    const words = create('div', 'words');
+    const detailText = create('p', 'muted small', detail);
+    words.append(create('p', '', name), detailText);
+    row.append(words, button);
+    return { row, words, detailText };
+}
+
+/**
+ * The "trust a self-signed CA certificate" control — a self-signed server cert that's
  * merely OS-trusted (e.g. imported into the Windows certificate store)
  * still fails here (surfaced as "self-signed and not yet trusted here" —
  * see `describeFetchError` in `src-electron/main.js`), because the
@@ -78,39 +169,30 @@ function createCodeInput() {
  * Importing here writes the cert to disk via `vrcx-import-ca-cert`
  * (`src-electron/main.js`) and requires a restart to take effect — Node
  * only reads `NODE_EXTRA_CA_CERTS` once, at process bootstrap.
- *
- * @param {HTMLElement} container
  */
-function appendCaCertControl(container) {
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText =
-        'display:flex;flex-direction:column;gap:0.25rem;align-items:center;border-top:1px solid #444;padding-top:0.5rem;';
-
-    const status = document.createElement('p');
-    status.style.cssText = 'margin:0;font-size:0.75rem;color:#888;';
-
-    const actionLink = document.createElement('button');
-    actionLink.type = 'button';
-    actionLink.style.cssText = LINK_STYLE;
-
-    const errorText = document.createElement('p');
-    errorText.style.cssText = ERROR_STYLE;
-    errorText.hidden = true;
+function createCaCertOption() {
+    const button = create('button');
+    button.type = 'button';
+    const { row, words, detailText } = createOption('CA certificate', '', button);
+    const errorText = createError();
+    words.append(errorText);
+    // Until the main process has said whether there is one.
+    row.style.visibility = 'hidden';
 
     function showError(message) {
         errorText.textContent = message;
         errorText.hidden = !message;
     }
 
-    function refresh() {
-        window.vrcxDesktopAgent.getCaCertStatus().then(({ imported }) => {
-            status.textContent = imported
-                ? 'Custom CA certificate trusted.'
-                : 'Connecting to a self-signed HTTPS server?';
-            actionLink.textContent = imported ? 'Remove certificate' : 'Import CA certificate…';
-            actionLink.onclick = imported ? removeCert : importCert;
-        });
+    /** @param {string} detail @param {string} label @param {() => void} action */
+    function show(detail, label, action) {
+        detailText.textContent = detail;
+        button.textContent = label;
+        button.onclick = action;
+        row.style.visibility = '';
     }
+
+    const restart = () => window.electron.restartApp();
 
     function importCert() {
         showError('');
@@ -121,99 +203,76 @@ function appendCaCertControl(container) {
                 }
                 return;
             }
-            status.textContent = 'Certificate imported — restart to apply.';
-            actionLink.textContent = 'Restart now';
-            actionLink.onclick = () => window.electron.restartApp();
+            show('Certificate imported. Restart to apply.', 'Restart now', restart);
         });
     }
 
     function removeCert() {
         showError('');
         window.vrcxDesktopAgent.removeCaCert().then(() => {
-            status.textContent = 'Certificate removed — restart to apply.';
-            actionLink.textContent = 'Restart now';
-            actionLink.onclick = () => window.electron.restartApp();
+            show('Certificate removed. Restart to apply.', 'Restart now', restart);
         });
     }
 
-    wrapper.append(status, actionLink, errorText);
-    container.append(wrapper);
-    refresh();
+    window.vrcxDesktopAgent.getCaCertStatus().then(({ imported }) => {
+        if (imported) {
+            show('Custom CA certificate trusted', 'Remove', removeCert);
+        } else {
+            show('For a server with a self-signed HTTPS certificate', 'Import…', importCert);
+        }
+    });
+    return row;
 }
 
 /**
  * The way out when the server is gone for good: this screen is all the app
  * shows then, so the same choice in the app's settings is out of reach.
- *
- * @param {HTMLElement} container
  */
-function appendLocalModeLink(container) {
-    const link = document.createElement('button');
-    link.type = 'button';
-    link.textContent = 'Use VRCX without a server';
-    link.style.cssText = LINK_STYLE;
-    link.addEventListener('click', () => renderLocalMode());
-    container.append(link);
+function createLocalModeOption() {
+    return createOption(
+        'Use VRCX without a server',
+        'Keep everything on this computer',
+        createButton('Local mode…', () => renderLocalMode())
+    ).row;
 }
 
 function renderLocalMode() {
-    root.innerHTML = '';
+    const database = create('p');
+    const errorText = createError();
+    const button = createButton(
+        'Restart in local mode',
+        () => {
+            button.disabled = true;
+            const failed = (message) => {
+                errorText.textContent = message ?? 'Could not go back to local mode.';
+                errorText.hidden = false;
+                button.disabled = false;
+            };
+            window.vrcxDesktopAgent
+                .returnKeepingLocal()
+                .then((result) => {
+                    if (!result.ok) {
+                        failed(result.error);
+                    }
+                    // On success the main process restarts the app.
+                })
+                .catch((err) => failed(err.message));
+        },
+        'primary'
+    );
 
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'display:flex;align-items:center;justify-content:center;height:100vh;';
-    const container = document.createElement('div');
-    container.style.cssText = FORM_STYLE;
-
-    const title = document.createElement('h1');
-    title.textContent = 'Use VRCX without a server';
-    title.style.cssText = TITLE_STYLE;
-
-    const paragraph = (text) => {
-        const element = document.createElement('p');
-        element.textContent = text;
-        element.style.cssText = 'margin:0;font-size:0.875rem;color:#bbb;';
-        return element;
-    };
-    const database = paragraph('');
-    const errorText = document.createElement('p');
-    errorText.style.cssText = ERROR_STYLE;
-    errorText.hidden = true;
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = 'Restart in local mode';
-    button.style.cssText = BUTTON_STYLE;
-    button.addEventListener('click', () => {
-        button.disabled = true;
-        const failed = (message) => {
-            errorText.textContent = message ?? 'Could not go back to local mode.';
-            errorText.hidden = false;
-            button.disabled = false;
-        };
-        window.vrcxDesktopAgent
-            .returnKeepingLocal()
-            .then((result) => {
-                if (!result.ok) {
-                    failed(result.error);
-                }
-                // On success the main process restarts the app.
-            })
-            .catch((err) => failed(err.message));
-    });
-
-    container.append(
-        title,
+    const panel = create('section', 'panel');
+    panel.append(
         database,
-        paragraph(
+        create(
+            'p',
+            'muted',
             'Nothing recorded on a server comes with it. To bring that along, connect to the server and use "Go back to local mode" in Settings > Advanced. Your saved servers are kept.'
         ),
         errorText,
-        button
+        createActions(createChangeServerButton('Back'), button)
     );
-    appendChangeServerLink(container);
-    container.lastChild.textContent = 'Back';
-    wrapper.append(container);
-    root.append(wrapper);
+    showScreen('Use VRCX without a server', 'Keep everything on this computer', panel);
 
     window.vrcxDesktopAgent.getReturnInfo().then(({ exists, modified }) => {
         database.textContent = exists
@@ -227,41 +286,21 @@ function renderLocalMode() {
  * @param {string} [error]
  */
 function renderUrlForm(url, error) {
-    root.innerHTML = '';
-
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'display:flex;align-items:center;justify-content:center;height:100vh;';
-
-    const form = document.createElement('form');
-    form.style.cssText = FORM_STYLE;
-
-    const title = document.createElement('h1');
-    title.textContent = 'VRCX Headless Desktop';
-    title.style.cssText = TITLE_STYLE;
-
-    const urlInput = document.createElement('input');
+    const urlInput = create('input');
     urlInput.type = 'text';
-    urlInput.placeholder = 'Server URL (e.g. http://192.168.1.5:9000)';
+    urlInput.placeholder = 'http://192.168.1.5:9000';
     urlInput.value = url ?? '';
-    urlInput.autofocus = true;
-    urlInput.style.cssText = FIELD_STYLE;
 
-    const button = document.createElement('button');
-    button.type = 'submit';
-    button.textContent = 'Continue';
-    button.style.cssText = BUTTON_STYLE;
+    const button = createButton('Continue', undefined, 'primary');
+    const actions = createActions(button);
+    // Only a way back when there is a list to go back to.
+    window.vrcxDesktopAgent
+        .listServers()
+        .then((servers) => servers.length > 0 && actions.prepend(createChangeServerButton('Back')))
+        .catch(() => {});
 
-    form.append(title, urlInput, button);
-
-    if (error) {
-        const errorText = document.createElement('p');
-        errorText.textContent = error;
-        errorText.style.cssText = ERROR_STYLE;
-        form.append(errorText);
-    }
-
-    appendLocalModeLink(form);
-    appendCaCertControl(form);
+    const form = create('form', 'panel');
+    form.append(createField('Server URL', urlInput), createError(error), actions);
 
     form.addEventListener('submit', (submitEvent) => {
         submitEvent.preventDefault();
@@ -288,8 +327,8 @@ function renderUrlForm(url, error) {
             });
     });
 
-    wrapper.append(form);
-    root.append(wrapper);
+    showScreen('Connect to a server', 'Enter the address of your VRCX Headless server', form, createOptions());
+    urlInput.focus();
 }
 
 /**
@@ -297,26 +336,11 @@ function renderUrlForm(url, error) {
  * @param {string} [error]
  */
 function renderLoginForm(url, error) {
-    root.innerHTML = '';
-
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'display:flex;align-items:center;justify-content:center;height:100vh;';
-
-    const form = document.createElement('form');
-    form.style.cssText = FORM_STYLE;
-
-    const title = document.createElement('h1');
-    title.textContent = 'VRCX Headless Desktop';
-    title.style.cssText = TITLE_STYLE;
-
     const input = createCodeInput();
-
-    const button = document.createElement('button');
-    button.type = 'submit';
-    button.textContent = 'Connect';
-    button.style.cssText = BUTTON_STYLE;
-
-    form.append(title, input, button);
+    const field = createField('6-digit code', input);
+    const button = createButton('Connect', undefined, 'primary');
+    const form = create('form', 'panel');
+    form.append(field, createError(error), createActions(createChangeServerButton(), button));
 
     // When the server has a provider configured (VRCX_OIDC_*) it *replaces*
     // the code: only "Sign in with <provider>" is shown, as a device login so
@@ -327,17 +351,16 @@ function renderLoginForm(url, error) {
         .oidcConfig(url)
         .then((config) => {
             if (config?.enabled && button.isConnected) {
-                input.remove();
-                button.remove();
-                const oidcButton = document.createElement('button');
-                oidcButton.type = 'button';
-                oidcButton.textContent = `Sign in with ${config.name ?? 'single sign-on'}`;
-                oidcButton.style.cssText = BUTTON_STYLE;
-                oidcButton.addEventListener('click', () => {
-                    oidcButton.disabled = true;
-                    startOidcLogin(url);
-                });
-                title.after(oidcButton);
+                field.remove();
+                const oidcButton = createButton(
+                    `Sign in with ${config.name ?? 'single sign-on'}`,
+                    () => {
+                        oidcButton.disabled = true;
+                        startOidcLogin(url);
+                    },
+                    'primary'
+                );
+                button.replaceWith(oidcButton);
             }
         })
         .catch(() => {
@@ -345,16 +368,8 @@ function renderLoginForm(url, error) {
         })
         .finally(() => {
             form.style.visibility = '';
+            input.focus();
         });
-
-    appendChangeServerLink(form);
-
-    if (error) {
-        const errorText = document.createElement('p');
-        errorText.textContent = error;
-        errorText.style.cssText = ERROR_STYLE;
-        form.append(errorText);
-    }
 
     form.addEventListener('submit', (submitEvent) => {
         submitEvent.preventDefault();
@@ -373,8 +388,7 @@ function renderLoginForm(url, error) {
             });
     });
 
-    wrapper.append(form);
-    root.append(wrapper);
+    showScreen('Sign in to your server', url, form);
 }
 
 /**
@@ -392,42 +406,19 @@ async function startOidcLogin(url) {
         return;
     }
 
-    root.innerHTML = '';
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'display:flex;align-items:center;justify-content:center;height:100vh;';
-    const box = document.createElement('div');
-    box.style.cssText = FORM_STYLE;
-
-    const title = document.createElement('h1');
-    title.textContent = 'VRCX';
-    title.style.cssText = TITLE_STYLE;
-
-    const text = document.createElement('p');
-    text.textContent = 'Approve the sign-in in your browser (it should have opened). The page shows this code:';
-    text.style.cssText = 'margin:0;font-size:0.875rem;color:#bbb;';
-
-    const code = document.createElement('p');
-    code.textContent = started.userCode;
-    code.style.cssText = 'margin:0;font-size:1.5rem;letter-spacing:0.15em;text-align:center;';
-
-    const link = document.createElement('p');
-    link.textContent = started.link;
-    link.style.cssText = 'margin:0;font-size:0.75rem;color:#888;word-break:break-all;';
-
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.textContent = 'Cancel';
-    cancel.style.cssText = BUTTON_STYLE;
-
-    box.append(title, text, code, link, cancel);
-    wrapper.append(box);
-    root.append(wrapper);
-
     let cancelled = false;
-    cancel.addEventListener('click', () => {
+    const cancel = createButton('Cancel', () => {
         cancelled = true;
         renderLoginForm(url);
     });
+    const panel = create('section', 'panel');
+    panel.append(
+        create('p', '', 'Approve the sign-in in your browser (it should have opened). The page shows this code:'),
+        create('p', 'user-code', started.userCode),
+        create('p', 'muted small secret', started.link),
+        cancel
+    );
+    showScreen('Sign in to your server', url, panel);
 
     const deadline = Date.now() + started.expiresIn * 1000;
     let interval = Math.max(1, started.interval) * 1000;
@@ -469,51 +460,24 @@ async function startOidcLogin(url) {
  * @param {string} [error]
  */
 function renderSetupForm(url, secret, uri, error) {
-    root.innerHTML = '';
-
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'display:flex;align-items:center;justify-content:center;height:100vh;';
-
-    const form = document.createElement('form');
-    form.style.cssText = FORM_STYLE;
-
-    const title = document.createElement('h1');
-    title.textContent = 'Set up VRCX Headless Desktop';
-    title.style.cssText = TITLE_STYLE;
-
-    const instructions = document.createElement('p');
-    instructions.textContent = 'Scan this with a 2FA app, then enter the current code to confirm.';
-    instructions.style.cssText = 'margin:0;font-size:0.875rem;color:#bbb;';
-
     const qr = qrcode(0, 'M');
     qr.addData(uri);
     qr.make();
-    const qrImage = document.createElement('img');
+    const qrImage = create('img', 'qr');
     qrImage.src = qr.createDataURL(6, 4);
     qrImage.alt = 'TOTP QR code';
-    qrImage.style.cssText = 'align-self:center;border-radius:0.25rem;background:#fff;padding:0.5rem;';
-
-    const secretText = document.createElement('p');
-    secretText.textContent = secret;
-    secretText.style.cssText =
-        'margin:0;font-size:0.75rem;color:#888;word-break:break-all;text-align:center;font-family:monospace;';
 
     const input = createCodeInput();
-
-    const button = document.createElement('button');
-    button.type = 'submit';
-    button.textContent = 'Confirm';
-    button.style.cssText = BUTTON_STYLE;
-
-    form.append(title, instructions, qrImage, secretText, input, button);
-    appendChangeServerLink(form);
-
-    if (error) {
-        const errorText = document.createElement('p');
-        errorText.textContent = error;
-        errorText.style.cssText = ERROR_STYLE;
-        form.append(errorText);
-    }
+    const button = createButton('Confirm', undefined, 'primary');
+    const form = create('form', 'panel');
+    form.append(
+        create('p', '', 'Scan this with a 2FA app, then enter the current code to confirm.'),
+        qrImage,
+        create('p', 'muted small secret', secret),
+        createField('6-digit code', input),
+        createError(error),
+        createActions(createChangeServerButton(), button)
+    );
 
     form.addEventListener('submit', (submitEvent) => {
         submitEvent.preventDefault();
@@ -532,8 +496,8 @@ function renderSetupForm(url, secret, uri, error) {
             });
     });
 
-    wrapper.append(form);
-    root.append(wrapper);
+    showScreen('Set up your server', url, form);
+    input.focus();
 }
 
 /**
@@ -619,96 +583,52 @@ function connectToServer(url, servers, statusEl) {
  * @param {string} [error]
  */
 function renderPicker(servers, error) {
-    root.innerHTML = '';
-
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'display:flex;align-items:center;justify-content:center;height:100vh;';
-
-    const container = document.createElement('div');
-    container.style.cssText = FORM_STYLE;
-
-    const title = document.createElement('h1');
-    title.textContent = 'VRCX Headless Desktop';
-    title.style.cssText = TITLE_STYLE;
-    container.append(title);
-
-    if (error) {
-        const errorText = document.createElement('p');
-        errorText.textContent = error;
-        errorText.style.cssText = ERROR_STYLE;
-        container.append(errorText);
-    }
-
+    const list = create('div', 'servers');
     for (const server of servers) {
-        // A plain <div> now, not a <button> — it holds its own separate
-        // "set default" button alongside the clickable label/url area, and
-        // a <button> can't nest another interactive element.
-        const item = document.createElement('div');
-        // SERVER_ITEM_STYLE bakes in flex-direction:column (for the old
-        // label-over-url layout inside a single clickable <button>) — reset
-        // it to row here so `info` and the new "Set default" button sit
-        // side by side instead of stacked.
-        item.style.cssText = `${SERVER_ITEM_STYLE}cursor:default;flex-direction:row;align-items:center;gap:0.5rem;`;
-
-        const info = document.createElement('div');
-        info.style.cssText = 'display:flex;flex-direction:column;gap:0.125rem;flex:1;min-width:0;cursor:pointer;';
-
-        const label = document.createElement('span');
-        label.textContent = server.isDefault ? `${server.label} ★` : server.label;
-        label.style.cssText = 'font-size:0.875rem;';
-
-        const url = document.createElement('span');
-        url.textContent = server.url;
-        url.style.cssText = 'font-size:0.75rem;color:#888;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-
-        info.append(label, url);
-
-        const statusText = document.createElement('span');
-        statusText.style.cssText = 'font-size:0.6875rem;color:#888;';
-        statusText.hidden = true;
-        if (server.signedIn === false) {
-            statusText.textContent = 'Signed out';
-            statusText.hidden = false;
+        const status = create('span', 'muted small', server.signedIn === false ? 'Signed out' : '');
+        status.hidden = server.signedIn !== false;
+        const words = create('span', 'words');
+        words.append(
+            create('span', 'name ellipsis', server.label),
+            create('span', 'muted small ellipsis', server.url),
+            status
+        );
+        const open = createButton(
+            '',
+            () => {
+                open.disabled = true;
+                connectToServer(server.url, servers, status);
+            },
+            'open'
+        );
+        open.append(createIcon('server'), words);
+        if (server.isDefault && servers.length > 1) {
+            open.append(create('span', 'muted small', 'Default'));
         }
-        info.append(statusText);
+        open.append(createIcon('open'));
 
-        info.addEventListener('click', () => {
-            info.style.opacity = '0.6';
-            connectToServer(server.url, servers, statusText);
-        });
-        item.append(info);
-
+        const row = create('div', 'server');
+        row.append(open);
         if (!server.isDefault) {
-            const defaultButton = document.createElement('button');
-            defaultButton.type = 'button';
-            defaultButton.textContent = 'Set default';
-            defaultButton.style.cssText = `${LINK_STYLE}white-space:nowrap;`;
-            defaultButton.addEventListener('click', (clickEvent) => {
-                // Stop this from also bubbling into `info`'s own click
-                // handler above (they're siblings, not nested, but keeping
-                // this explicit avoids relying on that not changing later).
-                clickEvent.stopPropagation();
-                defaultButton.disabled = true;
-                window.vrcxDesktopAgent.setDefaultServer(server.url).then(() => renderEntry());
-            });
-            item.append(defaultButton);
+            const defaultButton = createButton(
+                'Set default',
+                () => {
+                    defaultButton.disabled = true;
+                    window.vrcxDesktopAgent.setDefaultServer(server.url).then(() => renderEntry());
+                },
+                'set-default'
+            );
+            row.append(defaultButton);
         }
-
-        container.append(item);
+        list.append(row);
     }
 
-    const addLink = document.createElement('button');
-    addLink.type = 'button';
-    addLink.textContent = '+ Add a different server';
-    addLink.style.cssText = LINK_STYLE;
-    addLink.addEventListener('click', () => renderUrlForm());
-    container.append(addLink);
+    const addButton = createButton('Add a different server', () => renderUrlForm());
+    addButton.prepend(createIcon('add'));
 
-    appendLocalModeLink(container);
-    appendCaCertControl(container);
-
-    wrapper.append(container);
-    root.append(wrapper);
+    const panel = create('section', 'panel');
+    panel.append(createError(error), list, addButton);
+    showScreen('Connect to a server', 'Pick one of your saved servers', panel, createOptions());
 }
 
 /**
