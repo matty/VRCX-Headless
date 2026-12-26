@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Create the New Instance dialog when a world card first opens it
+
+Every card on the Favorite Worlds page created its own hidden New Instance
+dialog, which reads its saved settings as it is created, so the first visit
+to a page of many favourites stalled. A card now creates the dialog the
+first time you choose New Instance on it.
+
+The dialog sits in the card's own template, which no alias can reach. Taken
+early from upstream pull request 1992; drop it when a sync brings it in.
+
+Patch-Topic: performance
+Patch-Name: favorite-world-dialog-on-demand
+---
+ src/views/Favorites/components/FavoritesWorldItem.vue | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/src/views/Favorites/components/FavoritesWorldItem.vue b/src/views/Favorites/components/FavoritesWorldItem.vue
+index 7a7c82146bb3f90bfd48ec711a87a304307fb9b1..46b8a77ac5345c7921c49d67b03d1a33512f3384 100644
+--- a/src/views/Favorites/components/FavoritesWorldItem.vue
++++ b/src/views/Favorites/components/FavoritesWorldItem.vue
+@@ -86,7 +86,10 @@
+             </WorldActionMenuItems>
+         </ContextMenuContent>
+     </ContextMenu>
+-    <NewInstanceDialog :new-instance-dialog-location-tag="newInstanceDialogLocationTag" :last-location="lastLocation" />
++    <NewInstanceDialog
++        v-if="newInstanceDialogMounted"
++        :new-instance-dialog-location-tag="newInstanceDialogLocationTag"
++        :last-location="lastLocation" />
+ </template>
+ 
+ <script setup>
+@@ -137,6 +140,8 @@
+     const { canOpenInstanceInGame } = useInviteStore();
+ 
+     const newInstanceDialogLocationTag = ref('');
++    // Mounted on first use: every card mounting its own dialog read 14 config keys per card on page load
++    const newInstanceDialogMounted = ref(false);
+ 
+     const isSelected = computed({
+         get: () => props.selected,
+@@ -180,6 +185,7 @@
+     }
+ 
+     function handleNewInstance() {
++        newInstanceDialogMounted.value = true;
+         newInstanceDialogLocationTag.value = '';
+         nextTick(() => (newInstanceDialogLocationTag.value = props.favorite.id));
+     }

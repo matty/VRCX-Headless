@@ -107,7 +107,7 @@ It exits non-zero on a failure and writes a JSON report (`soak-report.json` by d
 
 ## Pull requests
 
-- Branch from `main` and open the PR against `main` (`gh repo set-default WentTheFox/VRCX-Headless` once, or `gh pr create` targets upstream).
+- Branch from `main` and open the PR against `main` (`gh repo set-default matty/VRCX-Headless` once, or `gh pr create` targets the repository this one was forked from).
 - When you add or change a user-visible feature, add one short bullet to "What this fork adds" in the README. New features only, not bug fixes.
 - Don't bump versions: the Release Plan workflow derives the next release from the changed paths ([`release.md`](release.md)).
 

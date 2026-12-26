@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Work out the Charts activity dates without a conversion per row
+
+Every visit to Charts converted each join and leave row of the user's whole
+game log to local time with dayjs, a slow call, and years of history froze
+the page. The overlay module localDatesOfTimestamps.js looks up the time
+zone twice per day instead and gives the same dates.
+
+The loop is inside the composable, beside code the fork has no reason to
+replace. Taken early from upstream pull request 1992; drop it, and the
+overlay module and its test, when a sync brings it in.
+
+Patch-Topic: performance
+Patch-Name: charts-dates-in-one-pass
+---
+ .../Charts/composables/useInstanceActivityData.js      | 10 ++--------
+ 1 file changed, 2 insertions(+), 8 deletions(-)
+
+diff --git a/src/views/Charts/composables/useInstanceActivityData.js b/src/views/Charts/composables/useInstanceActivityData.js
+index 3ec57d5394645238aece7e3eecb91e9f925753d5..144099f5dd2d034aba976941213514b7c785d326 100644
+--- a/src/views/Charts/composables/useInstanceActivityData.js
++++ b/src/views/Charts/composables/useInstanceActivityData.js
+@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
+ 
+ import { database } from '../../../services/database';
+ import { getWorldName } from '../../../shared/utils';
++import { localDatesOfTimestamps } from './localDatesOfTimestamps';
+ 
+ export function useInstanceActivityData() {
+     const activityData = ref([]);
+@@ -13,14 +14,7 @@ export function useInstanceActivityData() {
+ 
+     async function getAllDateOfActivity() {
+         const utcDateStrings = (await database.getDateOfInstanceActivity()) || [];
+-        const uniqueDates = new Set();
+-
+-        for (const utcString of utcDateStrings) {
+-            const formattedDate = dayjs.utc(utcString).tz().format('YYYY-MM-DD');
+-            uniqueDates.add(formattedDate);
+-        }
+-
+-        allDateOfActivity.value = reactive(uniqueDates);
++        allDateOfActivity.value = reactive(localDatesOfTimestamps(utcDateStrings));
+     }
+ 
+     async function getWorldNameData() {

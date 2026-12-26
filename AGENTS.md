@@ -118,6 +118,7 @@ This is headless mode. The Electron client also has a **local mode** (`VRCX_Desk
 | `overlay/src/newui/` | ours | The New UI: the redesign behind the per-device switch in Settings > Interface. Read its style guide, [`docs/new-ui.md`](docs/new-ui.md), before changing or adding a page. |
 | `docs/architecture/` | ours | How the server, as the only writer of what VRChat's events cause, keeps clients and desktops in step: the sync channel, the commit gate, the device channel, the database worker, access control and their tests. Read the part's document before changing it. |
 | `docs/decisions/` | ours | One MADR record per architectural decision; an open decision gets its record when taken. |
+| `docs/upstream-changes.md` | ours | Upstream changes skipped, and why, and those taken before upstream merged them. |
 | `.github/CODEOWNERS` | ours | Makes the `main` ruleset's code-owner review apply to everyone but the owner. |
 | `AGENTS.md` (`CLAUDE.md` imports it) | ours | This file. |
 
@@ -275,7 +276,9 @@ Importing any background store pulls a ~630-file closure (~300 components, ~140 
 
 ## 6. Upstream sync procedure
 
-Upstream's default branch is **`master`**; ours is **`main`**. Once per clone, run `gh repo set-default WentTheFox/VRCX-Headless`, or `gh pr create` targets upstream.
+Upstream's default branch is **`master`**; ours is **`main`**. Once per clone, run `gh repo set-default matty/VRCX-Headless`, or `gh pr create` targets the repository this one was forked from. "Upstream" always means `vrcx-team/VRCX`, never that repository.
+
+Upstream changes we looked at and did not take, with the reason, and those taken before upstream merged them are in [`docs/upstream-changes.md`](docs/upstream-changes.md). Read it before reviewing upstream, and add a row for whatever you leave out.
 
 A sync moves the pin and replays the patches onto the new upstream, on a branch, to a tagged release (a discrete, reviewable step) or to `master` HEAD:
 
@@ -329,6 +332,7 @@ These break the split *without* a patch conflict. Check every one. Run them in `
 - [ ] **A new `${…}` in `src/services/database/` that reaches SQL text** fails `server/test/db-interpolation-contract.test.ts`: bind it in `patches/security/parameterise-user-queries.patch`, or, for a value the method escapes itself and no client can pass unchecked, add a reviewed entry. When upstream takes the patch, the sync drops it and the server's RPC argument checks stay.
 - [ ] **`tryDeleteOldPrints` or its callers changed?** Re-read `patches/fork-hooks/old-print-cleanup-on-server.patch` even if it applies: an app attached to a server must refresh its prints and delete none. A reworded toast for something the server does on the user's behalf fails `server/test/contract/relayed-toasts.test.ts`; a new automatic non-`GET` a client reaches fails `server/test/contract/automatic-requests.test.ts`.
 - [ ] **Row router test failed?** A new row-returning `event` method or lookup `type`: add its set or map row in `shared/protocol/row-sets.ts`.
+- [ ] **Anything in `docs/upstream-changes.md` now merged?** Drop the patch of a change taken early, remove its row, and look at the skipped ones whose "Look again when" has come. Add a row for anything the sync leaves out.
 - [ ] **Regenerate `UPSTREAM_CHANGELOG.md`** with `pnpm run upstream-changelog` (set `GITHUB_TOKEN`) and commit it with the sync, or the Change Log dialog lacks the new upstream release.
 - [ ] **`Version` changed?** Nothing to do: the release planner restarts at `<new Version>.1.0` itself (§10).
 

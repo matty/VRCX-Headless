@@ -120,3 +120,5 @@ performance/friend-lists-in-bursts.patch
 performance/bulk-friend-states.patch
 performance/kept-date-formatters.patch
 activity/full-cache-in-growing-steps.patch
+performance/favorite-world-dialog-on-demand.patch
+performance/charts-dates-in-one-pass.patch
