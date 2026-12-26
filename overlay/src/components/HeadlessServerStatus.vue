@@ -140,7 +140,7 @@
                 </div>
 
                 <div
-                    v-if="addStep === 'closed' && status.url && !returning"
+                    v-if="addStep === 'closed' && status.url"
                     class="flex flex-col gap-1.5 border-t border-border pt-3">
                     <span class="text-[11px] font-medium text-foreground">{{ t('status_bar.headless_api_keys') }}</span>
                     <p class="text-[10px] leading-snug text-muted-foreground m-0">
@@ -161,9 +161,7 @@
                     </div>
                 </div>
 
-                <div
-                    v-if="addStep === 'closed' && isDesktop && !returning"
-                    class="flex flex-col gap-1.5 border-t border-border pt-3">
+                <div v-if="addStep === 'closed' && isDesktop" class="flex flex-col gap-1.5 border-t border-border pt-3">
                     <span class="text-[11px] text-foreground">{{ t('status_bar.headless_ca_cert') }}</span>
                     <p class="text-[10px] text-muted-foreground m-0">
                         {{
@@ -199,8 +197,6 @@
                         </Button>
                     </div>
                 </div>
-
-                <ReturnToLocalMode v-if="addStep === 'closed' && isDesktop" @active="returning = $event" />
 
                 <div v-if="pendingSwitchUrl" class="flex flex-col gap-1.5 border-t border-border pt-2">
                     <p class="text-[11px] text-foreground m-0">
@@ -363,7 +359,6 @@
 
     import HeadlessApiKeysDialog from '@/components/HeadlessApiKeysDialog.vue';
     import LocalModeStatus from '@/components/LocalModeStatus.vue';
-    import ReturnToLocalMode from '@/components/ReturnToLocalMode.vue';
     import ServerUpdateNotice from '@/components/ServerUpdateNotice.vue';
     import { Button } from '@/components/ui/button';
     import { Input } from '@/components/ui/input';
@@ -451,8 +446,6 @@
     const open = ref(false);
     const apiKeysDialogOpen = ref(false);
     const busy = ref(false);
-    // ReturnToLocalMode.vue has a choice open; the sections above it make room.
-    const returning = ref(false);
     const status = ref({ url: null, label: '', reachable: true });
     const servers = ref([]);
 

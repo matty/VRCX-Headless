@@ -143,7 +143,7 @@ function appendCaCertControl(container) {
 
 /**
  * The way out when the server is gone for good: this screen is all the app
- * shows then, so the same choice in the app's status bar is out of reach.
+ * shows then, so the same choice in the app's settings is out of reach.
  *
  * @param {HTMLElement} container
  */
@@ -205,7 +205,7 @@ function renderLocalMode() {
         title,
         database,
         paragraph(
-            'Nothing recorded on a server comes with it. To bring that along, connect to the server and use "Go back to local mode" in the status bar. Your saved servers are kept.'
+            'Nothing recorded on a server comes with it. To bring that along, connect to the server and use "Go back to local mode" in Settings > Advanced. Your saved servers are kept.'
         ),
         errorText,
         button

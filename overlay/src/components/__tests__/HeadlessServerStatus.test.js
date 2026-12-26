@@ -78,11 +78,6 @@ describe('HeadlessServerStatus.vue (web client)', () => {
         expect(fetch).toHaveBeenCalledWith('/api/update-info', { cache: 'no-store' });
     });
 
-    it('does not offer local mode, which only a desktop has', async () => {
-        await mountComponent({ open: true });
-        expect(wrapper.find('[data-testid="return-to-local"]').exists()).toBe(false);
-    });
-
     it('shows it as unreachable when the server cannot be reached', async () => {
         fetch.mockRejectedValue(new Error('Failed to fetch'));
         await mountComponent();

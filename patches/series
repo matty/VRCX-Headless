@@ -109,3 +109,4 @@ fork-hooks/nav-menu-labels-on-phone.patch
 branding-and-versioning/app-icon.patch
 fork-hooks/dark-app-icon.patch
 fork-hooks/tray-menu.patch
+split-seams/return-to-local-setting.patch

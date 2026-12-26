@@ -354,7 +354,7 @@ The server's data is **replaced**, not merged. `VRCX_IMPORT_MAX_BYTES` caps an u
 
 ## Taking the data back to a desktop
 
-"Go back to local mode" in the desktop client's Headless panel downloads a copy of this database (`GET /api/export`, signed in with a session token; a browser's cookie and an external API key are refused). The server goes on recording while the copy is made, and nothing on it changes.
+"Go back to local mode" in the desktop client's Settings > Advanced downloads a copy of this database (`GET /api/export`, signed in with a session token; a browser's cookie and an external API key are refused). The server goes on recording while the copy is made, and nothing on it changes.
 
 - **The copy has no credentials**: no TOTP or session secret, no API keys, no VRChat cookies, no saved VRChat logins. They are removed before the file is written, not only marked deleted. You sign in to VRChat again on the desktop.
 - **It needs free disk space** next to the database, up to twice its size, for as long as the download runs. Without it the export is refused and nothing is written. One export runs at a time.

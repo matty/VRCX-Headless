@@ -1,6 +1,6 @@
 /**
  * Main-process half of the switch back from headless mode to local mode (the
- * "Go back to local mode" section of `HeadlessServerStatus.vue`, and a link on
+ * "Go back to local mode" dialog of `ReturnToLocalMode.vue`, in Settings > Advanced, and a link on
  * the connection screen for a server that is gone):
  *
  * - `vrcx-return-with-server-data`: the server's data comes along. Its `GET /api/export` (`server/src/db/export.ts`) is

@@ -1,6 +1,6 @@
 /**
  * Going back from headless to local mode, as the user does it in the
- * desktop's window: the status bar's panel in the built renderer, the real
+ * desktop's window: Settings > Advanced in the built renderer, the real
  * main-process code and the real `serve`. What becomes of the database at the
  * next start is `../return-to-local.integration.test.ts`'s.
  */
@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
     checkoutVersion,
@@ -57,13 +57,25 @@ function makeLocalDatabase(file: string) {
     db.close();
 }
 
+async function openReturn(page: Page) {
+    // The app opens its first page while it signs in, which can leave Settings again: until it stays.
+    await expect(async () => {
+        await page.evaluate(() => {
+            window.location.hash = '#/settings';
+        });
+        await page.getByRole('tab', { name: 'Advanced' }).click({ timeout: 2000 });
+        await page.getByRole('button', { name: 'Go back…' }).scrollIntoViewIfNeeded({ timeout: 2000 });
+    }).toPass({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Go back…' }).click();
+    await expect(page.getByText("Advanced: most people don't need this")).toBeVisible();
+}
+
 test('brings the server’s data to this computer and restarts', async ({ page }) => {
     app = await openDesktopApp(page, { server, version: checkoutVersion() });
     const database = path.join(server.scratch.dir, 'desktop', 'VRCX.sqlite3');
     makeLocalDatabase(database);
 
-    await page.locator('.vrcx-headless-status-label').click();
-    await page.getByRole('button', { name: 'Go back to local mode' }).click();
+    await openReturn(page);
     await page.getByRole('button', { name: "Bring the server's data" }).click();
     const start = page.getByRole('button', { name: 'Bring data and restart' });
     await expect(page.getByText('You sign in to VRChat again on this computer')).toBeVisible();
@@ -82,10 +94,10 @@ test('brings the server’s data to this computer and restarts', async ({ page }
 test('goes back without the data, once it has said what that means', async ({ page }) => {
     const dataDir = path.join(server.scratch.dir, 'desktop-without-database');
     app = await openDesktopApp(page, { server, version: checkoutVersion(), dataDir });
-    await page.locator('.vrcx-headless-status-label').click();
-    await page.getByRole('button', { name: 'Go back to local mode' }).click();
+    await openReturn(page);
     await page.getByRole('button', { name: 'Use the database already on this computer' }).click();
     await expect(page.getByText('There is no VRCX database on this computer')).toBeVisible();
+    await page.getByText("I understand the server's data does not come with it").click();
     await page.getByRole('button', { name: 'Restart in local mode' }).click();
     await expect.poll(() => app.modeRestarts()).toBe(1);
 });

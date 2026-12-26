@@ -49,7 +49,7 @@ Two suites cover a desktop app that is not its server's version. Both start `ser
 
 - `server/test/desktop-upgrade.integration.test.ts` runs the updater that comes before any window (`src-electron/forkUpdater.js`, with the real download guard) from a list of older versions, on Linux and Windows. When a release breaks something older apps depend on, add the version it broke to `OLDER_VERSIONS`.
 - `server/test/browser/desktop-upgrade.browser.ts` loads the built desktop renderer (`build/html`) in Chromium, with the real preload and `serverConnection.js` behind it (`desktop-app.ts`), as an app older or newer than the server, with and without what an older version left in `localStorage`. The window must ask for the update, never stay blank.
-- `server/test/browser/return-to-local.browser.ts` goes back to local mode in the same renderer, through the status bar's panel, with the real `returnToLocal.js` behind it. The start that follows, which puts the copy in place, is `server/test/return-to-local.test.ts`'s and `return-to-local.integration.test.ts`'s.
+- `server/test/browser/return-to-local.browser.ts` goes back to local mode in the same renderer, through Settings > Advanced, with the real `returnToLocal.js` behind it. The start that follows, which puts the copy in place, is `server/test/return-to-local.test.ts`'s and `return-to-local.integration.test.ts`'s.
 
 They run this checkout's code under another version number, not an old release's own code. Electron, the .NET download and the relaunch are replaced.
 
