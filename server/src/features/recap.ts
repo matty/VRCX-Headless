@@ -10,8 +10,8 @@ import type { GetRecap } from '../upstream/recap.d.ts';
 
 export const recapTarget = {
     /**
-     * @param args The period, `{ from, to }` in epoch milliseconds: the client's own midnights, whose time zone may not
-     *   be the server's
+     * @param args The period, `{ from, to }` in epoch milliseconds, and optionally the `days` to split its time into:
+     *   the client's own midnights, whose time zone may not be the server's
      */
     async get(...args: unknown[]): Promise<object> {
         if (args.length !== 1) {

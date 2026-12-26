@@ -4,7 +4,7 @@
  */
 import { rpcCall } from './rpc-client.ts';
 
-/** @param range The period, in epoch milliseconds; its midnights are this device's */
-export function getRecap({ from, to }: { from: number; to: number }) {
-    return rpcCall('recap', 'get', [{ from, to }]);
+/** @param range The period, in epoch milliseconds, and the days to split it into; the midnights are this device's */
+export function getRecap({ from, to, days }: { from: number; to: number; days?: number[] }) {
+    return rpcCall('recap', 'get', [days ? { from, to, days } : { from, to }]);
 }

@@ -115,3 +115,4 @@ split-seams/return-to-local-setting.patch
 fork-hooks/request-error-toast.patch
 notifications/invite-response-confirm-buttons.patch
 notifications/vr-group-event-icons.patch
+recap/year-recap.patch

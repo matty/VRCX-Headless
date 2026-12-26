@@ -34,6 +34,8 @@ const MAX_TIME_MS = Date.UTC(3000, 0, 1);
  * around the period to look for a stay that crosses one of its limits.
  */
 const MAX_STAY_MS = 7 * DAY_MS;
+/** The most days one recap splits its time into: a leap year. */
+const MAX_DAYS = 366;
 /** How far before the period to look for friends you used to meet. */
 const NOT_SEEN_LOOKBACK_MS = 366 * DAY_MS;
 
@@ -48,7 +50,8 @@ const stay = (column) => `CASE WHEN ${column} BETWEEN 1 AND ${MAX_STAY_MS} THEN 
 const INSIDE = 'MAX(0, MIN(start_ms + stay_ms, @to_ms) - MAX(start_ms, @from_ms))';
 
 /**
- * @typedef {{ from: number; to: number }} RecapRange The period, in epoch milliseconds, `to` not included
+ * @typedef {{ from: number; to: number; days?: number[] }} RecapRange The period, in epoch milliseconds, `to` not
+ *   included, and optionally the midnights inside it, to have the time per day as well
  *
  * @typedef {{ location: string; startedAt: number; now: number }} OpenVisit The visit in progress
  *
@@ -72,7 +75,9 @@ const INSIDE = 'MAX(0, MIN(start_ms + stay_ms, @to_ms) - MAX(start_ms, @from_ms)
  *     notSeenSince: number;
  *     notSeenCount: number;
  *     notSeen: { userId: string; displayName: string; lastSeen: number; timeMs: number }[];
+ *     days?: number[];
  * }} Recap
+ *   `days` is the time in each day asked for, in milliseconds
  */
 
 /**
@@ -80,14 +85,23 @@ const INSIDE = 'MAX(0, MIN(start_ms + stay_ms, @to_ms) - MAX(start_ms, @from_ms)
  * @returns {RecapRange}
  */
 function checkRange(range) {
-    const { from, to } = /** @type {any} */ (range ?? {});
+    const { from, to, days } = /** @type {any} */ (range ?? {});
     if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to > MAX_TIME_MS) {
         throw new TypeError('A recap takes { from, to } in whole epoch milliseconds');
     }
     if (from >= to || to - from > MAX_RANGE_MS) {
         throw new RangeError('A recap covers at most a year, and must end after it starts');
     }
-    return { from, to };
+    if (days === undefined) {
+        return { from, to };
+    }
+    if (!Array.isArray(days) || days.length === 0 || days.length > MAX_DAYS) {
+        throw new TypeError(`A recap splits its time into 1 to ${MAX_DAYS} days`);
+    }
+    if (days.some((day, i) => !Number.isSafeInteger(day) || day < from || day >= to || (i > 0 && day <= days[i - 1]))) {
+        throw new RangeError('The days of a recap start inside its period, one after another');
+    }
+    return { from, to, days };
 }
 
 /** @returns {OpenVisit | null} The visit in progress, whose row has no length yet */
@@ -170,6 +184,37 @@ async function readVisits(args) {
             .filter(([worldId]) => worldId.startsWith('wrld_'))
             .map(([worldId, worldName, time, count]) => ({ worldId, worldName, timeMs: time, visits: count }))
     };
+}
+
+/**
+ * Midnights are the person's, so the rows are split here and not in SQL, which knows only UTC.
+ *
+ * @param {Record<string, unknown>} args
+ * @param {number[]} days
+ * @param {number} to
+ */
+async function readDays(args, days, to) {
+    const rows = await all(
+        `SELECT
+            ${ms('created_at')},
+            CASE WHEN created_at = @open_at AND location = @open_location THEN @open_ms ELSE ${stay('time')} END
+        FROM gamelog_location
+        WHERE created_at >= @scan_from AND created_at < @to AND COALESCE(location, '') != ''
+        ORDER BY created_at`,
+        args
+    );
+    const times = days.map(() => 0);
+    let first = 0;
+    for (const [start, stayMs] of rows) {
+        while (first + 1 < days.length && days[first + 1] <= start) {
+            first++;
+        }
+        const end = start + stayMs;
+        for (let i = first; i < days.length && days[i] < end; i++) {
+            times[i] += Math.max(0, Math.min(end, days[i + 1] ?? to) - Math.max(start, days[i]));
+        }
+    }
+    return times;
 }
 
 async function readPeople(args) {
@@ -298,7 +343,7 @@ function iso(time) {
  * @returns {Promise<Recap>}
  */
 export async function getRecap(range, { now = Date.now(), openVisit = currentVisit() } = {}) {
-    const { from, to } = checkRange(range);
+    const { from, to, days } = checkRange(range);
     // For a period still running, "lately" is its whole length: on a Monday nobody has been seen "this week" yet.
     const notSeenSince = Math.max(0, now < to ? Math.min(from, now - (to - from)) : from);
     /** @type {Recap} */
@@ -354,13 +399,17 @@ export async function getRecap(range, { now = Date.now(), openVisit = currentVis
             '@open_at': iso(open.startedAt),
             '@open_location': open.location
         };
+        const visitArgs = {
+            ...args,
+            '@scan_from': iso(Math.max(0, from - MAX_STAY_MS)),
+            '@open_ms': Math.max(0, open.now - open.startedAt)
+        };
+        if (days) {
+            recap.days = await readDays(visitArgs, days, to);
+        }
         Object.assign(
             recap,
-            await readVisits({
-                ...args,
-                '@scan_from': iso(Math.max(0, from - MAX_STAY_MS)),
-                '@open_ms': Math.max(0, open.now - open.startedAt)
-            }),
+            await readVisits(visitArgs),
             await readPeople({ ...args, '@scan_to': iso(to + MAX_STAY_MS), '@open_end_ms': open.now })
         );
     }

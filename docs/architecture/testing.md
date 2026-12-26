@@ -45,7 +45,7 @@ Its database is a real install's: settings of every stored type (strings, boolea
 
 ### The three clients on one page
 
-`server/test/browser/recap.browser.ts` opens the Recap page in the browser client, the desktop app in headless mode and the desktop app in local mode, on the same database, and expects the same numbers. It is the only test of local mode's renderer: `desktop-app.ts` answers the native `SQLite` from the file through `server/src/db/connection.ts`, not through .NET. The page and the server run in different time zones.
+`server/test/browser/recap.browser.ts` opens the Recap page in the browser client, the desktop app in headless mode and the desktop app in local mode, on the same database, and expects the same numbers. It is the only test of local mode's renderer: `desktop-app.ts` answers the native `SQLite` from the file through `server/src/db/connection.ts`, not through .NET. The page and the server run in different time zones. `year-recap.browser.ts` opens the year recap in the browser client with the page's clock in January: by itself, once, then from Settings.
 
 ### Updating from an older version
 
