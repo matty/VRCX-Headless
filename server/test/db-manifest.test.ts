@@ -188,7 +188,6 @@ describe('the writes a line of the game log reaches', () => {
         'updateGamelogLocationTimeToDatabase',
         'updateGamelogVideoPlayName',
         'addAvatarTimeSpent',
-        'recordNotificationDelivery',
         'addNotificationToDatabase'
     ];
 

@@ -5,13 +5,10 @@
  *
  * - Rows, errors and pragmas are exactly the in-process shim's (`driver.ts`): the driver's error text passes through
  *   unchanged, because upstream's `handleSQLiteError` matches on it.
- * - The fence (`fence.ts`) is read before every request. Once it is set, every statement fails with the fence's text, and
- *   an open transaction is rolled back rather than ever committed.
  * - Every reply says whether a transaction is open afterwards: that is how the main thread learns a transaction opened or
  *   closed, whatever statement did it.
  */
 import { BUSY_TIMEOUT_MS, openConnection, runStatement } from './driver.ts';
-import { FENCE_MESSAGE, isFenced } from './fence.ts';
 import { StatementCache } from './statement-cache.ts';
 import {
     TRANSACTION_ENDED_CODE,
@@ -48,7 +45,7 @@ export function errorFields(err: unknown): { message: string; code?: string; err
  *
  * @throws The driver's error when the file cannot be opened
  */
-export function openWriter({ databasePath, readOnly, fence, cacheSize }: WriterWorkerData): Writer {
+export function openWriter({ databasePath, readOnly, cacheSize }: WriterWorkerData): Writer {
     const db = openConnection(databasePath, { readOnly });
     if (!readOnly) {
         db.exec(`PRAGMA journal_size_limit=${JOURNAL_SIZE_LIMIT}`);
@@ -56,17 +53,6 @@ export function openWriter({ databasePath, readOnly, fence, cacheSize }: WriterW
     const cache = new StatementCache(db, cacheSize);
 
     const inTransaction = () => db.isOpen && db.isTransaction;
-
-    /** Rolls back an open transaction; closing the connection would too, so a failure here is not reported. */
-    const rollBack = () => {
-        if (inTransaction()) {
-            try {
-                db.exec('ROLLBACK');
-            } catch {
-                // Closing the connection rolls it back as well.
-            }
-        }
-    };
 
     const checkpoint = ({ mode, busyTimeoutMs }: CheckpointRequest): number[] => {
         // Fixed text: `mode` comes from the main thread, but never as SQL.
@@ -91,17 +77,10 @@ export function openWriter({ databasePath, readOnly, fence, cacheSize }: WriterW
     const run = (request: WriterRequest): unknown => {
         if (request.kind === 'close') {
             if (db.isOpen) {
-                if (isFenced(fence)) {
-                    rollBack();
-                }
                 cache.clear();
                 db.close();
             }
             return null;
-        }
-        if (isFenced(fence)) {
-            rollBack();
-            throw new Error(FENCE_MESSAGE);
         }
         if (request.kind === 'exec') {
             db.exec(request.sql);

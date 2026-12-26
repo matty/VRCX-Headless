@@ -103,7 +103,7 @@ try {
     Assert ($arp.DisplayName -eq "VRCX Headless $Version") "DisplayName is VRCX Headless $Version (got $($arp.DisplayName))"
     Assert ($arp.DisplayVersion -eq $Version) "DisplayVersion is $Version (got $($arp.DisplayVersion))"
     Assert ($arp.Publisher -eq 'VRCX Team') "Publisher is VRCX Team (got $($arp.Publisher))"
-    Assert ($arp.PSChildName -eq $productCode) 'ARP product code matches the winget manifest'
+    Assert ($arp.PSChildName -eq $productCode) "ARP product code is $productCode"
 
     $uninst = Get-UninstallerPath $arp.UninstallString
     Assert (Test-Path -LiteralPath $uninst) 'uninstaller installed'

@@ -15,8 +15,8 @@ import path from 'node:path';
 
 import { resolveAppDataDirectory } from './paths.ts';
 
-/** The commands that load the store graph; the short ones would only add files to a data directory they merely read. */
-const LONG_RUNNING = new Set(['serve', 'pipeline']);
+/** The command that loads the store graph; the short ones would only add files to a data directory they merely read. */
+const LONG_RUNNING = 'serve';
 
 export const COMPILE_CACHE_DIR_NAME = 'compile-cache';
 
@@ -33,7 +33,7 @@ export function enableServerCompileCache(
 ): string | null {
     // Coverage of functions loaded from the cache is imprecise.
     const command = argv.slice(2).find((arg) => !arg.startsWith('-'));
-    if (env.NODE_COMPILE_CACHE || env.NODE_V8_COVERAGE || !LONG_RUNNING.has(command)) {
+    if (env.NODE_COMPILE_CACHE || env.NODE_V8_COVERAGE || command !== LONG_RUNNING) {
         return null;
     }
     const directory = path.join(resolveAppDataDirectory(), COMPILE_CACHE_DIR_NAME);

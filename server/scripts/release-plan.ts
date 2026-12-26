@@ -81,7 +81,7 @@ const IGNORED_PATTERNS = [
     /^docs\//,
     /^\.github\//,
     /^build-scripts\//, // builds images and installers; takes effect on the next release anyway
-    /^packaging\//, // the Arch package: repackages a finished release, built by WentTheFox/pacman-repo
+    /^packaging\//, // checks of a built installer
     /^server\/scripts\//, // this planner and check-deps.ts: tooling, never imported by the server
     /^server\/VERSION$/, // release bookkeeping
     /^\.(?:gitignore|gitattributes|editorconfig|vscode|idea)\b/,
@@ -104,8 +104,6 @@ const IGNORED_PATTERNS = [
     // (both alias through `server/aliases.ts` and Vite's `resolve.alias`), so a
     // patch to it changes nothing that ships.
     /^tsconfig(?:\.(?!app\.|node\.|checkjs\.)[\w-]+)?\.json$/,
-    /^knip\.(?:json|ts)$/, // unused-code checker config
-    /^\.dependency-cruiser\.[cm]?js$/, // import-boundary checker config
     /^server\/vitest(?:\.[\w-]+)?\.config\.ts$/, // test runner config
     /\.d\.ts$/ // declarations: erased, never executed
 ];

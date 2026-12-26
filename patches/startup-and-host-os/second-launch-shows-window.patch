@@ -19,10 +19,10 @@ Patch-Name: second-launch-shows-window
  1 file changed, 3 insertions(+)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 49ed354bccbc1e39dd9acb6a6ba9d39e30cbc1b7..8da45ee9c6f5bbbd49bc87c738db22840a84e639 100644
+index 5a744ccf07ddcf809d8b5ce059be3d2cb925a53c..b8fe0eb560b53428977858e3d8f88134332ec475 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -22,6 +22,7 @@ const { applyZoomLevel, handleZoomCall } = require('./zoom');
+@@ -20,6 +20,7 @@ const { applyZoomLevel, handleZoomCall } = require('./zoom');
  const { assertUpdateDownloadAllowed } = require('./updateDownloadGuard');
  const { scheduleForceExitFallback } = require('./forceExitFallback');
  const { showPersistentNotification } = require('./persistentNotification');
@@ -30,7 +30,7 @@ index 49ed354bccbc1e39dd9acb6a6ba9d39e30cbc1b7..8da45ee9c6f5bbbd49bc87c738db2284
  const {
      getOverlayFrameTransport,
      getOverlayShmPath,
-@@ -320,6 +321,7 @@ if (!gotTheLock) {
+@@ -318,6 +319,7 @@ if (!gotTheLock) {
      app.quit();
  } else {
      app.on('second-instance', (_event, commandLine, _workingDirectory) => {
@@ -38,7 +38,7 @@ index 49ed354bccbc1e39dd9acb6a6ba9d39e30cbc1b7..8da45ee9c6f5bbbd49bc87c738db2284
          if (mainWindow && commandLine.length >= 2) {
              try {
                  mainWindow.webContents.send(
-@@ -333,6 +335,7 @@ if (!gotTheLock) {
+@@ -331,6 +333,7 @@ if (!gotTheLock) {
      });
  
      app.on('open-url', (_event, url) => {

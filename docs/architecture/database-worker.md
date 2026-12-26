@@ -1,19 +1,18 @@
 # The database worker
 
-How the server runs SQLite off its event loop, and the rules that keep statements from different pieces of work apart: the writer worker, the gateway in front of it, call scopes and lanes, transaction ownership, one transaction per user write, the fence, maintenance, shutdown, and the tables the fork adds to `VRCX.sqlite3`. [README.md](README.md) has the overview; AGENTS.md §3.3 has the summary this expands.
+How the server runs SQLite off its event loop, and the rules that keep statements from different pieces of work apart: the writer worker, the gateway in front of it, call scopes and lanes, transaction ownership, one transaction per user write, the write lock, maintenance, shutdown, and the tables the fork adds to `VRCX.sqlite3`. [README.md](README.md) has the overview; AGENTS.md §3.3 has the summary this expands.
 
 ## Why a worker
 
 `node:sqlite` is synchronous and Node has no asynchronous API for it, so a statement on the main thread holds the thread that also serves the pipeline, the timers and every client. On the main thread, one slow statement (a large read, a `VACUUM`, a checkpoint) would delay everything behind it. A `worker_threads` worker is the way to get the SQL off the loop with the driver Node ships.
 
-The long-running commands (`serve`, `pipeline`) and `login` open the database on the writer worker. Upstream's data layer is unchanged: `src/services/sqlite.js`, the only caller of `window.SQLite`, already awaits every call, so `window.SQLite` can be a gateway whose methods return promises.
+`serve` and `login` open the database on the writer worker. Upstream's data layer is unchanged: `src/services/sqlite.js`, the only caller of `window.SQLite`, already awaits every call, so `window.SQLite` can be a gateway whose methods return promises.
 
 ```
 upstream data layer ─┐
 fork modules ────────┼─> window.SQLite = Gateway ──(one message per statement)──> writer worker ──> VRCX.sqlite3
                      │     (main thread: order,                                   (the server's one
                      │      transactions, timing)                                  read-write connection)
-lock heartbeat worker ──(fence flag, shared memory)──────────────────────────────────^
 ```
 
 The decision to build it first, before the channels that rely on it: [0006](../decisions/0006-database-worker-first.md).
@@ -25,7 +24,7 @@ All under `server/src/db/`. Only this folder opens a SQLite connection: `oxlint.
 | File                                          | What it is                                                                                                                                                                                                                      |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `driver.ts`                                   | The `node:sqlite` calls behind the `window.SQLite` contract, shared by both connection kinds: parameter coercion, the pragmas, how each of the four methods runs a statement and shapes its result. Imports only `node:sqlite`. |
-| `connection.ts`                               | `SQLiteShim`, the direct in-process connection (statements run synchronously where they are made), and `fenceSQLite`.                                                                                                           |
+| `connection.ts`                               | `SQLiteShim`, the direct in-process connection (statements run synchronously where they are made).                                                                                                                              |
 | `writer-worker.ts`, `writer.ts`               | The worker's entry, and what it does with each request (`writer.ts` has no thread of its own, so it is tested in-process).                                                                                                      |
 | `writer-client.ts`                            | Starts the worker and talks to it; coerces arguments on the main thread before posting.                                                                                                                                         |
 | `worker-protocol.ts`                          | The messages between the two.                                                                                                                                                                                                   |
@@ -33,27 +32,24 @@ All under `server/src/db/`. Only this folder opens a SQLite connection: `oxlint.
 | `gateway.ts`                                  | The main-thread half: what `window.SQLite` points at on the worker.                                                                                                                                                             |
 | `scopes.ts`                                   | Call scopes and lanes (`AsyncLocalStorage`).                                                                                                                                                                                    |
 | `savepoint.ts`                                | Upstream's `BEGIN`/`COMMIT`/`ROLLBACK` rewritten as a savepoint.                                                                                                                                                                |
-| `fence.ts`                                    | The fence flag in shared memory.                                                                                                                                                                                                |
+| `lock.ts`                                     | The write lock (below).                                                                                                                                                                                                         |
 | `gateway-stats.ts`                            | Queue figures and event-loop blocks, for health and the benchmarks.                                                                                                                                                             |
 | `maintenance.ts`                              | Write-ahead log checkpoints on timers.                                                                                                                                                                                          |
-| `database.ts`                                 | `openDatabase`, `migrate`, `shutdownDatabase`, `settleWrites`, `closeAfterFailedStart`, `quietShutdownErrors`.                                                                                                                  |
+| `database.ts`                                 | `openDatabase`, `migrate`, `settleWrites`, `closeAfterFailedStart`, `quietShutdownErrors`.                                                                                                                                      |
 | `user-writes.ts`                              | Which client `db` calls run in one transaction of their own.                                                                                                                                                                    |
 | `rpc-request.ts`, `config-versions.ts`        | Two fork tables written inside those transactions (below).                                                                                                                                                                      |
 | `export.ts`, `export-worker.ts`               | The copy a desktop takes back to local mode, made on read-only connections in a worker thread of its own, so neither the event loop nor the writer waits for it.                                                                |
 | `backup.ts`, `import.ts`, `sqlite-version.ts` | The start-up safety copy, the database import, and the SQLite version floor.                                                                                                                                                    |
 
-The write lock is outside the folder: `server/src/lock.ts` and `server/src/lock-heartbeat-worker.ts`.
-
 ## Which command uses what
 
 `server/src/cli.ts` decides, per command:
 
-| Command                                                       | Connection                            | `<database>.lock`                                                                                       |
+| Command                                                       | Connection                            | Write lock                                                                                              |
 | ------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `serve`                                                       | writer worker, with checkpoint timers | taken before the safety copy, the import and the worker open the file; held until the worker has closed |
-| `pipeline`                                                    | writer worker                         | taken before the worker opens the file; held until it has closed                                        |
 | `login`                                                       | writer worker                         | **not taken**: a login beside a running `serve` is allowed                                              |
-| `migrate`, `reset-activity-cache`, `dedupe-group-changes`     | direct                                | not taken; refuse while another process holds it, unless `--force`                                      |
+| `migrate`, `reset-activity-cache`                             | direct                                | not taken; refuse while another process holds it, unless `--force`                                      |
 | `import`                                                      | none (file swap)                      | taken for the swap when nobody holds it; otherwise the import is staged for the next `serve`            |
 | `info`, `whoami`, `logout`, `setup-totp`, `update-web-bundle` | direct, read-write                    | not checked                                                                                             |
 | `query`, `tables`                                             | direct, read-only                     | not checked                                                                                             |
@@ -61,7 +57,7 @@ The write lock is outside the folder: `server/src/lock.ts` and `server/src/lock-
 
 Every command but `check-update` first checks that the SQLite bundled with Node is 3.51.3 or later (`sqlite-version.ts`) and refuses to start otherwise: older releases can corrupt a WAL database when two connections write and checkpoint at once, and a short command beside a running `serve` is always a second connection to the file.
 
-Short commands keep a direct connection because a worker would only add start-up time to a handful of statements. They rely on SQLite's own locking and `busy_timeout=5000`. Note that every writable open, direct or not, installs the commit gate and creates the fork tables `openDatabase` owns (`config_version`, the device tables, `discord_ids`), so even `info` may issue `CREATE TABLE IF NOT EXISTS`. `migrate`, `reset-activity-cache` and `dedupe-group-changes` open the database before they check the lock, so those statements reach a database a running `serve` holds even when the command then refuses.
+Short commands keep a direct connection because a worker would only add start-up time to a handful of statements. They rely on SQLite's own locking and `busy_timeout=5000`. Note that every writable open, direct or not, installs the commit gate and creates the fork tables `openDatabase` owns (`config_version`, the device tables), so even `info` may issue `CREATE TABLE IF NOT EXISTS`. `migrate` and `reset-activity-cache` open the database before they check the lock, so those statements reach a database a running `serve` holds even when the command then refuses.
 
 `login` uses the worker so that it runs upstream's sign-in exactly as `serve` does, but writes beside a running server under SQLite's locking alone. Before closing it calls `settleWrites`, which waits until the gateway has been idle for 100 ms (at most 5 s): upstream saves the credentials after a read it does not await, and closing stops accepting statements at once.
 
@@ -75,7 +71,7 @@ One worker owns the long-running server's read-write connection (`startWriterWor
 - **Every reply carries `inTransaction`**, the connection's state after the request. It is how the gateway learns that a transaction opened or closed, whatever statement did it.
 - **Request kinds** (`worker-protocol.ts`): `statement` (one of the four contract methods), `exec` (SQL the server runs for itself: a rollback, a pragma), `checkpoint` (with an optional shorter busy timeout, restored afterwards) and `close`. A statement may carry `inTransactionOnly`: the worker refuses it with code `VRCX_TRANSACTION_ENDED` if no transaction is open, so a statement of a call whose transaction an error has ended, already posted, is never committed on its own.
 - **Prepared statements** are cached by SQL text in a least-recently-used cache of 256 (`statement-cache.ts`), only for statements with parameters. Upstream inlines values into the SQL text in places (`saveMutualGraphSnapshot`, `addFriendLogHistoryArray`), so caching parameterless text would only churn. The direct shim caches nothing.
-- **Worker death.** If the worker exits or errors when not asked to close, every pending request is rejected, the gateway refuses everything from then on ("The database writer is gone"), and `serve` and `pipeline` shut down and exit with code 1 (`writerExitSignal` in `cli.ts`). The worker is never restarted in the same process: a new one could resume in the middle of a transaction. A supervisor restarts the process.
+- **Worker death.** If the worker exits or errors when not asked to close, every pending request is rejected, the gateway refuses everything from then on ("The database writer is gone"), and `serve` shuts down and exits with code 1 (`writerExitSignal` in `cli.ts`). The worker is never restarted in the same process: a new one could resume in the middle of a transaction. A supervisor restarts the process.
 
 ## The gateway
 
@@ -87,7 +83,7 @@ Ownership and settled statements both need to know which statements belong to wh
 
 - **Every method of the `database` facade** gets a scope of its own (`scopeDatabaseCalls`, installed outermost in `openDatabase`, so the fork's wrappers run inside the call). A facade call made inside another shares its scope. `begin` and `commit` run with no scope; upstream never calls them and a client may not.
 - **A scope closes when its call settles.** A statement that still carries a closed scope (from a timer or a promise the call left behind) is a separate caller: it owns nothing and nothing waits for it.
-- **Work that must not count as the caller's** leaves the scope through `runAsSeparateCaller`: the `seen_avatars` and `entity_cache` backfills that `initUserTables` starts, the checkpoints, device-table pruning, cookie saves, the per-response cache records (`public_user_cache`, `entity_cache`, `discord_ids`, from `server/src/shims/webapi.ts`), and the server's application of a client's REST answer (`server/src/ingest/rest-observer.ts`).
+- **Work that must not count as the caller's** leaves the scope through `runAsSeparateCaller`: the `seen_avatars` and `entity_cache` backfills that `initUserTables` starts, the checkpoints, device-table pruning, cookie saves, the per-response cache records (`public_user_cache`, `entity_cache`, from `server/src/shims/webapi.ts`), and the server's application of a client's REST answer (`server/src/ingest/rest-observer.ts`).
 - **Each RPC call** runs in a scope of its own (`settle` in `server/src/rpc.ts`), whatever its target. **Each device line** runs in one too (`runInDevice` in `server/src/ingest/device-ingest.ts`).
 
 A scope tracks the statements issued while it is open that have not settled, and the first to fail in issue order (`Scope.track`, `settled`). A statement leaves the set when it settles, so a long-lived scope (a backfill's batch loop) does not grow.
@@ -117,7 +113,7 @@ Tests: `server/test/db/gateway.test.ts`.
 
 ### Settled statements: what an RPC reply waits for
 
-Many facade methods drop their SQL promise, so the method can resolve before its writes have run. For the `db`, `config` and `tempAutoAccept` targets, and `config.snapshot`, `settle` in `server/src/rpc.ts` closes the call's scope when the method resolves and then waits for every statement the scope issued: a failed one, even one the method never awaited, makes the reply an error with the driver's text. The other targets (`webapi`, `update`, `usercache`, `entitycache`, `apikeys`, `request`) also get a scope, but their statements are side effects (a cookie save, a cache row) that must not change or delay their answer, so their replies do not wait. Device ingest uses the same mechanism to store a line's position only after its rows have settled ([device-channel.md](device-channel.md)).
+Many facade methods drop their SQL promise, so the method can resolve before its writes have run. For the `db`, `config` and `tempAutoAccept` targets, and `config.snapshot`, `settle` in `server/src/rpc.ts` closes the call's scope when the method resolves and then waits for every statement the scope issued: a failed one, even one the method never awaited, makes the reply an error with the driver's text. The other targets (`webapi`, `update`, `usercache`, `entitycache`, `request`) also get a scope, but their statements are side effects (a cookie save, a cache row) that must not change or delay their answer, so their replies do not wait. Device ingest uses the same mechanism to store a line's position only after its rows have settled ([device-channel.md](device-channel.md)).
 
 Tests: `server/test/db/settled.test.ts`.
 
@@ -144,19 +140,17 @@ Rationale and the test that showed upstream's transactions behave the same as sa
 
 A write's messages to clients must not leave before its transaction commits. `Gateway.afterCommit(fn)`: inside a call's own transaction, `fn` is queued and run, in order, after the reply to its `COMMIT`, and dropped on any rollback (an error, a failed `beforeCommit` or `COMMIT`, the stall rule). A savepoint's `ROLLBACK TO` leaves it queued, since the call goes on. Outside one, `fn` runs once the statements the scope has issued so far have settled, and is dropped if one failed; with no call scope at all it runs at once. A callback that throws is logged, never the caller's failure: what it announces is already stored. The commit gate and the config versions publish through it ([commit-gate.md](commit-gate.md)).
 
-## The fence and the write lock
+## The write lock
 
-`serve` and `pipeline` hold `<database>.lock` (`lock.ts`): an exclusive-create lock file with the holder's pid, PID-namespace identity and a token, refreshed every 10 s (`HEARTBEAT_MS`) and judged stale after 60 s (`STALE_AFTER_MS`). The lock is taken before the writer opens the file, and released only after the writer has closed or been terminated, so no other `serve` or `pipeline` can open the file while this one may still write to it. `waitForForeignLock` waits out a lock from another PID namespace that may be a dead container's leftover.
+`serve` holds the write lock (`lock.ts`): an exclusive SQLite transaction on an empty file of its own, `<database>-lock`, on the main thread. It is taken before the writer opens the file, and released only after the writer has closed or been terminated, so no other `serve` can open the file while this one may still write to it. The operating system frees it when the process dies, so a server killed outright leaves nothing to wait for, and a process that is only paused keeps it. It works between containers on one machine, and is not relied on between machines sharing a network drive ([decision 0022](../decisions/0022-kernel-lock-on-a-local-disk.md)).
 
-If another process takes the lock over (this one was paused for over a minute), this one must stop writing at once, including what it already has queued. A fence sent to the writer as a message would queue behind the statements already posted, so the fence is one flag in a `SharedArrayBuffer` (`fence.ts`):
+The lock can be dropped without an error, so: never read or copy `<database>-lock` from the server's process, never delete it, and keep a reference to its connection. The header of `lock.ts` says why.
 
-- The heartbeat runs on its own thread (`lock-heartbeat-worker.ts`), so synchronous work on the main thread cannot make a live holder look dead. When it finds the lock lost it sets the flag itself (`Atomics.store`), before telling the main thread.
-- The writer reads the flag before every request. Once it is set, every statement fails with "This process lost the database write lock to another one; it no longer writes", and an open transaction is rolled back rather than ever committed. On `close` with the flag set it rolls back too.
-- The main thread then fences the direct shim as well (`fenceSQLite`), the gateway's drain fails everything held at once, and the process shuts down and exits with code 1.
+Servers from before this lock know only `<database>.lock`, a JSON record they touch every 10 s and believe for 60 s (`RECORD_STALE_MS`). `lock.ts` keeps one too, so an old server refuses to start beside a new one, and honours an old server's: `waitForOldServer` waits for a killed one's to go stale. If an old server takes the record over from a new one paused for over a minute, the new one notices within 10 s of resuming and exits with code 1, dropping what is still queued. The record also names the holder in messages.
 
-Limits: a statement already running when the flag is set finishes, and commits if it runs outside a transaction; the loss is noticed only at the next beat, up to 10 s after it happened. If the heartbeat thread cannot start, fails or exits, the lock is refreshed from the main thread instead, and the fence then waits for the main thread's event loop; that fallback is logged at `warn`.
+If the writer worker dies, every statement fails from then on, and the process shuts down, releases the lock and exits with code 1.
 
-Tests: `server/test/lock.test.ts`, `server/test/db/writer-worker.test.ts`, `server/test/db/shutdown.test.ts`.
+Tests: `server/test/db/lock.test.ts`, with real processes.
 
 ## Pragmas and maintenance
 
@@ -175,26 +169,26 @@ There is no `PRAGMA optimize` timer of the fork's: upstream's update loop runs `
 
 ## Shutdown
 
-`serve` stops in this order (`cli.ts`; `pipeline` does the same with fewer producers):
+`serve` stops in this order (`cli.ts`):
 
 1. Close the HTTP listeners, say goodbye to sync sockets, and force what is still open after 2 s.
 2. Stop what writes on its own: the pipeline socket, the session supervisor and restore retries, device pruning and ingest, the temporary auto-accept list and the notice publisher. Upstream's update loop has no stop.
 3. `quietShutdownErrors()` wraps `console.error` to drop a call whose only argument is a `ShutdownError`: the update loop's `catch` logs each refused tick, and those lines would hide a real failure at the end of the log.
-4. `shutdownDatabase`: stop the checkpoint timers and the commit gate, then `Gateway.close()`. That stops accepting (new statements fail with `ShutdownError`, except the open transaction's owner's, so a transaction under way can finish), then drains for at most 5 s (`DRAIN_DEADLINE_MS`), waiting also for an open transaction to close. Past the deadline, what is held fails and an open transaction is rolled back. If the lock was lost, nothing waits.
+4. Close the handle: stop the checkpoint timers and the commit gate, then `Gateway.close()`. That stops accepting (new statements fail with `ShutdownError`, except the open transaction's owner's, so a transaction under way can finish), then drains for at most 5 s (`DRAIN_DEADLINE_MS`), waiting also for an open transaction to close. Past the deadline, what is held fails and an open transaction is rolled back. If the worker has died, nothing waits.
 5. Close the worker; terminate it if it does not confirm within 2 s (`CLOSE_DEADLINE_MS`).
 6. Release the lock.
 
-A stop during start-up (`startup-stop.ts` listens from the command's first line) abandons the step in progress if it only waits or reads, or if closing the database cuts it off cleanly (the wait for another container's lock, the safety copy, the account's restore), then runs steps 2 to 6 and exits 0. A schema upgrade that failed ends start-up with exit code 1 (`assertDatabaseUpgraded`), so nothing runs on the older schema. So does a database at a newer schema version than the server's (`assertDatabaseNotNewer`, `server/src/db/newer-schema.ts`), before the safety copy and before anything writes; the short commands still open one.
+A stop during start-up (`startup-stop.ts` listens from the command's first line) abandons the step in progress if it only waits or reads, or if closing the database cuts it off cleanly (the wait for an older server's lock, the safety copy, the account's restore), then runs steps 2 to 6 and exits 0. A schema upgrade that failed ends start-up with exit code 1 (`assertDatabaseUpgraded`), so nothing runs on the older schema. So does a database at a newer schema version than the server's (`assertDatabaseNotNewer`, `server/src/db/newer-schema.ts`), before the safety copy and before anything writes; the short commands still open one.
 
 A start-up that fails after the database opened goes through `closeAfterFailedStart`: what is queued is written and the worker closed before the lock is released.
 
-A `SIGKILL` during a long statement (Docker sends one 10 s after `SIGTERM` by default; nothing in the repository changes it) is covered by SQLite's own recovery: a `VACUUM` is one transaction and an interrupted checkpoint leaves the log to be replayed. The lock file is left behind and taken over by the stale-lock rules: at once when the pid check can tell the old process is gone, otherwise after 60 s.
+A `SIGKILL` during a long statement (Docker sends one 10 s after `SIGTERM` by default; nothing in the repository changes it) is covered by SQLite's own recovery: a `VACUUM` is one transaction and an interrupted checkpoint leaves the log to be replayed. The write lock goes with the process.
 
 Tests: `server/test/db/shutdown.test.ts`, `server/test/db/worker-mode.test.ts`, `server/test/backfill-shutdown.test.ts`, `server/test/startup-stop.test.ts`, `server/test/cli.integration.test.ts`.
 
 ## Fork-owned tables
 
-The server creates these itself, as `WebApi.cs` created `cookies`: upstream's migrations know nothing of them, and an older server ignores them. They have no schema version, so the check that refuses a newer server's database does not cover them. All are `CREATE TABLE IF NOT EXISTS`, run when their owner first needs them: `config_version`, the device tables and `discord_ids` at every writable open (`openDatabase`); `seen_avatars`, `seen_avatars_meta` and `entity_cache_meta` at sign-in (`initUserTables` and the backfills it starts); `entity_cache` and `public_user_cache` on first use; `rpc_request` and `revoked_session` when `serve` builds its HTTP server; `cookies` when the WebApi shim starts.
+The server creates these itself, as `WebApi.cs` created `cookies`: upstream's migrations know nothing of them, and an older server ignores them. They have no schema version, so the check that refuses a newer server's database does not cover them. All are `CREATE TABLE IF NOT EXISTS`, run when their owner first needs them: `config_version` and the device tables at every writable open (`openDatabase`); `seen_avatars`, `seen_avatars_meta` and `entity_cache_meta` at sign-in (`initUserTables` and the backfills it starts); `entity_cache` and `public_user_cache` on first use; `rpc_request` and `revoked_session` when `serve` builds its HTTP server; `cookies` when the WebApi shim starts.
 
 | Table                                                 | Created by                                                 | Holds                                                                                                                                                                                                                                                  |
 | ----------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -206,9 +200,8 @@ The server creates these itself, as `WebApi.cs` created `cookies`: upstream's mi
 | `seen_avatars`, `seen_avatars_meta`                   | `server/src/seen-avatars.ts`                               | avatars seen per owner, and the backfill cursor                                                                                                                                                                                                        |
 | `entity_cache`, `entity_cache_meta`                   | `server/src/entity-cache.ts`, `entity-cache-backfill.ts`   | the last copy of each world, avatar and group, and the backfill cursor                                                                                                                                                                                 |
 | `public_user_cache`                                   | `server/src/user-cache.ts`                                 | users the server has fetched                                                                                                                                                                                                                           |
-| `discord_ids`                                         | `server/src/discord-ids.ts`                                | Discord ids by VRChat user                                                                                                                                                                                                                             |
 
-`notification_delivery` is created by upstream code the fork patches (`patches/notifications/game-log-notification-source.patch`), not by the server.
+A database an earlier version ran on may still hold `discord_ids`, which nothing reads any more.
 
 A new fork table goes beside these: create it from the module that owns it through `handle.sql` (never a connection of its own), and add it to the expected schema differences in AGENTS.md §6.3.
 
@@ -236,7 +229,7 @@ The worker takes the SQL off the main thread, not everything: the structured-clo
 | The savepoint rewrite                           | `savepoint.ts`, `Gateway.runInTransaction` | `server/test/db/upstream-transactions-as-savepoints.test.ts`                           |
 | Checkpoints                                     | `maintenance.ts`                           | `server/test/db/maintenance.test.ts`                                                   |
 | Shutdown order                                  | `cli.ts`, `database.ts`, `Gateway.close`   | `server/test/db/shutdown.test.ts`                                                      |
-| The fence or the lock                           | `fence.ts`, `lock.ts`                      | `server/test/lock.test.ts`                                                             |
+| The write lock                                  | `lock.ts`                                  | `server/test/db/lock.test.ts`                                                          |
 | The indexes the server adds                     | `read-indexes.ts`, `instance-activity.ts`  | `server/test/read-indexes.test.ts`, `server/test/contract/ingest-location.test.ts`     |
 | The SQLite floor                                | `sqlite-version.ts`                        | `server/test/db/sqlite-version.test.ts`                                                |
 

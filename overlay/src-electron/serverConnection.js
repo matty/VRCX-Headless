@@ -1304,7 +1304,6 @@ ipcMain.handle('vrcx-device-hello', (_event, body) =>
 );
 ipcMain.handle('vrcx-device-events', (_event, body) => postDevice('events', body));
 ipcMain.handle('vrcx-device-release-seat', (_event, body) => postDevice('release-seat', body));
-ipcMain.handle('vrcx-device-forget', (_event, body) => postDevice('forget', body));
 
 /** The server's `/api/health`, for the seat line in the status bar; null when it cannot be read. */
 ipcMain.handle('vrcx-server-health', async () => {
@@ -1373,29 +1372,6 @@ ipcMain.handle('vrcx-server-request-update', async () => {
 });
 
 // #endregion
-
-/**
- * Relays `GET /api/update-check` (`server/src/update-check.ts`) the same
- * way every other server-facing call here does — the renderer can't reach
- * the server directly (CORS), so main.js does the authenticated fetch and
- * hands back the JSON.
- */
-ipcMain.handle('vrcx-check-update', async () => {
-    if (!serverUrl || !serverToken) {
-        return { ok: false };
-    }
-    try {
-        const { status: httpStatus, body } = await fetchJson(`${serverUrl}/api/update-check`, {
-            headers: { Authorization: `Bearer ${serverToken}` }
-        });
-        if (httpStatus !== 200 || !body?.ok) {
-            return { ok: false };
-        }
-        return { ok: true, result: body.result };
-    } catch {
-        return { ok: false };
-    }
-});
 
 /**
  * Loads the stored servers, makes the default one active and refreshes its

@@ -23,7 +23,7 @@ let gateway: Gateway;
 let checkpoints: Checkpoints | null = null;
 
 async function open() {
-    const writer = await startWriterWorker(databasePath, { fence: new Int32Array(new SharedArrayBuffer(4)) });
+    const writer = await startWriterWorker(databasePath);
     gateway = new Gateway(writer, { monitor: false });
     await gateway.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
 }

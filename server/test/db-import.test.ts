@@ -2,7 +2,7 @@
  * `server/src/db/import.ts` - the desktop client's one-time database transfer.
  * The load-bearing properties: a bad upload never reaches the live database,
  * and applying one keeps the server's own secrets (otherwise every client
- * token and API key dies) and takes a backup first.
+ * token dies) and takes a backup first.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -173,7 +173,6 @@ describe('applyPendingImport', () => {
             VRCX_databaseVersion: '18',
             VRCX_ServerTotpSecret: 'TOTP',
             VRCX_ServerSessionSecret: 'SESSION',
-            VRCX_ServerApiKeys: '[{"id":1}]',
             lastUserLoggedIn: 'usr_server'
         });
         const incoming = path.join(dir, 'desktop.sqlite3');
@@ -199,7 +198,6 @@ describe('applyPendingImport', () => {
         expect(readConfig(serverDb, 'VRCX_databaseVersion')).toBe('17');
         expect(readConfig(serverDb, 'VRCX_ServerTotpSecret')).toBe('TOTP');
         expect(readConfig(serverDb, 'VRCX_ServerSessionSecret')).toBe('SESSION');
-        expect(readConfig(serverDb, 'VRCX_ServerApiKeys')).toBe('[{"id":1}]');
         // `keep: 0` (backups disabled) still backs up, because an import replaces everything.
         expect(readdirSync(backupDirectoryFor(serverDb))).toHaveLength(1);
     });
@@ -367,11 +365,7 @@ describe('applyPendingImport', () => {
     });
 
     it('lists exactly the config keys the server owns', () => {
-        expect(SERVER_OWNED_CONFIG_KEYS).toEqual([
-            'VRCX_ServerTotpSecret',
-            'VRCX_ServerSessionSecret',
-            'VRCX_ServerApiKeys'
-        ]);
+        expect(SERVER_OWNED_CONFIG_KEYS).toEqual(['VRCX_ServerTotpSecret', 'VRCX_ServerSessionSecret']);
     });
 });
 

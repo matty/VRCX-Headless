@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import ts from 'typescript';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { log } from '../src/log.ts';
 import {
@@ -42,10 +42,6 @@ const ENDPOINT = { endpointDomain: 'https://api.vrchat.cloud/api/1' };
 
 const SERVER_SRC = path.resolve(import.meta.dirname, '../src');
 
-afterEach(() => {
-    delete process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO;
-});
-
 describe('isMethodAllowed', () => {
     it.each([
         ['webapi', 'Execute', true],
@@ -59,8 +55,7 @@ describe('isMethodAllowed', () => {
         ['update', 'getUpdateInfo', true],
         ['usercache', 'get', true],
         ['entitycache', 'getFresh', true],
-        ['apikeys', 'revoke', true],
-        ['apikeys', 'hasOwnProperty', false],
+        ['usercache', 'hasOwnProperty', false],
         ['db', 'getGameLogDatabase', true],
         ['db', 'constructor', false],
         ['nope', 'get', false]
@@ -75,7 +70,6 @@ describe('checkConfigWrite', () => {
         ['remove', 'vrcx_serverapikeys', 'refuse'],
         ['setString', 'VRCXHeadless_ActivitySessionRules', 'refuse'],
         ['setInt', 'seen_avatars_backfill_cursor', 'refuse'],
-        ['setString', 'VRCX_forkUpdateRepo', 'refuse'],
         ['setBool', 'enablePrimaryPassword', 'ignore'],
         ['setInt', 'VRCX_DATABASEVERSION', 'ignore'],
         ['remove', 'enablePrimaryPassword', 'ignore'],
@@ -88,11 +82,6 @@ describe('checkConfigWrite', () => {
         ['remove', 'savedCredentials', 'refuse']
     ])('%s(%s): %s', (method, key, decision) => {
         expect(checkConfigWrite(method, key)).toBe(decision);
-    });
-
-    it('allows the update repository when the operator lets clients choose', () => {
-        process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO = '1';
-        expect(checkConfigWrite('setString', 'VRCX_forkUpdateRepo')).toBe('allow');
     });
 });
 

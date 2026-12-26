@@ -45,7 +45,6 @@ beforeEach(() => {
     requests = [];
     vi.stubEnv('VRCX_SERVER_IMAGE', IMAGE);
     vi.stubEnv('VRCX_UPDATE_REPO', undefined);
-    vi.stubEnv('VRCX_ALLOW_CLIENT_UPDATE_REPO', undefined);
     (https.get as any).mockImplementation((url: string, options: any, callback: (res: any) => void) => {
         requests.push({ method: options.method ?? 'GET', url, headers: options.headers });
         const reply = url.includes('/manifests/') ? manifest : url.includes('/token') ? token : { body: releases };

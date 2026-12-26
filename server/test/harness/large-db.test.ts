@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { generateLargeDatabase, hashFile, LARGE_DATABASE_SEED, mulberry32, userPrefixOf } from './large-db.ts';
-import { makeScratchDir, repoRoot } from './launcher.ts';
+import { generateLargeDatabase, hashFile, mulberry32, userPrefixOf } from './large-db.ts';
+import { makeScratchDir } from './launcher.ts';
 
 const scratch = makeScratchDir('vrcx-large-db-test-');
 afterAll(() => scratch.remove());
@@ -70,14 +69,4 @@ describe('large-database generator', () => {
         expect([c(), c(), c()]).not.toEqual(first);
         expect(first.every((value) => value >= 0 && value < 1)).toBe(true);
     });
-});
-
-describe('the workflows', () => {
-    it.each(['integration.yaml', 'benchmarks.yaml'])(
-        '%s caches the large database under the generator seed',
-        (name) => {
-            const workflow = readFileSync(path.join(repoRoot, '.github', 'workflows', name), 'utf8');
-            expect(workflow).toMatch(new RegExp(`^\\s+LARGE_DATABASE_SEED: ${LARGE_DATABASE_SEED}$`, 'm'));
-        }
-    );
 });

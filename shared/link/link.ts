@@ -98,6 +98,13 @@ export function createLink({
         clientId,
         toast: (level, text) => actions.toast(level, text),
         onSaving: (progress) => actions.onSaving(progress),
+        // A restarted server cannot close a socket it never had with 4005, so its 401 says the same. Not while
+        // connected: the server would have closed that socket, so the session was only renewed, by another tab.
+        onSignedOut: () => {
+            if (!stopped() && state !== 'connected') {
+                stop(() => actions.onSessionEnded());
+            }
+        },
         state: () => state,
         timers,
         now,

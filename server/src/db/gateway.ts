@@ -36,8 +36,7 @@
  *   no transaction waits for it.
  * - **Shutdown.** After `stopAccepting()`, new statements are refused with a {@link ShutdownError}, except those of the
  *   open transaction's owner, so a transaction under way can still finish. `drain()` waits for what is held and in
- *   flight until a deadline, then fails what is still held and rolls back an open transaction. Once the database is
- *   fenced nothing waits: what is held fails at once.
+ *   flight until a deadline, then fails what is still held and rolls back an open transaction.
  * - **Maintenance.** `VACUUM`, `optimize` and checkpoints are ordinary statements to the worker, under the same rules:
  *   they wait for another caller's open transaction like anything else.
  *
@@ -62,7 +61,6 @@ import { clearTimeout, setTimeout } from 'node:timers';
 
 import { log } from '../log.ts';
 import { normaliseArgs, type BindValue, type SQLiteArgs, type StatementMethod } from './driver.ts';
-import { FENCE_MESSAGE, isFenced } from './fence.ts';
 import { GatewayStats, type GatewayFigures } from './gateway-stats.ts';
 import {
     NESTED_BEGIN_MESSAGE,
@@ -449,14 +447,13 @@ export class Gateway {
      * be taken back, so closing the worker deals with it (terminating the
      * worker still waits for a statement SQLite is running to return). Waits
      * for an open transaction to close too, since its owner may have more to
-     * send. Once the database is fenced nothing may run, so what is held
-     * fails at once.
+     * send. A dead writer has already failed everything, and there is
+     * nothing to wait for.
      *
      * @returns Whether everything finished in time
      */
     async drain({ deadlineMs = DRAIN_DEADLINE_MS }: { deadlineMs?: number } = {}): Promise<boolean> {
-        if (isFenced()) {
-            this.#failHeld(new Error(FENCE_MESSAGE));
+        if (this.#dead !== null) {
             return false;
         }
         let timer: ReturnType<typeof setTimeout> | undefined;

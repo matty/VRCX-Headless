@@ -11,7 +11,6 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { createApiKey } from '../src/api-keys.ts';
 import {
     EXPORT_DROPPED_CONFIG_KEYS,
     EXPORT_DROPPED_TABLES,
@@ -71,14 +70,16 @@ async function download() {
 }
 
 beforeAll(async () => {
-    app = await signedInServer({ apiEnabled: true });
+    app = await signedInServer();
     directory = path.dirname(app.handle.databasePath);
     const { sql } = app.handle;
     for (const [table, columns] of Object.entries({
         cookies: '`key` TEXT PRIMARY KEY, `value` TEXT',
         revoked_session: 'jti TEXT PRIMARY KEY, exp INTEGER',
         rpc_request: '`id` TEXT PRIMARY KEY, `digest` TEXT, `reply` TEXT',
-        device: '`id` TEXT PRIMARY KEY, `name` TEXT'
+        device: '`id` TEXT PRIMARY KEY, `name` TEXT',
+        // From a server older than its removal.
+        discord_ids: '`user_id` TEXT PRIMARY KEY, `discord_id` TEXT'
     })) {
         await sql.ExecuteNonQuery(`CREATE TABLE IF NOT EXISTS ${table} (${columns})`);
     }
@@ -91,8 +92,8 @@ beforeAll(async () => {
     for (const key of EXPORT_DROPPED_CONFIG_KEYS.filter((name) => !name.startsWith('VRCX_Server'))) {
         await put(key, secret(key));
     }
-    await createApiKey(app.handle, { name: 'SECRET-apikey-', scopes: ['profile:read'] });
-    secrets.set('apikey', 'SECRET-apikey-');
+    // Left by a server from before the external API was removed.
+    await put('VRCX_ServerApiKeys', 'SECRET-apikeys-');
     await sql.ExecuteNonQuery('INSERT OR REPLACE INTO cookies (`key`, `value`) VALUES (@key, @value)', {
         '@key': 'default',
         '@value': secret('cookies')
@@ -119,13 +120,10 @@ afterAll(async () => {
 });
 
 describe('who may ask', () => {
-    it('refuses the browser cookie, a stranger and an external API key', async () => {
+    it('refuses the browser cookie and a stranger', async () => {
         expect((await get({ Cookie: app.cookie })).status).toBe(403);
         expect((await get({})).status).toBe(401);
         expect((await get({ Authorization: 'Bearer nonsense' })).status).toBe(401);
-        const { key } = await createApiKey(app.handle, { name: 'tool', scopes: ['profile:read'] });
-        expect((await get({ Authorization: `Bearer ${key}` })).status).toBe(401);
-        expect((await get({ 'X-Api-Key': key })).status).toBe(401);
         expect(folders()).toEqual([]);
     });
 });
@@ -168,7 +166,7 @@ describe('the copy', () => {
             ['', '-wal'].map((suffix) => readFileSync(`${app.handle.databasePath}${suffix}`))
         ).toString('latin1');
         const copy = (await download()).file.toString('latin1');
-        // The TOTP secret, the session secret and the API keys are among them.
+        // The TOTP secret, the session secret and an earlier version's API keys are among them.
         expect([...secrets.keys()].filter((name) => name.startsWith('config:vrcx_server')).length).toBeGreaterThan(2);
         for (const [name, value] of secrets) {
             // Proves the search would find it.
@@ -255,7 +253,8 @@ describe('one at a time, and nothing left behind', () => {
 
 describe('a new table', () => {
     it('is decided: every table the server creates is either left out or kept, with why', () => {
-        const created = new Set<string>();
+        // No longer created, but an older server's database may still hold it.
+        const created = new Set<string>(['discord_ids']);
         for (const name of readdirSync(SERVER_SRC, { recursive: true, encoding: 'utf8' })) {
             if (!name.endsWith('.ts')) {
                 continue;

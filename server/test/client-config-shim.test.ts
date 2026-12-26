@@ -183,17 +183,17 @@ describe('config shim', () => {
 
     it('rethrows a refused write and asks the server on the next read', async () => {
         const config = new Repository();
-        serve({ vrcx_forkupdaterepo: { value: 'stored/repo', version: 1 } }, (method) => {
+        serve({ vrcx_refused: { value: 'stored', version: 1 } }, (method) => {
             if (method === 'setString') {
-                throw new Error('Config key is read-only: VRCX_forkUpdateRepo');
+                throw new Error('Config key is read-only: VRCX_refused');
             }
-            return { value: 'stored/repo', version: 1 };
+            return { value: 'stored', version: 1 };
         });
 
-        expect(await config.getString('VRCX_forkUpdateRepo', '')).toBe('stored/repo');
-        await expect(config.setString('VRCX_forkUpdateRepo', 'attacker/repo')).rejects.toThrow(/read-only/);
-        expect(await config.getString('VRCX_forkUpdateRepo', '')).toBe('stored/repo');
-        expect(rpcCall).toHaveBeenLastCalledWith('config', 'getString', ['VRCX_forkUpdateRepo', '']);
+        expect(await config.getString('VRCX_refused', '')).toBe('stored');
+        await expect(config.setString('VRCX_refused', 'new')).rejects.toThrow(/read-only/);
+        expect(await config.getString('VRCX_refused', '')).toBe('stored');
+        expect(rpcCall).toHaveBeenLastCalledWith('config', 'getString', ['VRCX_refused', '']);
     });
 
     // The server answers a write to these ok and stores nothing; the client must go on reading what the server

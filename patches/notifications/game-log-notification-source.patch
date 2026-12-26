@@ -6,18 +6,17 @@ Subject: The game log as a second notification source
 LogWatcher parses current VRChat's notification lines and can rescan the
 logs, and the store recovers invites missing from the table
 (gameLogNotifications.js), so invites still arrive when the VRChat pipeline is
-down. notification_delivery (a server-owned table) records when each source
-delivered a notification, to measure pipeline delays. The parser and the
-coordinator's switch have no seam.
+down. hasNotification keeps a replayed log line from recovering one
+that is already stored. The parser and the coordinator's switch have no seam.
 
 Patch-Topic: notifications
 Patch-Name: game-log-notification-source
 ---
- Dotnet/LogWatcher.cs                   |  87 +++++++++++++++++++--
- src/coordinators/gameLogCoordinator.js |   1 +
- src/services/database/notifications.js | 102 +++++++++++++++++++++++++
- src/stores/notification/index.js       |  24 ++++++
- 4 files changed, 206 insertions(+), 8 deletions(-)
+ Dotnet/LogWatcher.cs                   | 87 +++++++++++++++++++++++---
+ src/coordinators/gameLogCoordinator.js |  1 +
+ src/services/database/notifications.js | 18 ++++++
+ src/stores/notification/index.js       | 13 ++++
+ 4 files changed, 111 insertions(+), 8 deletions(-)
 
 diff --git a/Dotnet/LogWatcher.cs b/Dotnet/LogWatcher.cs
 index e8b4991bebb20958072fa5f8c614118b966ef6bc..beb7a14781a5a6f8c18601774d7b633d456133a9 100644
@@ -147,16 +146,16 @@ index db8b5f86f895ce25ce4fb5cd0b588499032b9951..9f5a80ec7297d7e94681bb32318b09ab
          case 'event':
              entry = {
 diff --git a/src/services/database/notifications.js b/src/services/database/notifications.js
-index 9d00ba41784c4b14e667bf56db84e09c7709f556..a7c07536450eb8ae4d01aa835240a47cfff3b4f2 100644
+index 9d00ba41784c4b14e667bf56db84e09c7709f556..9060686012d1ed90c25a7b2ae426316f0d3e93b7 100644
 --- a/src/services/database/notifications.js
 +++ b/src/services/database/notifications.js
-@@ -216,6 +216,108 @@ const notifications = {
+@@ -216,6 +216,24 @@ const notifications = {
          sqliteService.executeNonQuery(`DELETE FROM ${dbVars.userPrefix}_notifications_v2 WHERE id = @id`, {
              '@id': id
          });
 +    },
 +
-+    // --- Fork-only (CLAUDE.md §5): game-log notification fallback + delivery timing ---
++    // --- Fork-only (CLAUDE.md §5): game-log notification fallback ---
 +
 +    /**
 +     * @param {string} id
@@ -172,95 +171,11 @@ index 9d00ba41784c4b14e667bf56db84e09c7709f556..a7c07536450eb8ae4d01aa835240a47c
 +            { '@id': id }
 +        );
 +        return found;
-+    },
-+
-+    /**
-+     * Records when each of the two independent sources first saw a
-+     * notification: the VRChat pipeline (stamped with this process's clock, so
-+     * the server's when called over RPC) and the local game log (the log
-+     * line's own timestamp). First write per source wins, so replaying the log
-+     * or several clients reporting the same frame is harmless. Server-owned
-+     * table, like `seen_avatars`: created on first use and ignored by the
-+     * desktop app.
-+     *
-+     * @param {{
-+     *     id: string;
-+     *     type: string;
-+     *     senderUsername: string;
-+     *     createdAt: string;
-+     *     source: 'pipeline' | 'log';
-+     *     at?: string;
-+     * }} entry
-+     */
-+    async recordNotificationDelivery({ id, type, senderUsername, createdAt, source, at }) {
-+        await sqliteService.executeNonQuery(
-+            `CREATE TABLE IF NOT EXISTS notification_delivery (id TEXT PRIMARY KEY, type TEXT, sender_username TEXT, created_at TEXT, pipeline_at TEXT, game_at TEXT)`
-+        );
-+        const when = at || new Date().toJSON();
-+        await sqliteService.executeNonQuery(
-+            `INSERT INTO notification_delivery (id, type, sender_username, created_at, pipeline_at, game_at)
-+             VALUES (@id, @type, @sender_username, @created_at, @pipeline_at, @game_at)
-+             ON CONFLICT (id) DO UPDATE SET
-+                 pipeline_at = COALESCE(pipeline_at, excluded.pipeline_at),
-+                 game_at = COALESCE(game_at, excluded.game_at)`,
-+            {
-+                '@id': id,
-+                '@type': type,
-+                '@sender_username': senderUsername,
-+                '@created_at': createdAt,
-+                '@pipeline_at': source === 'pipeline' ? when : null,
-+                '@game_at': source === 'log' ? when : null
-+            }
-+        );
-+    },
-+
-+    /**
-+     * @param {number} [limit]
-+     * @returns {Promise<
-+     *     {
-+     *         id: string;
-+     *         type: string;
-+     *         senderUsername: string;
-+     *         createdAt: string;
-+     *         pipelineAt: string | null;
-+     *         gameAt: string | null;
-+     *         delayMs: number | null;
-+     *         status: 'both' | 'pipeline-only' | 'game-only';
-+     *     }[]
-+     * >}
-+     *   Newest first. `delayMs` is how much later the pipeline
-+     *   delivered it than the game logged it (negative: the pipeline was first); `game-only` rows are notifications
-+     *   the pipeline never delivered.
-+     */
-+    async getNotificationDeliveries(limit = 100) {
-+        const rows = [];
-+        await sqliteService.executeNonQuery(
-+            `CREATE TABLE IF NOT EXISTS notification_delivery (id TEXT PRIMARY KEY, type TEXT, sender_username TEXT, created_at TEXT, pipeline_at TEXT, game_at TEXT)`
-+        );
-+        await sqliteService.execute(
-+            (dbRow) => {
-+                const pipelineAt = dbRow[4];
-+                const gameAt = dbRow[5];
-+                rows.push({
-+                    id: dbRow[0],
-+                    type: dbRow[1],
-+                    senderUsername: dbRow[2],
-+                    createdAt: dbRow[3],
-+                    pipelineAt,
-+                    gameAt,
-+                    delayMs: pipelineAt && gameAt ? Date.parse(pipelineAt) - Date.parse(gameAt) : null,
-+                    status: pipelineAt && gameAt ? 'both' : pipelineAt ? 'pipeline-only' : 'game-only'
-+                });
-+            },
-+            `SELECT id, type, sender_username, created_at, pipeline_at, game_at FROM notification_delivery ORDER BY created_at DESC LIMIT @limit`,
-+            { '@limit': limit }
-+        );
-+        return rows;
      }
  };
  
 diff --git a/src/stores/notification/index.js b/src/stores/notification/index.js
-index 50ab681689711e4f62b30e8b048b6a47dd6e929b..d1529660406f8e1ef6853b7d5e9b145487238f55 100644
+index 50ab681689711e4f62b30e8b048b6a47dd6e929b..b19632fc7c75c1299fabb1c04c005097e9cb0eb4 100644
 --- a/src/stores/notification/index.js
 +++ b/src/stores/notification/index.js
 @@ -28,6 +28,7 @@ import {
@@ -271,25 +186,7 @@ index 50ab681689711e4f62b30e8b048b6a47dd6e929b..d1529660406f8e1ef6853b7d5e9b1454
  import { AppDebug } from '../../services/appConfig';
  import { createOverlayDispatch } from './overlayDispatch';
  import { flashWindow } from '../../shared/utils/base/ui';
-@@ -195,6 +196,17 @@ export const useNotificationStore = defineStore('Notification', () => {
-     function handleNotification(args) {
-         args.ref = applyNotification(args.json);
-         const { ref } = args;
-+        if (!args.fromGameLog) {
-+            database
-+                .recordNotificationDelivery({
-+                    id: ref.id,
-+                    type: ref.type,
-+                    senderUsername: ref.senderUsername,
-+                    createdAt: ref.created_at,
-+                    source: 'pipeline'
-+                })
-+                .catch(() => {});
-+        }
-         const array = notificationTable.value.data;
-         const { length } = array;
-         if (ref.seen) {
-@@ -245,6 +257,16 @@ export const useNotificationStore = defineStore('Notification', () => {
+@@ -245,6 +246,16 @@ export const useNotificationStore = defineStore('Notification', () => {
          D.incomingRequest = true;
      }
  
@@ -306,7 +203,7 @@ index 50ab681689711e4f62b30e8b048b6a47dd6e929b..d1529660406f8e1ef6853b7d5e9b1454
      /**
       * @param notificationId
       */
-@@ -1164,6 +1186,7 @@ export const useNotificationStore = defineStore('Notification', () => {
+@@ -1164,6 +1175,7 @@ export const useNotificationStore = defineStore('Notification', () => {
          tableData.splice(dbVars.maxTableSize);
          notificationTable.value.data = tableData;
          refreshNotifications();
@@ -314,7 +211,7 @@ index 50ab681689711e4f62b30e8b048b6a47dd6e929b..d1529660406f8e1ef6853b7d5e9b1454
      }
  
      async function checkInventoryBundles() {
-@@ -1588,6 +1611,7 @@ export const useNotificationStore = defineStore('Notification', () => {
+@@ -1588,6 +1600,7 @@ export const useNotificationStore = defineStore('Notification', () => {
          recentOtherNotifications,
          hasUnseenNotifications,
          getNotificationCategory,

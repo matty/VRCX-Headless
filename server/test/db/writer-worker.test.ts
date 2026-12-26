@@ -1,8 +1,8 @@
 /**
  * The writer worker against a real file: the same rows, errors and results as
- * the in-process shim, in the order they were posted, and the shared fence.
+ * the in-process shim, in the order they were posted.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -14,16 +14,10 @@ import { StatementCache } from '../../src/db/statement-cache.ts';
 import { replyError, startWriterWorker, type WriterClient } from '../../src/db/writer-client.ts';
 import { errorFields, openWriter } from '../../src/db/writer.ts';
 import type { WriterReply } from '../../src/db/worker-protocol.ts';
-import { acquireLock, releaseLock } from '../../src/lock.ts';
-
-/** Long enough to post more behind it while it runs. */
-const SLOW_SQL =
-    'WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 2000000) SELECT count(*) FROM c';
 
 let dir: string;
 let databasePath: string;
 let writer: WriterClient | null;
-let fence: Int32Array;
 
 async function ok(call: Parameters<WriterClient['post']>[0]) {
     const reply = await writer.post(call);
@@ -33,20 +27,10 @@ async function ok(call: Parameters<WriterClient['post']>[0]) {
     return reply.result;
 }
 
-function rowCount(table: string): number {
-    const db = new DatabaseSync(databasePath, { readOnly: true });
-    try {
-        return Number((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
-    } finally {
-        db.close();
-    }
-}
-
 beforeEach(async () => {
     dir = mkdtempSync(path.join(tmpdir(), 'vrcx-writer-'));
     databasePath = path.join(dir, 'VRCX.sqlite3');
-    fence = new Int32Array(new SharedArrayBuffer(4));
-    writer = await startWriterWorker(databasePath, { fence, cacheSize: 4 });
+    writer = await startWriterWorker(databasePath, { cacheSize: 4 });
     await ok({ kind: 'exec', sql: 'CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT UNIQUE, flag INTEGER)' });
 });
 
@@ -156,7 +140,7 @@ describe('writer worker statements', () => {
     });
 
     it('fails to start with the driver error when the file cannot be opened', async () => {
-        await expect(startWriterWorker(path.join(dir, 'missing', 'x.sqlite3'), { fence })).rejects.toThrow(
+        await expect(startWriterWorker(path.join(dir, 'missing', 'x.sqlite3'))).rejects.toThrow(
             /unable to open database file/
         );
     });
@@ -172,7 +156,7 @@ describe('writer worker statements', () => {
             }
         })();
         expect(direct).toMatchObject({ code: 'ERR_SQLITE_ERROR', errcode: 14 });
-        const viaWorker = await startWriterWorker(unopenable, { fence }).then(
+        const viaWorker = await startWriterWorker(unopenable).then(
             () => null,
             (err) => err
         );
@@ -187,7 +171,7 @@ describe('writer worker statements', () => {
 
 describe('openWriter, in-process', () => {
     it('runs requests and reports the transaction state, as the worker does', () => {
-        const local = openWriter({ databasePath: path.join(dir, 'local.sqlite3'), readOnly: false, fence });
+        const local = openWriter({ databasePath: path.join(dir, 'local.sqlite3'), readOnly: false });
         expect(local.handle({ id: 1, kind: 'exec', sql: 'CREATE TABLE u (v INTEGER)' })).toMatchObject({ ok: true });
         expect(local.handle({ id: 2, kind: 'exec', sql: 'BEGIN' })).toMatchObject({ ok: true, inTransaction: true });
         expect(
@@ -199,36 +183,28 @@ describe('openWriter, in-process', () => {
                 args: { '@v': 1 }
             })
         ).toEqual({ id: 3, ok: true, result: 1, inTransaction: true });
-        Atomics.store(fence, 0, 1);
-        expect(local.handle({ id: 4, kind: 'exec', sql: 'COMMIT' })).toMatchObject({
-            ok: false,
-            message: expect.stringMatching(/lost the database write lock/),
-            inTransaction: false
-        });
+        expect(local.handle({ id: 4, kind: 'exec', sql: 'COMMIT' })).toMatchObject({ ok: true, inTransaction: false });
         expect(local.handle({ id: 5, kind: 'close' })).toMatchObject({ ok: true, inTransaction: false });
-        Atomics.store(fence, 0, 0);
         const check = new DatabaseSync(path.join(dir, 'local.sqlite3'));
-        expect(check.prepare('SELECT COUNT(*) AS n FROM u').get()).toEqual({ n: 0 });
+        expect(check.prepare('SELECT COUNT(*) AS n FROM u').get()).toEqual({ n: 1 });
         check.close();
     });
 
-    it('rolls back a transaction left open when it is closed while fenced', () => {
+    it('rolls back a transaction left open when it is closed', () => {
         const file = path.join(dir, 'closing.sqlite3');
-        const local = openWriter({ databasePath: file, readOnly: false, fence });
+        const local = openWriter({ databasePath: file, readOnly: false });
         local.handle({ id: 1, kind: 'exec', sql: 'CREATE TABLE u (v INTEGER)' });
         local.handle({ id: 2, kind: 'exec', sql: 'BEGIN' });
         local.handle({ id: 3, kind: 'exec', sql: 'INSERT INTO u (v) VALUES (1)' });
-        Atomics.store(fence, 0, 1);
         expect(local.handle({ id: 4, kind: 'close' })).toMatchObject({ ok: true });
         expect(local.handle({ id: 5, kind: 'close' })).toMatchObject({ ok: true });
-        Atomics.store(fence, 0, 0);
         const check = new DatabaseSync(file);
         expect(check.prepare('SELECT COUNT(*) AS n FROM u').get()).toEqual({ n: 0 });
         check.close();
     });
 
     it('refuses writes on a read-only connection with the driver text', () => {
-        const local = openWriter({ databasePath, readOnly: true, fence });
+        const local = openWriter({ databasePath, readOnly: true });
         expect(local.handle({ id: 1, kind: 'exec', sql: 'INSERT INTO t (name) VALUES (1)' })).toMatchObject({
             ok: false,
             message: 'attempt to write a readonly database'
@@ -278,60 +254,10 @@ describe('StatementCache', () => {
     });
 });
 
-describe('fence', () => {
-    it('runs none of the statements already queued in the worker once set', async () => {
-        const slow = writer.post({ kind: 'statement', method: 'Execute', sql: SLOW_SQL });
-        const inserts = Array.from({ length: 50 }, (_, i) =>
-            writer.post({
-                kind: 'statement',
-                method: 'ExecuteNonQuery',
-                sql: 'INSERT INTO t (name) VALUES (@name)',
-                args: { '@name': `q${i}` }
-            })
-        );
-        Atomics.store(fence, 0, 1);
-        await slow;
-        const replies = await Promise.all(inserts);
-        expect(replies.every((reply) => reply.ok === false && /lost the database write lock/.test(reply.message))).toBe(
-            true
-        );
-        expect(rowCount('t')).toBe(0);
-    });
-
-    it('rolls back a transaction open when the fence is set, at its COMMIT', async () => {
-        await ok({ kind: 'statement', method: 'ExecuteNonQuery', sql: 'BEGIN' });
-        await ok({ kind: 'statement', method: 'ExecuteNonQuery', sql: "INSERT INTO t (name) VALUES ('in-tx')" });
-        Atomics.store(fence, 0, 1);
-        const commit = await writer.post({ kind: 'statement', method: 'ExecuteNonQuery', sql: 'COMMIT' });
-        expect(commit).toMatchObject({ ok: false, inTransaction: false });
-        expect(rowCount('t')).toBe(0);
-    });
-
-    it('is set by the heartbeat thread while the main thread is blocked, before onLost runs', async () => {
-        const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-        try {
-            const lockFence = new Int32Array(new SharedArrayBuffer(4));
-            const onLost = vi.fn();
-            acquireLock(databasePath, { heartbeatMs: 20, onLost, fence: lockFence });
-            // Another process takes the lock over.
-            writeFileSync(`${databasePath}.lock`, JSON.stringify({ pid: 1, ns: 'other', token: 'someone-else' }));
-            // Block this thread: only the heartbeat thread can set the flag now.
-            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
-            expect(Atomics.load(lockFence, 0)).toBe(1);
-            expect(onLost).not.toHaveBeenCalled();
-            await vi.waitFor(() => expect(onLost).toHaveBeenCalledTimes(1), { timeout: 5000 });
-        } finally {
-            releaseLock(databasePath);
-            errors.mockRestore();
-        }
-    });
-});
-
 describe('worker exit', () => {
     it('rejects every pending request and calls onExit', async () => {
         await writer.close();
         writer = await startWriterWorker(databasePath, {
-            fence,
             workerUrl: new URL('../fixtures/crashing-writer-worker.ts', import.meta.url)
         });
         const onExit = vi.fn();
@@ -350,7 +276,6 @@ describe('worker exit', () => {
     it('reports a worker that died before confirming the close as exited, not terminated', async () => {
         await writer.close();
         writer = await startWriterWorker(databasePath, {
-            fence,
             workerUrl: new URL('../fixtures/crashing-writer-worker.ts', import.meta.url)
         });
         writer.onExit(() => {});

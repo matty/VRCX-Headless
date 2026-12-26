@@ -3,8 +3,7 @@
  * Fork: trusting a CA certificate the user imported for a self-signed
  * headless server, and the connection screen's IPC handlers for importing,
  * removing and checking it. Moved out of `main.js` unchanged (AGENTS.md §2,
- * invariant 7). `customCaTrust.js` holds the pure certificate checks the
- * server tests import, which is why this Electron-side code is separate.
+ * invariant 7).
  */
 const path = require('path');
 const fs = require('fs');

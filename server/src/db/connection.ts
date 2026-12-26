@@ -23,41 +23,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 import { normaliseArgs, openConnection, runStatement, type SQLiteArgs } from './driver.ts';
-import { FENCE_MESSAGE, isFenced, resetFence, setFence } from './fence.ts';
 
 export { coerceParameter, normaliseArgs } from './driver.ts';
-
-/** Set by {@link fenceSQLite} */
-let fence: Error | null = null;
-
-/**
- * Stops every statement on every connection from here on, the writer
- * worker's included: each throws `reason`. For a process that
- * has lost the write lock (`lock.ts`), which must not write alongside the new
- * holder, not even what it still has queued. An open transaction is never
- * committed.
- *
- * Also sets the shared fence flag (`fence.ts`), which the lock's heartbeat
- * thread may already have set; either one stops this module's connections.
- */
-export function fenceSQLite(reason: Error) {
-    fence = reason;
-    setFence();
-}
-
-/** For tests. */
-export function resetSQLiteFence() {
-    fence = null;
-    resetFence();
-}
-
-/** The fence's error, or null while not fenced. */
-function currentFence(): Error | null {
-    if (fence !== null) {
-        return fence;
-    }
-    return isFenced() ? new Error(FENCE_MESSAGE) : null;
-}
 
 export class SQLiteShim {
     #db: DatabaseSync | null = null;
@@ -67,10 +34,6 @@ export class SQLiteShim {
      * @param location Absolute path to the VRCX.sqlite3 file
      */
     open(location: string, options: { readOnly?: boolean } = {}) {
-        const fenced = currentFence();
-        if (fenced !== null) {
-            throw fenced;
-        }
         if (this.#db) {
             throw new Error(`SQLite is already open at ${this.#location}`);
         }
@@ -98,10 +61,6 @@ export class SQLiteShim {
     }
 
     #require(): DatabaseSync {
-        const fenced = currentFence();
-        if (fenced !== null) {
-            throw fenced;
-        }
         if (!this.#db) {
             throw new Error('SQLite connection is not open; call open() first');
         }

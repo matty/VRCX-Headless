@@ -82,7 +82,7 @@ node scripts/coverage.mts --base=main    # coverage floors (upstream's src/ and 
 
 Formatters never touch upstream's code, only the fork's lines in it. Lines you add to an upstream file are held to upstream's style; the files upstream ships keep theirs.
 
-CI runs these on every pull request. A change fails `vrcx:check` if `patches/` is not exactly what `vrcx:export` produces, so always run `export` after touching `vrcx-patched/`.
+`checks.yaml` runs these on every pull request, but the browser, .NET and coverage commands; `server-docker.yaml` runs the server suite. Start `checks.yaml` by hand for the browser and .NET tests. A change fails `vrcx:check` if `patches/` is not exactly what `vrcx:export` produces, so always run `export` after touching `vrcx-patched/`.
 
 ### The soak
 
@@ -109,7 +109,6 @@ It exits non-zero on a failure and writes a JSON report (`soak-report.json` by d
 
 - Branch from `main` and open the PR against `main` (`gh repo set-default WentTheFox/VRCX-Headless` once, or `gh pr create` targets upstream).
 - When you add or change a user-visible feature, add one short bullet to "What this fork adds" in the README. New features only, not bug fixes.
-- A pull request that adds or upgrades a dependency with a known vulnerability of high severity or worse fails dependency review (`dependency-review.yaml`); `audit.yaml`, started by hand, runs `pnpm audit` and opens an issue for any advisory of high severity or worse.
 - Don't bump versions: the Release Plan workflow derives the next release from the changed paths ([`release.md`](release.md)).
 
 ## Syncing with upstream

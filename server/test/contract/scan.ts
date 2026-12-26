@@ -5,9 +5,8 @@
  * where a value comes from, it answers `unknown`, never `constant`.
  *
  * The client RPC access-list scan (`server/test/rpc-client-calls.test.ts`)
- * does not use it: one of its sources is page script held in a string
- * (`server/src/api-keys-page.ts`) and others are `.vue` files, which a
- * parser of the file would not see into.
+ * does not use it: some of its sources are `.vue` files, which a parser of
+ * the file would not see into.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';

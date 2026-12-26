@@ -32,7 +32,6 @@
  */
 import { currentIngestContext, outsideIngestContext } from '../ingest/context.ts';
 import { lookedUpUser, lookupBudget } from '../ingest/lookup-budget.ts';
-import { recordFromResponseBody } from '../discord-ids.ts';
 import { recordFromResponse as recordEntityFromResponse } from '../entity-cache.ts';
 import { recordFromResponse as recordUserFromResponse } from '../user-cache.ts';
 import { runAsSeparateCaller } from '../db/scopes.ts';
@@ -676,7 +675,7 @@ export class WebApiShim {
 
     /**
      * Side channels for the persistent caches (`user-cache.ts`,
-     * `entity-cache.ts`) and the Discord-id table (`discord-ids.ts`), run on
+     * `entity-cache.ts`), run on
      * the final result of every `Execute`. Only a response that came from the
      * VRChat API origin on every hop is `trusted`; any other host could
      * answer `users/usr_…` with a user of its own making. The caches classify
@@ -704,7 +703,6 @@ export class WebApiShim {
         runAsSeparateCaller(() => {
             recordUserFromResponse(fetched, result);
             recordEntityFromResponse(fetched, result);
-            recordFromResponseBody(result.Item2);
         });
         return result;
     }

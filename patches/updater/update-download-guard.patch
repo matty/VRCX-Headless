@@ -18,18 +18,18 @@ Patch-Name: update-download-guard
  1 file changed, 42 insertions(+), 1 deletion(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index c6e2d192801d2c1b3ca11334dbc9aeb6f9153733..94d9646859e3a7fb020fe414a69ddef58060d173 100644
+index b17f48cf00dd824d56a9926ff183630311e81b21..72a0c6f485899088d5bea4e94224e35631d2cebd 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -17,6 +17,7 @@ const fs = require('fs');
+@@ -15,6 +15,7 @@ const {
+ const { spawn, spawnSync } = require('child_process');
+ const fs = require('fs');
  const os = require('os');
- const { applyApiKeysFrameOverride } = require('./apiKeysFrame');
- const { verifyWithCustomCa } = require('./customCaTrust');
 +const { assertUpdateDownloadAllowed } = require('./updateDownloadGuard');
  const {
      getOverlayFrameTransport,
      getOverlayShmPath,
-@@ -213,8 +214,48 @@ interopApi.getDotNetObject('LogWatcher').Init();
+@@ -211,8 +212,48 @@ interopApi.getDotNetObject('LogWatcher').Init();
  interopApi.getDotNetObject('SystemMonitorElectron').Init();
  interopApi.getDotNetObject('AppApiVrElectron').Init();
  

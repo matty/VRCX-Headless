@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { migrate, openDatabase } from '../../src/db/database.ts';
 import { ShutdownError } from '../../src/db/gateway.ts';
-import { resetFence, setFence } from '../../src/db/fence.ts';
 
 const USER_ID = 'usr_12345678-1234-1234-1234-123456789abc';
 
@@ -24,7 +23,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    resetFence();
     rmSync(dir, { recursive: true, force: true });
 });
 
@@ -78,21 +76,5 @@ describe('openDatabase on the writer worker', () => {
         const closing = handle.close();
         await expect(handle.sql.Execute('SELECT 1')).rejects.toBeInstanceOf(ShutdownError);
         await closing;
-    });
-
-    it('does not wait for queued statements once the database is fenced', async () => {
-        const handle = await openDatabase({ databasePath, create: true, connection: 'worker' });
-        await handle.sql.ExecuteNonQuery('CREATE TABLE fenced (v INTEGER)');
-        setFence();
-        const writes = Array.from({ length: 20 }, (_, i) =>
-            Promise.resolve(handle.sql.ExecuteNonQuery('INSERT INTO fenced (v) VALUES (@v)', { '@v': i })).then(
-                () => 'ran',
-                () => 'failed'
-            )
-        );
-        await handle.close();
-        expect(new Set(await Promise.all(writes))).toEqual(new Set(['failed']));
-        resetFence();
-        expect(await countRows('fenced')).toBe(0);
     });
 });

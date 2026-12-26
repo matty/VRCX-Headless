@@ -25,7 +25,7 @@ const VALUE_FLAGS: ReadonlySet<string> = new Set([
 ]);
 
 /** Options that are on or absent. */
-const SWITCHES: ReadonlySet<string> = new Set(['help', 'force', 'apply', 'create', 'json', 'trust-proxy']);
+const SWITCHES: ReadonlySet<string> = new Set(['help', 'force', 'create', 'json', 'trust-proxy']);
 
 /** The commands that read arguments after their name, and how many; the others read none. */
 const MAX_ARGUMENTS: ReadonlyMap<string, number> = new Map([
@@ -37,13 +37,11 @@ const MAX_ARGUMENTS: ReadonlyMap<string, number> = new Map([
         'migrate',
         'tables',
         'reset-activity-cache',
-        'dedupe-group-changes',
         'check-update',
         'update-web-bundle',
         'login',
         'whoami',
         'logout',
-        'pipeline',
         'setup-totp',
         'serve'
     ].map((command): [string, number] => [command, 0])

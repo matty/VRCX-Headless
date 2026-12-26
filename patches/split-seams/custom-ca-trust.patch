@@ -5,7 +5,7 @@ Subject: Trust a CA certificate imported for a self-signed server
 
 The desktop client can import a CA certificate for a server with a
 self-signed certificate (src-electron/customCaCert.js): Node trusts it via
-NODE_EXTRA_CA_CERTS, Chromium for the connected server only, and the .desktop
+NODE_EXTRA_CA_CERTS, which covers every request to the server, and the .desktop
 launcher sets the variable directly because the self-relaunch that applies it
 was unreliable in packaged AppImages.
 
@@ -14,18 +14,14 @@ Electron's main process has no alias layer.
 Patch-Topic: split-seams
 Patch-Name: custom-ca-trust
 ---
- src-electron/main.js | 36 ++++++++++++++++++++++++++++++++++++
- 1 file changed, 36 insertions(+)
+ src-electron/main.js | 26 ++++++++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 40d02dd905c93dc8d9952ef5fe219a3ada911453..6d905420ed8d55381b8c8fa6fc3dd8e4a8859a5b 100644
+index 4089eb234d50b8331e806da0f8af892e48b3761a..b8b07abd0f54964ad2761c1c44042b32560e624e 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -16,9 +16,17 @@ const { spawnSync } = require('child_process');
- const fs = require('fs');
- const os = require('os');
- const { applyApiKeysFrameOverride } = require('./apiKeysFrame');
-+const { verifyWithCustomCa } = require('./customCaTrust');
+@@ -18,6 +18,13 @@ const os = require('os');
  
  //app.disableHardwareAcceleration();
  
@@ -39,23 +35,7 @@ index 40d02dd905c93dc8d9952ef5fe219a3ada911453..6d905420ed8d55381b8c8fa6fc3dd8e4
  function dotnetSetup() {
      const bundledDotNetPath = path.join(process.resourcesPath, 'dotnet-runtime');
      if (fs.existsSync(bundledDotNetPath)) {
-@@ -330,6 +338,15 @@ function installApiKeysFrameOverride() {
- 
- function loadRealApp() {
-     installApiKeysFrameOverride();
-+    // The imported CA is otherwise trusted by Node only; Chromium needs it for
-+    // the API-keys iframe (see customCaTrust.js).
-+    mainWindow.webContents.session.setCertificateVerifyProc((request, callback) =>
-+        callback(
-+            verifyWithCustomCa(request, serverConnection.getServerUrl(), () =>
-+                fs.existsSync(customCaCertPath) ? fs.readFileSync(customCaCertPath, 'utf8') : null
-+            )
-+        )
-+    );
-     const indexPath = path.join(rootDir, 'build/html/index.html');
-     mainWindow.loadFile(indexPath);
-     if (debug) {
-@@ -769,6 +786,25 @@ function updateDesktopFile() {
+@@ -750,6 +757,25 @@ function updateDesktopFile() {
      const applicationsDir = path.join(homePath, '.local/share/applications');
      const existingDesktopFilePath = path.join(applicationsDir, desktopFileName);
  

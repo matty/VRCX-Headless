@@ -23,7 +23,6 @@ vi.mock('@/components/ui/popover', () => ({
 vi.mock('@/components/ui/tooltip', () => ({
     TooltipWrapper: { props: ['content'], template: '<div :title="content"><slot /></div>' }
 }));
-vi.mock('@/components/HeadlessApiKeysDialog.vue', () => ({ default: { template: '<div />' } }));
 
 const SERVER_UPDATE = {
     version: '20261114.26.0',

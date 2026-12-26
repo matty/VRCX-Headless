@@ -26,7 +26,6 @@ import { asText } from '../../shared/protocol/text.ts';
 const recorders = vi.hoisted(() => ({
     users: vi.fn(),
     entities: vi.fn(),
-    discordIds: vi.fn(),
     observed: vi.fn()
 }));
 vi.mock('../src/ingest/rest-observer.ts', async (importOriginal) => ({
@@ -40,10 +39,6 @@ vi.mock('../src/user-cache.ts', async (importOriginal) => ({
 vi.mock('../src/entity-cache.ts', async (importOriginal) => ({
     ...(await importOriginal<object>()),
     recordFromResponse: recorders.entities
-}));
-vi.mock('../src/discord-ids.ts', async (importOriginal) => ({
-    ...(await importOriginal<object>()),
-    recordFromResponseBody: recorders.discordIds
 }));
 
 let server: import('node:http').Server;
@@ -843,11 +838,7 @@ describe('WebApiShim caches learn from the VRChat API only', () => {
     }
 
     function recorded(): number {
-        return (
-            recorders.users.mock.calls.length +
-            recorders.entities.mock.calls.length +
-            recorders.discordIds.mock.calls.length
-        );
+        return recorders.users.mock.calls.length + recorders.entities.mock.calls.length;
     }
 
     beforeAll(async () => {
@@ -869,17 +860,15 @@ describe('WebApiShim caches learn from the VRChat API only', () => {
     beforeEach(() => {
         recorders.users.mockClear();
         recorders.entities.mockClear();
-        recorders.discordIds.mockClear();
     });
 
-    it('records a plain VRChat response in all three', async () => {
+    it('records a plain VRChat response in both caches', async () => {
         const url = `${vrchatOrigin}/api/1/users/${USER_ID}`;
         const result = await createShim().Execute({ url, method: 'GET' });
 
         expect(result).toEqual({ Item1: 200, Item2: userBody });
         expect(recorders.users).toHaveBeenCalledWith(expect.objectContaining({ url }), result);
         expect(recorders.entities).toHaveBeenCalledWith(expect.objectContaining({ url }), result);
-        expect(recorders.discordIds).toHaveBeenCalledWith(userBody);
     });
 
     it("records as a caller of its own, outside the request's scope", async () => {
@@ -939,7 +928,6 @@ describe('WebApiShim caches learn from the VRChat API only', () => {
 
         await createShim().Execute({ url: `${vrchatOrigin}/api/1/users/${USER_ID}`, method: 'GET' }, policy);
         expect(recorders.users).toHaveBeenCalledTimes(1);
-        expect(recorders.discordIds).toHaveBeenCalledTimes(1);
     });
 });
 

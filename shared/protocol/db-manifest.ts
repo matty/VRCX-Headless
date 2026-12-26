@@ -138,7 +138,6 @@ export const DB_MANIFEST: Readonly<Record<string, DbMethodEntry>> = Object.freez
     getMutualGraphMeta: READ,
     getMutualGraphSnapshot: READ,
     getMyTopWorlds: READ,
-    getNotificationDeliveries: READ,
     getNotificationTableSize: READ,
     getNotifications: READ,
     getNotificationsV2: READ,
@@ -207,7 +206,6 @@ export const DB_MANIFEST: Readonly<Record<string, DbMethodEntry>> = Object.freez
     updateGamelogLocationTimeToDatabase: { class: 'event', empty: 'undefined', changed: 'gamelog' },
     updateGamelogVideoPlayName: { class: 'event', empty: 'undefined', changed: 'gamelog' },
     addAvatarTimeSpent: EVENT,
-    recordNotificationDelivery: EVENT,
     // Every type: the pipeline's and the game log's are the server's, and a group change carries a random id.
     addNotificationToDatabase: EVENT,
 

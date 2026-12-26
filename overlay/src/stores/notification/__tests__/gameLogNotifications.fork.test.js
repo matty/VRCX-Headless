@@ -3,7 +3,6 @@ import { ref, toRaw } from 'vue';
 
 const mocks = vi.hoisted(() => ({
     database: {
-        recordNotificationDelivery: vi.fn(() => Promise.resolve()),
         hasNotification: vi.fn(() => Promise.resolve(false)),
         addNotificationToDatabase: vi.fn()
     },
@@ -64,28 +63,17 @@ describe('useGameLogNotifications', () => {
             const { handleGameLogNotification } = setup();
             await handleGameLogNotification(logEntry(invite));
             expect(mocks.parseLogNotification).not.toHaveBeenCalled();
-            expect(mocks.database.recordNotificationDelivery).not.toHaveBeenCalled();
         });
 
         it('ignores a log line that does not parse', async () => {
             const { handleGameLogNotification } = setup();
             await handleGameLogNotification(logEntry(null));
-            expect(mocks.database.recordNotificationDelivery).not.toHaveBeenCalled();
+            expect(mocks.database.hasNotification).not.toHaveBeenCalled();
         });
 
-        it('records when the game received it, for every type', async () => {
+        it('leaves types outside the invite family alone', async () => {
             const { handleGameLogNotification } = setup();
-            const entry = logEntry({ ...invite, type: 'friendRequest' });
-            await handleGameLogNotification(entry);
-            expect(mocks.database.recordNotificationDelivery).toHaveBeenCalledWith({
-                id: 'not_1',
-                type: 'friendRequest',
-                senderUsername: 'Friend',
-                createdAt: invite.created_at,
-                source: 'log',
-                at: entry.dt
-            });
-            // Not in the invite family: recorded, not recovered.
+            await handleGameLogNotification(logEntry({ ...invite, type: 'friendRequest' }));
             expect(mocks.database.hasNotification).not.toHaveBeenCalled();
         });
 
@@ -128,7 +116,7 @@ describe('useGameLogNotifications', () => {
             vi.spyOn(console, 'warn').mockImplementation(() => {});
             const { store, handleGameLogNotification } = setup();
             await handleGameLogNotification(logEntry(invite, 30 * 1000));
-            expect(store.handleNotification).toHaveBeenCalledWith({ json: invite, fromGameLog: true });
+            expect(store.handleNotification).toHaveBeenCalledWith({ json: invite });
             expect(store.applyNotification).not.toHaveBeenCalled();
         });
 

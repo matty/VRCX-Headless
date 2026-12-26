@@ -4,7 +4,6 @@
 
 [![GitHub release](https://img.shields.io/github/release/WentTheFox/VRCX-Headless.svg)](https://github.com/WentTheFox/VRCX-Headless/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/WentTheFox/VRCX-Headless/total?color=6451f1)](https://github.com/WentTheFox/VRCX-Headless/releases/latest)
-[![CI](https://github.com/WentTheFox/VRCX-Headless/actions/workflows/ci.yaml/badge.svg)](https://github.com/WentTheFox/VRCX-Headless/actions/workflows/ci.yaml)
 
 </div>
 
@@ -36,11 +35,6 @@ Everything here is on top of upstream VRCX, which keeps working as before. This 
 
 ### Server features
 
-- **Local read-only API (optional, off by default).** Let your own tools (a stream overlay, a Discord bot, a personal site) read your VRChat data straight from the server's local cache, without needing a VRChat login of their own. Enable it with `VRCX_API_ENABLED=1`; until then it doesn't exist, and `/api/v1/*` returns 404.
-  - Scoped, expiring API keys (`profile:read`, `playtime:read`, `users:read`, `friends:read`, `notes:read`), shown once and revocable instantly.
-  - Endpoints for your profile, time spent together (single and batch), user lookups, your friends list, notes and Discord ids, with an OpenAPI spec at `/api/v1/openapi.json`.
-  - Strictly read-only. Keys can't reach the web client, the RPC channel or key management, and the API can optionally run on its own separate port so none of that is exposed.
-  - Key management page, embedded in the web and desktop status bar. See [`docs/external-api.md`](./docs/external-api.md).
 - **Persistent user cache.** Every user VRChat returns to the server (single lookups, friends list, searches) is stored, and the app reads it back instead of asking VRChat again for anyone it has already seen. Set `VRCX_USER_CACHE_TTL` (seconds, default 7 days) to change how long a stored user is trusted.
 - **World, avatar and group cache, for entities that disappear.** Every world, avatar and group VRChat returns is stored. Lookups within `VRCX_ENTITY_CACHE_FRESH_TTL` (seconds, default 60) are answered from the cache; explicit refreshes still ask VRChat. When VRChat later reports one deleted or private, the app shows the last data it saw instead, so deleted favourites keep their name, author and thumbnail, and its dialog says it is no longer on VRChat and whether it is a saved copy or one rebuilt from the logs. After login the cache is also filled from what the database already holds (game log, friends' locations, notifications, the desktop app's old cache).
 - **A health page** (`/api/health`) shows event-loop delay, connected clients and how far behind each is, the database queue, and the connected desktops with the game seat and each one's session.
@@ -64,8 +58,6 @@ Everything here is on top of upstream VRCX, which keeps working as before. This 
 
 - **Self-updater** for Windows (installer) and Linux (AppImage) with hash verification and a startup splash, driven by this fork's GitHub releases.
 - **Cross-platform release pipeline**: Windows (x64/arm64) and Linux (x64/arm64) builds, plus Docker images, tagged `<vrcx-date>.<minor>.<patch>`. A fork of this repository can publish its own: its builds update from the repository that published them.
-- **Arch Linux package** of the desktop client, `vrcx-headless`, for x86_64 and aarch64, from the [pacman.went.tf](https://github.com/WentTheFox/pacman-repo#use-it) repository. It uses the system .NET runtime, and pacman updates it instead of the built-in updater.
-- **Winget package** of the Windows desktop client, `WentTheFox.VRCX-Headless` (`winget install WentTheFox.VRCX-Headless`), updated from the release assets.
 - **Windows support in the Electron client**: game launch, native registry backup/restore, clipboard, "open folder", open-instance-in-running-VRChat, auto-launch of helper apps with VRChat, and a SteamVR VR overlay.
 - **Linux support**: autostart `.desktop` entry, open instances in a running VRChat under Wine/Proton, VR overlay via OpenGL, Steam path autodetection.
 - **Start with SteamVR** option.

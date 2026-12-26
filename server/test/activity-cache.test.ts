@@ -39,9 +39,7 @@ async function openSql(connection: 'direct' | 'worker') {
         return;
     }
     dir = mkdtempSync(path.join(tmpdir(), 'vrcx-activity-cache-'));
-    const writer = await startWriterWorker(path.join(dir, 'VRCX.sqlite3'), {
-        fence: new Int32Array(new SharedArrayBuffer(4))
-    });
+    const writer = await startWriterWorker(path.join(dir, 'VRCX.sqlite3'));
     const gateway = new Gateway(writer, { monitor: false });
     sql = gateway;
     closeSql = () => gateway.close();

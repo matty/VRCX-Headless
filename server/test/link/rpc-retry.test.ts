@@ -176,7 +176,7 @@ describe('link rpc retries', () => {
         expect(error).toMatchObject({ alreadyToasted: true });
         expect(interrupted.actions.toast.mock.calls).toEqual([['warning', RPC_TOASTS.interrupted]]);
         const noBody = setUp(() => failed('done', 'doneNoBody'));
-        await settle(noBody.link.rpc('apikeys', 'create', ['label']), 1_000);
+        await settle(noBody.link.rpc(...WRITE), 1_000);
         expect(noBody.actions.toast.mock.calls).toEqual([['success', RPC_TOASTS.savedNoReply]]);
     });
 });
@@ -508,6 +508,60 @@ describe('timeouts and refusals', () => {
         expect(error?.code).toBe('unknownOutcome');
         expect(sent).toHaveLength(1);
         expect(actions.toast.mock.calls).toEqual([['warning', RPC_TOASTS.mayNotBeSaved]]);
+    });
+
+    const NOT_AUTHENTICATED = { kind: 'reply', status: 401, body: '{"ok":false,"error":"Not authenticated"}' } as const;
+
+    it('returns to sign-in once when the server refuses the session twice', async () => {
+        const { link, transport, actions, sent } = setUp(() => NOT_AUTHENTICATED);
+        await link.start();
+        transport.hello();
+        // The server restarted, and refuses the new socket too.
+        transport.closeFromServer(1006);
+        const { error } = await settle(link.rpc(...WRITE), 2_000);
+        expect(error?.message).toBe('Not authenticated with the VRCX server');
+        expect(sent).toHaveLength(2);
+        expect(link.state).toBe('stopped');
+        expect(actions.onSessionEnded).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the session when the repeat of a refused request is accepted', async () => {
+        const { link, actions, sent } = setUp((_entry, index) =>
+            index === 0 ? NOT_AUTHENTICATED : { kind: 'reply', status: 200, body: '{"ok":true,"result":1}' }
+        );
+        const { value } = await settle(link.rpc(...WRITE), 2_000);
+        expect(value).toBe(1);
+        expect(sent).toHaveLength(2);
+        expect(actions.onSessionEnded).not.toHaveBeenCalled();
+    });
+
+    it('keeps the session while the sync channel is connected, however slow another tab is to renew it', async () => {
+        const { link, transport, actions } = setUp(() => NOT_AUTHENTICATED);
+        await link.start();
+        transport.hello();
+        const { error } = await settle(link.rpc(...WRITE), 2_000);
+        expect(error?.message).toMatch(/Not authenticated/);
+        expect(link.state).toBe('connected');
+        expect(actions.onSessionEnded).not.toHaveBeenCalled();
+    });
+
+    it('does not repeat a refused request once the link has stopped', async () => {
+        const { link, transport, sent } = setUp(() => NOT_AUTHENTICATED);
+        await link.start();
+        transport.hello();
+        const call = settle(link.rpc(...WRITE), 2_000);
+        transport.closeFromServer(4002, '{}');
+        const { error } = await call;
+        expect(error?.message).toMatch(/versionMismatch/);
+        expect(sent).toHaveLength(1);
+    });
+
+    it("keeps the session on a 401 that is not the server's own", async () => {
+        const { link, actions, sent } = setUp(() => ({ kind: 'reply', status: 401, body: '<html>' }));
+        const { error } = await settle(link.rpc(...WRITE), 0);
+        expect(error?.message).toMatch(/Not authenticated/);
+        expect(sent).toHaveLength(1);
+        expect(actions.onSessionEnded).not.toHaveBeenCalled();
     });
 
     it('ends a write that may have run on the unknown outcome when a later attempt is not authenticated', async () => {

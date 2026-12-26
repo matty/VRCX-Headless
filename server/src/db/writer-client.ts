@@ -12,7 +12,6 @@
 import { Worker } from 'node:worker_threads';
 
 import { normaliseArgs, type SQLiteArgs, type StatementMethod } from './driver.ts';
-import { fenceFlag } from './fence.ts';
 import type { CheckpointMode, WriterReady, WriterReply, WriterRequest, WriterWorkerData } from './worker-protocol.ts';
 
 /** How long `close` waits for the worker to confirm before terminating it. */
@@ -44,8 +43,6 @@ export type WriterClient = {
 
 export type WriterOptions = {
     readOnly?: boolean;
-    /** Defaults to the process's fence flag */
-    fence?: Int32Array;
     cacheSize?: number;
     /** For tests: another worker entry */
     workerUrl?: URL;
@@ -69,8 +66,8 @@ export function replyError(reply: Extract<WriterReply, { ok: false }>): Error {
  * @throws The driver's error when the file cannot be opened
  */
 export async function startWriterWorker(databasePath: string, options: WriterOptions = {}): Promise<WriterClient> {
-    const { readOnly = false, fence = fenceFlag, cacheSize, workerUrl } = options;
-    const data: WriterWorkerData = { databasePath, readOnly, fence, cacheSize };
+    const { readOnly = false, cacheSize, workerUrl } = options;
+    const data: WriterWorkerData = { databasePath, readOnly, cacheSize };
     // No execArgv: the worker needs none of the main thread's loader hooks.
     const worker = new Worker(workerUrl ?? new URL('./writer-worker.ts', import.meta.url), {
         workerData: data,

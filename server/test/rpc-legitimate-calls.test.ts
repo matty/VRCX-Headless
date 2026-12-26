@@ -2,7 +2,7 @@
  * Every kind of call the fork's clients make over `/api/rpc` still succeeds
  * under the access rules, against a real database: a `db` read and write,
  * every `config` method, `lastUserLoggedIn`, `webapi.Execute`, the update
- * check, both caches and the API key methods.
+ * check and both caches.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -13,11 +13,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const { getUpdateInfo } = vi.hoisted(() => ({ getUpdateInfo: vi.fn(async () => ({ available: false })) }));
-vi.mock('../src/update-release.ts', () => ({
-    getUpdateInfo,
-    REPO_CONFIG_KEY: 'VRCX_forkUpdateRepo',
-    isClientUpdateRepoAllowed: () => false
-}));
+vi.mock('../src/update-release.ts', () => ({ getUpdateInfo }));
 vi.mock('../src/web-bundle.ts', () => ({ checkForWebBundleUpdate: vi.fn(async () => {}) }));
 
 import { CookieStore } from '../src/cookies.ts';
@@ -50,7 +46,7 @@ describe('legitimate client calls', () => {
     });
 
     async function call(target: string, method: string, args: unknown[] = []) {
-        const reply = await dispatchRpc(handle, { target, method, args }, { apiEnabled: true });
+        const reply = await dispatchRpc(handle, { target, method, args });
         expect(reply.error, `${target}.${method}`).toBeUndefined();
         expect(reply.ok).toBe(true);
         return reply.result;
@@ -130,13 +126,5 @@ describe('legitimate client calls', () => {
         expect(
             await call('entitycache', 'getFresh', ['world', 'wrld_12345678-1234-1234-1234-123456789abc'])
         ).toBeNull();
-    });
-
-    it('lists, creates and revokes API keys', async () => {
-        const created = await call('apikeys', 'create', [{ name: 'test', scopes: ['profile:read'] }]);
-        expect(created.key).toEqual(expect.any(String));
-        const listed = await call('apikeys', 'list');
-        expect(listed.keys).toEqual([expect.objectContaining({ id: created.record.id })]);
-        expect(await call('apikeys', 'revoke', [created.record.id])).toBe(true);
     });
 });

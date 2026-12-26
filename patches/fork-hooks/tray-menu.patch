@@ -43,7 +43,7 @@ index 2404d282e2a480408fa23dc5a3ca8dc0ba1d5e45..8c0357a9c5c8e34a4f5aac565ef2eff6
          'images/VRCX.png',
          'images/VRCX.ico',
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 4fde0290df235a5070b982d238cf59e693beb4f7..6ed088c4fa95f15d4f2fed8dcb3c67ecd677a0ca 100644
+index 3b98921b870ff235f260944a064bcce2d79c8840..b7428a34dfdd9e09d9c4d5c332f10a43a017177f 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -6,7 +6,6 @@ const {
@@ -54,7 +54,7 @@ index 4fde0290df235a5070b982d238cf59e693beb4f7..6ed088c4fa95f15d4f2fed8dcb3c67ec
      dialog,
      Notification: ElectronNotification,
      nativeImage,
-@@ -289,6 +288,19 @@ const serverConnection = require('./serverConnection').install({
+@@ -287,6 +286,19 @@ const serverConnection = require('./serverConnection').install({
  const desktopMode = require('./desktopMode');
  const { installTitleBar, registerWindowFrame, windowFrameOptions } = require('./windowFrame');
  registerWindowFrame({ ipcMain, getVRCXStorage: () => VRCXStorage, getMainWindow: () => mainWindow });
@@ -74,7 +74,7 @@ index 4fde0290df235a5070b982d238cf59e693beb4f7..6ed088c4fa95f15d4f2fed8dcb3c67ec
  require('./headlessTransfer').install(
      {
          getMainWindow: () => mainWindow,
-@@ -323,6 +335,9 @@ if (!gotTheLock) {
+@@ -321,6 +333,9 @@ if (!gotTheLock) {
      app.quit();
  } else {
      app.on('second-instance', (_event, commandLine, _workingDirectory) => {
@@ -84,7 +84,7 @@ index 4fde0290df235a5070b982d238cf59e693beb4f7..6ed088c4fa95f15d4f2fed8dcb3c67ec
          showWindow(mainWindow, commandLine);
          if (mainWindow && commandLine.length >= 2) {
              try {
-@@ -421,7 +436,7 @@ function restartApp() {
+@@ -419,7 +434,7 @@ function restartApp() {
          destroyTray();
          app.exit(0);
      } else {
@@ -93,7 +93,7 @@ index 4fde0290df235a5070b982d238cf59e693beb4f7..6ed088c4fa95f15d4f2fed8dcb3c67ec
          app.quit();
      }
  }
-@@ -931,32 +946,8 @@ function getTrayIconForColor(color) {
+@@ -902,32 +917,8 @@ function getTrayIconForColor(color) {
  function createTray() {
      trayIcon = getTrayIconForColor(null);
      tray = new Tray(trayIcon);
@@ -127,7 +127,7 @@ index 4fde0290df235a5070b982d238cf59e693beb4f7..6ed088c4fa95f15d4f2fed8dcb3c67ec
  
      tray.on('click', () => {
          mainWindow.show();
-@@ -1333,6 +1324,7 @@ app.whenReady().then(async () => {
+@@ -1304,6 +1295,7 @@ app.whenReady().then(async () => {
      }
      createWindow();
      createTray();
@@ -136,10 +136,10 @@ index 4fde0290df235a5070b982d238cf59e693beb4f7..6ed088c4fa95f15d4f2fed8dcb3c67ec
  
      // only initialise when the app is ready otherwise it could get called early and crash the app
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 2752b3542c00d3809a9f198ed201551035c46e90..18b124de6571bc7337b07744589a6e452cc51bee 100644
+index 9b5ad547af46bac698f59aca517a0e3d2771d3a4..f41840a84926e61d02b28f0f7c9d280fe52273de 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -128,6 +128,9 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -126,6 +126,9 @@ contextBridge.exposeInMainWorld('electron', {
      // Fork: the New UI's own title bar (windowFrame.js)
      setWindowFrame: (custom) => ipcRenderer.invoke('vrcx-window-frame-set', custom),
      windowAction: (action) => ipcRenderer.invoke('vrcx-window-action', action),

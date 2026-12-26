@@ -26,8 +26,8 @@ Patch-Topic: split-seams
 Patch-Name: desktop-client-connects-to-server
 ---
  src-electron/main.js    | 73 ++++++++++++++++++++++++++++++++++++-----
- src-electron/preload.js | 52 +++++++++++++++++++++++++++++
- 2 files changed, 117 insertions(+), 8 deletions(-)
+ src-electron/preload.js | 50 ++++++++++++++++++++++++++++
+ 2 files changed, 115 insertions(+), 8 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
 index 126997d965390963af46e884163781ab8a45bd79..4089eb234d50b8331e806da0f8af892e48b3761a 100644
@@ -137,10 +137,10 @@ index 126997d965390963af46e884163781ab8a45bd79..4089eb234d50b8331e806da0f8af892e
      // add proxy config, doesn't work, thanks electron
      // const proxy = VRCXStorage.Get('VRCX_Proxy');
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index ee26779551af5ed24709836c883dd41d96d8a0d4..2ace53315472cc3f06d6a1d42ea4dc13cf2396f2 100644
+index ee26779551af5ed24709836c883dd41d96d8a0d4..76ed6f4af58a265eb2f6626ce62c4abca79d4978 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -38,6 +38,58 @@ contextBridge.exposeInMainWorld('interopApi', {
+@@ -38,6 +38,56 @@ contextBridge.exposeInMainWorld('interopApi', {
      }
  });
  
@@ -167,7 +167,6 @@ index ee26779551af5ed24709836c883dd41d96d8a0d4..2ace53315472cc3f06d6a1d42ea4dc13
 +    deviceHello: (body) => ipcRenderer.invoke('vrcx-device-hello', body),
 +    deviceEvents: (body) => ipcRenderer.invoke('vrcx-device-events', body),
 +    releaseSeat: (body) => ipcRenderer.invoke('vrcx-device-release-seat', body),
-+    forgetDevice: (body) => ipcRenderer.invoke('vrcx-device-forget', body),
 +    getServerHealth: () => ipcRenderer.invoke('vrcx-server-health'),
 +    // Multi-server: src/components/HeadlessServerStatus.vue's post-auth
 +    // switcher panel, and client-desktop/setup.js's pre-auth picker. Adding
@@ -192,8 +191,7 @@ index ee26779551af5ed24709836c883dd41d96d8a0d4..2ace53315472cc3f06d6a1d42ea4dc13
 +    syncConnect: (query) => ipcRenderer.send('vrcx-sync-connect', query),
 +    syncClose: () => ipcRenderer.send('vrcx-sync-close'),
 +    syncAck: (bytes) => ipcRenderer.send('vrcx-sync-ack', bytes),
-+    onSyncEvent: (callback) => registerManagedListener('vrcx-sync-event', (_event, evt) => callback(evt)),
-+    checkForUpdate: () => ipcRenderer.invoke('vrcx-check-update')
++    onSyncEvent: (callback) => registerManagedListener('vrcx-sync-event', (_event, evt) => callback(evt))
 +});
 +
  const validChannels = ['launch-command'];

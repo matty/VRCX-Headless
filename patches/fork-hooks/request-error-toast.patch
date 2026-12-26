@@ -1,0 +1,145 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Show one notification for a failed request, not two
+
+$throw shows every failed request at the bottom left, and many callers
+catch the error and show their own message at the top centre, so one
+failure put up two notifications: opening a user, inviting yourself,
+loading a group's bans, uploading a picture, and a pair per member in a
+bulk group action. The hook hands the error to the overlay module
+src/shared/utils/requestErrorToast.js, which puts the reason under the
+caller's message when there is one, and shows it by itself otherwise.
+
+Callers that do other work before they show their message (signing out,
+storing that a friend opted out of mutuals) are too late to be noticed, so
+those take the reason over themselves. A self-invite said "You're not
+allowed to access this instance" for every failure, a network error
+included; it now says so only for a 403, and the reason shows otherwise.
+
+$throw is called directly by every request in the module, so no alias can
+reach its toast; changing the callers would touch every one of them.
+
+Patch-Topic: fork-hooks
+Patch-Name: request-error-toast
+---
+ src/api/instance.ts                          | 1 +
+ src/coordinators/authAutoLoginCoordinator.js | 3 ++-
+ src/services/request.js                      | 8 +++++---
+ src/stores/auth.js                           | 3 ++-
+ src/stores/charts.js                         | 2 ++
+ 5 files changed, 12 insertions(+), 5 deletions(-)
+
+diff --git a/src/api/instance.ts b/src/api/instance.ts
+index b841f6d2402816989abce81d19cc57206f30fca1..c8773aa5a74034121eae461bf96e84169155a105 100644
+--- a/src/api/instance.ts
++++ b/src/api/instance.ts
+@@ -114,6 +114,7 @@ const instanceReq = {
+                     toast.error(err.error.message);
+                     throw err;
+                 }
++                if (err?.status !== 403) throw err; // fork: request() shows the reason
+                 toast.error(i18n.global.t('message.instance.not_allowed'));
+                 throw err;
+             });
+diff --git a/src/coordinators/authAutoLoginCoordinator.js b/src/coordinators/authAutoLoginCoordinator.js
+index 462d3adbdd680ad596cf3fbcd1d3dfc4c66cd25d..8b98255bfb49dab769575b75b3aac17710ddc375 100644
+--- a/src/coordinators/authAutoLoginCoordinator.js
++++ b/src/coordinators/authAutoLoginCoordinator.js
+@@ -3,6 +3,7 @@ import { i18n } from '../plugins/i18n';
+ 
+ import { AppDebug } from '../services/appConfig';
+ import { flashWindow } from '../shared/utils/base/ui';
++import { takeRequestError } from '../shared/utils/requestErrorToast'; // fork
+ import { useAdvancedSettingsStore } from '../stores/settings/advanced';
+ import { useAuthStore } from '../stores/auth';
+ 
+@@ -60,7 +61,7 @@ export async function runHandleAutoLoginFlow({ isOnline = () => navigator.onLine
+         if (AppDebug.errorNoty) {
+             toast.dismiss(AppDebug.errorNoty);
+         }
+-        AppDebug.errorNoty = toast.error(t('message.auth.auto_login_failed'));
++        AppDebug.errorNoty = toast.error(t('message.auth.auto_login_failed'), takeRequestError(err)); // fork
+         console.error('Failed to login automatically.', err);
+     } finally {
+         authStore.setAttemptingAutoLogin(false);
+diff --git a/src/services/request.js b/src/services/request.js
+index 20c1be88deb620f9c8151a3255426576be15a22f..84bafbab7305ed6b97791ecc6dc8dbe8e71f4779 100644
+--- a/src/services/request.js
++++ b/src/services/request.js
+@@ -1,5 +1,3 @@
+-import { toast } from 'vue-sonner';
+-
+ import { useAuthStore, useModalStore, useNotificationStore, useUpdateLoopStore } from '../stores';
+ import { getCurrentUser } from '../coordinators/userCoordinator';
+ import { AppDebug, isApiLogSuppressed, logWebRequest } from './appConfig.js';
+@@ -8,6 +6,7 @@ import { statusCodes } from '../shared/constants/api.js';
+ import { watchState } from './watchState';
+ import { isResyncing } from '../shared/utils/resyncState'; // fork
+ import { successToastFor } from '../shared/utils/requestSuccessToast'; // fork
++import { showRequestError } from '../shared/utils/requestErrorToast'; // fork
+ 
+ import webApiService from './webapi.js';
+ 
+@@ -318,9 +317,11 @@ export function $throw(code, error, endpoint) {
+         message[1] = `${t('api.error.message.error_message')}: "${t('api.error.message.unavailable')}"`;
+     }
+     const text = message.join('\n');
++    let shown; // fork
+ 
+     if (text.length && !ignoreError) {
+-        toast.error(message[0], {
++        // Fork: gives way to the caller's own error message, which then carries the reason.
++        shown = showRequestError(message[0], {
+             description: message.slice(1).join('\n'),
+             position: 'bottom-left',
+             // Fork: while a resync rebuilds, failed requests share one toast, each replacing the last.
+@@ -333,6 +334,7 @@ export function $throw(code, error, endpoint) {
+     e.endpoint = endpoint;
+     // Fork (VRCX-Headless): see src/shared/utils/unhandledRejection.js.
+     e.fromRequest = true;
++    e.toast = shown; // fork
+     throw e;
+ }
+ 
+diff --git a/src/stores/auth.js b/src/stores/auth.js
+index f651b898fd0bf747f8878cc9e721af32149f0279..0fb362f5e49a4f6e5155d6a14b4312f28d1dd761 100644
+--- a/src/stores/auth.js
++++ b/src/stores/auth.js
+@@ -11,6 +11,7 @@ import { authRequest } from '../api';
+ import { database } from '../services/database';
+ import { escapeTag } from '../shared/utils';
+ import { flashWindow } from '../shared/utils/base/ui';
++import { takeRequestError } from '../shared/utils/requestErrorToast'; // fork
+ import { links } from '../shared/constants/link';
+ import { initWebsocket } from '../services/websocket';
+ import { request } from '../services/request';
+@@ -546,7 +547,7 @@ export const useAuthStore = defineStore('Auth', () => {
+         } catch (err) {
+             const sessionExpired = !loginParams.password && err.status === 401;
+             if (sessionExpired || err.message.includes('Invalid Username/Email or Password')) {
+-                toast.error(t('message.auth.saved_credentials_invalid'));
++                toast.error(t('message.auth.saved_credentials_invalid'), takeRequestError(err)); // fork
+                 await deleteSavedLogin(user.user.id);
+             }
+             throw err;
+diff --git a/src/stores/charts.js b/src/stores/charts.js
+index fcf47cdfdd166b6c02b358fcd8e87214e2dfc991..9d2102e06d321231ba2a475cbb64fa868d8e14c1 100644
+--- a/src/stores/charts.js
++++ b/src/stores/charts.js
+@@ -8,6 +8,7 @@ import { createRateLimiter, executeWithBackoff } from '../shared/utils';
+ import { database } from '../services/database';
+ import { useFriendStore } from './friend';
+ import { useUserStore } from './user';
++import { takeRequestError } from '../shared/utils/requestErrorToast'; // fork
+ import { userRequest } from '../api';
+ 
+ function createDefaultFetchState() {
+@@ -187,6 +188,7 @@ export const useChartsStore = defineStore('Charts', () => {
+         } catch (err) {
+             const status = err?.status;
+             if (status === 403 || status === 404) {
++                takeRequestError(err); // fork: the caller says they opted out
+                 await database.upsertMutualGraphMeta(friendId, {
+                     optedOut: true
+                 });

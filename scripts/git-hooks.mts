@@ -2,7 +2,7 @@
 /**
  * Local git hooks that run the checks CI would fail on, before the commit or
  * push leaves the machine. Not a second source of truth: every check here is
- * a script CI also runs (`.github/workflows/ci.yaml`, `fork-format.yaml`).
+ * a script CI also runs (`.github/workflows/checks.yaml`, `server-docker.yaml`).
  *
  * Node scripts/git-hooks.mts install     point core.hooksPath at .githooks
  * node scripts/git-hooks.mts pre-commit  what `.githooks/pre-commit` runs
@@ -14,7 +14,7 @@
  *
  * `pnpm install` runs `install` (root `prepare`), so a fresh checkout has the
  * hooks without a step to remember. Skip once with `git commit --no-verify` /
- * `git push --no-verify`; CI still runs everything.
+ * `git push --no-verify`; CI still runs them.
  *
  * Pre-commit looks only at what is staged and runs just the matching checks
  * (a few seconds). pre-push repeats the quick ones, which also catches commits
@@ -133,7 +133,7 @@ const CHECKS: Check[] = [
     }
 ];
 
-/** The test suites take minutes, so they run on push only with `VRCX_PUSH_TESTS=1`; CI always runs them. */
+/** The test suites take minutes, so they run on push only with `VRCX_PUSH_TESTS=1`; CI runs all but the browser tests. */
 function slowSkipped(): string | null {
     return process.env.VRCX_PUSH_TESTS === '1' ? null : 'opt in with VRCX_PUSH_TESTS=1, CI runs it';
 }
@@ -152,7 +152,7 @@ function browsersMissing(): string | null {
     );
     return probe.status === 0
         ? null
-        : "Playwright's browsers are not installed (`pnpm exec playwright install chromium firefox`), CI runs it";
+        : "Playwright's browsers are not installed (`pnpm exec playwright install chromium firefox`)";
 }
 
 /** Slower, so pre-push only. */

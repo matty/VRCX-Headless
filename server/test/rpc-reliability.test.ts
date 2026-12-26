@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 
 import { encodeRpcValue } from '../../shared/protocol/codec.ts';
 import { migrate, openDatabase, type DatabaseHandle } from '../src/db/database.ts';
@@ -343,7 +343,7 @@ describe('what is not recorded', () => {
         expect(recordKind(handle, db('vacuum'))).toBe('twoStep');
         // A config write shares its transaction with its version and its record.
         expect(recordKind(handle, { target: 'config', method: 'setString', args: ['k', 'v'] })).toBe('transaction');
-        expect(recordKind(handle, { target: 'apikeys', method: 'create', args: [] })).toBe('twoStep');
+        expect(recordKind(handle, { target: 'tempAutoAccept', method: 'setEnabled', args: [] })).toBe('twoStep');
         expect(recordKind(handle, { target: 'request', method: 'status', args: [] })).toBe('none');
     });
 });
@@ -404,12 +404,16 @@ describe('replies not stored in full', () => {
 
     it('records a do-not-store reply as done with no body, and answers its repeat doneNoBody', async () => {
         const id = newId();
-        const create = { target: 'apikeys', method: 'create', args: [{ name: 'test', scopes: ['profile:read'] }] };
-        const first = await send(reliability, create, id);
-        expect(first.body.ok).toBe(true);
-        expect(first.body.result.key).toEqual(expect.any(String));
+        const url = 'https://api.vrchat.cloud/api/1/auth/twofactorauth/totp/verify';
+        const verify = { target: 'webapi', method: 'Execute', args: [{ url, method: 'POST' }] };
+        const savedWebApi = globalThis.WebApi;
+        globalThis.WebApi = { Execute: async () => ({ Item1: 200, Item2: '{"verified":true}' }) };
+        onTestFinished(() => {
+            globalThis.WebApi = savedWebApi;
+        });
+        expect((await send(reliability, verify, id)).body).toMatchObject({ ok: true, result: { Item1: 200 } });
         expect(await lookup(gateway, id)).toMatchObject({ state: 'done', reply: null, noBody: 'doNotStore' });
-        expect((await send(reliability, create, id)).body).toEqual({
+        expect((await send(reliability, verify, id)).body).toEqual({
             ok: false,
             code: 'doneNoBody',
             status: 200,
@@ -422,10 +426,9 @@ describe('the do-not-store list', () => {
     const OWN = 'http://127.0.0.1:4000/proxy/api/1';
     const stored = (url: string) => !isDoNotStore('webapi', 'Execute', [{ url, method: 'POST' }], OWN);
 
-    it('covers a new API key, nothing else of apikeys', () => {
-        expect(isDoNotStore('apikeys', 'create', [], OWN)).toBe(true);
+    it('covers the settings snapshot, nothing else of config', () => {
         expect(isDoNotStore('config', 'snapshot', [], OWN)).toBe(true);
-        expect(isDoNotStore('apikeys', 'revoke', [], OWN)).toBe(false);
+        expect(isDoNotStore('config', 'setString', [], OWN)).toBe(false);
     });
 
     it("covers VRChat's sign-in routes, however the path is spelt", () => {

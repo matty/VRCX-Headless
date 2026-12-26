@@ -11,7 +11,6 @@ vi.mock('../../services/database', () => ({
         seenNotificationV2: vi.fn(),
         addFriendLogHistory: vi.fn(),
         getFriendLogHistoryForUserId: vi.fn(() => Promise.resolve([])),
-        recordNotificationDelivery: vi.fn(() => Promise.resolve()),
         getAllUserMemos: vi.fn(() => Promise.resolve([])),
         upgradeDatabaseVersion: vi.fn(() => Promise.resolve())
     },

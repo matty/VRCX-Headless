@@ -13,7 +13,6 @@ import type { DeviceHealth, SeatHealth } from '../device/channel.ts';
 import { log } from '../log.ts';
 import { isPrimaryPasswordStored } from '../rpc-access.ts';
 import type { SyncHub } from '../sync/hub.ts';
-import { ignoredUpdateRepo } from '../update-release.ts';
 
 /** How often the event-loop figures start afresh, so a block an hour ago does not hide today's. */
 const RESET_MS = 60_000;
@@ -130,12 +129,6 @@ async function collectWarnings(configRepository: Record<string, any> | null | un
     const warnings: string[] = [];
     if (await isPrimaryPasswordStored(configRepository).catch(() => false)) {
         warnings.push('enablePrimaryPassword is on in this database: saved logins are not used');
-    }
-    const ignored = await ignoredUpdateRepo(configRepository as any).catch(() => null);
-    if (ignored) {
-        warnings.push(
-            `The update repository stored in Settings (${ignored}) is not followed; VRCX_UPDATE_REPO chooses it`
-        );
     }
     return warnings;
 }

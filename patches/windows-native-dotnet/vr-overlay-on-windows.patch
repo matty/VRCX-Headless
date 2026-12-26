@@ -291,13 +291,13 @@ index 122fe219f1f7364f8a874762e827559e79ae660b..f052a2fe5231535c96f6b5d70c1552ca
                      byte[] imageData = GetLatestOverlayFrame();
                      if (imageData != null)
 diff --git a/src-electron/main.js b/src-electron/main.js
-index ae7aada5ac3fd7847b3d98de02a4aeab9cdadf4b..e546c07cb08871fd578ee39d5acf1ae110180f7f 100644
+index 14f902c576541cdfa8603146bf45b13164bd5d5d..5bc8555d4d8b7a24fe4a64220d75a0c204c87f07 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -17,6 +17,13 @@ const fs = require('fs');
+@@ -15,6 +15,13 @@ const {
+ const { spawn, spawnSync } = require('child_process');
+ const fs = require('fs');
  const os = require('os');
- const { applyApiKeysFrameOverride } = require('./apiKeysFrame');
- const { verifyWithCustomCa } = require('./customCaTrust');
 +const {
 +    getOverlayFrameTransport,
 +    getOverlayShmPath,
@@ -308,7 +308,7 @@ index ae7aada5ac3fd7847b3d98de02a4aeab9cdadf4b..e546c07cb08871fd578ee39d5acf1ae1
  
  //app.disableHardwareAcceleration();
  
-@@ -172,7 +179,9 @@ const OVERLAY_HMD_FRAME_HEIGHT = 1024;
+@@ -170,7 +177,9 @@ const OVERLAY_HMD_FRAME_HEIGHT = 1024;
  const OVERLAY_SHARED_HEIGHT = OVERLAY_WRIST_FRAME_HEIGHT + OVERLAY_HMD_FRAME_HEIGHT;
  const OVERLAY_SHARED_WIDTH = Math.max(OVERLAY_WRIST_FRAME_WIDTH, OVERLAY_HMD_FRAME_WIDTH);
  const OVERLAY_FRAME_SIZE = OVERLAY_SHARED_WIDTH * OVERLAY_SHARED_HEIGHT * 4;
@@ -319,7 +319,7 @@ index ae7aada5ac3fd7847b3d98de02a4aeab9cdadf4b..e546c07cb08871fd578ee39d5acf1ae1
  const overlayFrameBuffer = Buffer.alloc(OVERLAY_FRAME_SIZE + 1);
  let activeNotification = null;
  
-@@ -598,12 +607,12 @@ function createWindow() {
+@@ -569,12 +578,12 @@ function createWindow() {
  let overlayWindow = undefined;
  
  function createOverlayWindowOffscreen() {
@@ -335,7 +335,7 @@ index ae7aada5ac3fd7847b3d98de02a4aeab9cdadf4b..e546c07cb08871fd578ee39d5acf1ae1
          createOverlayWindowShm();
      }
  
-@@ -631,19 +640,70 @@ function createOverlayWindowOffscreen() {
+@@ -602,19 +611,70 @@ function createOverlayWindowOffscreen() {
      });
      overlayWindow.webContents.setFrameRate(48);
  
@@ -409,7 +409,7 @@ index ae7aada5ac3fd7847b3d98de02a4aeab9cdadf4b..e546c07cb08871fd578ee39d5acf1ae1
  function writeOverlayFrame(imageBuffer) {
      let fd;
      try {
-@@ -1099,7 +1159,7 @@ function disposeOverlay() {
+@@ -1070,7 +1130,7 @@ function disposeOverlay() {
      }
      overlayWindow = undefined;
      isOverlayActive = false;

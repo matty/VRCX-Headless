@@ -9,8 +9,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { fenceSQLite, resetSQLiteFence, SQLiteShim } from '../src/db/connection.ts';
-import { FENCE_MESSAGE, fenceFlag, isFenced, setFence } from '../src/db/fence.ts';
+import { SQLiteShim } from '../src/db/connection.ts';
 
 describe('SQLiteShim', () => {
     let sqlite: SQLiteShim;
@@ -138,43 +137,5 @@ describe('PRAGMA synchronous', () => {
         const reader = new SQLiteShim().open(file, { readOnly: true });
         expect(reader.Execute('PRAGMA synchronous')).toEqual([[2]]);
         reader.close();
-    });
-});
-
-describe('fenceSQLite', () => {
-    afterEach(() => resetSQLiteFence());
-
-    it('stops every statement and any new connection', () => {
-        const shim = new SQLiteShim().open(':memory:');
-        shim.ExecuteNonQuery('CREATE TABLE t (v INTEGER)');
-
-        const reason = new Error('lock lost');
-        fenceSQLite(reason);
-        expect(() => shim.ExecuteNonQuery('INSERT INTO t (v) VALUES (2)')).toThrow(reason);
-        expect(() => new SQLiteShim().open(':memory:')).toThrow(reason);
-
-        resetSQLiteFence();
-        expect(shim.Execute('SELECT COUNT(*) FROM t')[0][0]).toBe(0);
-        shim.close();
-    });
-
-    it('sets the shared fence flag the writer worker and the heartbeat thread see', () => {
-        expect(isFenced()).toBe(false);
-        fenceSQLite(new Error('lock lost'));
-        expect(Atomics.load(fenceFlag, 0)).toBe(1);
-        resetSQLiteFence();
-        expect(isFenced()).toBe(false);
-    });
-
-    it('stops this connection too when only the shared flag is set', () => {
-        const shim = new SQLiteShim().open(':memory:');
-        setFence();
-        try {
-            expect(() => shim.Execute('SELECT 1')).toThrow(FENCE_MESSAGE);
-            expect(() => new SQLiteShim().open(':memory:')).toThrow(FENCE_MESSAGE);
-        } finally {
-            resetSQLiteFence();
-            shim.close();
-        }
     });
 });

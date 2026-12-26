@@ -22,18 +22,18 @@ Patch-Name: temp-auto-accept
  6 files changed, 50 insertions(+), 4 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index b06dd044287af74ded18160de79736ebd093c83d..aaee55b12e69ca70d4974dd21b6187491c7dcbc7 100644
+index 31cf1043bcabe41d8c2bc128b4f439211af0db4f..570290b1f366086813e41d3656510763ab6d13cc 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('child_process');
+@@ -15,6 +15,7 @@ const {
+ const { spawn, spawnSync } = require('child_process');
  const fs = require('fs');
  const os = require('os');
- const { applyApiKeysFrameOverride } = require('./apiKeysFrame');
 +const { createTempAutoAcceptStore } = require('./tempAutoAcceptStore');
- const { verifyWithCustomCa } = require('./customCaTrust');
  const { assertUpdateDownloadAllowed } = require('./updateDownloadGuard');
  const { scheduleForceExitFallback } = require('./forceExitFallback');
-@@ -428,6 +429,16 @@ ipcMain.handle('app:updateVr', (_event, active, hmdOverlay, wristOverlay, _menuB
+ const { showPersistentNotification } = require('./persistentNotification');
+@@ -426,6 +427,16 @@ ipcMain.handle('app:updateVr', (_event, active, hmdOverlay, wristOverlay, _menuB
      }
  });
  
@@ -50,7 +50,7 @@ index b06dd044287af74ded18160de79736ebd093c83d..aaee55b12e69ca70d4974dd21b618749
  ipcMain.handle('app:getArch', () => {
      return process.arch.toString();
  });
-@@ -605,6 +616,8 @@ function createWindow() {
+@@ -576,6 +587,8 @@ function createWindow() {
      // Pinning it here, rather than editing that upstream file, keeps this
      // purely a fork-side concern.
      mainWindow.on('page-title-updated', (titleEvent) => titleEvent.preventDefault());
@@ -60,10 +60,10 @@ index b06dd044287af74ded18160de79736ebd093c83d..aaee55b12e69ca70d4974dd21b618749
  
      // Fork: gate on an already-connected, still-valid server session
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 53401da49dbf99265b27c3ad20f8fd0908f0daf2..544ad6c18ab299651135eb6e2831901a95e36474 100644
+index 422f295afa518219b2aa04eac7d530121a4a8833..98f171925068aab9c5544e3784f8afaeae82a24f 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -94,6 +94,8 @@ const validChannels = ['launch-command'];
+@@ -92,6 +92,8 @@ const validChannels = ['launch-command'];
  
  contextBridge.exposeInMainWorld('electron', {
      getArch: () => ipcRenderer.invoke('app:getArch'),
@@ -73,7 +73,7 @@ index 53401da49dbf99265b27c3ad20f8fd0908f0daf2..544ad6c18ab299651135eb6e2831901a
      getNoUpdater: () => ipcRenderer.invoke('app:getNoUpdater'),
      getCanSelfUpdate: () => ipcRenderer.invoke('app:getCanSelfUpdate'),
 diff --git a/src/stores/notification/index.js b/src/stores/notification/index.js
-index d1529660406f8e1ef6853b7d5e9b145487238f55..9727dbfd009afe538b7f09b2290bfaaf29172ae1 100644
+index b19632fc7c75c1299fabb1c04c005097e9cb0eb4..690c63d0d6f2798bba55d42c2d4a886568e9d934 100644
 --- a/src/stores/notification/index.js
 +++ b/src/stores/notification/index.js
 @@ -28,6 +28,7 @@ import {
@@ -84,7 +84,7 @@ index d1529660406f8e1ef6853b7d5e9b145487238f55..9727dbfd009afe538b7f09b2290bfaaf
  import { useGameLogNotifications } from './gameLogNotifications'; // fork
  import { AppDebug } from '../../services/appConfig';
  import { createOverlayDispatch } from './overlayDispatch';
-@@ -298,11 +299,14 @@ export const useNotificationStore = defineStore('Notification', () => {
+@@ -287,11 +288,14 @@ export const useNotificationStore = defineStore('Notification', () => {
          if (ref.type === 'friendRequest' && generalSettingsStore.autoDeclineFriendRequests) {
              handleAutoDeclineFriendRequest(ref);
          }
@@ -101,7 +101,7 @@ index d1529660406f8e1ef6853b7d5e9b145487238f55..9727dbfd009afe538b7f09b2290bfaaf
              return;
          }
  
-@@ -321,13 +325,14 @@ export const useNotificationStore = defineStore('Notification', () => {
+@@ -310,13 +314,14 @@ export const useNotificationStore = defineStore('Notification', () => {
              return;
          }
          if (

@@ -30,7 +30,6 @@ import { createServerUpdateService } from '../../shared/link/server-update.ts';
 import { currentDeviceChannel, installDeviceReader, type DesktopDeviceAgent } from '../device/reader.ts';
 import { createDeviceOutboxService } from '../device/unsent.ts';
 import { rpcCall, rpcLinkState } from './agent-rpc.ts';
-import { apiKeysService } from './api-keys-service.ts';
 import { isLocalDesktopMode } from './mode.ts';
 import { entityCacheTarget } from './entity-cache-target.ts';
 import { installDesktopLink } from './install-link.ts';
@@ -88,6 +87,5 @@ export function installDesktopGlobals() {
         () => rpcCall('update', 'requestServerUpdate'),
         rpcLinkState
     );
-    window.apiKeysService = apiKeysService;
     installUnhandledRejectionReporting();
 }

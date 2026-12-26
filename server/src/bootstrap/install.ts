@@ -2,9 +2,8 @@
  * `node install.ts <version>`: downloads a release's server archive into `server-versions/<version>`. A process of its
  * own, so the bootstrap, which runs for as long as the server, never holds an archive or this module's imports.
  *
- * The archive must come from the operator's repository (`VRCX_UPDATE_REPO`, else the one this build belongs to). The
- * repository clients may choose under `VRCX_ALLOW_CLIENT_UPDATE_REPO` is for the clients' own installers: here it
- * would let a client pick the code the server runs.
+ * The archive comes from the operator's repository only (`VRCX_UPDATE_REPO`, else the one this build belongs to):
+ * whoever chose another would pick the code the server runs.
  *
  * Exits 0, or 1 after printing the failure as JSON on the last line.
  */

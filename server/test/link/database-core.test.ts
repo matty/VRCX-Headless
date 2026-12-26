@@ -66,11 +66,7 @@ describe('database shim', () => {
 
     it('answers a notification write without sending it: the server writes notifications', async () => {
         const { database, rpcCall } = setup();
-        const pending = [
-            database.addNotificationToDatabase({ type: 'invite' }),
-            database.recordNotificationDelivery({ id: 'not_1' })
-        ];
-        expect(await Promise.all(pending)).toEqual([undefined, undefined]);
+        expect(await database.addNotificationToDatabase({ type: 'invite' })).toBeUndefined();
         expect(rpcCall).not.toHaveBeenCalled();
     });
 

@@ -22,10 +22,10 @@ Patch-Name: new-ui-window
  2 files changed, 7 insertions(+)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 8da45ee9c6f5bbbd49bc87c738db22840a84e639..4fde0290df235a5070b982d238cf59e693beb4f7 100644
+index b8fe0eb560b53428977858e3d8f88134332ec475..3b98921b870ff235f260944a064bcce2d79c8840 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -287,6 +287,8 @@ const serverConnection = require('./serverConnection').install({
+@@ -285,6 +285,8 @@ const serverConnection = require('./serverConnection').install({
  });
  // Fork: opt-in headless mode (desktopMode.js) and the moves of the local database to a server and back.
  const desktopMode = require('./desktopMode');
@@ -34,7 +34,7 @@ index 8da45ee9c6f5bbbd49bc87c738db22840a84e639..4fde0290df235a5070b982d238cf59e6
  require('./headlessTransfer').install(
      {
          getMainWindow: () => mainWindow,
-@@ -638,6 +640,7 @@ function createWindow() {
+@@ -609,6 +611,7 @@ function createWindow() {
          icon: path.join(rootDir, 'images/VRCX.png'),
          autoHideMenuBar: true,
          titleBarStyle: 'hiddenInset',
@@ -42,7 +42,7 @@ index 8da45ee9c6f5bbbd49bc87c738db22840a84e639..4fde0290df235a5070b982d238cf59e6
          title: 'VRCX Headless Desktop',
          webPreferences: {
              backgroundThrottling: false,
-@@ -652,6 +655,7 @@ function createWindow() {
+@@ -623,6 +626,7 @@ function createWindow() {
      // Pinning it here, rather than editing that upstream file, keeps this
      // purely a fork-side concern.
      mainWindow.on('page-title-updated', (titleEvent) => titleEvent.preventDefault());
@@ -51,10 +51,10 @@ index 8da45ee9c6f5bbbd49bc87c738db22840a84e639..4fde0290df235a5070b982d238cf59e6
      mainWindow.on('session-end', () => tempAutoAcceptStore.clear());
      applyWindowState();
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index f3cae336f2bce3c8920dad24815dab5b174d8165..2752b3542c00d3809a9f198ed201551035c46e90 100644
+index a8b92f6cf41042355144b1678bd5a4997f537b64..9b5ad547af46bac698f59aca517a0e3d2771d3a4 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -125,6 +125,9 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -123,6 +123,9 @@ contextBridge.exposeInMainWorld('electron', {
      getCanSelfUpdate: () => ipcRenderer.invoke('app:getCanSelfUpdate'),
      setTrayIconNotification: (color) => ipcRenderer.invoke('app:setTrayIconNotification', color),
      flashWindow: () => ipcRenderer.invoke('app:flashWindow'),

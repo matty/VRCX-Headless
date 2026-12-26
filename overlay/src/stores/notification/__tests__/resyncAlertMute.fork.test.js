@@ -23,7 +23,6 @@ vi.mock('../../../services/database', () => ({
         addNotificationV2ToDatabase: vi.fn(),
         updateNotificationExpired: vi.fn(),
         seenNotificationV2: vi.fn(),
-        recordNotificationDelivery: vi.fn(() => Promise.resolve()),
         getAllUserMemos: vi.fn(() => Promise.resolve([]))
     },
     dbVars: { maxTableSize: 1000 }

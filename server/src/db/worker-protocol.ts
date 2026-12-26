@@ -61,8 +61,6 @@ export type WriterReady = { kind: 'ready' } | { kind: 'open-failed'; message: st
 export type WriterWorkerData = {
     databasePath: string;
     readOnly: boolean;
-    /** The shared fence flag (`fence.ts`) */
-    fence: Int32Array;
     /** Prepared statements to keep; see `statement-cache.ts` */
     cacheSize?: number;
 };

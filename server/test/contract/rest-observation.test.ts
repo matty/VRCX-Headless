@@ -314,7 +314,7 @@ const EXEMPT: (Site & { reason: string })[] = [
         file: 'stores/notification/gameLogNotifications.js',
         in: 'handleGameLogNotification',
         call: 'handleNotification',
-        argument: '{ json, fromGameLog: true }',
+        argument: '{ json }',
         reason: 'a notification read from the game log'
     }
 ];
@@ -365,8 +365,6 @@ const NOT_OBSERVED: Record<string, string> = {
     applyAutoLoginDelay: UI,
     applyBoopLegacyHandling: UI,
     applySettingsAndRefresh: UI,
-    applyForkRepoInfo: UI,
-    applyForkRepoInput: UI,
     applyTiming: UI,
     applyOptionsFromFileName: UI,
     applyDrop: UI,

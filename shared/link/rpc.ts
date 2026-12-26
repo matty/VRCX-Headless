@@ -25,7 +25,6 @@ export type RpcTarget =
     | 'update'
     | 'usercache'
     | 'entitycache'
-    | 'apikeys'
     | 'tempAutoAccept'
     | 'recap';
 
@@ -87,8 +86,6 @@ export function isReadCall(target: string, method: string, args: readonly unknow
             const verb = (args[0] as { method?: unknown } | undefined)?.method;
             return typeof verb !== 'string' || verb.toUpperCase() === 'GET';
         }
-        case 'apikeys':
-            return method === 'list';
         case 'tempAutoAccept':
             return method === 'get';
         default:
@@ -99,7 +96,7 @@ export function isReadCall(target: string, method: string, args: readonly unknow
 /** One attempt's result: a value, a failure not to retry, or a reason to try again. */
 type Attempt =
     | { kind: 'value'; value: unknown }
-    | { kind: 'fail'; error: LinkRpcError; toast?: [ToastLevel, string]; signedOut?: boolean }
+    | { kind: 'fail'; error: LinkRpcError; toast?: [ToastLevel, string]; signedOut?: 'server' | 'other' }
     | { kind: 'bodyUnavailable'; error: string }
     | { kind: 'retry'; mayHaveRun: boolean; error: string };
 
@@ -128,7 +125,12 @@ function classify(result: RpcTransportResult, name: string, write: boolean): Att
         return { kind: 'retry', mayHaveRun: !notStarted, error: `answered ${result.status}` };
     }
     if (result.status === 401) {
-        return { kind: 'fail', error: new LinkRpcError('Not authenticated with the VRCX server'), signedOut: true };
+        return {
+            kind: 'fail',
+            error: new LinkRpcError('Not authenticated with the VRCX server'),
+            // Only the server's own words end the session: a proxy in front of it can answer 401 too.
+            signedOut: reply?.error === 'Not authenticated' ? 'server' : 'other'
+        };
     }
     if (result.status === 413) {
         return { kind: 'fail', error: new LinkRpcError(`RPC request too large: ${name}`) };
@@ -164,6 +166,7 @@ export function createLinkRpc({
     clientId,
     toast,
     onSaving = () => {},
+    onSignedOut = () => {},
     state,
     timers,
     now = () => Date.now(),
@@ -174,6 +177,8 @@ export function createLinkRpc({
     clientId: string;
     toast: (level: ToastLevel, text: string) => void;
     onSaving?: (progress: SavingProgress) => void;
+    /** The server does not know this client's session, asked twice. */
+    onSignedOut?: () => void;
     state: () => LinkState;
     timers: Timers;
     /** The wall clock: it keeps counting while the machine sleeps, as `heldFor` must. */
@@ -238,6 +243,7 @@ export function createLinkRpc({
         let mayHaveRun = false;
         let lastError = '';
         let attempts = 0;
+        let refusedOnce = false;
         const endSlow = (outcome: 'saved' | 'failed') => {
             if (slow.delete(id)) {
                 reportSaving(attempts, firstAttemptAt, outcome);
@@ -257,8 +263,18 @@ export function createLinkRpc({
         }
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt follows the last's failure
-            const attempt = classify(await transport.rpc(body, headers, { timeoutMs }), name, write);
+            let attempt = classify(await transport.rpc(body, headers, { timeoutMs }), name, write);
             attempts += 1;
+            if (attempt.kind === 'fail' && attempt.signedOut === 'server') {
+                if (refusedOnce) {
+                    onSignedOut();
+                } else {
+                    // Another tab may be renewing the session: the old one is refused a moment before the browser has
+                    // the new cookie. Asked again after the back-off, under its checks; a 401 ran nothing.
+                    refusedOnce = true;
+                    attempt = { kind: 'retry', mayHaveRun: false, error: 'answered 401' };
+                }
+            }
             if (attempt.kind === 'value') {
                 endSlow('saved');
                 return attempt.value;
