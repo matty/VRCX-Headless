@@ -29,7 +29,8 @@ export type RpcTarget =
     | 'update'
     | 'apikeys'
     | 'request'
-    | 'tempAutoAccept';
+    | 'tempAutoAccept'
+    | 'recap';
 
 /** The sync channel's protocol number a scripted client asks for. */
 export const SYNC_PROTOCOL = PROTOCOL;

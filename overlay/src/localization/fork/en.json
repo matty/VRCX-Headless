@@ -93,8 +93,44 @@
         "tools": {
             "other": {
                 "current_instance": "Current Instance",
-                "current_instance_description": "See everyone in your current instance, or the last one you were in"
+                "current_instance_description": "See everyone in your current instance, or the last one you were in",
+                "recap": "Recap",
+                "recap_description": "Your week, month or year in VRChat: top worlds, people and friends"
             }
+        },
+        "recap": {
+            "header": "Recap",
+            "period": "Period",
+            "week": "Week",
+            "month": "Month",
+            "year": "Year",
+            "previous": "Previous period",
+            "next": "Next period",
+            "loading": "Loading the recap",
+            "failed": "Could not load the recap.",
+            "retry": "Try again",
+            "empty": "VRCX recorded nothing in this period. Visits and people come from the game log, which the desktop app reads while VRChat runs.",
+            "total_time": "Time in VRChat",
+            "total_worlds": "Worlds visited",
+            "total_people": "People met",
+            "worlds": "Top worlds",
+            "worlds_empty": "No visits recorded.",
+            "unknown_world": "Unknown world",
+            "visits": "{count} visit | {count} visits",
+            "people": "People you spent the most time with",
+            "people_empty": "Nobody recorded.",
+            "instances": "{count} instance together | {count} instances together",
+            "new_friends": "New friends",
+            "new_friends_hint": "Added in this period, and still a friend.",
+            "new_friends_empty": "No new friends recorded.",
+            "more": "and {count} more",
+            "not_seen": "Friends you haven't seen lately",
+            "not_seen_hint": "You met them in the year before {date}, but not since.",
+            "not_seen_empty": "You have met everyone you usually do.",
+            "last_seen": "Last seen {date}",
+            "note": "Only what VRCX recorded: time the desktop app was not running, and loading screens, are not counted.",
+            "note_first": "VRCX's records start on {date}, so part of this period is missing.",
+            "note_unended": "{count} visit has no recorded end, so its time is not counted. | {count} visits have no recorded end, so their time is not counted."
         },
         "current_instance": {
             "header": "Current Instance",
