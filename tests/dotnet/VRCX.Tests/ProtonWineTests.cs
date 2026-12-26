@@ -34,6 +34,10 @@ namespace VRCX.Tests
         [InlineData("Proton 10.0/files", "bin-wow64")]
         public void Finds_the_proton_that_made_the_prefix(string folder, string bin)
         {
+            // Proton runs only on Linux, and the paths it records start with '/'.
+            if (OperatingSystem.IsWindows())
+                return;
+
             var dist = Path.Join(_root, "steamapps/common", folder);
             var wine = Wine(dist, bin);
             Assert.Equal(wine, ProtonWine.FindForPrefix(Prefix(dist)));
