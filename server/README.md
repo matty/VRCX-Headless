@@ -337,9 +337,9 @@ Keep the database on a disk of the machine the server runs on. The lock may not 
 
 A symbolic link to the database file counts as the file it points to: the lock, `backups/` and a staged import sit next to that file, whichever name the server was given. An upstream desktop build knows nothing of this lock, hence the warning above.
 
-A stop during start-up (a wait for another container's lock, a migration, VRChat not answering) ends it the same way, releasing the lock. If a schema upgrade fails (a full disk, say), `serve` and the other commands that sign in exit with code 1 instead of running on the old schema, and the next start tries again.
+A stop during start-up (a wait for an older server's lock, a migration, VRChat not answering) ends it the same way, releasing the lock. If a schema upgrade fails (a full disk, say), `serve` and the other commands that sign in exit with code 1 instead of running on the old schema, and the next start tries again.
 
-On `docker stop` (or Ctrl-C) the server stops listening, stops the VRChat pipeline, saves the VRChat session's cookies (up to 1 s), gives queued database writes up to 5 s to finish, closes the database (terminating its worker thread after 2 more seconds) and only then releases the lock. With the 2 s it allows open connections to close, that can reach Docker's default 10 s before it kills the process, hence `stop_grace_period` in the compose example above (or `docker stop -t`); a write or `VACUUM` still running then is rolled back by SQLite when the database next opens, and the next start may wait up to 60 s for the stale lock.
+On `docker stop` (or Ctrl-C) the server stops listening, stops the VRChat pipeline, saves the VRChat session's cookies (up to 1 s), gives queued database writes up to 5 s to finish, closes the database (terminating its worker thread after 2 more seconds) and only then releases the lock. With the 2 s it allows open connections to close, that can reach Docker's default 10 s before it kills the process, hence `stop_grace_period` in the compose example above (or `docker stop -t`); a write or `VACUUM` still running then is rolled back by SQLite when the database next opens.
 
 ## Importing a desktop database
 
