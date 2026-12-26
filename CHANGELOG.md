@@ -2,6 +2,25 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.27.0 (2026-12-26)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Start faster, use less memory, and answer history reads in milliseconds ([#84](https://github.com/matty/VRCX-Headless/pull/84)) by [@matty](https://github.com/matty)
+- Redraw the app icon, add a dark one and fill the tray and taskbar menus ([#95](https://github.com/matty/VRCX-Headless/pull/95)) by [@matty](https://github.com/matty)
+- Add a Recap page for a week, month or year in VRChat ([#94](https://github.com/matty/VRCX-Headless/pull/94)) by [@matty](https://github.com/matty)
+- Stop pop-up notifications showing twice, and redraw them for the New UI ([#98](https://github.com/matty/VRCX-Headless/pull/98)) by [@matty](https://github.com/matty)
+- Count two rare cases in the Recap right ([#99](https://github.com/matty/VRCX-Headless/pull/99)) by [@matty](https://github.com/matty)
+- Show the instance queue in a banner, with Join and a countdown when your place is ready ([#97](https://github.com/matty/VRCX-Headless/pull/97)) by [@matty](https://github.com/matty)
+- Let a desktop go back to local mode with the server's data ([#96](https://github.com/matty/VRCX-Headless/pull/96)) by [@matty](https://github.com/matty)
+
+### Client-only changes
+
+- Line up the New UI's menus, pages and dialogs ([#90](https://github.com/matty/VRCX-Headless/pull/90)) by [@matty](https://github.com/matty)
+- Open Friends Locations without the delay ([#91](https://github.com/matty/VRCX-Headless/pull/91)) by [@matty](https://github.com/matty)
+
 ## v20261114.26.2 (2026-12-26)
 
 No server changes: this release is client-only and needs no redeploy.
