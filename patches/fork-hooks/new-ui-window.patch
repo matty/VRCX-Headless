@@ -22,12 +22,12 @@ Patch-Name: new-ui-window
  2 files changed, 7 insertions(+)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 4b42928456c71ee2b5e49cf83fd599274d6a2260..416bcc71bff071287583002d158cee0de68d2648 100644
+index 8da45ee9c6f5bbbd49bc87c738db22840a84e639..4fde0290df235a5070b982d238cf59e693beb4f7 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -287,6 +287,8 @@ const serverConnection = require('./serverConnection').install({
  });
- // Fork: opt-in headless mode (desktopMode.js) and the one-time move of the local database to a server.
+ // Fork: opt-in headless mode (desktopMode.js) and the moves of the local database to a server and back.
  const desktopMode = require('./desktopMode');
 +const { installTitleBar, registerWindowFrame, windowFrameOptions } = require('./windowFrame');
 +registerWindowFrame({ ipcMain, getVRCXStorage: () => VRCXStorage, getMainWindow: () => mainWindow });
@@ -51,10 +51,10 @@ index 4b42928456c71ee2b5e49cf83fd599274d6a2260..416bcc71bff071287583002d158cee0d
      mainWindow.on('session-end', () => tempAutoAcceptStore.clear());
      applyWindowState();
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 98b8550f3da830a766583bcee97fe16e8b5ecd16..0c1a4963bbbd00f9a78779b7a98c2ab29c80ade8 100644
+index e9b4000f89190e1bb237e6d0f41d703f73b45637..fd9c8bf1de11ff7c6c7c2e49334f3a03c7feb9d3 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -118,6 +118,9 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -123,6 +123,9 @@ contextBridge.exposeInMainWorld('electron', {
      getCanSelfUpdate: () => ipcRenderer.invoke('app:getCanSelfUpdate'),
      setTrayIconNotification: (color) => ipcRenderer.invoke('app:setTrayIconNotification', color),
      flashWindow: () => ipcRenderer.invoke('app:flashWindow'),

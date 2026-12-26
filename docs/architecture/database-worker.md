@@ -39,6 +39,7 @@ All under `server/src/db/`. Only this folder opens a SQLite connection: `oxlint.
 | `database.ts`                                 | `openDatabase`, `migrate`, `shutdownDatabase`, `settleWrites`, `closeAfterFailedStart`, `quietShutdownErrors`.                                                                                                                  |
 | `user-writes.ts`                              | Which client `db` calls run in one transaction of their own.                                                                                                                                                                    |
 | `rpc-request.ts`, `config-versions.ts`        | Two fork tables written inside those transactions (below).                                                                                                                                                                      |
+| `export.ts`, `export-worker.ts`               | The copy a desktop takes back to local mode, made on read-only connections in a worker thread of its own, so neither the event loop nor the writer waits for it.                                                                |
 | `backup.ts`, `import.ts`, `sqlite-version.ts` | The start-up safety copy, the database import, and the SQLite version floor.                                                                                                                                                    |
 
 The write lock is outside the folder: `server/src/lock.ts` and `server/src/lock-heartbeat-worker.ts`.

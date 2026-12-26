@@ -68,9 +68,9 @@ describe('mode hooks', () => {
     it("opens upstream's database and VRChat session only in local mode", () => {
         const init = { SQLite: vi.fn(), WebApi: vi.fn() };
         const interop = { getDotNetObject: (name) => ({ Init: init[name] }) };
-        desktopMode.initLocalNative(interop, fakeStorage({ VRCX_DesktopMode: 'headless' }));
+        desktopMode.initLocalNative(interop, fakeStorage({ VRCX_DesktopMode: 'headless' }), tmpdir());
         expect(init.SQLite).not.toHaveBeenCalled();
-        desktopMode.initLocalNative(interop, fakeStorage());
+        desktopMode.initLocalNative(interop, fakeStorage(), path.join(tmpdir(), 'vrcx-no-such-folder'));
         expect(init.SQLite).toHaveBeenCalledOnce();
         expect(init.WebApi).toHaveBeenCalledOnce();
     });
@@ -133,6 +133,7 @@ describe('the move to a server', () => {
                 expiresIn: 600
             }),
             oidcDevicePoll: vi.fn().mockResolvedValue({ ok: true, status: 'ok', url: origin, token: 'tok' }),
+            loadServers: vi.fn(),
             upsertServer: vi.fn()
         };
         host = {
@@ -190,6 +191,8 @@ describe('the move to a server', () => {
         });
         check.close();
 
+        // Read first: adding to a list local mode never read would drop the servers saved before a return from headless.
+        expect(connection.loadServers).toHaveBeenCalledBefore(connection.upsertServer);
         expect(connection.upsertServer).toHaveBeenCalledWith(origin, 'tok', { isDefault: true });
         expect(storage.values.get('VRCX_DesktopMode')).toBe('headless');
     });

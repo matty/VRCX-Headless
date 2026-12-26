@@ -18,7 +18,7 @@ Patch-Name: preload-oidc-mode-move
  1 file changed, 2 insertions(+)
 
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index ac91c82114e0d92ae5295795cf939ffa5e7843da..e44250ffecafd20b88e7be6412efd99e2fb307a3 100644
+index 73db7c38c86b02c13b09b1347622e3cb6a98a639..9eb57b068d51b2092a517ca919f3367cc580fffc 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
 @@ -50,6 +50,8 @@ contextBridge.exposeInMainWorld('vrcxDesktopAgent', {
@@ -29,4 +29,4 @@ index ac91c82114e0d92ae5295795cf939ffa5e7843da..e44250ffecafd20b88e7be6412efd99e
 +    modeOidcPoll: (url, deviceCode, action) => ipcRenderer.invoke('vrcx-mode-oidc-poll', url, deviceCode, action),
      getTransferState: () => ipcRenderer.invoke('vrcx-transfer-state'),
      abortTransfer: () => ipcRenderer.invoke('vrcx-transfer-abort'),
-     getLocalUpdateInfo: () => ipcRenderer.invoke('vrcx-local-update-info'),
+     // Headless -> local (returnToLocal.js): with the server's data, or with the database already here.

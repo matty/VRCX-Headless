@@ -1032,6 +1032,8 @@ export function createDeviceReader(options: ReaderOptions) {
             seat = reply.seat;
         },
         gameState: (): GameState => ({ ...state }),
+        /** How many events were read but could not be written to the outbox yet. */
+        unstoredEvents: () => unstored.length + unstoredStates.length,
         holdsSeat: () => seat,
         started: () => startedSignal,
 
@@ -1124,7 +1126,7 @@ export function createDeviceReader(options: ReaderOptions) {
     };
 }
 
-export type DeviceChannel = { reader: DeviceReader; sender: DeviceSender };
+export type DeviceChannel = { reader: DeviceReader; sender: DeviceSender; outbox: Outbox };
 
 /**
  * Opens this server's outbox and identity, and starts the reader and the
@@ -1164,7 +1166,7 @@ export async function startDeviceChannel({
     reader.attach(sender);
     await reader.prepare();
     sender.start();
-    return { reader, sender };
+    return { reader, sender, outbox };
 }
 
 let current: Promise<DeviceChannel | null> | null = null;

@@ -388,6 +388,7 @@ describe('the device reader', () => {
         native.write([line(1), line(2)]);
         native.pass();
         await reader.tick();
+        expect(reader.unstoredEvents()).toBe(2);
         // Upstream gets the lines at once, whatever the outbox did.
         expect((await reader.GetLogLines()).map((json) => JSON.parse(json)[3])).toEqual(['p1', 'p2']);
         const saved = JSON.parse(storage.values.get('VRCX_DeviceReaderCursors') ?? '{}')[KEY];
@@ -395,6 +396,7 @@ describe('the device reader', () => {
 
         await reader.tick();
         await eventually(() => expect(logged(server)).toEqual(['p1', 'p2']));
+        expect(reader.unstoredEvents()).toBe(0);
         expect([...server.streams.keys()]).toEqual(['stream-1']);
         const sent = server.batches().filter((batch) => batch.events.length > 0);
         expect(sent.every((batch) => batch.stream === 'stream-1')).toBe(true);

@@ -17,7 +17,7 @@ Patch-Name: desktop-server-logout-wiring
  1 file changed, 1 insertion(+)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 228f9a6c68467c788286d9719d9ae9102293074c..704b94f298d8c1ce8d8b1352a93a2b9461996de5 100644
+index 1ed2ea356b28163438d8bf4e3b8f0640e5fab1b5..5a77c956ca010b0dda4a01feb6d7185282d23a0f 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -272,6 +272,7 @@ const serverConnection = require('./serverConnection').install({
@@ -27,4 +27,4 @@ index 228f9a6c68467c788286d9719d9ae9102293074c..704b94f298d8c1ce8d8b1352a93a2b94
 +    loadServerSetup,
      restartApp
  });
- // Fork: opt-in headless mode (desktopMode.js) and the one-time move of the local database to a server.
+ // Fork: opt-in headless mode (desktopMode.js) and the moves of the local database to a server and back.
