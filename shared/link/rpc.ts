@@ -266,21 +266,23 @@ export function createLinkRpc({
         }
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt follows the last's failure
-            const attempt = classify(await transport.rpc(body, headers, { timeoutMs }), name, write);
+            let attempt = classify(await transport.rpc(body, headers, { timeoutMs }), name, write);
             attempts += 1;
+            if (attempt.kind === 'fail' && attempt.signedOut === 'server') {
+                if (refusedOnce) {
+                    onSignedOut();
+                } else {
+                    // Another tab may be renewing the session: the old one is refused a moment before the browser has
+                    // the new cookie. Asked again after the back-off, under its checks; a 401 ran nothing.
+                    refusedOnce = true;
+                    attempt = { kind: 'retry', mayHaveRun: false, error: 'answered 401' };
+                }
+            }
             if (attempt.kind === 'value') {
                 endSlow('saved');
                 return attempt.value;
             }
             if (attempt.kind === 'fail') {
-                if (attempt.signedOut === 'server') {
-                    if (!refusedOnce) {
-                        // Another tab may have renewed the session while this was on its way. A 401 ran nothing.
-                        refusedOnce = true;
-                        continue;
-                    }
-                    onSignedOut();
-                }
                 endSlow('failed');
                 if (attempt.signedOut && write && mayHaveRun) {
                     // An earlier attempt may have run: its outcome is unknown, not refused.
