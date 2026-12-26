@@ -16,12 +16,19 @@ import { toast } from 'vue-sonner';
  * @property {boolean} settled Whether the reason has been shown, or given up to the caller
  */
 
-/** The toasts that already say why a request failed: each speaks for one failure. */
+/** The toasts on screen that already say why a request failed: each speaks for one failure. */
 const explained = new Set();
 
-/** The error toasts on screen that say nothing about a request yet, oldest first. */
+/** The error toasts on screen that say nothing about a request yet, oldest first. Forgets the ones that have gone. */
 function unexplained() {
-    return toast.getToasts().filter(({ id, type }) => type === 'error' && !explained.has(id));
+    const onScreen = toast.getToasts();
+    const ids = new Set(onScreen.map(({ id }) => id));
+    for (const id of explained) {
+        if (!ids.has(id)) {
+            explained.delete(id);
+        }
+    }
+    return onScreen.filter(({ id, type }) => type === 'error' && !explained.has(id));
 }
 
 /**
