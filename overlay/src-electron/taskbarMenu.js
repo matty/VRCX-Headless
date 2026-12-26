@@ -65,6 +65,23 @@ function jumpList(model, program) {
 }
 
 /**
+ * Windows leaves out a whole named category when a shortcut the user has just removed from it is put back.
+ *
+ * @param {import('electron').JumpListCategory[]} categories
+ * @param {import('electron').JumpListItem[]} removed
+ */
+function withoutRemoved(categories, removed) {
+    const gone = new Set(removed.map((item) => item.args));
+    return categories
+        .map((category) =>
+            category.type === 'custom'
+                ? { ...category, items: category.items.filter((item) => !gone.has(item.args)) }
+                : category
+        )
+        .filter((category) => category.items.length > 0);
+}
+
+/**
  * @param {{ app: import('electron').App; platform: string; program?: string }} options
  * @returns {(model: Model | null) => void} Puts the menu's entries on the taskbar button; none takes them off
  */
@@ -76,12 +93,13 @@ function createTaskbarMenu({ app, platform, program = process.execPath }) {
     app.setAppUserModelId(APP_ID);
     let shown = '';
     return (model) => {
-        const categories = model ? jumpList(model, program) : null;
-        const next = JSON.stringify(categories);
+        const all = model ? jumpList(model, program) : null;
+        const next = JSON.stringify(all);
         if (next === shown) {
             return;
         }
         shown = next;
+        const categories = all && withoutRemoved(all, app.getJumpListSettings().removedItems);
         const result = app.setJumpList(categories);
         if (categories && result === 'customCategoryAccessDeniedError') {
             // Windows' "recently opened items" setting is off, which rules out named categories.

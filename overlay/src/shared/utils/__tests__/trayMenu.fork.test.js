@@ -60,6 +60,7 @@ function setup(platform, jumpListResults = []) {
     const app = {
         isPackaged: true,
         setAppUserModelId: vi.fn(),
+        getJumpListSettings: vi.fn(() => ({ minItems: 10, removedItems: [] })),
         setJumpList: vi.fn(() => jumpListResults.shift() ?? 'ok')
     };
     const calls = { showMainWindow: vi.fn(), restart: vi.fn(), quit: vi.fn() };
@@ -238,6 +239,18 @@ describe("the taskbar button's menu", () => {
         const [list] = app.setJumpList.mock.lastCall;
         expect(list).toHaveLength(1);
         expect(list[0].items).toHaveLength(5);
+    });
+
+    // Why: Windows leaves out a whole category that has a shortcut in it the user has just removed.
+    it('leaves out a shortcut the user removed, and a category with none left', () => {
+        const { app, sendModel } = setup('win32');
+        const [{ items }] = jumpList(readModel(MODEL), process.execPath);
+        app.getJumpListSettings.mockReturnValue({ minItems: 10, removedItems: [items[1]] });
+        sendModel(MODEL);
+        expect(app.setJumpList.mock.lastCall[0][0].items.map((item) => item.title)).toEqual(['Online']);
+        app.getJumpListSettings.mockReturnValue({ minItems: 10, removedItems: items });
+        sendModel({ ...MODEL, groups: MODEL.groups.map((group) => ({ ...group, label: `${group.label}!` })) });
+        expect(app.setJumpList.mock.lastCall[0].map((category) => category.type)).toEqual(['tasks']);
     });
 
     it('is only for Windows', () => {
