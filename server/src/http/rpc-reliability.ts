@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { clearInterval, setInterval } from 'node:timers';
 
 import { CONFIG_READS } from '../../../shared/protocol/access.ts';
-import { rpcReplacer } from '../../../shared/protocol/codec.ts';
+import { stringifyRpc } from '../../../shared/protocol/codec.ts';
 import {
     RequestId,
     RequestStatusArgs,
@@ -393,7 +393,7 @@ export class RpcReliability {
         if (body.ok && isDoNotStore(request.target as string, request.method as string, args, endpointDomain)) {
             return { status, ok, reply: null, noBody: 'doNotStore' };
         }
-        const text = JSON.stringify(body, rpcReplacer);
+        const text = stringifyRpc(body);
         const bytes = Buffer.byteLength(text);
         if (bytes > LARGE_REPLY_BYTES) {
             this.#keepLarge(id, JSON.parse(text), bytes);

@@ -101,6 +101,7 @@ describe('classifyFile', () => {
             'src/newui/newui.css',
             'src/newui/components/PanelHeading.vue',
             'src/lib/table/useVrcxVueTable.js',
+            'src/plugins/router.js',
             'src/styles/globals.css',
             'src/app.js',
             'src-electron/main.js',

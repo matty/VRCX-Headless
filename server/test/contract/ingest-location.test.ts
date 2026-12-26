@@ -1,8 +1,10 @@
 /**
- * Device ingest keeps copies of three private upstream functions: the
+ * The server keeps copies of four upstream functions. Three are device
+ * ingest's and private upstream: the
  * location argument of the live path and of the start-up replay
  * (`server/src/ingest/location-rule.ts`), and the newest-row query behind an
- * unseen device's cursor (`server/src/device/cursor-query.ts`). Their parsed
+ * unseen device's cursor (`server/src/device/cursor-query.ts`). The fourth is the
+ * instance activity read with a bound added (`server/src/db/instance-activity.ts`). Their parsed
  * source, comments and layout aside, is hashed here; when one changes
  * upstream, check the copy against it and then update the hash.
  */
@@ -31,6 +33,12 @@ const COPIED: { file: string; name: string; copy: string; hash: string }[] = [
         name: 'getLastDateGameLogDatabase',
         copy: 'server/src/device/cursor-query.ts',
         hash: 'a2a0b567f0ea1829'
+    },
+    {
+        file: 'services/database/gameLog.js',
+        name: 'getInstanceActivity',
+        copy: 'server/src/db/instance-activity.ts',
+        hash: 'f48eba4cb543baf1'
     }
 ];
 
@@ -41,7 +49,7 @@ function fingerprint(node: ts.Node): string {
     return createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
 
-describe('upstream functions ingest copies', () => {
+describe('upstream functions the server copies', () => {
     it.each(COPIED)('$name is unchanged since $copy was checked against it', ({ file, name, hash }) => {
         const fn = findFunction(parseUpstream(file), name);
         expect(fn, `${name} not found in ${file}`).toBeDefined();

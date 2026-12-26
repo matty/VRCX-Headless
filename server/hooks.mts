@@ -6,10 +6,13 @@
  * 1. Emulate Vite's resolver, so VRCX's extensionless / directory imports (`from '../database'`) work under plain Node.
  * 2. Apply an alias map, swapping browser-only modules for headless stubs at resolution time.
  *
- * The alias set comes from the registration data (`initialize`): the server
- * registers ./aliases.ts (register-hooks.mts), and the test harness's
- * headless client registers its own (server/test/harness/client-aliases.ts).
- * Registered without data, the hook uses ./aliases.ts.
+ * `resolve` is synchronous, so it is registered with `registerHooks` and runs
+ * in the thread that imports. `register` would run it on a loader thread of
+ * its own, whose heap and a message per import the server would pay for.
+ *
+ * The alias set is the server's (./aliases.ts) unless `initialize` is given
+ * another: the test harness's headless client uses its own
+ * (server/test/harness/client-aliases.ts).
  *
  * It also forces `format: 'module'` for everything under `vrcx-patched/src/` and
  * `shared/`, because neither has a package.json with `"type": "module"` and
@@ -52,7 +55,7 @@ function buildMaps(set: AliasSet) {
 buildMaps(serverAliases);
 
 /**
- * Node's hook for the data passed to `register()`.
+ * Chooses the alias set. Called before `resolve` is registered.
  *
  * @param [data] `aliasModule` is the file URL of a module exporting `aliases`, `packageAliases`,
  *   `resolveExtensions` and `resolveIndexFiles`, which replace the server's
@@ -88,7 +91,7 @@ function resolveLikeVite(basePath: string): string | null {
     return null;
 }
 
-export async function resolve(specifier: string, context: { parentURL?: string }, nextResolve: Function) {
+export function resolve(specifier: string, context: { parentURL?: string }, nextResolve: Function) {
     const packageAlias = packageAliasMap.get(specifier);
     if (packageAlias) {
         return {
@@ -97,7 +100,9 @@ export async function resolve(specifier: string, context: { parentURL?: string }
         };
     }
 
-    if (specifier.startsWith('./') || specifier.startsWith('../') || specifier.startsWith('/')) {
+    // A package's own files are resolved as Node resolves them, `require` calls included: this hook sees those too.
+    const inPackage = context.parentURL?.includes('/node_modules/') === true;
+    if (!inPackage && (specifier.startsWith('./') || specifier.startsWith('../') || specifier.startsWith('/'))) {
         const parentPath = context.parentURL?.startsWith('file:')
             ? fileURLToPath(context.parentURL)
             : path.join(process.cwd(), 'index.js');
