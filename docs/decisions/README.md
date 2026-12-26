@@ -29,4 +29,4 @@ One record per architectural decision, in the short form of [MADR 4](https://adr
 | [0018](0018-temporary-auto-accept-list-on-the-server.md) | The server keeps the temporary auto-accept list for a configurable number of hours | accepted              |
 | [0019](0019-document-the-implementation-not-the-spec.md) | How the app works is documented as built; the sync spec and plans are removed      | accepted              |
 | [0020](0020-update-the-server-through-a-webhook.md)      | The app updates the server through a webhook the operator configures               | accepted              |
-| [0021](0021-export-leaves-credentials-out.md)            | A desktop going back to local mode gets the server's data without its credentials  | proposed              |
+| [0021](0021-export-leaves-credentials-out.md)            | A desktop going back to local mode gets the server's data without its credentials  | accepted              |
