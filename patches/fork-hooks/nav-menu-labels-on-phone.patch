@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Show the menu's labels in the phone's More sheet
+
+Collapse Menu is saved for all of an account's devices. With the menu
+collapsed on a desktop, the phone's sheet showed bare icons down one side of
+an otherwise empty panel, and Manage opened past the edge of the screen. The
+phone has no Collapse Menu to undo it with. The sheet is always wide enough
+for the labels, so a phone no longer follows the choice.
+
+The menu decides this for itself and passes it to all its parts, so an alias
+would have to be a copy of the whole menu.
+
+Patch-Topic: fork-hooks
+Patch-Name: nav-menu-labels-on-phone
+---
+ src/components/nav-menu/NavMenu.vue | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/src/components/nav-menu/NavMenu.vue b/src/components/nav-menu/NavMenu.vue
+index 3519f078174b083a7f0a0538eafe38c49d643d55..eced8417b4db31fbdd6679dbead222e1166e4012 100644
+--- a/src/components/nav-menu/NavMenu.vue
++++ b/src/components/nav-menu/NavMenu.vue
+@@ -194,7 +194,8 @@
+         SidebarHeader,
+         SidebarMenu,
+         SidebarMenuButton,
+-        SidebarMenuItem
++        SidebarMenuItem,
++        useSidebar
+     } from '@/components/ui/sidebar';
+ 
+     import {
+@@ -249,9 +250,11 @@
+         themeMode,
+         tableDensity,
+         isDarkMode,
+-        isNavCollapsed: isCollapsed,
++        isNavCollapsed: isCollapsedOnDesktop,
+         showNewDashboardButton
+     } = storeToRefs(appearanceSettingsStore);
++    const { isMobile } = useSidebar();
++    const isCollapsed = computed(() => isCollapsedOnDesktop.value && !isMobile.value);
+ 
+     const {
+         themes,

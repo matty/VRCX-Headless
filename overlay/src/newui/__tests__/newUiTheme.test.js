@@ -342,7 +342,37 @@ describe('the New UI against upstream', () => {
         ['components/InstanceCard.vue', 'instance-card__bar'],
         ['components/InstanceUserList.vue', ':style="{ color: user.$userColour }"'],
         ['components/mobile/MobileTabBar.vue', 'vrcx-mobile-tab-icon'],
-        ['styles/status-icon.css', '.status-icon']
+        ['styles/status-icon.css', '.status-icon'],
+        // Lines and edges
+        ['views/Sidebar/Sidebar.vue', 'search-kbd'],
+        ['views/Sidebar/Sidebar.vue', 'zero-margin-tabs'],
+        ['components/BackToTop.vue', '<ArrowUp'],
+        ['components/ui/form/FormControl.vue', 'data-slot="form-control"'],
+        ['components/ui/data-table/DataTableLayout.vue', 'dt-pagination-spacer'],
+        ['components/ui/data-table/DataTableLayout.vue', 'dt-pagination-sizes'],
+        ['components/ui/slider/Slider.vue', 'data-slot="slider-thumb"'],
+        ['components/ui/item/ItemTitle.vue', 'data-slot="item-title"'],
+        ['components/ui/item/ItemMedia.vue', 'data-slot="item-media"'],
+        ['components/ui/item/ItemFooter.vue', 'data-slot="item-footer"'],
+        ['components/ui/radio-group/RadioGroup.vue', 'data-slot="radio-group"'],
+        ['components/ui/dialog/DialogFooter.vue', 'data-slot="dialog-footer"'],
+        ['views/FriendsLocations/components/FriendsLocationsCard.vue', 'friend-card__signature'],
+        ['views/FriendsLocations/FriendsLocations.vue', 'friend-view__slider'],
+        ['views/Favorites/FavoritesWorld.vue', 'pl-[26px]'],
+        ['views/Favorites/FavoritesWorld.vue', 'favorites-splitter'],
+        ['views/Favorites/FavoritesWorld.vue', 'favorites-card-list'],
+        ['views/Settings/components/Tabs/InterfaceTab.vue', 'settings-item'],
+        ['views/Settings/components/Tabs/VrTab.vue', 'w-75'],
+        ['views/Settings/components/SimpleSwitch.vue', 'simple-switch'],
+        ['styles/options-container.css', '.options-container-item'],
+        ['views/Settings/dialogs/FeedFiltersDialog.vue', 'min-w-[190px]'],
+        ['views/Tools/dialogs/GroupCalendarDialog.vue', 'timeline-container'],
+        ['views/Tools/components/GroupCalendarMonth.vue', 'group-calendar-month'],
+        ['views/Tools/dialogs/GroupCalendarDialog.vue', 'top-content'],
+        ['components/dialogs/GroupDialog/GroupMemberModerationDialog.vue', 'w-80 shrink-0'],
+        ['components/dialogs/GroupDialog/GroupRolesDialog.vue', 'w-80 shrink-0'],
+        ['components/dialogs/GroupDialog/GroupDialogMembersTab.vue', 'sticky'],
+        ['components/dialogs/AvatarDialog/AvatarDialog.vue', 'w-[80%] ml-20']
     ])('%s still has %s', (file, text) => {
         expect(read(file)).toContain(text);
     });

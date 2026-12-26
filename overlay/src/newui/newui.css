@@ -138,14 +138,14 @@
     --sidebar-ring: var(--new-ui-accent-dark);
 }
 
-/* Square corners. A status dot and a switch stay round: their shape is what they mean. */
+/* Square corners. A status dot, a switch, a slider's knob and a radio button stay round: their shape is what they mean. */
 [data-ui='new']
     :is(
         [data-slot='avatar'],
         [data-slot='avatar-fallback'],
         [data-slot='badge'],
         [data-slot='button'],
-        button.rounded-full:not([data-slot='switch']),
+        button.rounded-full:not([data-slot='switch'], [role='radio']),
         img.rounded-full
     ) {
     border-radius: 4px;
@@ -586,16 +586,18 @@ html[data-ui='new'].dark .x-container {
 }
 
 /* Fields, lists and the quieter buttons are a tint of whatever they are on, without an outline. By class, as a tooltip or
-   a menu around one replaces its `data-slot`. */
+   a menu around one replaces its `data-slot`, and a form replaces a field's with `form-control`. */
 [data-ui='new']
     :is(
         [data-slot='input'],
         [data-slot='input-group'],
         [data-slot='textarea'],
+        :is(input, textarea)[data-slot='form-control'],
         [data-slot='number-field-input'],
         button.shadow-xs:where(:not([role='switch'], [role='checkbox'], [role='radio']))
     ) {
     border-color: transparent;
+    border-radius: 4px;
     background: color-mix(in srgb, var(--foreground) 8%, transparent);
     box-shadow: none;
 }
@@ -608,7 +610,8 @@ html[data-ui='new'].dark .x-container {
     background: transparent;
 }
 
-[data-ui='new'] :is([data-slot='input'], [data-slot='textarea'], button.shadow-xs):focus-visible,
+[data-ui='new']
+    :is([data-slot='input'], [data-slot='textarea'], [data-slot='form-control'], button.shadow-xs):focus-visible,
 [data-ui='new'] [data-slot='input-group']:has([data-slot='input-group-control']:focus-visible) {
     outline: 2px solid var(--ring);
     outline-offset: -1px;
@@ -619,6 +622,11 @@ html[data-ui='new'].dark .x-container {
 [data-ui='new'] [data-slot='button']:disabled {
     background: transparent;
     opacity: 0.6;
+}
+
+/* One with a ground keeps it, or its text would float away from the edge it is set in from. */
+[data-ui='new'] button.shadow-xs:where(:not([role='switch'], [role='checkbox'], [role='radio'])):disabled {
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
 /* Small headings are written as sentences, not in spaced-out capitals. */
@@ -966,10 +974,10 @@ html[data-ui='new'].dark .x-container {
     color: var(--foreground);
 }
 
-/* The doubled attribute keeps a picked one filled under the pointer. */
+/* The repeated attribute keeps a picked one filled under the pointer. */
 [data-ui='new'][data-ui] :is([data-slot='toggle'], [data-slot='toggle-group'] button)[data-state='on'],
 [data-ui='new'][data-ui] [data-slot='toggle-group'] button[aria-checked='true'],
-[data-ui='new'][data-ui] button[aria-pressed='true'],
+[data-ui='new'][data-ui][data-ui] button[aria-pressed='true'],
 [data-ui='new'][data-ui] [data-slot='tabs-trigger'][data-state='active'],
 [data-ui='new'][data-ui] .tabs-underline-viewport [role='tab'][data-state='active'] {
     background: var(--foreground);
@@ -2309,7 +2317,7 @@ html[data-ui='new'].dark .x-container {
 }
 
 /* Group moderation has a column of controls up to its corner, which the button would cover. */
-[data-ui='new'] .x-dialog:has(aside) {
+[data-ui='new'] .x-dialog:has(aside):not(:has(> [data-slot='breadcrumb'])) {
     padding-top: 48px;
 }
 
@@ -2906,4 +2914,863 @@ html[data-ui='new'].dark .x-container {
 [data-ui='new'] :is([data-slot='dialog-content'], .x-aside-container [role='tabpanel']):focus-visible {
     outline: none;
     box-shadow: none;
+}
+
+/* --- Lines and edges: what upstream's own margins and sizes put out of line. By area, after all the rules above. --- */
+
+/* The menu: the instance, the rows and the foot share one left and one right edge. */
+[data-ui='new'] .nav-room {
+    margin: 8px 4px 0;
+}
+[data-ui='new'] .nav-count:not(.nav-count--new) {
+    padding-inline: 6px 0;
+}
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] {
+    padding-left: 9px;
+}
+[data-ui='new'] .group\/collapsible > [data-sidebar='menu-button'] > svg {
+    margin-right: -3px;
+}
+[data-ui='new']
+    [data-state='expanded']
+    [data-sidebar='footer']
+    li:has(.ri-settings-3-line)
+    [data-sidebar='menu-button'] {
+    padding: 0 6px;
+}
+
+/* Dragged narrow, a label is cut short; its icon and number are not, and Manage takes a row over the other icons. */
+[data-ui='new']
+    :is([data-sidebar='menu-button'], [data-sidebar='menu-sub-button'])
+    > :is(i, .nav-count, .nav-shortcut-hint) {
+    flex: none;
+}
+[data-ui='new'] [data-sidebar='menu-button'] > span:not([class]) {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+[data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] {
+    container-type: inline-size;
+}
+@container (max-width: 204px) {
+    [data-ui='new'] [data-state='expanded'] [data-sidebar='footer'] [data-sidebar='menu'] {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+    [data-ui='new']
+        [data-state='expanded']
+        [data-sidebar='footer']
+        [data-sidebar='menu']
+        > li:has(.ri-settings-3-line) {
+        flex-basis: 100%;
+    }
+}
+
+/* One name at a time over the foot's icons: the one under the pointer, not also the one with the focus. */
+[data-ui='new']
+    [data-state='expanded']
+    [data-sidebar='footer']
+    [data-sidebar='menu']:has([data-sidebar='menu-button']:hover)
+    [data-sidebar='menu-button']:not(:hover, :has(.ri-settings-3-line))
+    > span:last-child {
+    opacity: 0;
+}
+
+/* Pop-ups: a label is a sentence where only English can be lowered, and every row starts at one line. */
+[data-ui='new']:lang(en) [data-slot='dropdown-menu-label']:not(.sticky) {
+    text-transform: lowercase;
+}
+[data-ui='new']:lang(en) [data-slot='dropdown-menu-label']:not(.sticky)::first-letter {
+    text-transform: uppercase;
+}
+[data-ui='new'] [data-slot='context-menu-checkbox-item'] ~ [data-slot='context-menu-item'][data-inset] {
+    padding-left: 10px;
+}
+[data-ui='new'] [data-slot='context-menu-content'] {
+    max-width: var(--reka-context-menu-content-available-width);
+}
+[data-ui='new'] [data-slot='dropdown-menu-content'].p-2 > li {
+    padding-inline: 10px;
+}
+[data-ui='new'] [data-slot='dropdown-menu-item'] > .lucide-eye + .lucide-check {
+    order: 1;
+    margin-left: auto;
+    color: var(--foreground);
+}
+[data-ui='new']
+    [data-slot='popover-content']
+    :is([data-slot='field-content'], .flex-col)
+    > [data-slot='select-trigger'] {
+    width: 100%;
+}
+[data-ui='new'] [data-slot='popover-content'] .h-\[30px\] {
+    gap: 8px;
+    font-size: 14px;
+}
+[data-ui='new'] [data-slot='popover-content'] .h-\[30px\] > .ml-5 {
+    margin-left: 0;
+}
+
+/* The button that scrolls back to the top stands clear of the status bar, and of a phone's tabs. */
+[data-ui='new'] body > div:has(> button > .lucide-arrow-up) {
+    bottom: 44px !important;
+}
+@media (max-width: 768px) {
+    [data-ui='new'] body > div:has(> button > .lucide-arrow-up) {
+        bottom: calc(var(--vrcx-mobile-bottom-chrome) + 12px) !important;
+    }
+}
+
+/* Tabs start where the page does; ones that do not fit fade over their last few pixels only. */
+[data-ui='new'] [data-slot='tabs-list'] {
+    padding-inline: 0;
+}
+[data-ui='new'][data-ui] .tabs-underline-viewport[data-scroll-left] {
+    --tabs-fade-left: 8px;
+}
+[data-ui='new'][data-ui] .tabs-underline-viewport[data-scroll-right] {
+    --tabs-fade-right: 8px;
+}
+
+/* The friends panel: its top row on one centre, headings that end in an ellipsis, and a name alone level with its picture.
+   In a narrow one the shortcut and the tabs' counts make room for the words. */
+[data-ui='new'] .x-aside-container > div:first-child {
+    align-items: center !important;
+}
+[data-ui='new'] .x-aside-container button:has(> .lucide-bell) > span {
+    top: 7px;
+    right: 8px;
+}
+[data-ui='new'] .x-aside-container [data-index='0'] > .new-ui-panel-heading {
+    padding-top: 0 !important;
+}
+[data-ui='new'] .x-aside-container [data-index] > .mb-1 > .inline {
+    display: block;
+    min-width: 0;
+}
+[data-ui='new'] .x-aside-container [data-index] > .mb-1 > .text-xs:last-child {
+    flex: none;
+}
+[data-ui='new'] .x-aside-container .h-9.flex-col:has(> :empty:last-child) {
+    justify-content: center;
+}
+[data-ui='new'] .x-aside-container .h-9.flex-col > :empty:last-child {
+    display: none;
+}
+[data-ui='new'] .x-aside-container > .zero-margin-tabs {
+    container-type: inline-size;
+}
+@container (max-width: 215px) {
+    [data-ui='new'] :is(.search-kbd, .sidebar-tab-count) {
+        display: none;
+    }
+}
+
+/* The Notification Center: title, tabs, headings and cards share their edges. */
+[data-ui='new'] [data-slot='sheet-content'] > [data-slot='sheet-header']:has(.notice-actions) {
+    padding: 14px 16px 8px 10px;
+}
+[data-ui='new'] [data-slot='sheet-content']:has(.notice-actions) > button {
+    top: 18px;
+}
+[data-ui='new'] [data-slot='sheet-content']:has(.notice-actions) [data-slot='tabs-list'] {
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+    margin-inline: 10px 14px;
+    padding-inline: 0;
+}
+[data-ui='new'] .notice-kind {
+    margin-bottom: -6px;
+}
+@media (max-width: 768px) {
+    [data-ui='new'] [data-slot='sheet-content']:has(.notice-actions) [data-slot='tabs-trigger'] {
+        gap: 3px;
+        padding-inline: 5px;
+    }
+    [data-ui='new'] [data-slot='sheet-content']:has(.notice-actions) [data-slot='tabs-trigger'] > span {
+        margin-left: 0;
+    }
+}
+
+/* With the friends panel hidden, the page's two sides are the same. */
+[data-ui='new'] .aside-collapsed .x-container {
+    margin-right: 0;
+}
+
+/* Tables: a heading stands over its column, whether it sorts or not, and whichever side the column is set to. */
+[data-ui='new'] .data-table thead [data-slot='table-head'] button {
+    font-size: inherit;
+}
+[data-ui='new'] .data-table thead [data-slot='table-head'] button:has(> .lucide-arrow-up-down):not(.pl-0\!) {
+    margin-left: -8px;
+    padding-inline: 8px;
+}
+[data-ui='new'] .data-table thead th.text-right > .flex {
+    justify-content: flex-end;
+}
+[data-ui='new'] .data-table thead th.text-right button:has(> .lucide-arrow-up-down) {
+    margin-inline: 0 -8px;
+}
+[data-ui='new'] .data-table thead th.text-center > .flex {
+    justify-content: center;
+}
+[data-ui='new'] .data-table thead th .lucide-grip-vertical {
+    position: absolute;
+    left: -2px;
+    width: 12px;
+    margin: 0;
+}
+
+/* A row with a right-click menu has that menu's `data-slot`, not a row's. */
+[data-ui='new'] .data-table tbody > tr {
+    border: 0;
+}
+[data-ui='new'] .data-table tbody > tr:hover > [data-slot='table-cell'] {
+    background: var(--secondary);
+}
+
+/* The arrow that unfolds a row is as wide as its cell, which has no room for the first column's inset. */
+[data-ui='new'] .data-table [data-slot='table-cell']:first-child:has(> button.h-6:only-child) {
+    padding-inline: 8px 0;
+}
+[data-ui='new'] .data-table [data-slot='table-cell'][colspan]:first-child:has(> .pl-5) {
+    padding-left: 8px;
+}
+
+/* The pages of a narrow table go under its row count rather than out of the window. */
+[data-ui='new'] .data-table {
+    container: new-ui-table / inline-size;
+}
+@container new-ui-table (width < 640px) {
+    [data-ui='new'] .dt-pagination {
+        flex-wrap: wrap;
+        justify-content: center;
+        row-gap: 8px;
+    }
+    [data-ui='new'] .dt-pagination > .dt-pagination-spacer {
+        display: none;
+    }
+    [data-ui='new'] .dt-pagination > .dt-pagination-sizes {
+        flex: none;
+    }
+    [data-ui='new'] .dt-pagination [data-slot='pagination'] {
+        width: auto;
+        margin: 0;
+    }
+}
+
+/* Rank colours set by class, or in a list to choose people from, are pulled towards the text colour like the others. */
+[data-ui='new'] :is(.data-table .name[class*='x-tag-'], [data-slot='popover-content'] [style^='color:']) {
+    -webkit-text-fill-color: color-mix(in srgb, currentcolor 45%, var(--foreground));
+}
+
+/* Friends Locations: a status line is cut at its end, not at its pencil, and a name without one is level with its picture. */
+[data-new-ui-page='friends-locations'] .friend-card .friend-card__signature {
+    display: block;
+}
+[data-new-ui-page='friends-locations'] .friend-card .friend-card__signature > svg {
+    display: inline-block;
+    margin: 0 2px 0 0;
+    vertical-align: -2px;
+}
+[data-new-ui-page='friends-locations'] .friend-card:not(:has(.friend-card__signature > svg)) .friend-card__signature {
+    display: none;
+}
+[data-new-ui-page='friends-locations'] .friend-card:not(:has(.friend-card__signature > svg)) .friend-card__name {
+    grid-row: 1 / 3;
+    align-self: center;
+}
+[data-new-ui-page='friends-locations'] .friend-view.x-container {
+    grid-template-columns: minmax(0, 1fr);
+}
+[data-new-ui-page='friends-locations'] .friend-view :is(.friend-view__actions, .friend-view__search) {
+    min-width: 0;
+}
+[data-new-ui-page='friends-locations'] .friend-view .friend-view__actions {
+    flex-wrap: nowrap;
+}
+[data-new-ui-page='friends-locations'] .friend-view .friend-view__actions button.mr-2 {
+    margin-right: 0;
+}
+[data-ui='new'] .friend-view__settings .friend-view__slider {
+    margin-right: 0;
+}
+[data-new-ui-page='friends-locations'] .friend-view .friend-view__virtual-row--divider {
+    overflow: hidden;
+    height: 0;
+    padding: 0;
+}
+@media (max-width: 768px) {
+    [data-new-ui-page='friends-locations'] .friend-view :is(.friend-view__toolbar, .friend-view__scroll) {
+        padding-inline: 12px;
+    }
+}
+
+/* Game Log: the scrollbar stands in the page's margin, which its box must not cut off; an open visit's time is level with
+   its heading. */
+[data-new-ui-page='game-log'] .new-ui-fill > .overflow-hidden:has(> .overflow-y-auto) {
+    overflow: visible;
+}
+[data-ui='new'] .log-visit[data-open]::after {
+    margin-top: 26px;
+}
+[data-ui='new'] .log-visit[data-open] .log-visit__time {
+    padding-top: 20px;
+}
+[data-new-ui-page='game-log'] .data-table [data-slot='table-cell'] button.h-6 {
+    margin-block: -4px;
+}
+[data-ui='new'] .log-visit__events .min-h-7 > .truncate:has(> :is(.lucide-log-in, .lucide-log-out)) {
+    display: block;
+}
+[data-ui='new'] .log-visit__events .min-h-7 > .truncate > :is(.lucide-log-in, .lucide-log-out) {
+    display: inline-block;
+    vertical-align: -2px;
+}
+@media (max-width: 768px) {
+    [data-new-ui-page='game-log'] .flex-1.overflow-y-auto {
+        margin-inline: -12px;
+        padding-inline: 12px;
+    }
+}
+
+/* Player List: the author in the app's font, and the instance's line from its flag to how long you have been there. */
+[data-new-ui-page='player-list'] .data-table [data-slot='table-cell']:first-child > .pl-2 {
+    padding-left: 0;
+}
+[data-new-ui-page='player-list'] .mb-7 .font-mono {
+    color: var(--muted-foreground);
+    font-family: inherit;
+    font-size: 14px;
+}
+[data-new-ui-page='player-list'] .mb-7 > .ml-2 > .mt-1\.5:has(> .min-w-0.w-fit) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    font-size: 14px;
+}
+[data-new-ui-page='player-list'] .mb-7 > .ml-2 > .mt-1\.5 > .min-w-0.w-fit {
+    padding: 0;
+    border: 0;
+}
+[data-new-ui-page='player-list'] .mb-7 > .ml-2 > .mt-1\.5 > .min-w-0.w-fit + span {
+    margin-left: 0;
+}
+@media (max-width: 768px) {
+    [data-new-ui-page='player-list'] .new-ui-fill .mb-7 {
+        flex-wrap: wrap;
+        padding-right: 0;
+    }
+    [data-new-ui-page='player-list'] .new-ui-fill .mb-7 > .ml-2 {
+        flex: 1;
+        min-width: 0 !important;
+        margin-left: 12px;
+        padding-right: 12px;
+    }
+    [data-new-ui-page='player-list'] .new-ui-fill .mb-7 > .ml-5 {
+        flex: 0 0 100%;
+        flex-flow: row wrap !important;
+        justify-content: space-between;
+        margin: 0;
+        padding: 4px 6px;
+    }
+    [data-new-ui-page='current-instance'] :is(.instance-card__head, .instance-card__world) > :first-child,
+    [data-new-ui-page='current-instance'] .instance-card__bar {
+        padding-inline: 22px;
+    }
+    [data-ui='new'] [data-slot='popover-content'] [data-slot='range-calendar-heading'] {
+        max-width: 150px;
+        line-height: 1.25;
+        text-align: center;
+    }
+}
+
+/* Explore Instances: an event is a panel, with its buttons inside it. */
+[data-new-ui-page='explore-instances'] .timeline-view {
+    padding-right: 0;
+}
+[data-new-ui-page='explore-instances'] .event-card {
+    border: 0;
+    border-radius: 6px;
+}
+[data-new-ui-page='explore-instances'] .event-card .badges {
+    top: 8px;
+    right: 8px;
+}
+
+/* Favourites: a local group has no second line for who can see it, and the cards run from edge to edge. */
+[data-ui='new'] .group-item:not(.border-dashed) > .mb-1:last-child > .font-semibold {
+    grid-row: 1 / 3;
+}
+[data-ui='new'] .group-item.pointer-events-none > .flex > .text-xs {
+    grid-column: 2 / 4;
+}
+[data-new-ui-page^='favorite-'] .favorites-card-list {
+    padding-inline: 0;
+}
+[data-new-ui-page^='favorite-'] .favorites-splitter > [data-slot='resizable-panel']:last-of-type .pr-2.overflow-auto {
+    padding-right: 0;
+}
+[data-new-ui-page^='favorite-'] .flex.items-center.justify-between.mb-3 > .pl-0\.5 {
+    padding-left: 0;
+}
+@media (max-width: 768px) {
+    [data-new-ui-page^='favorite-'] .favorites-splitter .pl-\[26px\] {
+        padding-left: 0;
+    }
+}
+
+/* A name that is a flex row is cut mid-letter; as a block it ends in an ellipsis. */
+[data-ui='new'] .favorites-item [data-slot='item-title'].truncate,
+[data-new-ui-page='search'] [data-slot='item-content'] > .truncate {
+    display: block;
+}
+[data-ui='new'] .favorites-item [data-slot='item-title'].truncate > svg {
+    display: inline-block;
+    margin-left: 8px;
+    vertical-align: -3px;
+}
+[data-new-ui-page='search'] [data-slot='item-content'] > .truncate > span + span {
+    margin-left: 6px;
+}
+
+/* Search: what is found is a panel each. */
+[data-new-ui-page='search'] .justify-end > [data-slot='select-trigger'] {
+    min-width: 0;
+}
+[data-new-ui-page='search'] [data-slot='item-group'].grid > * {
+    border-color: transparent;
+    border-radius: 6px;
+    background: var(--card);
+}
+[data-new-ui-page='search'] [data-slot='item-group'].grid > :hover {
+    background: var(--secondary);
+}
+
+/* My Avatars */
+[data-new-ui-page='my-avatars'] .x-container > .flex:first-child {
+    padding: 0;
+}
+[data-new-ui-page='my-avatars'] .grid.p-0\.5 {
+    padding-inline: 0;
+}
+
+/* Settings: a slider gives way to its label, fields and buttons are one height, and the rank colours stand in a column. */
+[data-new-ui-page='settings'] .min-h-8:has([data-slot='slider']) > :first-child {
+    flex: 1 1 150px;
+}
+[data-new-ui-page='settings'] .min-h-8:has([data-slot='slider']) > :last-child {
+    flex: 0 1 300px;
+    min-width: 0;
+}
+[data-new-ui-page='settings'] [data-slot='card-content'] .w-75:has(> [data-slot='slider']) {
+    padding-top: 0;
+}
+[data-new-ui-page='settings'] [role='tabpanel'] .pl-0\.5:has(> h3) {
+    padding-left: 0;
+}
+[data-new-ui-page='settings'] [data-slot='card-content'] :is([data-slot='select-trigger'], [data-slot='input']) {
+    height: 32px;
+}
+[data-new-ui-page='settings'] [role='tabpanel'] > .gap-10 > .gap-10 {
+    gap: 28px;
+    padding-block: 0;
+}
+[data-new-ui-page='settings'] .settings-item > .flex {
+    gap: 8px;
+    padding: 0;
+}
+[data-new-ui-page='settings'] .settings-item > .flex > .flex {
+    justify-content: space-between;
+}
+[data-new-ui-page='settings'] .settings-item > .flex > .flex > span {
+    font-size: 14px;
+}
+@media (max-width: 768px) {
+    [data-new-ui-page='settings'] [data-slot='card-content'] > .min-h-8 {
+        gap: 16px;
+    }
+    [data-new-ui-page='settings'] [data-slot='card-content'] > .flex.gap-2:not(.flex-col) {
+        flex-wrap: wrap;
+    }
+    [data-new-ui-page='settings'] [data-slot='card-content'] .w-48 {
+        width: 144px;
+    }
+}
+
+/* Tools: titles are level across a row, however long the descriptions under them. */
+[data-new-ui-page='tools'] [data-slot='item'] {
+    align-items: flex-start;
+}
+[data-new-ui-page='tools'] [data-slot='item-media'] {
+    height: 42px;
+    translate: 0;
+    transform: none;
+}
+
+/* Inventory: pictures start, and buttons end, on one line across a row of prints. */
+[data-new-ui-page='gallery'] [data-slot='item'] {
+    flex-flow: column nowrap;
+    align-items: stretch;
+    border: 0;
+    border-radius: 6px;
+    background: var(--card);
+}
+[data-new-ui-page='gallery'] [data-slot='item']:hover {
+    background: var(--secondary);
+}
+[data-new-ui-page='gallery'] [data-slot='item'] > * {
+    flex: none;
+}
+[data-new-ui-page='gallery'] [data-slot='item'] > [data-slot='item-footer'] {
+    margin-top: auto;
+}
+[data-new-ui-page='gallery'] div:has(> [data-slot='button-group']) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+}
+
+/* Screenshot Metadata: between a wide window and a narrow one the search has a line of its own. */
+@media (min-width: 1200px) and (max-width: 1560px) {
+    [data-new-ui-page='screenshot-metadata'] .new-ui-fill > .flex-wrap {
+        row-gap: 4px;
+    }
+    [data-new-ui-page='screenshot-metadata'] .new-ui-fill > .flex-wrap > .flex-1 {
+        flex-basis: 100%;
+    }
+}
+
+/* Charts */
+[data-new-ui-page^='charts-'] .options-container {
+    margin-top: 0;
+    padding-inline: 0;
+}
+:is([data-new-ui-page='charts-instance'], [data-new-ui-page='charts-hot-worlds'])
+    .options-container
+    svg.ml-1:first-child {
+    margin-left: 0;
+}
+[data-new-ui-page='charts-hot-worlds'] .options-container > .mb-4 {
+    margin-bottom: 0;
+}
+
+/* A slider's knob is round on pages as it is in pop-ups. */
+[data-ui='new'] :is(.x-dialog, .x-container) .rounded-full.border:is([data-slot='slider-thumb'], [role='radio']) {
+    border-radius: 9999px;
+}
+
+/* Dialogs: a name at the left, its control at the right. */
+[data-ui='new'] [data-slot='dialog-content'] .options-container-item {
+    justify-content: space-between;
+    font-size: 14px;
+}
+[data-ui='new'] [data-slot='dialog-content'] .options-container-item > .name {
+    flex: 1;
+    width: auto;
+}
+[data-ui='new'] [data-slot='dialog-content'] > br {
+    display: none;
+}
+[data-ui='new'] [data-slot='dialog-content'] [data-slot='select-trigger'].w-48 {
+    width: 232px;
+}
+[data-ui='new'] [data-slot='radio-group'] {
+    align-items: flex-start;
+    column-gap: 16px;
+    font-size: 14px;
+}
+[data-ui='new'] [data-slot='dialog-content'] .simple-switch {
+    justify-content: space-between;
+    font-size: 14px;
+}
+[data-ui='new'] [data-slot='dialog-content'] .simple-switch > .name {
+    flex: 1;
+    width: auto !important;
+    min-width: 0;
+    padding-top: 0;
+}
+[data-ui='new'] :is([data-slot='dialog-footer'], [data-slot='dialog-content']) > [data-slot='button'].mr-2,
+[data-ui='new'] [data-slot='dialog-footer'] > .mr-2 {
+    margin-right: 0;
+}
+
+/* The close button is level with the title, the tabs or the trail beside it. */
+[data-ui='new'] [data-slot='dialog-content']:not(.x-dialog) > [data-slot='dialog-close'] {
+    top: 25px;
+    right: 24px;
+}
+@media (min-width: 769px) {
+    [data-ui='new']
+        .x-dialog:not(:has(> [data-slot='breadcrumb'], .flex-none.w-77, aside))
+        > [data-slot='dialog-close'] {
+        top: 17px;
+        right: 16px;
+    }
+    [data-ui='new']
+        .x-dialog:has(> .user-dialog-scrollbars):not(:has(> [data-slot='breadcrumb']))
+        > [data-slot='dialog-close'] {
+        top: 16px;
+    }
+    [data-ui='new'] .x-dialog:has(.flex-none.w-77) > [data-slot='breadcrumb'] {
+        margin: 12px;
+    }
+    [data-ui='new'] .x-dialog:has(> [data-slot='breadcrumb']):not(:has(.flex-none.w-77)) > [data-slot='dialog-close'] {
+        top: 24px;
+        right: 16px;
+    }
+    [data-ui='new'] .x-dialog:has(> [data-slot='breadcrumb']):has(aside) {
+        padding-top: 24px;
+    }
+}
+
+/* A person's lists (Mutual, Groups, Worlds, Avatars) are set in from their panel as the Info tab is. */
+[data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .rounded-xl.p-2 {
+    padding: 12px 10px;
+}
+[data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .rounded-xl.p-2 > :first-child {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-inline: 6px;
+}
+[data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .rounded-xl.p-2 > :first-child > div {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    margin: 0;
+}
+[data-ui='new']
+    .user-dialog-scrollbars
+    [role='tabpanel']
+    > .rounded-xl.p-2
+    > :first-child
+    > div:first-child:not(:only-child) {
+    margin-right: auto;
+}
+[data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .rounded-xl.p-2 > :first-child span {
+    font-size: 14px;
+    white-space: nowrap;
+}
+[data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .rounded-xl.p-2 > :first-child > div > :last-child {
+    margin-right: 0;
+}
+[data-ui='new']
+    .x-dialog
+    [role='tabpanel']
+    > .rounded-xl.p-2
+    > :first-child
+    :is(button.rounded-full, button.size-8):first-child:has(> svg:only-child) {
+    margin-left: -8px;
+}
+[data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .rounded-xl.p-2 > .flex-1 .font-bold {
+    margin-left: 6px;
+}
+[data-ui='new'] .user-dialog-scrollbars .pt-15 > .text-xs > .x-user-status {
+    margin-top: 0;
+}
+[data-ui='new'] .user-dialog-scrollbars .\@container .uppercase > .inline-flex.uppercase {
+    vertical-align: -2px;
+}
+
+/* The members and posts of a group: upstream floats what is over them. */
+[data-ui='new'] .x-dialog [role='tabpanel'] > .rounded-xl.p-2:has(> .sticky) {
+    padding: 12px;
+}
+[data-ui='new'] .x-dialog [role='tabpanel'] .sticky > .font-bold {
+    padding: 0;
+    font-size: 14px;
+}
+[data-ui='new'] .x-dialog [role='tabpanel'] .sticky > .font-bold + div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 0;
+}
+[data-ui='new'] .x-dialog [role='tabpanel'] .sticky > .font-bold + div > [style*='float'] {
+    flex-wrap: wrap;
+    gap: 8px 0;
+    margin-left: auto;
+    font-size: 14px;
+}
+[data-ui='new'] .x-dialog [role='tabpanel'] .sticky > .font-bold + div > [style*='float'] .w-45 {
+    width: 208px;
+}
+[data-ui='new'] .x-dialog [role='tabpanel'] .sticky > .font-bold + div > [data-slot='input-group'] {
+    flex: 1 0 100%;
+}
+[data-ui='new'] .x-dialog [role='tabpanel'] .sticky > .font-bold + div > button:first-child {
+    margin-left: -4px;
+}
+[data-ui='new'] .x-dialog [role='tabpanel'] .sticky.p-2 {
+    padding: 0 0 12px;
+    font-size: 14px;
+}
+
+/* A world, group or avatar: the first panel is as high in every tab, 10px apart, under tabs that start at its edge. */
+[data-ui='new'] .x-dialog [role='tabpanel'] .my-2.bg-\(--profile-card\) {
+    margin-block: 0 10px;
+}
+[data-ui='new'] .x-dialog [role='tabpanel'] .h-full.p-3.bg-\(--profile-card\) {
+    height: auto;
+    margin-bottom: 10px;
+}
+[data-ui='new'] .x-dialog [role='tabpanel'] .my-2 .break-words.py-2 {
+    padding-bottom: 0;
+}
+[data-ui='new']
+    .x-dialog
+    .flex-none.w-77
+    ~ .flex-1:not(.user-dialog-scrollbars *)
+    .border-b
+    > .tabs-underline-viewport
+    [role='tablist'].pl-2 {
+    padding-left: 0;
+}
+[data-ui='new'] .x-dialog .w-\[80\%\].ml-20 {
+    width: auto;
+    margin: 8px 44px 0;
+}
+[data-ui='new'] .x-dialog .w-77 .x-grey.font-mono {
+    max-width: none;
+    color: var(--muted-foreground);
+    font-family: inherit;
+    font-size: 13px;
+}
+[data-ui='new'] .x-dialog .w-77 .grid:has(> .row-span-2) {
+    grid-template-rows: auto 1fr;
+}
+[data-ui='new'] .x-dialog .w-77 .rounded-full.border {
+    min-height: 22px;
+}
+[data-ui='new'] .x-dialog .rounded-full.border.bg-primary {
+    -webkit-text-fill-color: currentcolor;
+}
+
+/* Dialogs on a phone: a sheet is as wide as the screen whatever is in it, its rows are not stretched to fill it, and what
+   stands side by side goes one under the other. */
+@media (max-width: 768px) {
+    [data-ui='new'] .x-dialog > * {
+        min-width: 0;
+    }
+    [data-ui='new'] .x-dialog.grid {
+        align-content: start;
+    }
+    [data-ui='new'] .x-dialog [data-slot='breadcrumb-list'] {
+        flex-wrap: nowrap;
+        min-width: 0;
+    }
+    [data-ui='new'] .x-dialog [data-slot='breadcrumb-list'] > :last-child {
+        overflow: hidden;
+        min-width: 0;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    [data-ui='new'] .x-dialog [role='tabpanel'] .py-1 > .flex.items-center.gap-2:has(> .shrink-0.flex-row-reverse) {
+        flex-wrap: wrap;
+    }
+    [data-ui='new'] .x-dialog [role='tabpanel'] .py-1 > .flex.items-center.gap-2 > .min-w-0.flex-1 {
+        flex-basis: 100%;
+    }
+    [data-ui='new'] .x-dialog [role='tabpanel'] .py-1 > .flex.items-center.gap-2 > .shrink-0.flex-row-reverse {
+        margin-right: auto;
+    }
+    [data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .rounded-xl.p-2 > :first-child > div:has(> input) {
+        flex: 1 0 100%;
+    }
+    [data-ui='new'] .user-dialog-scrollbars [role='tabpanel'] > .rounded-xl.p-2 > :first-child > div > input {
+        flex: 1 0 100%;
+        margin-right: 0;
+    }
+    [data-ui='new'] .x-dialog [role='tabpanel'] .sticky > .font-bold + div > [style*='float'] .w-45 {
+        flex: 1 1 240px;
+    }
+
+    /* Group moderation and roles: the column beside the list goes under or over it. */
+    [data-ui='new'] .x-dialog div:has(> aside),
+    [data-ui='new'] .x-dialog div:has(> .w-80.shrink-0.border-r) {
+        flex: none;
+        flex-direction: column;
+    }
+    [data-ui='new'] .x-dialog div:has(> aside) > .flex-1 {
+        flex: none;
+        min-height: 60dvh;
+    }
+    [data-ui='new'] .x-dialog aside.w-80 {
+        width: auto;
+        padding: 16px 0 0;
+        border-width: 1px 0 0;
+    }
+    [data-ui='new'] .x-dialog .w-80.shrink-0.border-r {
+        width: auto;
+        padding: 0 0 16px;
+        border-width: 0 0 1px;
+    }
+    [data-ui='new'] .x-dialog .flex-1:has(> div > aside, > div > .w-80.border-r) {
+        flex: none;
+        min-height: auto;
+    }
+    [data-ui='new'] .x-dialog div:has(> aside) [role='tabpanel'] .flex.items-center.gap-2:has(> button) {
+        flex-wrap: wrap;
+    }
+
+    /* Which notifications to be told of: the choices go under what they are for. */
+    [data-ui='new'] [data-slot='dialog-content'] .flex:has(> .min-w-\[190px\] + [data-slot='toggle-group']) {
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+    }
+    [data-ui='new'] [data-slot='dialog-content'] .flex > .min-w-\[190px\]:has(+ [data-slot='toggle-group']) {
+        width: 100%;
+        padding: 0 0 4px;
+        text-align: left;
+    }
+    [data-ui='new'] [data-slot='dialog-content'] > [data-slot='tabs'] {
+        min-width: 0;
+    }
+    [data-ui='new'] [data-slot='dialog-content'] > [data-slot='tabs'] > .flex:first-child {
+        flex-wrap: wrap;
+    }
+
+    /* The group calendar: the month over the events of the day. */
+    [data-ui='new'] .x-dialog .top-content {
+        height: auto;
+    }
+    [data-ui='new'] .x-dialog .top-content:has(> .grid-view) {
+        height: 640px;
+    }
+    [data-ui='new'] .x-dialog .timeline-view {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+    [data-ui='new'] .x-dialog .timeline-view .timeline-container {
+        flex: none;
+        height: auto;
+        min-height: 120px;
+        margin: 0;
+        padding: 0;
+    }
+    [data-ui='new'] .x-dialog .timeline-view .group-calendar-month {
+        padding: 0;
+    }
+    [data-ui='new'] .x-dialog .timeline-view .group-calendar-month > * {
+        width: 100%;
+        padding: 16px 0;
+    }
+    [data-ui='new'] .x-dialog .timeline-view [data-slot='calendar-cell'] {
+        flex: 1;
+    }
+
+    [data-ui='new'] [data-slot='dialog-footer'] > .justify-between:has(> div > .mr-2) {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    [data-ui='new'] [data-slot='dialog-footer'] > .justify-between:has(> div > .mr-2) > button {
+        margin-left: auto;
+    }
+    [data-ui='new'] [data-slot='dialog-footer'] > .justify-between > div:has(> .mr-2 + [data-slot='button']) {
+        display: flex;
+        gap: 8px;
+    }
+    [data-ui='new'] [data-slot='dialog-footer'] > .justify-between > div > .mr-2 {
+        margin-right: 0;
+    }
 }

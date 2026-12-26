@@ -38,11 +38,12 @@ The values are upstream's own CSS variables with new contents (`overlay/src/newu
 
 ## Shape and spacing
 
-- **Corners are 4 px** (`--radius`), 6 px on a room or a panel. What floats, a menu or a popover, has 12 px. Two things are round because the shape is the meaning: a status dot and a switch.
+- **Corners are 4 px** (`--radius`), 6 px on a room or a panel. What floats, a menu or a popover, has 12 px. Four things are round because the shape is the meaning: a status dot, a switch, a slider's knob and a radio button.
 - **Ground, not lines.** Panels are set apart by their ground and 12 px between them; so are the page and the frame of menu, friends panel and status bar around it. Table rows have nothing between them. A line is for one job: between the rows of a settings panel, where it ties a control at the right to its name at the left. Only something that floats over the page (a menu, a dialog) has an outline. Midnight's flush page is the one exception (below).
 - **The page style is the person's to pick**, in Settings > Interface, and kept on the device (`pageStyle.js`). _Raised_, the default, is a panel with 8 px corners and a gap around it, on a darker frame. _Flush_ runs from panel to panel, and in dark the frame is the lighter of the two. Midnight's frame is black in both, so there a flush page has a hairline at each side instead. A phone shows one panel at a time and has neither.
 - **Fill the space.** A page has no maximum width, and a grid uses `auto-fill`, so a wider window shows more instead of more emptiness. Settings stops at 1000 px, past which a switch is too far from its name.
 - **Inset:** 16 px at the sides of a panel, 12 px on a phone. A panel's ground starts at the inset.
+- **One line, one edge.** What stands in a column starts at one x, and what stands in a row shares one centre: a menu's icons and labels, a heading and the cells under it, a dialog's title and its close button. Upstream's margins often break this by a few pixels; the rules that put it right are the last section of `newui.css`, by area. Text that does not fit ends in an ellipsis, and nothing runs out of a phone's screen.
 - **Heights:** page header 48 px, filter row 48 px, table row about 40 px, a person's row 60 px. Anything you tap on a phone is at least 32 px high, 44 px for a row.
 - **Widths:** a list beside the page 320 px, 256 px in a narrow window.
 
