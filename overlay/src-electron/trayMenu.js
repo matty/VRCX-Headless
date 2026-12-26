@@ -45,6 +45,8 @@ const SAME_CLICK_MS = 300;
 const PAINT_LIMIT_MS = 150;
 /** How long after it opened the click that opened it can still take the focus away: the button's release does. */
 const CLICK_END_MS = 1000;
+/** Around the pointer at the click, taken for the icon when Windows cannot tell where that is. */
+const UNKNOWN_ICON_REACH = 12;
 /** Before the focus is taken back, as Windows is still moving it when it says it has gone. */
 const REFOCUS_MS = 30;
 
@@ -309,7 +311,13 @@ function createTrayMenu({
 
     function isPointerOnIcon() {
         const { x, y } = screen.getCursorScreenPoint();
-        return x >= anchor.x && x < anchor.x + anchor.width && y >= anchor.y && y < anchor.y + anchor.height;
+        const reach = anchor.width > 0 ? 0 : UNKNOWN_ICON_REACH;
+        return (
+            x >= anchor.x - reach &&
+            x < anchor.x + anchor.width + reach &&
+            y >= anchor.y - reach &&
+            y < anchor.y + anchor.height + reach
+        );
     }
 
     /** @param {Rectangle} [icon] Empty when Windows cannot tell where the icon is */

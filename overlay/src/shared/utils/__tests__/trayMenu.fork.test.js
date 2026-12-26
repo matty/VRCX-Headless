@@ -237,19 +237,22 @@ describe('the styled menu', () => {
 
     // Why: Electron reports the click when the button goes down; letting go of it took the focus, which closed the
     // menu, and a second report of the click opened it again.
-    it('stays open when the click that opened it ends, and closes for a click elsewhere', () => {
+    it.each([
+        ['', icon],
+        [' where Windows does not say where the icon is', { x: 0, y: 0, width: 0, height: 0 }]
+    ])('stays open when the click that opened it ends, and closes for a click elsewhere%s', (_case, bounds) => {
         const { ipc, popups, pointer, sendModel } = setup('win32');
         sendModel(MODEL);
         const [popup] = popups;
         ipc['did-finish-load']();
         Object.assign(pointer, { x: icon.x + 5, y: icon.y + 5 });
-        ipc['tray:right-click']({}, icon);
+        ipc['tray:right-click']({}, bounds);
         draw(ipc, popup);
         vi.advanceTimersByTime(500);
         ipc.blur();
         vi.advanceTimersByTime(100);
         expect(popup.focus).toHaveBeenCalledOnce();
-        ipc['tray:right-click']({}, icon);
+        ipc['tray:right-click']({}, bounds);
         expect(popup.hide).not.toHaveBeenCalled();
         expect(popup.show).toHaveBeenCalledOnce();
         Object.assign(pointer, { x: 10, y: 10 });
