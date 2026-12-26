@@ -41,8 +41,7 @@ import {
     closeAfterFailedStart,
     quietShutdownErrors,
     readTargetDatabaseVersion,
-    settleWrites,
-    shutdownDatabase
+    settleWrites
 } from './db/database.ts';
 import { assertDatabaseNotNewer } from './db/newer-schema.ts';
 import { assertSqliteVersion } from './db/sqlite-version.ts';
@@ -60,7 +59,6 @@ import { installRestObserver } from './ingest/rest-observer.ts';
 import { setServerTotp } from './http-auth.ts';
 import { createHttpServer } from './http-server.ts';
 import { loadOidcConfig } from './oidc.ts';
-import { acquireLock, installLockReleaseOnExit, isLocked, releaseLock, waitForForeignLock } from './lock.ts';
 import { log } from './log.ts';
 import { databaseFileFor, resolveDatabasePath } from './paths.ts';
 import { ask, askHidden } from './prompt.ts';
@@ -82,8 +80,7 @@ import { onClientSignedIn } from './shims/webapi.ts';
 import { createSyncHub } from './sync/hub.ts';
 import { installPipelineTap, isPipelineUrl } from './sync/pipeline-tap.ts';
 import { parseMajorMinor } from '../../shared/protocol/version.ts';
-import { fenceSQLite } from './db/connection.ts';
-import { FENCE_MESSAGE, fenceFlag } from './db/fence.ts';
+import { acquireLock, isLocked, releaseLock, waitForOldServer } from './db/lock.ts';
 import { generateTotpSecret, totpProvisioningUri, verifyTotpCode } from './totp.ts';
 import { listenForStop, StartupStopped } from './startup-stop.ts';
 import { checkForUpdate } from './update-check.ts';
@@ -355,27 +352,8 @@ async function runLogin(handle: import('./db/database.ts').DatabaseHandle, flags
 }
 
 /**
- * `acquireLock`'s `onLost`, as a promise: resolves if another process takes
- * the write lock over while this one runs (see `lock.ts`). Reporting the loss
- * also fences the database at once (`fenceSQLite`): from then on every
- * statement fails, queued ones and startup's included, so nothing this
- * process still has running (the update loop, the pipeline, a migration)
- * writes alongside the new holder while it shuts down.
- */
-function lockLossSignal(): { lost: Promise<void>; report: () => void } {
-    let report: () => void = noop;
-    const lost = new Promise<void>((resolve) => {
-        report = () => {
-            fenceSQLite(new Error(FENCE_MESSAGE));
-            resolve(undefined);
-        };
-    });
-    return { lost, report };
-}
-
-/**
  * The writer worker's death, as a promise. It is logged here; the process
- * then shuts down and exits non-zero, as on a lost lock, since a writer
+ * then shuts down and exits non-zero, since a writer
  * started again in this process could resume inside a transaction.
  */
 function writerExitSignal(): { exited: Promise<void>; report: (err: Error) => void } {
@@ -390,22 +368,19 @@ function writerExitSignal(): { exited: Promise<void>; report: (err: Error) => vo
 }
 
 /**
- * Waits for Ctrl-C/SIGTERM (`stopRequested`), or for the write lock to be lost (`lock.ts` has
- * already logged that), or for the database writer to die.
+ * Waits for Ctrl-C/SIGTERM (`stopRequested`), or for the database writer to die.
  *
  * @param [importStaged] Resolves once a database import is staged: a clean stop, so it is applied on
  *   restart
- * @returns Whether it was the lock: the process must then exit non-zero, with nothing to flush
+ * @returns Whether the writer died: the process must then exit non-zero, with nothing to flush
  */
 function waitForShutdown(
     stopRequested: Promise<void>,
-    lockLost: Promise<void>,
     writerExited: Promise<void>,
     importStaged: Promise<void> = new Promise(() => {})
 ): Promise<boolean> {
     return new Promise((resolve) => {
         void stopRequested.then(() => resolve(false));
-        void lockLost.then(() => resolve(true));
         void writerExited.then(() => resolve(true));
         void importStaged.then(() => resolve(false));
     });
@@ -721,12 +696,10 @@ async function main() {
         // Hold the write lock before the backup *and* before the listener:
         // no other `serve` can write while the snapshot is taken,
         // and a second instance fails here instead of after binding the port.
-        // A lock left by a hard-killed container is waited out first.
-        await stop.during(() => waitForForeignLock(databasePath));
-        const lockLoss = lockLossSignal();
+        // A lock left by a killed server of an older version is waited out first.
+        await stop.during(() => waitForOldServer(databasePath));
         const writerExit = writerExitSignal();
-        acquireLock(databasePath, { onLost: lockLoss.report, fence: fenceFlag });
-        installLockReleaseOnExit(databasePath);
+        acquireLock(databasePath);
 
         // Filled in by `openDatabase()` below. The HTTP listener starts
         // before that (and before the startup backup) so a client connecting
@@ -983,7 +956,7 @@ async function main() {
             throw err;
         }
 
-        const lostLock = await waitForShutdown(stop.requested, lockLoss.lost, writerExit.exited, importStaged);
+        const writerDied = await waitForShutdown(stop.requested, writerExit.exited, importStaged);
 
         console.log(
             importWasStaged
@@ -1018,18 +991,17 @@ async function main() {
         (await stoppingRetries)();
         quietShutdownErrors();
         // Before the database stops taking writes: the pipeline and clients are gone, so the jar changes no more.
-        if (!lostLock) {
+        if (!writerDied) {
             await saveCookies();
         }
-        // Writes what is still queued, for at most a few seconds, unless the
-        // lock is gone: the fence fails it all at once. The lock goes only
-        // after the writer has closed or been terminated.
-        await shutdownDatabase(handle, { lostLock });
+        // Writes what is still queued, for at most a few seconds. The lock goes
+        // only after the writer has closed or been terminated.
+        await handle.close();
         releaseLock(handle.databasePath);
-        if (importWasStaged && !lostLock) {
+        if (importWasStaged && !writerDied) {
             return IMPORT_EXIT_CODE;
         }
-        return lostLock ? 1 : 0;
+        return writerDied ? 1 : 0;
     }
 
     console.error(`Unknown command: ${command}\n`);
@@ -1040,7 +1012,7 @@ async function main() {
 main()
     .then((code) => process.exit(code))
     .catch((err) => {
-        // Told to stop before it held anything, while waiting for another container's lock.
+        // Told to stop before it held anything, while waiting for an older server's lock.
         if (err instanceof StartupStopped) {
             process.exit(0);
         }

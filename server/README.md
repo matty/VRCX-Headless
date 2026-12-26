@@ -329,7 +329,13 @@ Cookies and saved credentials use the .NET app's format, so both can read the fi
 
 > **Back up `VRCX.sqlite3` before pointing the server at a real install**, and never run the desktop app and the server on the same file at once. VRCX assumes it is the only writer.
 
-`serve` takes an exclusive lock (`<database>.lock`, a PID file) when it opens the database, so a second one on the same file refuses to start ("already running (pid N)"). `migrate` refuses to run under a live writer unless `--force`. A symbolic link to the database file counts as the file it points to: the lock, `backups/` and a staged import sit next to that file, whichever name the server was given. The lock is released on a clean shutdown and cleaned up after a crash. It also works between containers sharing a volume: the holder refreshes it every 10 s, and another container's lock counts as held until it has gone 60 s without a refresh, so after a hard kill (`docker kill`, OOM, power loss) the restarted `serve` waits up to a minute. If a server finds its lock taken over (e.g. the process was suspended for over a minute), it exits non-zero rather than write alongside the new holder. Delete `<database>.lock` by hand only if you're sure nothing uses the database. An upstream desktop build knows nothing of this lock, hence the warning above.
+`serve` locks the database while it runs, so a second one on the same file refuses to start and names the process that has it. `migrate` refuses to run under a live server unless `--force`. The lock is an empty file next to the database, `<database>-lock`; never delete it, or a second server could start beside the first. It goes when the process does, even after a hard kill (`docker kill`, OOM, power loss), so a restarted `serve` need not wait. It also works between containers on one machine that share a volume.
+
+Keep the database on a disk of the machine the server runs on. The lock may not hold between machines that share a network drive (NFS, SMB), so two servers on different machines could write to one database.
+
+`<database>.lock` is a second, small file for servers from before this lock, and names the holder. When you update from such a server and it was killed rather than stopped, the first start waits up to a minute for its lock to expire.
+
+A symbolic link to the database file counts as the file it points to: the lock, `backups/` and a staged import sit next to that file, whichever name the server was given. An upstream desktop build knows nothing of this lock, hence the warning above.
 
 A stop during start-up (a wait for another container's lock, a migration, VRChat not answering) ends it the same way, releasing the lock. If a schema upgrade fails (a full disk, say), `serve` and the other commands that sign in exit with code 1 instead of running on the old schema, and the next start tries again.
 

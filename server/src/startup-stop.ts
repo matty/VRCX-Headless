@@ -1,9 +1,9 @@
 /**
  * Ctrl-C and SIGTERM for `serve`, heard from the moment the
- * command starts. Starting up can take minutes (another container's lock, a
+ * command starts. Starting up can take minutes (an older server's lock, a
  * large backup or migration, VRChat not answering), and as a container's PID 1
  * a process with no handler ignores the signal, so `docker stop` would wait
- * out its grace period, kill the server and leave the write lock behind.
+ * out its grace period, kill the server with writes still queued.
  */
 
 /** Start-up was told to stop: not a failure, the command cleans up and exits 0. */

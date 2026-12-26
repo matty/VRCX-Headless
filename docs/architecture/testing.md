@@ -165,7 +165,7 @@ A contract test compares something the fork relies on with what upstream's code 
 
 | Area                                                                                                     | Tests                                                                                                             |
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Database worker, gateway, scopes, savepoints, fence, shutdown, maintenance, request record               | `server/test/db/`                                                                                                 |
+| Database worker, gateway, scopes, savepoints, write lock, shutdown, maintenance, request record          | `server/test/db/`                                                                                                 |
 | Sync hub, replay buffer, upgrade checks, pipeline tap, notification relay                                | `server/test/sync/`                                                                                               |
 | The link, stand-in socket, resync, row router, table reload, retries, transports                         | `server/test/link/`                                                                                               |
 | Wire schemas, codec, access lists, protocol version                                                      | `server/test/protocol/`                                                                                           |

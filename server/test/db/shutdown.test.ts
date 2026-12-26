@@ -2,7 +2,7 @@
  * How the database closes on the way out of `serve`: what is
  * queued is written within a deadline, what is left after it fails, an open
  * transaction is rolled back, a worker that does not answer is terminated,
- * and a fenced database waits for nothing.
+ * and a dead worker is not waited for.
  */
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -11,14 +11,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-    closeAfterFailedStart,
-    openDatabase,
-    quietShutdownErrors,
-    settleWrites,
-    shutdownDatabase
-} from '../../src/db/database.ts';
-import { resetFence, setFence } from '../../src/db/fence.ts';
+import { closeAfterFailedStart, openDatabase, quietShutdownErrors, settleWrites } from '../../src/db/database.ts';
 import { Gateway, ShutdownError } from '../../src/db/gateway.ts';
 import { runAsSeparateCaller } from '../../src/db/scopes.ts';
 import { startWriterWorker, type WriterClient } from '../../src/db/writer-client.ts';
@@ -30,13 +23,14 @@ const SLOW_SQL =
 
 let dir: string;
 let databasePath: string;
-let fence: Int32Array;
 let writer: WriterClient;
 let gateway: Gateway;
 
-async function open(options: ConstructorParameters<typeof Gateway>[1] = {}) {
-    fence = new Int32Array(new SharedArrayBuffer(4));
-    writer = await startWriterWorker(databasePath, { fence });
+async function open(
+    options: ConstructorParameters<typeof Gateway>[1] = {},
+    writerOptions: Parameters<typeof startWriterWorker>[1] = {}
+) {
+    writer = await startWriterWorker(databasePath, writerOptions);
     gateway = new Gateway(writer, { monitor: false, ...options });
     await gateway.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
 }
@@ -71,7 +65,6 @@ beforeEach(() => {
 afterEach(async () => {
     await gateway?.close({ deadlineMs: 0, closeDeadlineMs: 0 }).catch(() => {});
     gateway = undefined;
-    resetFence();
     vi.restoreAllMocks();
     rmSync(dir, { recursive: true, force: true });
 });
@@ -144,52 +137,31 @@ describe('Gateway.close', () => {
         gateway = undefined;
     });
 
-    it('waits for nothing once the database is fenced', async () => {
-        await open({ maxInFlight: 1 });
-        const slow = outcome(runAsSeparateCaller(() => gateway.Execute(SLOW_SQL)));
-        const held = Array.from({ length: 5 }, (_, i) => outcome(runAsSeparateCaller(() => insert(`f${i}`))));
-        // The process's flag, which the gateway reads, and not the worker's: a held insert that reached the worker
-        // would run, so only the gateway failing them itself passes.
-        setFence();
+    it('waits for nothing once the worker has died, a transaction open at the time included', async () => {
+        await open({}, { workerUrl: new URL('../fixtures/crashing-writer-worker.ts', import.meta.url) });
+        await runAsSeparateCaller(async () => {
+            await gateway.ExecuteNonQuery('BEGIN');
+            await expect(gateway.Execute('CRASH')).rejects.toThrow(/exited with code 3/);
+        });
         const started = Date.now();
-        // Terminating the worker still waits for the SQLite step already
-        // running; the generous bounds only fail if close waits for the
-        // deadline instead of the fence.
-        await gateway.close({ deadlineMs: 30_000, closeDeadlineMs: 50 });
+        await gateway.close({ deadlineMs: 30_000 });
         expect(Date.now() - started).toBeLessThan(15_000);
-        for (const result of await Promise.all(held)) {
-            expect(result).toMatch(/lost the database write lock/);
-        }
-        await slow;
-        expect(rowsOnDisk()).toEqual([]);
+        await expect(gateway.Execute('SELECT 1')).rejects.toThrow(/writer is gone/);
         gateway = undefined;
     });
 });
 
-describe('shutdownDatabase', () => {
+describe('closing the handle', () => {
     it('writes what is queued and closes the worker before it resolves', async () => {
         const handle = await openDatabase({ databasePath, create: true, connection: 'worker' });
         await handle.sql.ExecuteNonQuery('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
         for (let i = 0; i < 20; i += 1) {
             void handle.sql.ExecuteNonQuery('INSERT INTO t (v) VALUES (@v)', { '@v': `q${i}` });
         }
-        await shutdownDatabase(handle);
+        await handle.close();
         // The write lock may go now: the file is closed and every write is on disk.
         expect(rowsOnDisk()).toHaveLength(20);
         await expect(handle.sql.Execute('SELECT 1')).rejects.toBeInstanceOf(ShutdownError);
-    });
-
-    it('writes nothing queued once the lock is lost', async () => {
-        const handle = await openDatabase({ databasePath, create: true, connection: 'worker' });
-        await handle.sql.ExecuteNonQuery('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
-        await handle.sql.Execute(SLOW_SQL.replace('8000000', '2000000'));
-        const writes = Array.from({ length: 20 }, (_, i) =>
-            outcome(Promise.resolve(handle.sql.ExecuteNonQuery('INSERT INTO t (v) VALUES (@v)', { '@v': `x${i}` })))
-        );
-        await shutdownDatabase(handle, { lostLock: true });
-        expect((await Promise.all(writes)).filter((result) => result === 'ran').length).toBeLessThan(20);
-        resetFence();
-        expect(rowsOnDisk().length).toBeLessThan(20);
     });
 });
 

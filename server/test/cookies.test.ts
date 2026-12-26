@@ -164,9 +164,7 @@ describe('CookieStore', () => {
 
     it('writes again when a cookie is set while a save is in flight', async () => {
         const dir = mkdtempSync(path.join(tmpdir(), 'vrcx-cookies-'));
-        const writer = await startWriterWorker(path.join(dir, 'VRCX.sqlite3'), {
-            fence: new Int32Array(new SharedArrayBuffer(4))
-        });
+        const writer = await startWriterWorker(path.join(dir, 'VRCX.sqlite3'));
         const gateway = new Gateway(writer, { monitor: false });
         // The gateway, with the first cookie write held once it has its value.
         const written: string[] = [];

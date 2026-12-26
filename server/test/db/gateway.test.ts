@@ -24,9 +24,7 @@ let writer: WriterClient;
 let gateway: Gateway;
 
 async function open(options: ConstructorParameters<typeof Gateway>[1] = {}) {
-    writer = await startWriterWorker(path.join(dir, 'VRCX.sqlite3'), {
-        fence: new Int32Array(new SharedArrayBuffer(4))
-    });
+    writer = await startWriterWorker(path.join(dir, 'VRCX.sqlite3'));
     gateway = new Gateway(writer, { monitor: false, ...options });
     await gateway.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
 }
@@ -393,7 +391,6 @@ describe('priority and flow', () => {
             import { Gateway } from ${JSON.stringify(url('../../src/db/gateway.ts'))};
             import { runAsSeparateCaller } from ${JSON.stringify(url('../../src/db/scopes.ts'))};
             const writer = await startWriterWorker(${JSON.stringify(path.join(dir, 'crash.sqlite3'))}, {
-                fence: new Int32Array(new SharedArrayBuffer(4)),
                 workerUrl: new URL(${JSON.stringify(url('../fixtures/crashing-writer-worker.ts'))})
             });
             const gateway = new Gateway(writer, { monitor: false, stallMs: 100 });

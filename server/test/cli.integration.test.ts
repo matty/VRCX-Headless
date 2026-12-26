@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { acquireLock, releaseLock } from '../src/lock.ts';
+import { acquireLock, releaseLock } from '../src/db/lock.ts';
 import {
     fakeFriend,
     freePort,
@@ -335,7 +335,7 @@ describe.skipIf(process.platform === 'win32')('SIGTERM during start-up', () => {
         expect(await cli(['migrate'])).toMatchObject({ code: 0, stdout: expect.stringContaining('Migrated 1 ->') });
     });
 
-    it("stops serve while it waits for another container's lock, and leaves that lock alone", async () => {
+    it("stops serve while it waits for an older server's lock, and leaves that lock alone", async () => {
         const lock = `${scratch.databasePath}.lock`;
         writeFileSync(
             lock,

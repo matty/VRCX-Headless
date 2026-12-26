@@ -18,12 +18,11 @@ import { installServerPlayerListGuard } from '../device/server-player-list.ts';
 import { installFeedDedup } from '../feed-dedup.ts';
 import { installSeenAvatars } from '../seen-avatars.ts';
 import { repoRoot } from '../globals.ts';
-import { releaseLock } from '../lock.ts';
 import { log } from '../log.ts';
 import { databaseFileFor, resolveDatabasePath } from '../paths.ts';
 import { installSQLiteGlobal, SQLiteShim } from './connection.ts';
 import { createConfigVersionTable, installConfigVersions, type ConfigVersionReader } from './config-versions.ts';
-import { setFence } from './fence.ts';
+import { releaseLock } from './lock.ts';
 import { Gateway, ShutdownError } from './gateway.ts';
 import { installBoundedInstanceActivity } from './instance-activity.ts';
 import { startCheckpoints } from './maintenance.ts';
@@ -276,26 +275,6 @@ export async function assertDatabaseUpgraded(handle: DatabaseHandle): Promise<vo
     }
 }
 
-/**
- * Closes a long-running command's database on the way out: what is queued is
- * written, for at most a few seconds, then the worker closes. The caller
- * releases the write lock only after this resolves, so no other process can
- * open the file while this one may still write to it.
- *
- * @param [options] `lostLock`: another process holds the lock now, so nothing
- *   queued may run
- */
-export async function shutdownDatabase(
-    handle: DatabaseHandle,
-    { lostLock = false }: { lostLock?: boolean } = {}
-): Promise<void> {
-    if (lostLock) {
-        // Normally set already, by whoever noticed the loss.
-        setFence();
-    }
-    await handle.close();
-}
-
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 /**
@@ -345,7 +324,7 @@ export async function closeAfterFailedStart(
     release: (databasePath: string) => void = releaseLock
 ): Promise<void> {
     try {
-        await shutdownDatabase(handle);
+        await handle.close();
     } catch (err) {
         log.error('Could not close the database after a failed start', {
             message: err instanceof Error ? err.message : String(err)
