@@ -179,6 +179,13 @@ export const LOGIN_LOADERS: LoginLoader[] = [
         }
     },
     {
+        file: 'stores/instanceQueue.js',
+        flags: ['isLoggedIn'],
+        calls: ['clearReady'],
+        decision: 'skip',
+        reason: 'forgets a ready place at sign-out; one announced during a replayable gap arrives as its own message'
+    },
+    {
         file: 'stores/invite.js',
         flags: ['isLoggedIn'],
         calls: [],

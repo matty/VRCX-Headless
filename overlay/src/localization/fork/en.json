@@ -119,6 +119,15 @@
             }
         }
     },
+    "instance_queue": {
+        "label": "Instance queue",
+        "waiting": "In the queue",
+        "position": "Position {position} of {size} in the queue",
+        "of": "of {size}",
+        "ready": "Your place is ready",
+        "join": "Join",
+        "hide": "Hide"
+    },
     "side_panel": {
         "offline_for": "Offline for",
         "settings": {
