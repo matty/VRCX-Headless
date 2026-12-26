@@ -19,10 +19,10 @@ Patch-Name: nav-menu-labels-on-phone
  1 file changed, 5 insertions(+), 2 deletions(-)
 
 diff --git a/src/components/nav-menu/NavMenu.vue b/src/components/nav-menu/NavMenu.vue
-index 3519f078174b083a7f0a0538eafe38c49d643d55..eced8417b4db31fbdd6679dbead222e1166e4012 100644
+index e03b31ab456ffab044205e2957ddc7d2853de3bf..b7d5f4d49f951d1f3da0ab0d25543805359e3b09 100644
 --- a/src/components/nav-menu/NavMenu.vue
 +++ b/src/components/nav-menu/NavMenu.vue
-@@ -194,7 +194,8 @@
+@@ -193,7 +193,8 @@
          SidebarHeader,
          SidebarMenu,
          SidebarMenuButton,
@@ -32,7 +32,7 @@ index 3519f078174b083a7f0a0538eafe38c49d643d55..eced8417b4db31fbdd6679dbead222e1
      } from '@/components/ui/sidebar';
  
      import {
-@@ -249,9 +250,11 @@
+@@ -247,9 +248,11 @@
          themeMode,
          tableDensity,
          isDarkMode,

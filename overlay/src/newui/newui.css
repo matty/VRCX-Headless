@@ -254,63 +254,6 @@ html[data-ui='new'].dark .x-container {
     gap: 4px;
 }
 
-/* The instance you are in, over the menu (`NavCurrentInstance.vue`). */
-[data-ui='new'] .nav-room {
-    flex: none;
-    margin: 8px 8px 0;
-    border-radius: 6px;
-    background: var(--room-heading);
-    text-align: left;
-    overflow: hidden;
-    cursor: pointer;
-}
-
-[data-ui='new'] .nav-room:is(:hover, [aria-current]) {
-    background: var(--sidebar-accent);
-}
-
-[data-ui='new'] .nav-room:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 1px;
-}
-
-[data-ui='new'] .nav-room__picture {
-    height: 84px;
-}
-
-[data-ui='new'] .nav-room__text {
-    display: block;
-    min-width: 0;
-    padding: 8px 12px 10px;
-}
-
-[data-ui='new'] :is(.nav-room__name, .nav-room__detail) {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-[data-ui='new'] .nav-room__name {
-    font-size: 14px;
-    font-weight: 600;
-}
-
-[data-ui='new'] .nav-room__detail {
-    color: var(--muted-foreground);
-    font-size: 12px;
-}
-
-[data-ui='new'] .nav-room[data-size='icon'] {
-    width: 36px;
-    margin: 8px 4px 0;
-    border-radius: 4px;
-}
-
-[data-ui='new'] .nav-room[data-size='icon'] .nav-room__picture {
-    height: 36px;
-}
-
 /* A number beside a page. Unread ones take the accent, and stand in for the dot. */
 [data-ui='new'] .nav-count {
     margin-left: auto;
@@ -2926,10 +2869,7 @@ html[data-ui='new'].dark .x-container {
 
 /* --- Lines and edges: what upstream's own margins and sizes put out of line. By area, after all the rules above. --- */
 
-/* The menu: the instance, the rows and the foot share one left and one right edge. */
-[data-ui='new'] .nav-room {
-    margin: 8px 4px 0;
-}
+/* The menu: the rows and the foot share one left and one right edge. */
 [data-ui='new'] .nav-count:not(.nav-count--new) {
     padding-inline: 6px 0;
 }

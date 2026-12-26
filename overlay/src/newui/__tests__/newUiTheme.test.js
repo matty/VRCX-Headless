@@ -141,7 +141,6 @@ describe('the New UI against upstream', () => {
         ['components/nav-menu/NavMenuFooter.vue', 'ri-settings-3-line'],
         ['components/ui/sidebar/SidebarMenuSub.vue', 'data-slot="sidebar-menu-sub"'],
         ['components/ui/sidebar/SidebarMenuSubButton.vue', 'data-sidebar="menu-sub-button"'],
-        ['components/nav-menu/NavMenu.vue', '<NavCurrentInstance'],
         ['components/nav-menu/NavMenu.vue', 'class="notify-dot-not-collapsed"'],
         ['components/nav-menu/NavMenuFolderItem.vue', 'class="group/collapsible"'],
         ['components/ui/toggle/Toggle.vue', 'data-slot="toggle"'],
