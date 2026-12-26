@@ -2,6 +2,18 @@
     "nav_menu": {
         "github": "VRCX Headless on GitHub"
     },
+    "app_icon": {
+        "dark": "Dark icon",
+        "dark_description": "A black icon with a white X, in the menu and the browser tab on this device.",
+        "dark_description_desktop": "A black icon with a white X, in the tray, the window and the menu on this device."
+    },
+    "tray_menu": {
+        "go_to": "Go to",
+        "folders": "Folders",
+        "photos": "Photos",
+        "data": "Data",
+        "rejoin": "Rejoin last instance…"
+    },
     "mobile": {
         "tab_bar": {
             "label": "Main",
