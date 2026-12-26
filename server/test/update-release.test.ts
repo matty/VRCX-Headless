@@ -191,6 +191,27 @@ describe('getUpdateInfo', () => {
 
         expect(https.get).toHaveBeenCalledTimes(1);
     });
+
+    it('keeps the last answer when a lookup fails, and asks again a minute later', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            const releases = (patch: number) => ({
+                '/repos/WentTheFox/VRCX-Headless/releases': [{ tag_name: `v20260718.11.${patch}`, assets: [] }]
+            });
+            mockGithubResponses(releases(1));
+            await getUpdateInfo({ force: true });
+
+            mockGithubResponses({});
+            expect((await getUpdateInfo({ force: true })).release?.tag).toBe('v20260718.11.1');
+
+            mockGithubResponses(releases(2));
+            expect((await getUpdateInfo()).release?.tag).toBe('v20260718.11.1');
+            vi.advanceTimersByTime(60_000);
+            expect((await getUpdateInfo()).release?.tag).toBe('v20260718.11.2');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });
 
 describe('repo selection', () => {
