@@ -317,8 +317,11 @@ describe('what is not there', () => {
         const rows: unknown[] = [];
         const execute = vi.spyOn(globalThis.SQLite, 'Execute');
         await getRecap(RANGE, LATER);
-        for (const result of execute.mock.results) {
-            rows.push(...((await result.value) as unknown[][]).flat());
+        for (const [i, result] of execute.mock.results.entries()) {
+            // The server's entity-cache backfill reads the same tables in the background.
+            if (!String(execute.mock.calls[i][0]).includes('rowid > @cursor')) {
+                rows.push(...((await result.value) as unknown[][]).flat());
+            }
         }
         execute.mockRestore();
         expect(rows.length).toBeGreaterThan(10);
