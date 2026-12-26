@@ -35,60 +35,70 @@ const root = document.getElementById('root');
 
 const syncLink = installLink({ validate: Boolean(import.meta.env?.DEV) });
 
-// 26rem wide with its padding, as it always was on a desktop, and never wider than the space the wrapper gives it.
-const FORM_STYLE =
-    'display:flex;flex-direction:column;gap:0.75rem;box-sizing:border-box;width:min(26rem, 100%);padding:2rem;border-radius:0.5rem;background:#25252b;';
-// At least the visible height (dvh: without the area a phone's address bar covers), and scrolled when the form is
-// taller, as the setup form with its QR code is on a small phone. The padding includes the safe-area insets: with
-// viewport-fit=cover the page reaches under a notch and the home indicator, and this page sits outside the app's shell.
-const WRAPPER_STYLE =
-    'display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:100vh;min-height:100dvh;' +
-    'padding:calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) ' +
-    'calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));';
-const TITLE_STYLE = 'margin:0 0 0.5rem;font-size:1.25rem;';
-const BUTTON_STYLE = 'padding:0.5rem;border-radius:0.25rem;border:none;background:#4a4af0;color:#fff;cursor:pointer;';
-const ERROR_STYLE = 'margin:0;color:#f87171;font-size:0.875rem;';
+/** @param className Styled in index.html, under `.sign-in` */
+function create<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, className = '', text = '') {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+}
+
+/** Replaces what is shown: the heading, then the form. */
+function showScreen(title: string, form: HTMLFormElement) {
+    const icon = create('img');
+    icon.src = new URL('../vrcx-patched/images/VRCX.png', import.meta.url).href;
+    icon.alt = '';
+    const words = create('div');
+    words.append(create('h1', '', title), create('p', 'muted ellipsis', location.host));
+    const heading = create('header', 'heading');
+    heading.append(icon, words);
+    const screen = create('main', 'screen');
+    screen.append(heading, form);
+    const page = create('div', 'sign-in');
+    page.append(screen);
+    root.replaceChildren(page);
+}
+
+function createSubmit(text: string) {
+    const button = create('button', 'primary', text);
+    button.type = 'submit';
+    return button;
+}
+
+function createField(text: string, input: HTMLInputElement) {
+    const label = create('label', '', text);
+    label.append(input);
+    return label;
+}
+
+function createError(message?: string) {
+    const error = create('p', 'error', message);
+    error.setAttribute('role', 'alert');
+    error.hidden = !message;
+    return error;
+}
 
 /**
  * A 6-digit code input with the exact hints password managers (Bitwarden,
  * 1Password, …) key off of to recognize and autofill a TOTP field.
  */
 function createCodeInput(): HTMLInputElement {
-    const input = document.createElement('input');
+    const input = create('input', 'code');
     input.type = 'text';
     input.name = 'otp';
-    input.placeholder = '6-digit code';
     input.autocomplete = 'one-time-code';
     input.inputMode = 'numeric';
     input.pattern = '[0-9]*';
     input.maxLength = 6;
-    input.autofocus = true;
-    input.style.cssText =
-        'padding:0.5rem;border-radius:0.25rem;border:1px solid #444;background:#1a1a1e;color:#eee;letter-spacing:0.2em;';
     return input;
 }
 
 function renderLoginForm(error?: string) {
-    root.innerHTML = '';
-
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = WRAPPER_STYLE;
-
-    const form = document.createElement('form');
-    form.style.cssText = FORM_STYLE;
-
-    const title = document.createElement('h1');
-    title.textContent = 'VRCX Headless Web';
-    title.style.cssText = TITLE_STYLE;
-
     const input = createCodeInput();
-
-    const button = document.createElement('button');
-    button.type = 'submit';
-    button.textContent = 'Connect';
-    button.style.cssText = BUTTON_STYLE;
-
-    form.append(title, input, button);
+    const field = createField('6-digit code', input);
+    const button = createSubmit('Connect');
+    const form = create('form', 'panel');
+    form.append(field, createError(error), button);
 
     // When the server has a provider configured (VRCX_OIDC_*) it *replaces*
     // the code: only "Sign in with <provider>" is shown. A plain link: the
@@ -101,27 +111,18 @@ function renderLoginForm(error?: string) {
             const response = await fetch('/api/oidc/config', { credentials: 'same-origin' });
             const config = response.ok ? await response.json() : null;
             if (config?.enabled && form.isConnected) {
-                input.remove();
-                button.remove();
-                const link = document.createElement('a');
+                field.remove();
+                const link = create('a', 'primary', `Sign in with ${config.name ?? 'single sign-on'}`);
                 link.href = '/api/web/oidc/start';
-                link.textContent = `Sign in with ${config.name ?? 'single sign-on'}`;
-                link.style.cssText = `${BUTTON_STYLE}text-align:center;text-decoration:none;box-sizing:border-box;`;
-                form.append(link);
+                button.replaceWith(link);
             }
         } catch {
             // An older server without the route: the code form stays.
         } finally {
             form.style.visibility = '';
+            input.focus();
         }
     })();
-
-    if (error) {
-        const errorText = document.createElement('p');
-        errorText.textContent = error;
-        errorText.style.cssText = ERROR_STYLE;
-        form.append(errorText);
-    }
 
     form.addEventListener('submit', (submitEvent) => {
         submitEvent.preventDefault();
@@ -139,8 +140,7 @@ function renderLoginForm(error?: string) {
         })();
     });
 
-    wrapper.append(form);
-    root.append(wrapper);
+    showScreen('Sign in to your server', form);
 }
 
 /**
@@ -150,51 +150,24 @@ function renderLoginForm(error?: string) {
  * correctly before anything is persisted server-side.
  */
 function renderSetupForm(secret: string, uri: string, error?: string) {
-    root.innerHTML = '';
-
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = WRAPPER_STYLE;
-
-    const form = document.createElement('form');
-    form.style.cssText = FORM_STYLE;
-
-    const title = document.createElement('h1');
-    title.textContent = 'Set up VRCX Headless Web';
-    title.style.cssText = TITLE_STYLE;
-
-    const instructions = document.createElement('p');
-    instructions.textContent = 'Scan this with a 2FA app, then enter the current code to confirm.';
-    instructions.style.cssText = 'margin:0;font-size:0.875rem;color:#bbb;';
-
     const qr = qrcode(0, 'M');
     qr.addData(uri);
     qr.make();
-    const qrImage = document.createElement('img');
+    const qrImage = create('img', 'qr');
     qrImage.src = qr.createDataURL(6, 4);
     qrImage.alt = 'TOTP QR code';
-    qrImage.style.cssText =
-        'align-self:center;box-sizing:border-box;max-width:100%;height:auto;border-radius:0.25rem;background:#fff;padding:0.5rem;';
-
-    const secretText = document.createElement('p');
-    secretText.textContent = secret;
-    secretText.style.cssText =
-        'margin:0;font-size:0.75rem;color:#888;word-break:break-all;text-align:center;font-family:monospace;';
 
     const input = createCodeInput();
-
-    const button = document.createElement('button');
-    button.type = 'submit';
-    button.textContent = 'Confirm';
-    button.style.cssText = BUTTON_STYLE;
-
-    form.append(title, instructions, qrImage, secretText, input, button);
-
-    if (error) {
-        const errorText = document.createElement('p');
-        errorText.textContent = error;
-        errorText.style.cssText = ERROR_STYLE;
-        form.append(errorText);
-    }
+    const button = createSubmit('Confirm');
+    const form = create('form', 'panel');
+    form.append(
+        create('p', '', 'Scan this with a 2FA app, then enter the current code to confirm.'),
+        qrImage,
+        create('p', 'muted small secret', secret),
+        createField('6-digit code', input),
+        createError(error),
+        button
+    );
 
     form.addEventListener('submit', (submitEvent) => {
         submitEvent.preventDefault();
@@ -212,8 +185,8 @@ function renderSetupForm(secret: string, uri: string, error?: string) {
         })();
     });
 
-    wrapper.append(form);
-    root.append(wrapper);
+    showScreen('Set up your server', form);
+    input.focus();
 }
 
 /** @throws The server's own words, when it refused a code for more than being wrong */

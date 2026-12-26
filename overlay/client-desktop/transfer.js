@@ -7,28 +7,40 @@
  */
 const root = document.getElementById('root');
 
-const BOX_STYLE =
-    'display:flex;flex-direction:column;gap:0.75rem;width:26rem;padding:2rem;border-radius:0.5rem;background:#25252b;';
-const BUTTON_STYLE = 'padding:0.5rem;border-radius:0.25rem;border:none;background:#4a4af0;color:#fff;cursor:pointer;';
+/**
+ * @param {string} tag
+ * @param {string} [className] Styled in transfer.html
+ * @param {string} [text]
+ * @returns {any}
+ */
+function create(tag, className = '', text = '') {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+}
 
-root.style.cssText = 'display:flex;align-items:center;justify-content:center;height:100vh;';
-const frame = document.createElement('div');
-frame.style.cssText = BOX_STYLE;
-const box = document.createElement('div');
-box.style.cssText = 'display:flex;flex-direction:column;gap:0.75rem;';
+const icon = create('img');
+icon.src = '../images/VRCX.png';
+icon.alt = '';
+const title = create('h1');
+const heading = create('header', 'heading');
+heading.append(icon, title);
+const box = create('div');
+box.id = 'box';
 // Outside `box`, which is drawn again with each report: a click must not lose its button half-way.
-const cancel = document.createElement('button');
+const cancel = create('button', '', 'Cancel');
 cancel.type = 'button';
-cancel.textContent = 'Cancel';
-cancel.style.cssText =
-    'align-self:center;background:none;border:none;color:#8888ff;font-size:0.8125rem;cursor:pointer;padding:0;';
 cancel.hidden = true;
 cancel.addEventListener('click', () => {
     cancel.disabled = true;
     window.vrcxDesktopAgent.cancelReturn();
 });
-frame.append(box, cancel);
-root.append(frame);
+const panel = create('section', 'panel');
+panel.append(box, cancel);
+const screen = create('main', 'screen');
+screen.append(heading, panel);
+root.append(screen);
 
 /** What the page says while the data moves, by direction and phase. */
 const TEXTS = {
@@ -65,25 +77,21 @@ function render(state) {
     box.replaceChildren();
     // Only the way back can be cancelled: the server may already be applying an upload.
     cancel.hidden = state.direction !== 'to-local' || !['snapshot', 'download'].includes(state.phase);
-    const title = document.createElement('h1');
-    title.style.cssText = 'margin:0;font-size:1.25rem;';
-    const detail = document.createElement('p');
-    detail.style.cssText = 'margin:0;font-size:0.875rem;color:#bbb;';
-    box.append(title, detail);
+    const detail = create('p');
+    box.append(detail);
 
     if (state.phase === 'error') {
         title.textContent = 'The transfer did not finish';
-        detail.style.color = '#f87171';
+        detail.className = 'error';
+        detail.setAttribute('role', 'alert');
         detail.textContent = state.error ?? 'Unknown error.';
-        const note = document.createElement('p');
-        note.style.cssText = 'margin:0;font-size:0.8125rem;color:#bbb;';
-        note.textContent = 'Nothing on this computer was changed. You can go back to VRCX and try again.';
-        const back = document.createElement('button');
+        const back = create('button', 'primary', 'Back to VRCX');
         back.type = 'button';
-        back.textContent = 'Back to VRCX';
-        back.style.cssText = BUTTON_STYLE;
         back.addEventListener('click', () => window.vrcxDesktopAgent.abortTransfer());
-        box.append(note, back);
+        box.append(
+            create('p', 'muted', 'Nothing on this computer was changed. You can go back to VRCX and try again.'),
+            back
+        );
         return;
     }
 
@@ -94,10 +102,10 @@ function render(state) {
         if (state.total > 0) {
             detail.textContent += ` ${formatBytes(state.sent)} of ${formatBytes(state.total)}`;
         }
-        const bar = document.createElement('progress');
+        const bar = create('progress');
+        bar.setAttribute('aria-label', title.textContent);
         bar.max = state.total || 1;
         bar.value = state.sent;
-        bar.style.cssText = 'width:100%;';
         box.append(bar);
     }
 }

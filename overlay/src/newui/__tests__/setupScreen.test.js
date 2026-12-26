@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const root = resolve(import.meta.dirname, '../../..');
-const page = readFileSync(resolve(root, 'client-desktop/setup.html'), 'utf8');
-const theme = readFileSync(resolve(root, 'src/newui/newui.css'), 'utf8');
+const read = (path) => readFileSync(resolve(root, path), 'utf8');
+const theme = read('src/newui/newui.css');
 
 /** The variables of the first rule after `start`. */
 function variables(css, start) {
@@ -17,10 +17,41 @@ function variables(css, start) {
     );
 }
 
+function expectColours(actual, expected) {
+    const shared = Object.keys(actual).filter((name) => name in expected);
+    expect(shared).toEqual(expect.arrayContaining(['--background', '--card', '--secondary', '--sidebar']));
+    for (const name of shared) {
+        expect([name, actual[name]]).toEqual([name, expected[name]]);
+    }
+}
+
 const SERVERS = [
     { url: 'http://10.0.0.1:9000', label: 'Home', isDefault: true, signedIn: true },
     { url: 'http://10.0.0.2:9000', label: 'Test', isDefault: false, signedIn: false }
 ];
+
+it('the progress page keeps its Cancel button between reports, and offers a way back after an error', async () => {
+    document.body.innerHTML = '<div id="root"></div>';
+    let report;
+    const state = { direction: 'to-local', phase: 'download', sent: 1048576, total: 4194304, error: null };
+    window.vrcxDesktopAgent = {
+        onTransferProgress: (listener) => (report = listener),
+        getTransferState: vi.fn().mockResolvedValue(state),
+        cancelReturn: vi.fn(),
+        abortTransfer: vi.fn()
+    };
+    await import('../../../client-desktop/transfer.js');
+    await vi.waitFor(() => expect(document.querySelector('progress')?.value).toBe(1048576));
+    const cancel = button('Cancel');
+    report({ ...state, sent: 2097152 });
+    expect(button('Cancel')).toBe(cancel);
+    expect(cancel.hidden).toBe(false);
+    report({ ...state, phase: 'error', error: 'Disk full.' });
+    expect(document.querySelector('[role=alert]').textContent).toBe('Disk full.');
+    expect(cancel.hidden).toBe(true);
+    button('Back to VRCX').click();
+    expect(window.vrcxDesktopAgent.abortTransfer).toHaveBeenCalled();
+});
 
 async function openPage(agent) {
     document.body.innerHTML = '<div id="root"></div>';
@@ -50,16 +81,14 @@ afterEach(() => {
 
 describe('the connection screens of the desktop client', () => {
     it.each([
-        ['dark', '[data-ui].dark {', ':root {'],
-        ['light', '[data-ui] {', 'light) {\n                :root {']
-    ])("has the New UI's %s colours", (_theme, inTheme, inPage) => {
-        const expected = variables(theme, inTheme);
-        const actual = variables(page, inPage);
-        const shared = Object.keys(actual).filter((name) => name in expected);
-        expect(shared).toEqual(expect.arrayContaining(['--background', '--card', '--secondary', '--sidebar']));
-        for (const name of shared) {
-            expect([name, actual[name]]).toEqual([name, expected[name]]);
-        }
+        ['client-desktop/setup.html', ':root {'],
+        ['client-desktop/transfer.html', ':root {'],
+        ['../client-web/index.html', '.sign-in {']
+    ])("%s has the New UI's colours, dark and light", (path, selector) => {
+        const page = read(path);
+        const light = page.slice(page.indexOf('(prefers-color-scheme: light) {'));
+        expectColours(variables(page, selector), variables(theme, '[data-ui].dark {'));
+        expectColours(variables(light, selector), variables(theme, '[data-ui] {'));
     });
 
     it('reuses the stored session of a picked server', async () => {

@@ -21,18 +21,220 @@
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="VRCX" />
-        <meta name="theme-color" content="#1a1a1e" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f3f3" />
+        <meta name="theme-color" content="#141414" />
         <style>
-            /* Only used before the real app mounts (server login gate) —
-               the real app brings its own theme via @/styles/globals.css. */
+            /* The sign-in page, shown before the app and the person's settings are loaded: the New UI's colours and
+               shapes (docs/new-ui.md), dark or light as the system is, as on the desktop client's setup.html. The
+               app mounts into this same page, so every rule but body's, which the app's stylesheet replaces, stays
+               under .sign-in. */
             body {
                 margin: 0;
-                background: #1a1a1e;
-                color: #eee;
+                background: #141414;
                 font-family:
+                    Inter,
+                    'Segoe UI',
                     system-ui,
                     -apple-system,
                     sans-serif;
+            }
+            .sign-in {
+                color-scheme: dark;
+                --background: #141414;
+                --foreground: #f2f2f2;
+                --card: #1e1e1e;
+                --secondary: #2c2c2c;
+                --secondary-hover: #353535;
+                --muted-foreground: #a9a9a9;
+                --border: #353535;
+                --primary: #f2f2f2;
+                --primary-foreground: #151515;
+                --sidebar: #080808;
+                --destructive: #ff6467;
+                display: flex;
+                /* At least the visible height (dvh: without the area a phone's address bar covers), and scrolled when
+                   the form is taller, as the set-up form with its QR code is on a small phone. The padding includes
+                   the safe-area insets: with viewport-fit=cover the page reaches under a notch and the home
+                   indicator, and this page sits outside the app's shell. */
+                min-height: 100vh;
+                min-height: 100dvh;
+                padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+                    calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+                box-sizing: border-box;
+                color: var(--foreground);
+                font-size: 14px;
+                line-height: 20px;
+            }
+            @media (prefers-color-scheme: light) {
+                body {
+                    background: #f3f3f3;
+                }
+                .sign-in {
+                    color-scheme: light;
+                    --background: #f3f3f3;
+                    --foreground: #151515;
+                    --card: #ffffff;
+                    --secondary: #e2e2e2;
+                    --secondary-hover: #d3d3d3;
+                    --muted-foreground: #535353;
+                    --border: #d3d3d3;
+                    --primary: #151515;
+                    --primary-foreground: #ffffff;
+                    --sidebar: #e0e0e0;
+                    --destructive: #c10007;
+                }
+            }
+            .sign-in * {
+                box-sizing: border-box;
+            }
+            .sign-in h1,
+            .sign-in p {
+                margin: 0;
+            }
+            .sign-in [hidden] {
+                display: none !important;
+            }
+            .sign-in .screen {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                width: 100%;
+                max-width: 440px;
+                margin: auto;
+            }
+            .sign-in .heading {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 4px;
+            }
+            .sign-in .heading img {
+                flex: none;
+                width: 40px;
+                height: 40px;
+            }
+            .sign-in .heading > div {
+                flex: 1;
+                min-width: 0;
+            }
+            .sign-in h1 {
+                font-size: 20px;
+                font-weight: 700;
+                line-height: 28px;
+                letter-spacing: -0.025em;
+            }
+            .sign-in .muted {
+                color: var(--muted-foreground);
+            }
+            .sign-in .small {
+                font-size: 12px;
+                line-height: 16px;
+            }
+            .sign-in .ellipsis {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .sign-in .error {
+                color: var(--destructive);
+                font-size: 13px;
+                overflow-wrap: anywhere;
+            }
+            .sign-in .panel {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                padding: 16px;
+                border-radius: 6px;
+                background: var(--card);
+            }
+            .sign-in button,
+            .sign-in input {
+                height: 36px;
+                border: 0;
+                border-radius: 4px;
+                font: inherit;
+                outline: none;
+            }
+            .sign-in button {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                padding: 0 14px;
+                background: var(--secondary);
+                color: var(--foreground);
+                font-weight: 500;
+                white-space: nowrap;
+                cursor: pointer;
+            }
+            .sign-in button:hover {
+                background: var(--secondary-hover);
+            }
+            .sign-in button.primary {
+                background: var(--primary);
+                color: var(--primary-foreground);
+            }
+            .sign-in button.primary:hover {
+                background: color-mix(in srgb, var(--primary) 88%, var(--card));
+            }
+            .sign-in button:disabled {
+                opacity: 0.5;
+                cursor: default;
+            }
+            .sign-in button:focus-visible,
+            .sign-in input:focus-visible {
+                outline: 2px solid var(--primary);
+                outline-offset: 2px;
+            }
+            .sign-in label {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                font-weight: 500;
+            }
+            .sign-in input {
+                width: 100%;
+                padding: 0 12px;
+                background: var(--secondary);
+                color: var(--foreground);
+            }
+            .sign-in input.code {
+                height: 48px;
+                font-size: 20px;
+                font-variant-numeric: tabular-nums;
+                letter-spacing: 0.3em;
+            }
+            .sign-in .qr {
+                align-self: center;
+                max-width: 100%;
+                padding: 8px;
+                border-radius: 4px;
+                background: #fff;
+            }
+            .sign-in .secret {
+                font-family: ui-monospace, Consolas, monospace;
+                text-align: center;
+                overflow-wrap: anywhere;
+                user-select: all;
+            }
+            /* The provider's sign-in is a link, drawn as the main button. */
+            .sign-in a.primary {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                min-height: 36px;
+                padding: 8px 14px;
+                border-radius: 4px;
+                background: var(--primary);
+                color: var(--primary-foreground);
+                font-weight: 500;
+                text-align: center;
+                text-decoration: none;
+            }
+            .sign-in a.primary:focus-visible {
+                outline: 2px solid var(--primary);
+                outline-offset: 2px;
             }
         </style>
     </head>
