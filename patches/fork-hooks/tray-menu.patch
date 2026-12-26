@@ -10,10 +10,10 @@ instance and restarts VRCX. On Windows it is drawn in
 the app's own colours; Linux and macOS draw tray menus themselves. DevTools
 still opens with Ctrl+Shift+I.
 
-On Windows the taskbar button's right-click menu has the status, pages and
-folders too. Windows starts the app again to pick one, so the main process
-hands such a start to the menu, and a restart leaves that argument out, or it
-would set the same status again.
+On Windows the taskbar button's right-click menu has the pages too. Windows
+starts the app again to pick one, so the main process hands such a start to
+the menu, and a restart leaves that argument out, or it would open the same
+page again.
 
 What is in the menus is the fork's (src/composables/useTrayMenu.js, trayMenu.js
 and taskbarMenu.js in src-electron). The edits hand it the tray in place of

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { APP_ID, jumpList, pickedIn, withoutPick } from '../../../../src-electron/taskbarMenu';
+import { exitIfAlreadyRunning } from '../../../../src-electron/singleInstance';
 import { createTrayMenu, nativeTemplate, placeMenu, readModel } from '../../../../src-electron/trayMenu';
 
 const OPEN = { id: 'app:open', label: 'Open VRCX' };
@@ -13,17 +14,23 @@ const MODEL = {
     groups: [
         {
             label: 'VRChat Status',
-            taskbar: true,
             layout: 'choices',
             items: [
                 { id: 'status:active', label: 'Online', status: 'active', checked: true },
                 { id: 'status:busy', label: 'Do Not Disturb', status: 'busy', checked: false }
             ]
         },
-        { label: 'Go to', layout: 'list', items: [{ id: 'page:feed', label: 'Feed', show: true, badge: '3' }] },
+        {
+            label: 'Go to',
+            taskbar: true,
+            layout: 'list',
+            items: [
+                { id: 'page:feed', label: 'Feed', show: true, badge: '3' },
+                { id: 'page:settings', label: 'Settings', show: true }
+            ]
+        },
         {
             label: 'Folders',
-            taskbar: true,
             layout: 'list',
             items: [
                 { id: 'tool:vrc-photos', label: 'Photos', under: 'VRChat' },
@@ -49,10 +56,13 @@ function setup(platform, jumpListResults = []) {
             this.webContents = { send: vi.fn(), on: register, once: register };
             Object.assign(this, {
                 loadFile: vi.fn(),
-                show: vi.fn(),
+                show: vi.fn(() => (this.visible = true)),
                 focus: vi.fn(),
-                hide: vi.fn(),
-                setBounds: vi.fn()
+                hide: vi.fn(() => (this.visible = false)),
+                setBounds: vi.fn(),
+                setOpacity: vi.fn((opacity) => (this.opacity = opacity)),
+                isVisible: () => this.visible === true,
+                isFocused: () => true
             });
             Object.assign(this, { setAlwaysOnTop: vi.fn(), destroy: () => ipc.closed(), isDestroyed: () => false });
             popups.push(this);
@@ -64,6 +74,7 @@ function setup(platform, jumpListResults = []) {
         getJumpListSettings: vi.fn(() => ({ minItems: 10, removedItems: [] })),
         setJumpList: vi.fn(() => jumpListResults.shift() ?? 'ok')
     };
+    const pointer = { x: 1800, y: 1050 };
     const calls = { showMainWindow: vi.fn(), restart: vi.fn(), quit: vi.fn() };
     const menu = createTrayMenu({
         electron: /** @type {any} */ ({
@@ -72,7 +83,7 @@ function setup(platform, jumpListResults = []) {
             ipcMain: { on: register, handle: register },
             Menu: { buildFromTemplate: (template) => template },
             screen: {
-                getCursorScreenPoint: () => ({ x: 1800, y: 1050 }),
+                getCursorScreenPoint: () => pointer,
                 getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } })
             }
         }),
@@ -95,6 +106,7 @@ function setup(platform, jumpListResults = []) {
         calls,
         app,
         menu,
+        pointer,
         sendModel: (model) => ipc['vrcx-tray-menu-set']({ sender: page }, model)
     };
 }
@@ -206,17 +218,65 @@ describe('the styled menu', () => {
         ipc['tray:right-click']({}, icon);
         ipc['tray-menu-drawn']({ sender: popup.webContents }, 500);
         expect(popup.webContents.send).toHaveBeenLastCalledWith('tray-menu-placed');
-        expect(popup.show).not.toHaveBeenCalled();
+        expect(popup.opacity).toBe(0);
         ipc['tray-menu-painted']({ sender: popup.webContents });
+        expect(popup.opacity).toBe(1);
         ipc['tray:right-click']({}, icon);
         vi.runAllTimers();
         expect(popup.show).toHaveBeenCalledOnce();
+        ipc.blur();
+        expect([popup.visible, popup.opacity]).toEqual([false, 0]);
         // A page that never says it was drawn does not keep the menu away.
         vi.advanceTimersByTime(1000);
         ipc['tray:right-click']({}, icon);
         ipc['tray-menu-drawn']({ sender: popup.webContents }, 500);
         vi.runAllTimers();
         expect(popup.show).toHaveBeenCalledTimes(2);
+        expect(popup.opacity).toBe(1);
+    });
+
+    // Why: Electron reports the click when the button goes down; letting go of it took the focus, which closed the
+    // menu, and a second report of the click opened it again.
+    it('stays open when the click that opened it ends, and closes for a click elsewhere', () => {
+        const { ipc, popups, pointer, sendModel } = setup('win32');
+        sendModel(MODEL);
+        const [popup] = popups;
+        ipc['did-finish-load']();
+        Object.assign(pointer, { x: icon.x + 5, y: icon.y + 5 });
+        ipc['tray:right-click']({}, icon);
+        draw(ipc, popup);
+        vi.advanceTimersByTime(500);
+        ipc.blur();
+        vi.advanceTimersByTime(100);
+        expect(popup.focus).toHaveBeenCalledOnce();
+        ipc['tray:right-click']({}, icon);
+        expect(popup.hide).not.toHaveBeenCalled();
+        expect(popup.show).toHaveBeenCalledOnce();
+        Object.assign(pointer, { x: 10, y: 10 });
+        ipc.blur();
+        expect(popup.visible).toBe(false);
+    });
+
+    it('closes when it cannot have the focus back, and when the icon is clicked to open the window', () => {
+        const { ipc, popups, pointer, sendModel } = setup('win32');
+        sendModel(MODEL);
+        const [popup] = popups;
+        ipc['did-finish-load']();
+        Object.assign(pointer, { x: icon.x + 5, y: icon.y + 5 });
+        const open = () => {
+            vi.advanceTimersByTime(1000);
+            ipc['tray:right-click']({}, icon);
+            draw(ipc, popup);
+            expect(popup.visible).toBe(true);
+        };
+        open();
+        ipc['tray:click']();
+        expect(popup.visible).toBe(false);
+        open();
+        popup.isFocused = () => false;
+        ipc.blur();
+        vi.advanceTimersByTime(100);
+        expect(popup.visible).toBe(false);
     });
 
     it('is made on the way to the icon when no page has loaded, and again after a crash', () => {
@@ -235,6 +295,7 @@ describe('the styled menu', () => {
         sendModel(MODEL);
         ipc['did-finish-load']();
         const open = (bounds) => {
+            ipc.blur?.();
             vi.advanceTimersByTime(1000);
             ipc['tray:right-click']({}, bounds);
             draw(ipc, popups[0]);
@@ -299,15 +360,12 @@ describe('the styled menu', () => {
 describe("the taskbar button's menu", () => {
     const start = (id) => ['VRCX.exe', '--vrcx-pick=' + encodeURIComponent(id), '--allow-file-access'];
 
-    it('holds what the page marks for it, with folders among the tasks Windows never cuts', () => {
+    it('holds only what the page marks for it', () => {
         const { app, sendModel } = setup('win32');
         sendModel(MODEL);
         const [list] = app.setJumpList.mock.lastCall;
-        expect(list.map(({ type, name }) => [type, name])).toEqual([
-            ['custom', 'VRChat Status'],
-            ['tasks', undefined]
-        ]);
-        expect(list[1].items.map((item) => item.title)).toEqual(['VRChat Photos', 'VRChat Data', 'VRCX Data']);
+        expect(list.map(({ type, name }) => [type, name])).toEqual([['custom', 'Go to']]);
+        expect(list[0].items.map((item) => item.title)).toEqual(['Feed', 'Settings']);
         sendModel({ ...MODEL, subtitle: 'Another world' });
         expect(app.setJumpList).toHaveBeenCalledOnce();
         sendModel(null);
@@ -319,7 +377,7 @@ describe("the taskbar button's menu", () => {
         sendModel(MODEL);
         const [list] = app.setJumpList.mock.lastCall;
         expect(list).toHaveLength(1);
-        expect(list[0].items).toHaveLength(5);
+        expect(list[0]).toMatchObject({ type: 'tasks', items: [{ title: 'Feed' }, { title: 'Settings' }] });
     });
 
     // Why: Windows leaves out a whole category that has a shortcut in it the user has just removed.
@@ -328,10 +386,10 @@ describe("the taskbar button's menu", () => {
         const [{ items }] = jumpList(readModel(MODEL), process.execPath);
         app.getJumpListSettings.mockReturnValue({ minItems: 10, removedItems: [items[1]] });
         sendModel(MODEL);
-        expect(app.setJumpList.mock.lastCall[0][0].items.map((item) => item.title)).toEqual(['Online']);
+        expect(app.setJumpList.mock.lastCall[0][0].items.map((item) => item.title)).toEqual(['Feed']);
         app.getJumpListSettings.mockReturnValue({ minItems: 10, removedItems: items });
         sendModel({ ...MODEL, groups: MODEL.groups.map((group) => ({ ...group, label: `${group.label}!` })) });
-        expect(app.setJumpList.mock.lastCall[0].map((category) => category.type)).toEqual(['tasks']);
+        expect(app.setJumpList.mock.lastCall[0]).toEqual([]);
     });
 
     it('is only for Windows', () => {
@@ -351,20 +409,21 @@ describe("the taskbar button's menu", () => {
 
     it('survives its own arguments, and is not repeated by a restart', () => {
         const [{ items }] = jumpList(readModel(MODEL), 'VRCX.exe');
-        expect(items.map((item) => pickedIn(['VRCX.exe', item.args]))).toEqual(['status:active', 'status:busy']);
+        expect(items.map((item) => pickedIn(['VRCX.exe', item.args]))).toEqual(['page:feed', 'page:settings']);
         expect(items.every((item) => !item.args.includes(' '))).toBe(true);
         expect(pickedIn(['VRCX.exe', '--vrcx-pick=%'])).toBe('');
         expect(withoutPick(['--startup', items[0].args])).toEqual(['--startup']);
     });
 
-    it('changes the status without opening the window, and nothing it does not offer', () => {
+    it('opens the page picked, and does nothing it does not offer', () => {
         const { menu, page, calls, sendModel } = setup('win32');
         sendModel(MODEL);
         expect(menu.takeLaunch(['VRCX.exe', 'vrcx://user/x'])).toBe(false);
-        expect(menu.takeLaunch(start('status:busy'))).toBe(true);
-        expect(page.send).toHaveBeenLastCalledWith('trayMenuPicked', 'status:busy');
-        expect(calls.showMainWindow).not.toHaveBeenCalled();
-        menu.takeLaunch(start('a-switch'));
+        expect(menu.takeLaunch(start('page:feed'))).toBe(true);
+        expect(page.send).toHaveBeenLastCalledWith('trayMenuPicked', 'page:feed');
+        expect(calls.showMainWindow).toHaveBeenCalledOnce();
+        // A list from an older version can still have the status in it.
+        menu.takeLaunch(start('status:busy'));
         menu.takeLaunch(start('app:quit'));
         expect(page.send).toHaveBeenCalledOnce();
         expect(calls.quit).not.toHaveBeenCalled();
@@ -372,11 +431,34 @@ describe("the taskbar button's menu", () => {
 
     it('waits for the account when it started the app, and then does it once', () => {
         const { menu, page, sendModel } = setup('win32');
-        menu.takeLaunch(start('status:busy'));
+        menu.takeLaunch(start('page:feed'));
         expect(page.send).not.toHaveBeenCalled();
         sendModel(MODEL);
         sendModel({ ...MODEL, subtitle: 'x' });
         expect(page.send).toHaveBeenCalledOnce();
+    });
+});
+
+describe('a start of the app while it is running', () => {
+    // Why: app.quit() let the copy go on to open a window and refresh the session the running app was signed in with.
+    it('ends there, before it loads anything', () => {
+        const app = { requestSingleInstanceLock: vi.fn(() => false), exit: vi.fn() };
+        const exitProcess = vi.fn();
+        exitIfAlreadyRunning(app, exitProcess);
+        expect(app.exit).toHaveBeenCalledWith(0);
+        expect(exitProcess).toHaveBeenCalledWith(0);
+        const main = readFileSync(path.resolve(import.meta.dirname, '../../../../src-electron/main.js'), 'utf8');
+        const at = main.indexOf('exitIfAlreadyRunning(app)');
+        expect(at).toBeGreaterThan(main.indexOf("app.setPath('userData'"));
+        expect(at).toBeLessThan(main.indexOf('VRCX-Headless.cjs'));
+    });
+
+    it('goes on when it is the only one', () => {
+        const app = { requestSingleInstanceLock: () => true, exit: vi.fn() };
+        const exitProcess = vi.fn();
+        exitIfAlreadyRunning(app, exitProcess);
+        expect(app.exit).not.toHaveBeenCalled();
+        expect(exitProcess).not.toHaveBeenCalled();
     });
 });
 

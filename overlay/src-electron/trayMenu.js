@@ -43,6 +43,10 @@ const GAP = 4;
 const SAME_CLICK_MS = 300;
 /** How long the menu's first picture at its new size is waited for. */
 const PAINT_LIMIT_MS = 150;
+/** How long after it opened the click that opened it can still take the focus away: the button's release does. */
+const CLICK_END_MS = 1000;
+/** Before the focus is taken back, as Windows is still moving it when it says it has gone. */
+const REFOCUS_MS = 30;
 
 const text = (value, max = 80) => (typeof value === 'string' ? value.slice(0, max) : '');
 
@@ -181,8 +185,11 @@ function createTrayMenu({
     /** Whether it was asked for and is not up yet. */
     let isOpening = false;
     let openedAt = -Infinity;
+    let shownAt = -Infinity;
     /** @type {NodeJS.Timeout | undefined} */
     let paintLimit;
+    /** @type {NodeJS.Timeout | undefined} */
+    let refocus;
     /** @type {Rectangle} The icon's place at the click. */
     let anchor = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -260,7 +267,16 @@ function createTrayMenu({
             }
         });
         popup.setAlwaysOnTop(true, 'pop-up-menu');
-        popup.on('blur', () => popup?.hide());
+        // Windows can show a transparent window's old picture, or none, before the new one: it comes up unseen first.
+        popup.setOpacity(0);
+        popup.on('blur', () => {
+            if (Date.now() - shownAt < CLICK_END_MS && isPointerOnIcon()) {
+                clearTimeout(refocus);
+                refocus = setTimeout(takeFocusBack, REFOCUS_MS);
+            } else {
+                hidePopup();
+            }
+        });
         popup.on('closed', () => (popup = null));
         // The next right click makes a new one.
         popup.webContents.on('render-process-gone', () => popup?.destroy());
@@ -273,6 +289,29 @@ function createTrayMenu({
         popup.loadFile(path.join(rootDir, 'client-desktop/tray-menu.html'));
     }
 
+    function takeFocusBack() {
+        if (popup?.isVisible()) {
+            popup.focus();
+            // Without the focus it would not notice a click elsewhere.
+            if (!popup.isFocused()) {
+                hidePopup();
+            }
+        }
+    }
+
+    function hidePopup() {
+        clearTimeout(paintLimit);
+        clearTimeout(refocus);
+        isOpening = false;
+        popup?.setOpacity(0);
+        popup?.hide();
+    }
+
+    function isPointerOnIcon() {
+        const { x, y } = screen.getCursorScreenPoint();
+        return x >= anchor.x && x < anchor.x + anchor.width && y >= anchor.y && y < anchor.y + anchor.height;
+    }
+
     /** @param {Rectangle} [icon] Empty when Windows cannot tell where the icon is */
     function openPopup(icon) {
         const now = Date.now();
@@ -280,6 +319,12 @@ function createTrayMenu({
             return;
         }
         openedAt = now;
+        if (popup?.isVisible()) {
+            // The same click once more, at the button's release, or another one: it is open already.
+            shownAt = now;
+            popup.focus();
+            return;
+        }
         anchor = icon?.width ? icon : { ...screen.getCursorScreenPoint(), width: 0, height: 0 };
         isOpening = true;
         preparePopup();
@@ -299,24 +344,24 @@ function createTrayMenu({
         // Twice: moving to a display with another scale makes Windows resize it after the first.
         popup.setBounds(bounds);
         popup.setBounds(bounds);
-        // Shown at once, it would flash up with the picture of its last size before this one.
+        shownAt = Date.now();
+        popup.show();
         popup.webContents.send('tray-menu-placed');
         clearTimeout(paintLimit);
-        paintLimit = setTimeout(showPopup, PAINT_LIMIT_MS);
+        paintLimit = setTimeout(revealPopup, PAINT_LIMIT_MS);
     });
 
-    function showPopup() {
+    function revealPopup() {
         clearTimeout(paintLimit);
         if (isOpening && popup && !popup.isDestroyed()) {
             isOpening = false;
-            popup.show();
-            popup.focus();
+            popup.setOpacity(1);
         }
     }
 
     ipcMain.on('tray-menu-painted', (event) => {
         if (isPopup(event)) {
-            showPopup();
+            revealPopup();
         }
     });
 
@@ -324,7 +369,7 @@ function createTrayMenu({
         if (!isPopup(event)) {
             return;
         }
-        popup.hide();
+        hidePopup();
         const item = [OPEN, ...styledGroups().flatMap((group) => /** @type {Item[]} */ (group.items))].find(
             (entry) => entry.id === id
         );
@@ -396,6 +441,8 @@ function createTrayMenu({
             shownNative = '';
             if (isStyled) {
                 tray.on('right-click', (_event, bounds) => openPopup(bounds));
+                // It opens the window, with the pointer still on the icon.
+                tray.on('click', hidePopup);
                 // Before the app's page has loaded, or without one.
                 tray.on('mouse-enter', preparePopup);
             } else {

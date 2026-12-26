@@ -122,3 +122,4 @@ performance/bulk-friend-states.patch
 performance/kept-date-formatters.patch
 activity/full-cache-in-growing-steps.patch
 fork-hooks/settings-search.patch
+startup-and-host-os/second-launch-stops-early.patch

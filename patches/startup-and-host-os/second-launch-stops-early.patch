@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: End a second start before it can sign the running app out
+
+Starting VRCX while it was already running, by a vrcx:// link, a shortcut or
+an entry of the Windows taskbar button's menu, loaded all of it before it
+looked for the running one, and then only asked to quit. Until that took
+effect it opened a window of its own and refreshed the server session, which
+revokes the token the running app holds: every request there was then refused.
+
+It now looks as soon as the data folder is known, and stops there
+(src-electron/singleInstance.js). Only main.js runs early enough. Upstream's
+own check stays further down, where it takes the other start's command.
+
+Patch-Topic: startup-and-host-os
+Patch-Name: second-launch-stops-early
+---
+ src-electron/main.js | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src-electron/main.js b/src-electron/main.js
+index b7428a34dfdd9e09d9c4d5c332f10a43a017177f..4ddf3c6022a920722fcced7aa5b4fbcfd8222880 100644
+--- a/src-electron/main.js
++++ b/src-electron/main.js
+@@ -153,6 +153,7 @@ try {
+     process.exit(1);
+ }
+ app.setPath('userData', userDataPath);
++require('./singleInstance').exitIfAlreadyRunning(app); // fork
+ 
+ /**
+  * Generates a RuntimeIdentifier used by dotnet tooling to identify different builds.

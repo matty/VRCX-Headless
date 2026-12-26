@@ -79,7 +79,6 @@ export function useTrayMenu({ triggerTool }) {
                 {
                     label: t('status.title'),
                     layout: 'choices',
-                    taskbar: true,
                     items: STATUSES.map(([value, key]) => ({
                         id: `status:${value}`,
                         label: t(`dialog.user.status.${key}`),
@@ -102,7 +101,6 @@ export function useTrayMenu({ triggerTool }) {
                 {
                     label: t('tray_menu.folders'),
                     layout: 'list',
-                    taskbar: true,
                     items: FOLDERS.map(([key, under, label]) => ({
                         id: `tool:${key}`,
                         label: t(`tray_menu.${label}`),

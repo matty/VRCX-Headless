@@ -1,6 +1,6 @@
 /**
- * Fork-only: the menu of the app's taskbar button on Windows, its jump list, with the tray menu's shortcuts
- * (trayMenu.js) in it.
+ * Fork-only: the menu of the app's taskbar button on Windows, its jump list, with the tray menu's pages (trayMenu.js)
+ * in it.
  *
  * Windows draws it, and keeps it while the app is closed. Picking an entry starts the app once more with an argument
  * naming it, which the running app takes over (`second-instance` in main.js) or a closed one starts with.
@@ -38,30 +38,20 @@ const withoutPick = (args) => args.filter((arg) => !arg.startsWith(PICK_ARGUMENT
  * @returns {import('electron').JumpListCategory[]}
  */
 function jumpList(model, program) {
-    const categories = model.groups
+    return model.groups
         .filter((group) => group.taskbar)
         .map((group) => ({
+            type: /** @type {const} */ ('custom'),
             name: group.label,
             items: group.items.map((item) => ({
                 type: /** @type {const} */ ('task'),
-                title: item.under ? `${item.under} ${item.label}` : item.label,
+                title: item.label,
                 program,
                 args: PICK_ARGUMENT + encodeURIComponent(item.id),
                 iconPath: program,
                 iconIndex: 0
-            })),
-            isFolders: group.items.some((item) => item.under)
+            }))
         }));
-    // Windows cuts named categories short when they are long together, but always shows its own "Tasks" whole.
-    return [
-        ...categories
-            .filter((category) => !category.isFolders)
-            .map(({ name, items }) => ({ type: /** @type {const} */ ('custom'), name, items })),
-        {
-            type: /** @type {const} */ ('tasks'),
-            items: categories.filter((category) => category.isFolders).flatMap((category) => category.items)
-        }
-    ];
 }
 
 /**
@@ -73,11 +63,7 @@ function jumpList(model, program) {
 function withoutRemoved(categories, removed) {
     const gone = new Set(removed.map((item) => item.args));
     return categories
-        .map((category) =>
-            category.type === 'custom'
-                ? { ...category, items: category.items.filter((item) => !gone.has(item.args)) }
-                : category
-        )
+        .map((category) => ({ ...category, items: category.items.filter((item) => !gone.has(item.args)) }))
         .filter((category) => category.items.length > 0);
 }
 

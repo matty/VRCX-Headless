@@ -65,7 +65,7 @@ Everything here is on top of upstream VRCX, which keeps working as before. This 
 - **Per-device setting overrides**: a setting shared across your devices can be overridden on one device only, kept on that device and falling back to the shared value if it goes stale. "Start at startup" is the first.
 - **Persistent invite notifications** that stay on screen until dismissed while the game is closed.
 - **Customizable tray and in-app notification dot colors** per notification type.
-- **Tray menu with shortcuts**: right-click the tray icon to set your VRChat status, open a page (with its counts), open your photo and data folders, mark notifications as read or rejoin your last instance. On Windows it takes the app's own look, and the taskbar button's right-click menu has the status, pages and folders too.
+- **Tray menu with shortcuts**: right-click the tray icon to set your VRChat status, open a page (with its counts), open your photo and data folders, mark notifications as read or rejoin your last instance. On Windows it takes the app's own look, and the taskbar button's right-click menu has the pages too.
 - **Temporary auto-accept for specific friends** (Auto Change Status dialog): pick friends whose invite requests are accepted automatically, for example in case you fall asleep. It's off by default. With a VRCX server the server keeps the list and answers the requests, so it keeps working with every app closed, and it switches itself off after the hours you set (12 by default); a list that was on before you upgraded must be turned on again. In a desktop app in local mode it survives an app restart or update, but not a system restart.
 
 ### UI and behaviour changes

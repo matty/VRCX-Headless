@@ -79,7 +79,7 @@ function finishReturnToLocal(storage, vrcxPath) {
     if (!hasIncoming(file)) {
         return true;
     }
-    // `main.js` takes the lock, and quits without it, only after this. Asking twice is harmless.
+    // `main.js` has taken the lock before this (singleInstance.js). Asking twice is harmless.
     if (!require('electron').app.requestSingleInstanceLock()) {
         return false;
     }
