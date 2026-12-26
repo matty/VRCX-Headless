@@ -21,6 +21,7 @@
 import { watch } from 'vue';
 
 import { runAsCatchUp } from './ingest/catch-up-scope.ts';
+import configRepository from '../../vrcx-patched/src/services/config.js';
 import { watchState } from '../../vrcx-patched/src/services/watchState.js';
 import { wsState } from '../../vrcx-patched/src/services/websocket.js';
 import { log } from './log.ts';
@@ -80,13 +81,17 @@ export async function loginWithCredentials(
  * Restores a previously saved session (cookie + `savedCredentials`), the
  * same way the desktop app does on startup. Resolves `null` rather than
  * rejecting when there is nothing to restore — "not logged in" is an
- * expected outcome here, not a failure.
+ * expected outcome here, not a failure. With no saved user, upstream tries no
+ * login, so there is nothing to wait for either.
  */
 export async function restoreSession(
     stores: ReturnType<typeof import('../../vrcx-patched/src/stores/index.js').createGlobalStores>,
     { timeoutMs = 30_000 }: { timeoutMs?: number } = {}
 ): Promise<any> {
     await stores.auth.autoLoginAfterMounted();
+    if (!watchState.isLoggedIn && (await configRepository.getString('lastUserLoggedIn', null)) === null) {
+        return null;
+    }
     try {
         await waitUntil(() => watchState.isLoggedIn, timeoutMs, 'Timed out waiting for session restore');
     } catch {
