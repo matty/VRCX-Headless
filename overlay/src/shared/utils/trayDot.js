@@ -94,17 +94,15 @@ export function resolveTrayDotColor(rules, pendingTypes) {
 
 /**
  * Icon file for a color (basename, no extension): `VRCX_notify` for red since
- * that's the original asset, `VRCX_dark…` for the dark icon.
+ * that's the original asset.
  *
  * @param {string | null} color
- * @param {boolean} [dark]
  */
-export function trayDotIconName(color, dark = false) {
-    const base = dark ? 'VRCX_dark' : 'VRCX';
+export function trayDotIconName(color) {
     if (!color) {
-        return base;
+        return 'VRCX';
     }
-    return color === 'red' ? `${base}_notify` : `${base}_notify_${color}`;
+    return color === 'red' ? 'VRCX_notify' : `VRCX_notify_${color}`;
 }
 
 /**

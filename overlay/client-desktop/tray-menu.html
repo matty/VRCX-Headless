@@ -52,30 +52,25 @@
                 box-shadow: 0 4px 10px rgb(0 0 0 / 35%);
                 outline: none;
             }
-            header {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                padding: 6px 8px 8px;
-            }
-            header img {
+            .header img {
                 width: 32px;
                 height: 32px;
             }
-            header div {
+            .header .words {
+                flex: 1;
                 min-width: 0;
             }
-            header div > *,
+            .words > *,
             .label {
                 display: block;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
             }
-            header strong {
+            .header strong {
                 font-weight: 600;
             }
-            header small,
+            .header small,
             h2 {
                 color: var(--muted-foreground);
                 font-size: 12px;
@@ -107,6 +102,14 @@
                 text-align: left;
                 cursor: default;
                 outline: none;
+            }
+            button.header {
+                gap: 10px;
+                margin-bottom: 4px;
+                padding: 8px;
+            }
+            .header .open {
+                margin-top: 6px;
             }
             button:focus {
                 background: var(--accent);

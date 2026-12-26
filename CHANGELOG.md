@@ -2,6 +2,14 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.28.0 (2026-12-26)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Bring back the old app icon, and fix the tray menu's delay, position and double flash on Windows ([#101](https://github.com/matty/VRCX-Headless/pull/101)) by [@matty](https://github.com/matty)
+
 ## v20261114.27.0 (2026-12-26)
 
 The server container must be redeployed for this release.
