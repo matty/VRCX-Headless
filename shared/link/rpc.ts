@@ -14,7 +14,7 @@ import { randomId as newRandomId } from './random-id.ts';
 import { decodeRpcValue, stringifyRpc } from '../protocol/codec.ts';
 import { CONFIG_READS, DB_MAINTENANCE_METHODS } from '../protocol/access.ts';
 import { dbManifestEntry } from '../protocol/db-manifest.ts';
-import type { LinkState, ToastLevel } from './actions.ts';
+import type { LinkState, SavingProgress, ToastLevel } from './actions.ts';
 import { readTwinFor } from './read-twins.ts';
 import type { LinkTransport, RpcTransportResult } from './transport.ts';
 
@@ -37,6 +37,8 @@ export const RPC_TIMINGS = {
     windowMs: 60_000,
     backoffFirstMs: 500,
     backoffMaxMs: 5_000,
+    /** A change still being tried after this long is reported as slow (`onSaving`). */
+    slowAfterMs: 2_000,
     /** `request.status` answers "running" at most this often in a row before the link waits for the next connection. */
     runningAsksMax: 15
 };
@@ -158,6 +160,7 @@ export function createLinkRpc({
     transport,
     clientId,
     toast,
+    onSaving = () => {},
     state,
     timers,
     now = () => Date.now(),
@@ -167,6 +170,7 @@ export function createLinkRpc({
     transport: LinkTransport;
     clientId: string;
     toast: (level: ToastLevel, text: string) => void;
+    onSaving?: (progress: SavingProgress) => void;
     state: () => LinkState;
     timers: Timers;
     /** The wall clock: it keeps counting while the machine sleeps, as `heldFor` must. */
@@ -175,6 +179,20 @@ export function createLinkRpc({
     log?: Pick<Console, 'warn'>;
 }) {
     const kept = new Map<string, Kept>();
+
+    /** The changes reported as slow and not ended yet. */
+    const slow = new Set<string>();
+
+    function reportSaving(attempt: number, firstAttemptAt: number, outcome?: SavingProgress['outcome']) {
+        const waitedMs = Math.max(0, now() - firstAttemptAt);
+        onSaving({
+            waiting: slow.size,
+            attempt,
+            waitedMs,
+            limitMs: RPC_TIMINGS.windowMs,
+            ...(outcome ? { outcome } : {})
+        });
+    }
 
     /** Shows what became of a call, and marks its error so nothing else reports it. */
     function shown(error: LinkRpcError, level: ToastLevel, text: string): LinkRpcError {
@@ -216,13 +234,22 @@ export function createLinkRpc({
         let delay = RPC_TIMINGS.backoffFirstMs;
         let mayHaveRun = false;
         let lastError = '';
+        let attempts = 0;
+        const endSlow = (outcome: 'saved' | 'failed') => {
+            if (slow.delete(id)) {
+                reportSaving(attempts, firstAttemptAt, outcome);
+            }
+        };
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop -- each attempt follows the last's failure
             const attempt = classify(await transport.rpc(body, headers, { timeoutMs }), name, write);
+            attempts += 1;
             if (attempt.kind === 'value') {
+                endSlow('saved');
                 return attempt.value;
             }
             if (attempt.kind === 'fail') {
+                endSlow('failed');
                 if (attempt.signedOut && write && mayHaveRun) {
                     // An earlier attempt may have run: its outcome is unknown, not refused.
                     break;
@@ -230,6 +257,7 @@ export function createLinkRpc({
                 throw attempt.toast ? shown(attempt.error, ...attempt.toast) : attempt.error;
             }
             if (attempt.kind === 'bodyUnavailable') {
+                endSlow('failed');
                 const lost = () => {
                     const error = new LinkRpcError(attempt.error, 'bodyUnavailable');
                     return write ? shown(error, 'success', RPC_TOASTS.savedNoReply) : error;
@@ -250,6 +278,10 @@ export function createLinkRpc({
             if (now() - firstAttemptAt + delay > RPC_TIMINGS.windowMs) {
                 break;
             }
+            if (write && now() - firstAttemptAt >= RPC_TIMINGS.slowAfterMs) {
+                slow.add(id);
+                reportSaving(attempts, firstAttemptAt);
+            }
             // oxlint-disable-next-line eslint/no-await-in-loop -- the back-off between attempts
             await sleep(delay);
             delay = Math.min(delay * 2, RPC_TIMINGS.backoffMaxMs);
@@ -262,8 +294,12 @@ export function createLinkRpc({
                 // The link stopped after an attempt that may have run: say the outcome is unknown.
                 break;
             }
+            if (state() === 'stopped' || state() === 'versionMismatch') {
+                endSlow('failed');
+            }
             refuseIfStopped();
         }
+        endSlow('failed');
         if (!mayHaveRun) {
             const error = new LinkRpcError(
                 `Could not reach the VRCX server for ${name}${write ? '; the change was not saved' : ''}`,

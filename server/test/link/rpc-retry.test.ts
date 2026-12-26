@@ -87,6 +87,36 @@ describe('link rpc retries', () => {
         expect(sent[0].timeoutMs).toBe(30_000);
     });
 
+    it('reports a change that takes longer than two seconds, and how it ended', async () => {
+        const { link, actions } = setUp((_sent, index) =>
+            index < 4 ? { kind: 'unknown', error: 'reset' } : ok('stored')
+        );
+        await settle(link.rpc(...WRITE), 20_000);
+        expect(vi.mocked(actions.onSaving).mock.calls.map(([progress]) => progress)).toEqual([
+            { waiting: 1, attempt: 4, waitedMs: 3_500, limitMs: 60_000 },
+            { waiting: 0, attempt: 5, waitedMs: 7_500, limitMs: 60_000, outcome: 'saved' }
+        ]);
+    });
+
+    it('says a slow change failed before the toast that says why', async () => {
+        const { link, actions } = setUp(() => ({ kind: 'refused' }));
+        await settle(link.rpc(...WRITE));
+        const last = vi.mocked(actions.onSaving).mock.calls.at(-1)?.[0];
+        expect(last).toMatchObject({ waiting: 0, outcome: 'failed' });
+        expect(vi.mocked(actions.onSaving).mock.invocationCallOrder.at(-1)).toBeLessThan(
+            vi.mocked(actions.toast).mock.invocationCallOrder[0]
+        );
+    });
+
+    it('reports neither a quick change nor a read', async () => {
+        const quick = setUp((_sent, index) => (index === 0 ? { kind: 'refused' } : ok()));
+        await settle(quick.link.rpc(...WRITE), 5_000);
+        expect(quick.actions.onSaving).not.toHaveBeenCalled();
+        const read = setUp(() => ({ kind: 'refused' }));
+        await settle(read.link.rpc(...READ));
+        expect(read.actions.onSaving).not.toHaveBeenCalled();
+    });
+
     it('gives each call its own request id', async () => {
         const { link, sent } = setUp(() => ok());
         await link.rpc(...WRITE);

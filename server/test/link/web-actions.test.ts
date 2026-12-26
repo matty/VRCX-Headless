@@ -2,7 +2,7 @@
  * The web client's link actions (`client-web/shims/link-actions.ts`): each
  * calls the upstream function it stands for, with upstream mocked.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const upstream = vi.hoisted(() => ({
     watchState: { isLoggedIn: true, isFriendsLoaded: true },
@@ -25,6 +25,8 @@ const upstream = vi.hoisted(() => ({
         success: vi.fn(),
         warning: vi.fn(),
         error: vi.fn(),
+        loading: vi.fn(),
+        dismiss: vi.fn(),
         getToasts: vi.fn(() => [] as unknown[])
     },
     rpcCall: vi.fn(),
@@ -185,6 +187,74 @@ describe('web link actions', () => {
         // Gone from the screen: a new failure is shown again.
         actions.toast('error', text);
         expect(upstream.toast.error).toHaveBeenCalledTimes(2);
+    });
+
+    describe('with the New UI, whose pop-ups count and show progress', () => {
+        const SAVED = 'vrcx-saving-change';
+        const progress = { waiting: 1, attempt: 4, waitedMs: 3_500, limitMs: 60_000 };
+        const onScreen = (...toasts: unknown[]) => upstream.toast.getToasts.mockReturnValue(toasts);
+        beforeEach(() => {
+            vi.useFakeTimers();
+            vi.stubGlobal('document', { documentElement: { getAttribute: () => 'new' } });
+            for (const mock of Object.values(upstream.toast)) mock.mockClear();
+        });
+        afterEach(() => {
+            // Ends the change, so the next test starts without one.
+            build().actions.onSaving({ ...progress, waiting: 0, outcome: 'failed' });
+            vi.runAllTimers();
+            vi.useRealTimers();
+            vi.unstubAllGlobals();
+            onScreen();
+        });
+
+        it('hands on a message that is still on screen, to be counted', () => {
+            onScreen({ id: 1, type: 'error', title: 'No' });
+            build().actions.toast('error', 'No');
+            expect(upstream.toast.error).toHaveBeenCalledTimes(1);
+        });
+
+        it('turns the card of a slow change into "saved"', () => {
+            const { actions } = build();
+            actions.onSaving(progress);
+            expect(upstream.toast.loading).toHaveBeenCalledWith('Saving your change', { id: SAVED, saving: progress });
+            onScreen({ id: SAVED, type: 'loading' });
+            actions.onSaving({ ...progress, waiting: 0, outcome: 'saved' });
+            expect(upstream.toast.success).toHaveBeenCalledWith('Your change was saved.', {
+                id: SAVED,
+                duration: 5000
+            });
+        });
+
+        it('turns it into the failure, or takes it away when nothing says why', () => {
+            const { actions } = build();
+            onScreen({ id: SAVED, type: 'loading' });
+            actions.onSaving(progress);
+            actions.onSaving({ ...progress, waiting: 0, outcome: 'failed' });
+            actions.toast('error', 'Not saved');
+            expect(upstream.toast.error).toHaveBeenCalledWith('Not saved', { id: SAVED, duration: undefined });
+            vi.runAllTimers();
+            expect(upstream.toast.dismiss).not.toHaveBeenCalled();
+            actions.onSaving(progress);
+            actions.onSaving({ ...progress, waiting: 0, outcome: 'failed' });
+            vi.runAllTimers();
+            expect(upstream.toast.dismiss).toHaveBeenCalledWith(SAVED);
+        });
+
+        it('does not bring back a card closed by hand', () => {
+            const { actions } = build();
+            actions.onSaving(progress);
+            onScreen();
+            actions.onSaving({ ...progress, attempt: 5 });
+            expect(upstream.toast.loading).toHaveBeenCalledTimes(1);
+            actions.onSaving({ ...progress, waiting: 0, outcome: 'saved' });
+            expect(upstream.toast.success).not.toHaveBeenCalled();
+        });
+    });
+
+    it('shows no card for a slow change without the New UI', () => {
+        upstream.toast.loading.mockClear();
+        build().actions.onSaving({ waiting: 1, attempt: 4, waitedMs: 3_500, limitMs: 60_000 });
+        expect(upstream.toast.loading).not.toHaveBeenCalled();
     });
 
     it('refreshes the prints when the server deleted an old one', async () => {

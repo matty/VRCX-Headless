@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Draw the pop-up notifications in the New UI's own cards
+
+A toast closed after four seconds whether or not it had been read, said one
+line and showed no sign of how long was left. With the New UI on, a card
+with a countdown takes its place: it waits while it is read, opens to show
+what is behind it, and counts the same message instead of stacking it. With
+the switch off the toaster is upstream's.
+
+The call sites and the toasts are unchanged; only what draws them differs.
+App.vue is where the toaster is placed. Aliasing vue-sonner or upstream's
+wrapper would replace it with the switch off as well.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-popups
+---
+ src/App.vue | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/App.vue b/src/App.vue
+index 357ab88febe4a101083fcb8b8c58e0f56af8d56f..0f0affbb2a8710fa783f1fc0cc02a9a5957b14d5 100644
+--- a/src/App.vue
++++ b/src/App.vue
+@@ -7,7 +7,8 @@
+             class="flex w-screen h-screen overflow-hidden cursor-default [&>.x-container]:pt-[15px]"
+             :class="{ 'pt-7': isMacOS }">
+             <RouterView></RouterView>
+-            <Toaster position="top-center" :theme="theme"></Toaster>
++            <NotificationStack v-if="isNewUi" position="top-center" /><!-- fork -->
++            <Toaster v-else position="top-center" :theme="theme"></Toaster>
+ 
+             <AlertDialogModal></AlertDialogModal>
+             <OpenExternalLinkDialog></OpenExternalLinkDialog>
+@@ -34,10 +35,12 @@
+     import { TooltipProvider } from './components/ui/tooltip';
+     import { createGlobalStores } from './stores';
+     import { initNoty } from './plugins/noty';
++    import { isNewUi } from './newui/newUi'; // fork
+ 
+     import AlertDialogModal from './components/ui/alert-dialog/AlertDialogModal.vue';
+     import DatabaseUpgradeDialog from './components/dialogs/DatabaseUpgradeDialog.vue';
+     import MacOSTitleBar from './components/MacOSTitleBar.vue';
++    import NotificationStack from './newui/components/NotificationStack.vue'; // fork
+     import OpenExternalLinkDialog from './components/dialogs/OpenExternalLinkDialog.vue';
+     import OtpDialogModal from './components/ui/dialog/OtpDialogModal.vue';
+     import PromptDialogModal from './components/ui/dialog/PromptDialogModal.vue';

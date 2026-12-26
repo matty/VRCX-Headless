@@ -10,7 +10,7 @@
 import { watch } from 'vue';
 import { toast } from 'vue-sonner';
 
-import type { LinkActions, LinkState, ToastLevel } from '../../shared/link/actions.ts';
+import type { LinkActions, LinkState, SavingProgress, ToastLevel } from '../../shared/link/actions.ts';
 import { applyObserved, type ObservedActions, type ObservedAppliers } from '../../shared/link/observed.ts';
 import type { RowRouter } from '../../shared/link/row-router.ts';
 import type { PipelineStandIn } from '../../shared/link/stand-in.ts';
@@ -277,15 +277,65 @@ export async function applyServerNotification(json: unknown, { muted = false }: 
     }
 }
 
+/** The New UI (`overlay/src/newui/newUi.js`) draws its own pop-ups, which count repeats and show progress. */
+const isNewUi = () => globalThis.document?.documentElement?.getAttribute?.('data-ui') === 'new';
+
+/** The one card for changes the server has not answered. */
+const SAVING_ID = 'vrcx-saving-change';
+const SAVED_MS = 5000;
+const isSavingCardUp = () => toast.getToasts().some((shown) => shown.id === SAVING_ID);
+/** It has been shown for the changes now waiting; closed by hand, it stays away until they have ended. */
+let savingCardShown = false;
+/** The saving card is up and its change has just failed: the toast that says why takes its place. */
+let savingCardIsFree = false;
+
 /**
  * Shows a toast from the link or the server, unless the same one is still on
  * screen: when the server goes away, every change in flight fails with the
- * same words.
+ * same words. The New UI is given each one, and counts them on one card.
  */
 function showToast(level: ToastLevel, text: string) {
-    if (!toast.getToasts().some((shown) => 'title' in shown && shown.type === level && shown.title === text)) {
-        toast[level](text);
+    const isUp = toast.getToasts().some((shown) => 'title' in shown && shown.type === level && shown.title === text);
+    if (isUp && !isNewUi()) {
+        return;
     }
+    if (savingCardIsFree && !isUp) {
+        savingCardIsFree = false;
+        // `duration`: a saved change set its own before, and an update keeps what it is not given.
+        toast[level](text, { id: SAVING_ID, duration: undefined });
+        return;
+    }
+    toast[level](text);
+}
+
+/** Shows a change that is taking more than one attempt, on a card that then says how it ended. New UI only. */
+export function showSaving(progress: SavingProgress) {
+    if (!isNewUi()) {
+        return;
+    }
+    if (progress.waiting > 0) {
+        if (!savingCardShown || isSavingCardUp()) {
+            savingCardShown = true;
+            // vue-sonner hands on fields it does not know (`useNotificationDetails.js` reads this one).
+            toast.loading('Saving your change', { id: SAVING_ID, saving: progress } as object);
+        }
+        return;
+    }
+    savingCardShown = false;
+    if (!isSavingCardUp()) {
+        return;
+    }
+    if (progress.outcome === 'saved') {
+        toast.success('Your change was saved.', { id: SAVING_ID, duration: SAVED_MS });
+        return;
+    }
+    savingCardIsFree = true;
+    setTimeout(() => {
+        if (savingCardIsFree) {
+            savingCardIsFree = false;
+            toast.dismiss(SAVING_ID);
+        }
+    });
 }
 
 /** Something the server did on the user's behalf: shown as upstream would have shown it, had it run here. */
@@ -403,6 +453,7 @@ export function buildWebLinkActions({
             onStateChange(state);
         },
         toast: showToast,
+        onSaving: showSaving,
         onProtocolMismatch,
         onSessionEnded
     };

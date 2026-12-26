@@ -108,3 +108,4 @@ fork-hooks/friends-locations-single-layout.patch
 fork-hooks/nav-menu-labels-on-phone.patch
 fork-hooks/request-success-toast.patch
 notifications/auto-status-sent-once.patch
+fork-hooks/new-ui-popups.patch
