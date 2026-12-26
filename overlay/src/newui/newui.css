@@ -3782,3 +3782,262 @@ html[data-ui='new'].dark .x-container {
         margin-right: 0;
     }
 }
+
+/* --- Dashboards: panels set apart by their ground and a gap, which is also what is dragged to resize them. A page in
+   a panel is shaped as on its own route, and is grounds itself, so it gets none; a widget is one panel. --- */
+
+[data-new-ui-page='dashboard'] > .x-container {
+    padding: 12px 16px;
+}
+
+[data-new-ui-page='dashboard'] [data-slot='resizable-handle']:not(.dashboard-panel *) {
+    width: 12px;
+    background: transparent;
+}
+
+[data-new-ui-page='dashboard'] [data-slot='resizable-handle'][data-orientation='vertical']:not(.dashboard-panel *) {
+    width: 100%;
+    height: 12px;
+}
+
+[data-new-ui-page='dashboard'] [data-slot='resizable-handle']:not(.dashboard-panel *)::after {
+    border-radius: 2px;
+}
+
+[data-new-ui-page='dashboard']
+    [data-slot='resizable-handle']:not(.dashboard-panel *):is(:hover, [data-state='drag'])::after {
+    background: var(--border);
+}
+
+[data-new-ui-page='dashboard'] .bg-card.rounded-md.border:not(.dashboard-panel *) {
+    border: 0;
+    border-radius: 6px;
+}
+
+[data-new-ui-page='dashboard'] .bg-card.rounded-md:has(> .dashboard-panel > [data-new-ui-page]) {
+    border-radius: 0;
+    background: transparent;
+}
+
+[data-ui='new'] .dashboard-panel {
+    container: dashboard-panel / inline-size;
+}
+
+/* The dashboard has the inset; the page in a panel starts at the panel's edge. */
+[data-ui='new'] .dashboard-panel > [data-new-ui-page] {
+    background: transparent;
+}
+
+[data-ui='new'] .dashboard-panel > [data-new-ui-page] > .x-container {
+    padding: 0;
+}
+
+[data-ui='new'] .dashboard-panel [data-new-ui-page='friends-locations'] .friend-view .friend-view__toolbar {
+    padding: 0 0 12px;
+}
+
+[data-ui='new'] .dashboard-panel [data-new-ui-page='friends-locations'] .friend-view .friend-view__scroll {
+    padding: 0;
+}
+
+[data-ui='new'] .dashboard-panel [data-new-ui-page='charts-hot-worlds'] :is(.pt-4, .options-container) {
+    margin: 0;
+    padding: 0;
+}
+
+/* A panel has no page header, so these two keep the title in the row of their controls. */
+[data-ui='new'] .dashboard-panel [data-new-ui-page='explore-instances'] .new-ui-fill > :first-child > span.header,
+[data-ui='new'] .dashboard-panel [data-new-ui-page='charts-hot-worlds'] .options-container span.shrink-0:first-child {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* A widget: a heading on the ground of a room's, then rows without lines. */
+[data-ui='new'] .dashboard-panel .group\/header {
+    min-height: 36px;
+    padding-inline: 12px 6px;
+    border: 0;
+    background: var(--room-heading);
+    white-space: nowrap;
+}
+
+[data-ui='new'] .dashboard-panel .group\/header > .text-xs {
+    font-size: 13px;
+}
+
+[data-ui='new'] .dashboard-panel .group\/header + .border-b {
+    padding: 8px 12px 4px;
+    border: 0;
+}
+
+[data-ui='new'] .dashboard-panel > .flex-col [data-slot='table-row'] {
+    border: 0;
+}
+
+[data-ui='new'] .dashboard-panel > .flex-col [data-slot='table-cell']:first-child {
+    padding-left: 12px;
+    white-space: nowrap;
+}
+
+[data-ui='new'] .dashboard-panel > .flex-col [data-slot='table-cell']:last-child {
+    padding-right: 12px;
+}
+
+/* A favourite's mark, drawn over the row so that its text stays in line with the others. */
+[data-ui='new'] .dashboard-panel [data-slot='table-row'].border-l-2 > :first-child {
+    box-shadow: inset 2px 0 0 var(--chart-4);
+}
+
+[data-ui='new'] .dashboard-panel .min-w-0 > span.shrink-0.text-muted-foreground {
+    margin-inline: 4px;
+}
+
+/* Who is in the instance: the world's name comes before the kind of instance, and a long name ends in an ellipsis. The
+   rank colours are pulled towards the text colour, as in the tables. */
+[data-ui='new'] .dashboard-panel .group\/header + .border-b > :nth-child(1) {
+    flex: none;
+    max-width: 60%;
+}
+
+[data-ui='new'] .dashboard-panel .group\/header + .border-b > :nth-child(2):not(:last-child) {
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-ui='new'] .dashboard-panel .is-compact-table [data-slot='table-cell'].font-medium {
+    width: 100%;
+    max-width: 0;
+}
+
+[data-ui='new'] .dashboard-panel .is-compact-table [data-slot='table-cell'][class*='x-tag-'] {
+    -webkit-text-fill-color: color-mix(in srgb, currentcolor 45%, var(--foreground));
+}
+
+/* Editing: the same gaps, and the name starts at the bar's own inset. */
+[data-new-ui-page='dashboard'] > .x-container > .overflow-y-auto,
+[data-new-ui-page='dashboard'] .relative > .flex.h-full:not([data-slot], .dashboard-panel *) {
+    gap: 12px;
+}
+
+[data-new-ui-page='dashboard'] .bg-card.py-2 > .mx-2 {
+    margin-inline: 0;
+}
+
+/* Half a dashboard is as narrow as a phone, but in a wide window, so what the phone layout (mobile.css) does for a
+   page has to be done for a panel: tools wrap, and the groups of a Favorites page stand over what is in them. */
+@container dashboard-panel (max-width: 640px) {
+    [data-ui='new'] .data-table > .mb-2:first-child > div,
+    [data-ui='new']
+        .data-table
+        > .mb-2:first-child
+        > div
+        > :not([data-slot='input-group'], [data-slot='select-trigger'], [data-slot='toggle-group']),
+    [data-ui='new'] .x-container > .flex:not(.flex-col):first-child,
+    [data-ui='new'] .x-container div:has(> [data-slot='tabs-list'] + .flex),
+    [data-ui='new'] [data-new-ui-page] .friend-view .friend-view__toolbar {
+        flex-wrap: wrap;
+        gap: 8px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    [data-ui='new'] .data-table > .mb-2:first-child [data-slot='toggle-group'] {
+        flex: 0 1 auto !important;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    [data-ui='new'] .data-table > .mb-2:first-child > div > :has(input),
+    [data-ui='new'] .x-container > .flex:not(.flex-col):first-child > [data-slot='input-group'],
+    [data-ui='new'] .x-container div:has(> [data-slot='tabs-list'] + .flex) > .flex-1,
+    [data-ui='new'] [data-new-ui-page] .friend-view .friend-view__actions {
+        flex: 1 1 140px !important;
+        width: auto;
+        min-width: 0;
+        margin: 0;
+    }
+
+    [data-ui='new'] .favorites-splitter {
+        flex-direction: column !important;
+    }
+
+    [data-ui='new'] .favorites-splitter > [data-slot='resizable-handle'] {
+        display: none;
+    }
+
+    [data-ui='new'] .favorites-splitter > [data-slot='resizable-panel']:first-of-type {
+        flex: 0 1 auto !important;
+        max-height: 40%;
+        overflow-y: auto;
+    }
+
+    [data-ui='new'] .favorites-splitter > [data-slot='resizable-panel']:first-of-type > div {
+        padding-right: 0;
+    }
+
+    [data-ui='new'] .favorites-splitter > [data-slot='resizable-panel']:last-of-type {
+        flex: 1 1 0 !important;
+        min-height: 0;
+        padding-top: 12px;
+    }
+
+    [data-ui='new'] [data-new-ui-page^='favorite-'] .favorites-splitter .pl-\[26px\] {
+        padding-left: 0;
+    }
+}
+
+@container dashboard-panel (max-width: 330px) {
+    [data-ui='new'] .dt-pagination :is([data-slot^='pagination-'], li) {
+        min-width: 0;
+        gap: 0;
+    }
+
+    [data-ui='new'] .dt-pagination :is([data-slot='pagination-item'], [data-slot='pagination-ellipsis']) {
+        width: 26px;
+        padding-inline: 0;
+    }
+}
+
+/* On a phone the panels are one column that scrolls, each tall enough to use. */
+@media (max-width: 768px) {
+    [data-new-ui-page='dashboard'] > .x-container {
+        padding: 12px;
+    }
+
+    [data-new-ui-page='dashboard'] [data-slot='resizable-panel-group']:not(.dashboard-panel *) {
+        flex: none;
+        flex-direction: column !important;
+        gap: 12px;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    [data-new-ui-page='dashboard'] [data-slot='resizable-panel']:not(.dashboard-panel *) {
+        flex: none !important;
+        overflow: visible !important;
+    }
+
+    [data-new-ui-page='dashboard'] [data-slot='resizable-handle']:not(.dashboard-panel *) {
+        display: none;
+    }
+
+    [data-new-ui-page='dashboard'] .bg-card.rounded-md.h-full:not(.dashboard-panel *) {
+        height: min(70svh, 520px);
+    }
+
+    /* The only one has the page to itself. */
+    [data-new-ui-page='dashboard']
+        [data-slot='resizable-panel']:only-child
+        > .relative
+        > .h-full:not([data-slot])
+        > .bg-card.rounded-md.h-full {
+        height: calc(100svh - var(--vrcx-mobile-bottom-chrome) - 24px);
+    }
+}

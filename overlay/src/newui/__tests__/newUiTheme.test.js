@@ -150,6 +150,25 @@ describe('the New UI against upstream', () => {
         ['components/ui/avatar/Avatar.vue', 'data-slot="avatar"'],
         ['components/ui/avatar/AvatarFallback.vue', 'data-slot="avatar-fallback"'],
         ['components/IconFrame.vue', 'h-[130%]'],
+        ['components/ui/resizable/ResizableHandle.vue', 'data-slot="resizable-handle"'],
+        ['views/Dashboard/Dashboard.vue', 'class="x-container '],
+        ['views/Dashboard/Dashboard.vue', 'flex-1 flex-col gap-2 overflow-y-auto'],
+        ['views/Dashboard/components/panelRegistry.js', 'withNewUiPanels({'],
+        ['views/Dashboard/components/DashboardPanel.vue', 'rounded-md border bg-card'],
+        ['views/Dashboard/components/DashboardPanel.vue', 'class="dashboard-panel '],
+        ['views/Dashboard/components/DashboardRow.vue', 'class="flex h-full gap-2"'],
+        ['views/Dashboard/components/DashboardRow.vue', 'class="relative h-full '],
+        ['views/Dashboard/components/DashboardRow.vue', '<div v-else class="h-full">'],
+        ['views/Dashboard/components/DashboardEditToolbar.vue', 'bg-card px-3 py-2'],
+        ['views/Dashboard/components/DashboardEditToolbar.vue', 'class="mx-2 '],
+        ['views/Dashboard/widgets/WidgetHeader.vue', 'class="group/header '],
+        ['views/Dashboard/widgets/InstanceWidget.vue', 'class="flex items-center gap-2 border-b '],
+        ['views/Dashboard/widgets/InstanceWidget.vue', 'class="is-compact-table"'],
+        ['views/Dashboard/widgets/InstanceWidget.vue', 'class="truncate font-medium"'],
+        ['views/Dashboard/widgets/GameLogWidget.vue', 'border-l-2'],
+        ['views/Dashboard/widgets/FeedWidget.vue', 'border-l-2'],
+        ['views/Favorites/FavoritesFriend.vue', 'favorites-splitter'],
+        ['views/Charts/components/HotWorlds.vue', 'class="pt-4"'],
         ['components/ui/badge/Badge.vue', 'data-slot="badge"'],
         ['components/ui/button/Button.vue', 'data-slot="button"'],
         // Kept below the window's own title bar (src-electron/windowFrame.js)
@@ -405,14 +424,14 @@ describe('the New UI against upstream', () => {
         }
     });
 
-    it('covers every page of the app but the dashboards, which show the panels a person picked', () => {
+    it('covers every page of the app', () => {
         const names = [
             ...read('plugins/router.js').matchAll(
                 /name: '([a-z-]+)',?\s*component:|path: '[^']*', name: '([a-z-]+)', component:/g
             )
         ]
             .map((match) => match[1] ?? match[2])
-            .filter((name) => !['login', 'dashboard'].includes(name));
+            .filter((name) => name !== 'login');
         expect(names.length).toBeGreaterThan(20);
         expect(new Set(names)).toEqual(new Set([...Object.keys(NEW_UI_PAGES), ...Object.keys(FRAMED_PAGES)]));
     });
