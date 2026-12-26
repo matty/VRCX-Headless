@@ -10,17 +10,23 @@ the whole app takes the new colours and square, edge-to-edge layout, and each
 rebuilt page replaces upstream's. Off, which is the default, every route
 renders upstream's page.
 
-Everything else is in src/newui/ (overlay; docs/new-ui.md). These two hooks
-have to be here: the router's list of pages is a private constant, and
-aliasing a page instead would replace it for everyone; and the Interface tab
-has no slot to add a setting through.
+A dashboard's panels show the same pages, so they go through the switch too:
+without it a page in a panel had the new colours on upstream's layout, with
+cards cut off at the panel's edge and headings run together.
+
+Everything else is in src/newui/ (overlay; docs/new-ui.md). These hooks have
+to be here: the router's list of pages is a private constant, and aliasing a
+page instead would replace it for everyone; the dashboard's list of panels
+imports each page itself; and the Interface tab has no slot to add a setting
+through.
 
 Patch-Topic: fork-hooks
 Patch-Name: new-ui-switch
 ---
  src/plugins/router.js                               | 3 ++-
+ src/views/Dashboard/components/panelRegistry.js     | 6 ++++--
  src/views/Settings/components/Tabs/InterfaceTab.vue | 4 ++++
- 2 files changed, 6 insertions(+), 1 deletion(-)
+ 3 files changed, 10 insertions(+), 3 deletions(-)
 
 diff --git a/src/plugins/router.js b/src/plugins/router.js
 index 0715c9f9330ce9bcb6ec88d007fb88e145455b06..7811a1b23800ca0c523685f8e003620d54b07892 100644
@@ -43,6 +49,33 @@ index 0715c9f9330ce9bcb6ec88d007fb88e145455b06..7811a1b23800ca0c523685f8e003620d
  });
  
  export function initRouter(app) {
+diff --git a/src/views/Dashboard/components/panelRegistry.js b/src/views/Dashboard/components/panelRegistry.js
+index 749887c99a459419232e666811823b45e7f7ce96..564afcb6c3f194b86b0c70a59894730985b3958b 100644
+--- a/src/views/Dashboard/components/panelRegistry.js
++++ b/src/views/Dashboard/components/panelRegistry.js
+@@ -1,5 +1,7 @@
+ import { defineAsyncComponent } from 'vue';
+ 
++import { withNewUiPanels } from '../../../newui/panels'; // fork
++
+ import Feed from '../../Feed/Feed.vue';
+ import FavoritesAvatar from '../../Favorites/FavoritesAvatar.vue';
+ import FavoritesFriend from '../../Favorites/FavoritesFriend.vue';
+@@ -16,7 +18,7 @@ import PlayerList from '../../PlayerList/PlayerList.vue';
+ import Search from '../../Search/Search.vue';
+ import Tools from '../../Tools/Tools.vue';
+ 
+-export const panelComponentMap = {
++export const panelComponentMap = withNewUiPanels({
+     feed: Feed,
+     'friends-locations': FriendsLocations,
+     'explore-instances': ExploreInstances,
+@@ -38,4 +40,4 @@ export const panelComponentMap = {
+     'widget:feed': defineAsyncComponent(() => import('../widgets/FeedWidget.vue')),
+     'widget:game-log': defineAsyncComponent(() => import('../widgets/GameLogWidget.vue')),
+     'widget:instance': defineAsyncComponent(() => import('../widgets/InstanceWidget.vue'))
+-};
++});
 diff --git a/src/views/Settings/components/Tabs/InterfaceTab.vue b/src/views/Settings/components/Tabs/InterfaceTab.vue
 index 9f268bf9790eb999ae93d0ce4b2e1b2cd7608d16..26f3b792806639e3ba13b2ee6d131860d5a02fb2 100644
 --- a/src/views/Settings/components/Tabs/InterfaceTab.vue

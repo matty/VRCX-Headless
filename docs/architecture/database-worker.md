@@ -212,9 +212,15 @@ The server creates these itself, as `WebApi.cs` created `cookies`: upstream's mi
 
 A new fork table goes beside these: create it from the module that owns it through `handle.sql` (never a connection of its own), and add it to the expected schema differences in AGENTS.md §6.3.
 
+### Indexes the server adds
+
+`server/src/db/read-indexes.ts` adds indexes to upstream's feed and notification tables, in the background at each sign-in, one statement at a time so other work gets the writer in between. They are named `vrcxh_<prefix>_<table>_<suffix>_idx`, and upstream's app ignores them. Building them the first time took about a second on a database of 1.5 million rows and added about a sixth to its size; what they are for, and why the ones by user are partial, is in the module's header. `server/src/db/instance-activity.ts` adds a bound to one of upstream's reads so it can use an index the table already has.
+
+Before adding one, compare upstream's own statements with and without it on a large database: an index can also slow down a query that did not need it.
+
 ## What stays on the main thread
 
-The worker takes the SQL off the main thread, not everything: the structured-clone copy of each reply's rows, upstream's per-row callbacks in `src/services/sqlite.js`, and the RPC codec and JSON encoding of each reply to a client all still run there. A large client read therefore still costs main-thread time in proportion to its rows. The row limits a client can ask for are clamped to what upstream's settings allow (`limitDbArguments` in `server/src/http/rpc-db-policy.ts`), which bounds the worst case. There is no second, read-only worker to run whole reads off the thread.
+The worker takes the SQL off the main thread, not everything: the structured-clone copy of each reply's rows, upstream's per-row callbacks in `src/services/sqlite.js`, and the RPC codec and JSON encoding of each reply to a client all still run there (its compression, for a client on another machine, runs on zlib's threads: `server/src/http/compression.ts`). A large client read therefore still costs main-thread time in proportion to its rows. The row limits a client can ask for are clamped to what upstream's settings allow (`limitDbArguments` in `server/src/http/rpc-db-policy.ts`), which bounds the worst case. There is no second, read-only worker to run whole reads off the thread.
 
 ## Figures
 
@@ -231,6 +237,7 @@ The worker takes the SQL off the main thread, not everything: the structured-clo
 | Checkpoints                                     | `maintenance.ts`                           | `server/test/db/maintenance.test.ts`                                                   |
 | Shutdown order                                  | `cli.ts`, `database.ts`, `Gateway.close`   | `server/test/db/shutdown.test.ts`                                                      |
 | The fence or the lock                           | `fence.ts`, `lock.ts`                      | `server/test/lock.test.ts`                                                             |
+| The indexes the server adds                     | `read-indexes.ts`, `instance-activity.ts`  | `server/test/read-indexes.test.ts`, `server/test/contract/ingest-location.test.ts`     |
 | The SQLite floor                                | `sqlite-version.ts`                        | `server/test/db/sqlite-version.test.ts`                                                |
 
 An upstream sync that adds a fourth method with its own `BEGIN` needs no change here (the rewrite applies to any), but check that it does not call another such method, which rule 1 would refuse.

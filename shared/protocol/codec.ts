@@ -41,6 +41,74 @@ export function rpcReplacer(this: unknown, _key: string, value: any): any {
     return value;
 }
 
+/** What {@link tagValues} returns for a value only the replacer can encode. */
+const NEEDS_REPLACER = Symbol('needs replacer');
+
+/**
+ * The value with the tags in place, sharing every part that needs none.
+ * `NEEDS_REPLACER` for anything but plain data (a `Date`, a class instance, an
+ * object with a `toJSON`), whose encoding is JSON's own business.
+ */
+function tagValues(value: any): any {
+    if (value === null || typeof value !== 'object') {
+        return value;
+    }
+    if (Array.isArray(value)) {
+        let copy: any[] | null = null;
+        for (let i = 0; i < value.length; i++) {
+            const item = value[i];
+            const tagged = item === undefined ? { __rpcType: 'undefined' } : tagValues(item);
+            if (tagged === NEEDS_REPLACER) {
+                return NEEDS_REPLACER;
+            }
+            if (tagged !== item) {
+                copy ??= value.slice();
+                copy[i] = tagged;
+            }
+        }
+        return copy ?? value;
+    }
+    if (value instanceof Map) {
+        const entries = tagValues(Array.from(value.entries()));
+        return entries === NEEDS_REPLACER ? NEEDS_REPLACER : { __rpcType: 'Map', entries };
+    }
+    if (value instanceof Set) {
+        const values = tagValues(Array.from(value.values()));
+        return values === NEEDS_REPLACER ? NEEDS_REPLACER : { __rpcType: 'Set', values };
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if ((prototype !== Object.prototype && prototype !== null) || typeof value.toJSON === 'function') {
+        return NEEDS_REPLACER;
+    }
+    let copy: Record<string, unknown> | null = null;
+    for (const key in value) {
+        const item = value[key];
+        if (item === null || typeof item !== 'object') {
+            continue;
+        }
+        const tagged = tagValues(item);
+        if (tagged === NEEDS_REPLACER) {
+            return NEEDS_REPLACER;
+        }
+        if (tagged !== item) {
+            const target: Record<string, unknown> = copy ?? { ...value };
+            target[key] = tagged;
+            copy = target;
+        }
+    }
+    return copy ?? value;
+}
+
+/**
+ * `JSON.stringify(value, rpcReplacer)`, several times faster for a large
+ * reply: with a replacer, JSON calls back for every value and gives up its own
+ * fast path, although almost none of them needs a tag.
+ */
+export function stringifyRpc(value: any): string {
+    const tagged = tagValues(value);
+    return tagged === NEEDS_REPLACER ? JSON.stringify(value, rpcReplacer) : JSON.stringify(tagged);
+}
+
 /**
  * Turns a value into plain JSON data with the tags in place: what
  * `JSON.parse(JSON.stringify(value, rpcReplacer))` gives. Also strips Vue
@@ -51,31 +119,54 @@ export function encodeRpcValue(value: any): any {
     if (value === undefined) {
         return { __rpcType: 'undefined' };
     }
-    return JSON.parse(JSON.stringify(value, rpcReplacer));
+    return JSON.parse(stringifyRpc(value));
 }
 
 /**
- * Reverses the tags, recursively, on already-parsed JSON data.
+ * Reverses the tags, recursively, on already-parsed JSON data. The input is
+ * not changed, and the parts of it without a tag are returned as they are, not
+ * copied.
  */
 export function decodeRpcValue(value: any): any {
+    if (value === null || typeof value !== 'object') {
+        return value;
+    }
     if (Array.isArray(value)) {
-        return value.map(decodeRpcValue);
+        let copy: any[] | null = null;
+        for (let i = 0; i < value.length; i++) {
+            const item = value[i];
+            if (item === null || typeof item !== 'object') {
+                continue;
+            }
+            const decoded = decodeRpcValue(item);
+            if (decoded !== item) {
+                copy ??= value.slice();
+                copy[i] = decoded;
+            }
+        }
+        return copy ?? value;
     }
-    if (value && typeof value === 'object') {
-        if (value.__rpcType === 'Map' && Array.isArray(value.entries)) {
-            return new Map(value.entries.map(([k, v]: [unknown, unknown]) => [decodeRpcValue(k), decodeRpcValue(v)]));
-        }
-        if (value.__rpcType === 'Set' && Array.isArray(value.values)) {
-            return new Set(value.values.map(decodeRpcValue));
-        }
-        if (value.__rpcType === 'undefined' && Object.keys(value).length === 1) {
-            return undefined;
-        }
-        const result: Record<string, unknown> = {};
-        for (const key of Object.keys(value)) {
-            result[key] = decodeRpcValue(value[key]);
-        }
-        return result;
+    if (value.__rpcType === 'Map' && Array.isArray(value.entries)) {
+        return new Map(value.entries.map(([k, v]: [unknown, unknown]) => [decodeRpcValue(k), decodeRpcValue(v)]));
     }
-    return value;
+    if (value.__rpcType === 'Set' && Array.isArray(value.values)) {
+        return new Set(value.values.map(decodeRpcValue));
+    }
+    if (value.__rpcType === 'undefined' && Object.keys(value).length === 1) {
+        return undefined;
+    }
+    let copy: Record<string, unknown> | null = null;
+    for (const key of Object.keys(value)) {
+        const item = value[key];
+        if (item === null || typeof item !== 'object') {
+            continue;
+        }
+        const decoded = decodeRpcValue(item);
+        if (decoded !== item) {
+            const target: Record<string, unknown> = copy ?? { ...value };
+            target[key] = decoded;
+            copy = target;
+        }
+    }
+    return copy ?? value;
 }

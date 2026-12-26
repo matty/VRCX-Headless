@@ -25,6 +25,7 @@ export const NEW_UI_PAGES = {
  * flipped: it is in Settings, and flipping it must not throw a person back to the first tab.
  */
 export const FRAMED_PAGES = {
+    dashboard: {},
     'friends-locations': {},
     'game-log': {},
     'current-instance': {},

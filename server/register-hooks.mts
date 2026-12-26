@@ -6,11 +6,12 @@
  * under `src/` is imported, which is why this is an `--import` preload rather
  * than a normal import inside the app.
  */
-import { register } from 'node:module';
+import { registerHooks } from 'node:module';
 
+import { resolve } from './hooks.mts';
+import { enableServerCompileCache } from './src/compile-cache.ts';
 import { installGlobals } from './src/globals.ts';
 
+enableServerCompileCache();
 installGlobals();
-register('./hooks.mts', import.meta.url, {
-    data: { aliasModule: new URL('./aliases.ts', import.meta.url).href }
-});
+registerHooks({ resolve });

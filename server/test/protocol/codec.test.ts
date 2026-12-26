@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { decodeRpcValue, encodeRpcValue, rpcReplacer } from '../../../shared/protocol/codec.ts';
+import { decodeRpcValue, encodeRpcValue, rpcReplacer, stringifyRpc } from '../../../shared/protocol/codec.ts';
 
 describe('codec', () => {
     it('round-trips Map, Set and undefined, nested', () => {
@@ -128,6 +128,7 @@ describe('codec property', () => {
         const value = arbitrary(random(seed));
         expect(decodeRpcValue(JSON.parse(JSON.stringify(value, rpcReplacer)))).toStrictEqual(value);
         expect(decodeRpcValue(encodeRpcValue(value))).toStrictEqual(value);
+        expect(stringifyRpc(value)).toBe(JSON.stringify(value, rpcReplacer));
     });
 
     it('generates every kind of node it means to', () => {
@@ -151,5 +152,38 @@ describe('codec property', () => {
         };
         SEEDS.forEach((seed) => visit(arbitrary(random(seed))));
         expect([...seen].toSorted()).toEqual(['Map', 'Set', 'object', 'undefined in array']);
+    });
+});
+
+describe('stringifyRpc', () => {
+    class Row {
+        id = 1;
+        list = [undefined, new Map([['a', 1]])];
+    }
+    const CASES: [string, unknown][] = [
+        ['a Date', { at: new Date(0), list: [new Date(1), undefined] }],
+        ['a toJSON of its own', [{ toJSON: () => new Map([[1, undefined]]) }]],
+        ['a class instance', { row: new Row(), set: new Set([1]) }],
+        ['a null-prototype object', Object.assign(Object.create(null), { a: [undefined], b: undefined })],
+        ['an undefined object property', { a: undefined, b: null, c: [undefined, null] }],
+        ['nested Maps and Sets', new Map([[new Set([1]), new Map([['k', [undefined]]])]])],
+        ['values JSON drops', { f: () => 1, list: [() => 1, Symbol('s')], n: NaN, i: -Infinity }],
+        ['a boxed value and bytes', { s: Object('x'), b: new Uint8Array([1, 2]) }],
+        ['a sparse array', { list: Array(3) }],
+        ['a bare undefined', undefined]
+    ];
+
+    it.each(CASES)('writes what the replacer writes for %s', (_name, value) => {
+        expect(stringifyRpc(value)).toBe(JSON.stringify(value, rpcReplacer));
+    });
+
+    it('leaves the value it encodes, and the data it decodes, as they were', () => {
+        const value = { rows: [{ m: new Map([['a', [undefined]]]) }], rest: [1] };
+        const before = structuredClone(value);
+        const wire = JSON.parse(stringifyRpc(value));
+        const wireBefore = structuredClone(wire);
+        expect(decodeRpcValue(wire)).toStrictEqual(before);
+        expect(value).toStrictEqual(before);
+        expect(wire).toStrictEqual(wireBefore);
     });
 });

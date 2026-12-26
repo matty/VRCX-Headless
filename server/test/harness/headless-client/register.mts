@@ -5,8 +5,9 @@
  * (`server/register-hooks.mts`) it installs no `AppApi`, agent or pipeline
  * proxies: the client shims install their own globals, as in a browser.
  */
-import { register } from 'node:module';
+import { registerHooks } from 'node:module';
 
+import { initialize, resolve } from '../../../hooks.mts';
 import {
     installCloseEventPolyfill,
     installDocumentPolyfill,
@@ -57,6 +58,5 @@ if (globalThis.localStorage === undefined) {
     };
 }
 
-register('../../../hooks.mts', import.meta.url, {
-    data: { aliasModule: new URL('../client-aliases.ts', import.meta.url).href }
-});
+await initialize({ aliasModule: new URL('../client-aliases.ts', import.meta.url).href });
+registerHooks({ resolve });
