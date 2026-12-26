@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Show the group event icons in the VR overlay
+
+The wrist feed's "event created" and "event starting" rows had a gap where
+every other group row has its icon. Upstream's overlay uses the calendar and
+clock icons without importing them, so they were drawn as empty elements.
+
+The missing imports are in upstream's component, so no alias or overlay file
+can add them. Drop this at the sync after upstream fixes it.
+
+Patch-Topic: notifications
+Patch-Name: vr-group-event-icons
+---
+ src/vr/Vr.vue | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/vr/Vr.vue b/src/vr/Vr.vue
+index 149f9d986059cee76e9a616151b0900245cf345a..95ad28a28ae43726feb7ea3878786898396b3868 100644
+--- a/src/vr/Vr.vue
++++ b/src/vr/Vr.vue
+@@ -1495,8 +1495,11 @@
+         AlertTriangle,
+         ArrowRight,
+         Ban,
++        CalendarCheck,
++        CalendarPlus,
+         Check,
+         Circle,
++        Clock,
+         Download,
+         Footprints,
+         GraduationCap,
