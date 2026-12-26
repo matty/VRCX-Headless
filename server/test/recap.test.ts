@@ -194,6 +194,16 @@ describe('the people', () => {
         expect(recap.people).toEqual([{ userId: user(1), displayName: 'Person 1', timeMs: HOUR, instances: 1 }]);
     });
 
+    it('leaves out a stay that ended as the period starts, and keeps a join at that moment', async () => {
+        await left(FROM, 1, HOUR);
+        await joined(FROM, 2);
+        const recap = await getRecap(RANGE, LATER);
+        expect(recap.peopleCount).toBe(1);
+        expect(recap.people).toMatchObject([{ userId: user(2), timeMs: 0 }]);
+        const before = await getRecap({ from: FROM - 7 * DAY, to: FROM }, LATER);
+        expect(before.people).toMatchObject([{ userId: user(1), timeMs: HOUR }]);
+    });
+
     it('puts a row without a user id with the person of that name, and keeps an unknown name apart', async () => {
         await left(FROM + HOUR, 1, HOUR, { userId: '' });
         await left(FROM + 3 * HOUR, 1, HOUR);

@@ -198,7 +198,8 @@ async function readPeople(args) {
                 )
         ),
         inside AS (
-            SELECT user_id, display_name, location, created_at, ${INSIDE} AS inside_ms FROM stays WHERE start_ms < @to_ms
+            SELECT user_id, display_name, location, created_at, ${INSIDE} AS inside_ms FROM stays
+            WHERE start_ms < @to_ms AND (stay_ms = 0 OR start_ms + stay_ms > @from_ms)
         ),
         names AS MATERIALIZED (
             SELECT display_name, (
