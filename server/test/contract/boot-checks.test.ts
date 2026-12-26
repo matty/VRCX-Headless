@@ -75,6 +75,7 @@ describe('viewModuleProblems', () => {
             record('./feed.js', url('server', 'src', 'app.ts'), store),
             record('../views/Feed/Feed.vue', store, url('vrcx-patched', 'src', 'views', 'Feed', 'Feed.vue')),
             record('../lib/table/useTable.js', store, url('vrcx-patched', 'src', 'lib', 'table', 'useTable.js')),
+            record('../plugins/router.js', store, url('vrcx-patched', 'src', 'plugins', 'router.js')),
             record('../newui/newUi.js', store, url('vrcx-patched', 'src', 'newui', 'newUi.js')),
             record('../components/Thing.js', store, url('vrcx-patched', 'src', 'components', 'Thing.js'))
         ];
@@ -82,6 +83,7 @@ describe('viewModuleProblems', () => {
             'loaded vrcx-patched/src/components/Thing.js',
             'loaded vrcx-patched/src/lib/table/useTable.js',
             'loaded vrcx-patched/src/newui/newUi.js',
+            'loaded vrcx-patched/src/plugins/router.js',
             'loaded vrcx-patched/src/views/Feed/Feed.vue'
         ]);
     });
