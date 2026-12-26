@@ -582,17 +582,14 @@ export function createStage({ root, canvas, chapters, days, orbits, lights, isCa
         } else if (hasLights(was) && hasLights(index)) {
             const section = sections[was];
             const fade = section.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'both' });
-            void fade.finished.then(
-                () => {
-                    section.classList.remove('is-on');
-                    fade.cancel();
-                },
-                () => {}
-            );
             settle(index);
             enter(index, 0);
             state.gathered = index === CLOSEST ? 1 : 0;
             void moveTo('gathered', index === CLOSEST ? 0 : 1, 2400, linear);
+            // Going back before it has faded would leave its chapter hidden.
+            await fade.finished;
+            section.classList.remove('is-on');
+            fade.cancel();
         } else {
             const section = sections[was];
             section.classList.replace('is-on', 'was-on');

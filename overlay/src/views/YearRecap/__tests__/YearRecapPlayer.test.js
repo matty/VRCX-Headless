@@ -150,6 +150,27 @@ describe('the year recap', () => {
         expect(underneath).not.toHaveBeenCalled();
     });
 
+    it('keeps a chapter on screen when someone turns back while it fades', async () => {
+        await open();
+        root().querySelectorAll('.steps button')[4].click();
+        await wait(3000);
+        expect(shown()).toBe('people');
+        let endFade;
+        const finished = new Promise((done) => (endFade = done));
+        Element.prototype.animate = /** @type {any} */ (() => ({ finished, cancel: () => {} }));
+        press('ArrowRight');
+        await wait(100);
+        press('ArrowLeft');
+        await wait(100);
+        endFade();
+        await wait(100);
+        expect(root().querySelectorAll('section.is-on')).toHaveLength(1);
+        expect(shown()).toBe('closest');
+        press('ArrowLeft');
+        await wait(3000);
+        expect(shown()).toBe('people');
+    });
+
     it('says what the year held', async () => {
         await open();
         const text = (id) => root().querySelector(`[data-chapter=${id}]`).textContent;
