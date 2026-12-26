@@ -1,0 +1,184 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; img-src file:"
+        />
+        <title>VRCX</title>
+        <style>
+            /* The tray menu on Windows (src-electron/trayMenu.js). The app sends its own colours along; these are the
+               New UI's dark ones (docs/new-ui.md), for before it has. */
+            :root {
+                --popover: #232323;
+                --popover-foreground: #f2f2f2;
+                --muted-foreground: #a9a9a9;
+                --accent: #2c2c2c;
+                --accent-foreground: #f2f2f2;
+                --border: #353535;
+                --primary: #f2f2f2;
+                --primary-foreground: #151515;
+                --status-online: #8fe04a;
+                --status-joinme: #00b8ff;
+                --status-askme: #ff9500;
+                --status-busy: #e53935;
+                --font: 'Segoe UI', system-ui, sans-serif;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            html,
+            body {
+                margin: 0;
+                height: 100%;
+                overflow: hidden;
+                background: transparent;
+                user-select: none;
+            }
+            /* 12px: MARGIN in trayMenu.js. */
+            body {
+                padding: 12px;
+                font: 13px/18px var(--font);
+                color: var(--popover-foreground);
+            }
+            #menu {
+                max-height: 100%;
+                overflow-y: auto;
+                padding: 6px;
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                background: var(--popover);
+                box-shadow: 0 4px 10px rgb(0 0 0 / 35%);
+                outline: none;
+            }
+            header {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 6px 8px 8px;
+            }
+            header img {
+                width: 32px;
+                height: 32px;
+            }
+            header div {
+                min-width: 0;
+            }
+            header div > *,
+            .label {
+                display: block;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            header strong {
+                font-weight: 600;
+            }
+            header small,
+            h2 {
+                color: var(--muted-foreground);
+                font-size: 12px;
+                line-height: 16px;
+            }
+            h2 {
+                margin: 0;
+                padding: 4px 8px;
+                font-weight: 500;
+            }
+            section {
+                padding: 4px 0;
+            }
+            section + section {
+                border-top: 1px solid var(--border);
+            }
+            button {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                width: 100%;
+                min-height: 28px;
+                padding: 0 8px;
+                border: 0;
+                border-radius: 4px;
+                background: none;
+                color: inherit;
+                font: inherit;
+                text-align: left;
+                cursor: default;
+                outline: none;
+            }
+            button:focus {
+                background: var(--accent);
+                color: var(--accent-foreground);
+            }
+            .label {
+                flex: 1;
+            }
+            .choices {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 2px;
+            }
+            .choices button[aria-checked='true'] {
+                box-shadow: inset 0 0 0 1px var(--muted-foreground);
+            }
+            /* Entries that belong to one name: the name, then each as a button on the same line. */
+            .named {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                padding-left: 8px;
+            }
+            .named + .named {
+                margin-top: 4px;
+            }
+            .named button {
+                width: auto;
+                box-shadow: inset 0 0 0 1px var(--border);
+            }
+            .dot {
+                flex: none;
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+            }
+            .badge {
+                min-width: 20px;
+                padding: 0 6px;
+                border-radius: 4px;
+                background: var(--accent);
+                color: var(--accent-foreground);
+                font-size: 12px;
+                text-align: center;
+            }
+            .switch {
+                flex: none;
+                width: 28px;
+                height: 16px;
+                padding: 2px;
+                border-radius: 8px;
+                background: var(--border);
+            }
+            .switch::before {
+                content: '';
+                display: block;
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                background: var(--popover-foreground);
+            }
+            [aria-checked='true'] > .switch {
+                background: var(--primary);
+            }
+            [aria-checked='true'] > .switch::before {
+                margin-left: 12px;
+                background: var(--primary-foreground);
+            }
+        </style>
+    </head>
+    <body>
+        <div id="menu" role="menu" tabindex="-1"></div>
+        <script src="./tray-menu.js"></script>
+    </body>
+</html>

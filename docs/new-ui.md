@@ -84,6 +84,8 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 
 **The window.** On the desktop client the window has no system title bar. `src-electron/windowFrame.js` draws one in each page the window loads, 36 px in the menu's colour (near black, `--window-bar`, when a dark page is _Flush_, whose menu is lighter, and black in Midnight), with its own minimise, maximise and close buttons: thin icons, a tint under the pointer, red for close. Their straight lines are borders, which stay sharp at any zoom, unlike an SVG's. What fills the window's height (a side panel, the full-screen image) starts below the bar. A window's frame is fixed when it is created, so turning the New UI on or off changes it at the next start.
 
+**The tray menu.** On Windows, `src-electron/trayMenu.js` opens the tray icon's menu as a small window of its own (`client-desktop/tray-menu.html`), drawn like a menu in the app and in the colours the page has at that moment, with the New UI on or off. Linux and macOS draw tray menus themselves, so there the same entries take the desktop's look. What is in it is `src/composables/useTrayMenu.js`; add an entry there, with an id and what picking it does. A group marked `taskbar` is in the taskbar button's right-click menu on Windows as well (`src-electron/taskbarMenu.js`), which Windows draws, without counts or the current status.
+
 **Switches.** A 14 px knob in a 36 by 20 px track. On, the track is the accent, darkened if need be so that the white knob shows; off, both are grey.
 
 ## Accessibility
@@ -135,6 +137,7 @@ Every page has the new look. All but the Feed are upstream's own, restyled, with
 | Friend Log, Friend List, Moderation, Notification   | The table                                                                                                                                                                                 |
 | Favorites                                           | A quiet list of groups, one row each, beside panels                                                                                                                                       |
 | Explore Instances, My Avatars, Tools                | Panels in a grid that fills the width                                                                                                                                                     |
+| Recap                                               | Its panels in a grid, under the page's own header with the way back to Tools                                                                                                              |
 | Settings                                            | Sections in a list, one column of panels                                                                                                                                                  |
 | Charts, Inventory, Screenshots, Marketplace, Search | The shared parts only: header, tabs, fields, colours. A chart's own colours are upstream's                                                                                                |
 | User dialog                                         | A card about the person at the left, as on a VRChat profile, and quiet tabs beside it                                                                                                     |

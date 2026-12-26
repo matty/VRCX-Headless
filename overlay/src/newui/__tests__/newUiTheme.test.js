@@ -436,12 +436,10 @@ describe('the New UI against upstream', () => {
     });
 
     it('has the title each framed page names', () => {
-        const strings = JSON.parse(read('localization/en.json'));
+        const lookUp = (file, title) =>
+            title.split('.').reduce((node, key) => node?.[key], JSON.parse(read(`localization/${file}`)));
         for (const { title } of Object.values(FRAMED_PAGES).filter((page) => 'title' in page)) {
-            expect(
-                title.split('.').reduce((node, key) => node?.[key], strings),
-                title
-            ).toEqual(expect.any(String));
+            expect(lookUp('en.json', title) ?? lookUp('fork/en.json', title), title).toEqual(expect.any(String));
         }
     });
 
