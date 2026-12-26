@@ -107,3 +107,6 @@ fork-hooks/context-menus-on-demand.patch
 fork-hooks/friends-locations-single-layout.patch
 fork-hooks/nav-menu-labels-on-phone.patch
 fork-hooks/instance-queue-banner.patch
+branding-and-versioning/app-icon.patch
+fork-hooks/dark-app-icon.patch
+fork-hooks/tray-menu.patch
