@@ -10,7 +10,7 @@
     "type": "module",
     "main": "src/index.js",
     "scripts": {
-        "start": "node --import ./register-hooks.mts src/cli.ts serve",
+        "start": "node --max-semi-space-size=8 --import ./register-hooks.mts src/cli.ts serve",
         "cli": "node --import ./register-hooks.mts src/cli.ts",
         "check-deps": "node ./scripts/check-deps.ts",
         "test": "vitest run"

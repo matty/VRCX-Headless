@@ -144,11 +144,11 @@ These keep upstream syncs cheap. Breaking one does not fail a test; it fails the
 
 Upstream paths in §3 and §4 (`src/**`, `Dotnet/**`, …) are inside `vrcx-patched/`; `server/`, `client-web/` and `client-desktop/` are at the repository root.
 
-The server imports VRCX's *real* data layer. Nothing is copied or vendored.
+The server imports VRCX's *real* data layer. Nothing is copied or vendored, but for the few functions `server/test/contract/ingest-location.test.ts` watches.
 
 ### 3.1 Module resolution (`server/hooks.mts`)
 
-A Node ESM `resolve` hook (registered by `server/register-hooks.mts`) emulates Vite's resolver: it tries the exact path, then `.js`/`.mjs`/`.json`/`.ts`, then `index.*`. It applies two maps: `aliases` (keyed by resolved absolute path) and `packageAliases` (keyed by bare npm specifier, matched first). The hook takes them from its registration data (`initialize`): the server registers `server/aliases.ts`, and the test harness's headless client its own set. It forces `format: 'module'` for `vrcx-patched/src/**` (upstream's `package.json` has no `"type": "module"`), and `module-typescript` for `.ts`, so Node 24 strips the types. That handles only *erasable* syntax: an `enum`/`namespace` in upstream `.ts` is a sync task (§6.2).
+A Node ESM `resolve` hook (registered by `server/register-hooks.mts`) emulates Vite's resolver: it tries the exact path, then `.js`/`.mjs`/`.json`/`.ts`, then `index.*`. It applies two maps: `aliases` (keyed by resolved absolute path) and `packageAliases` (keyed by bare npm specifier, matched first). It runs in the main thread (`registerHooks`, no loader thread). The hook takes them from its registration data (`initialize`): the server registers `server/aliases.ts`, and the test harness's headless client its own set. It forces `format: 'module'` for `vrcx-patched/src/**` (upstream's `package.json` has no `"type": "module"`), and `module-typescript` for `.ts`, so Node 24 strips the types. That handles only *erasable* syntax: an `enum`/`namespace` in upstream `.ts` is a sync task (§6.2).
 
 Vitest never sees this hook; `server/vite-alias-plugin.ts` applies the same `server/aliases.ts` as a Vite plugin.
 
@@ -355,7 +355,7 @@ pnpm run server -- migrate --db=<copy>    # "Already at version N" or a clean mi
 pnpm run server -- tables --db=<copy>
 ```
 
-Optionally diff its `sqlite_schema` against a fresh `migrate --create --user=<usr_...>`. Expect only `DEFAULT` clauses on columns upstream added with `ALTER TABLE`, and server-created tables (`cookies`, `notification_delivery`, `public_user_cache`, `entity_cache`, `revoked_session`, `rpc_request`, `config_version`, `device`, `device_dead_letter`, `device_api_location`, `seen_avatars`, `seen_avatars_meta`, `entity_cache_meta`, `discord_ids`).
+Optionally diff its `sqlite_schema` against a fresh `migrate --create --user=<usr_...>`. Expect only `DEFAULT` clauses on columns upstream added with `ALTER TABLE`, and server-created tables (`cookies`, `notification_delivery`, `public_user_cache`, `entity_cache`, `revoked_session`, `rpc_request`, `config_version`, `device`, `device_dead_letter`, `device_api_location`, `seen_avatars`, `seen_avatars_meta`, `entity_cache_meta`, `discord_ids`) and indexes (`vrcxh_*`, `server/src/db/read-indexes.ts`).
 
 ---
 

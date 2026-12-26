@@ -26,7 +26,9 @@ import { installSQLiteGlobal, SQLiteShim } from './connection.ts';
 import { createConfigVersionTable, installConfigVersions, type ConfigVersionReader } from './config-versions.ts';
 import { setFence } from './fence.ts';
 import { Gateway, ShutdownError } from './gateway.ts';
+import { installBoundedInstanceActivity } from './instance-activity.ts';
 import { startCheckpoints } from './maintenance.ts';
+import { installReadIndexes } from './read-indexes.ts';
 import { currentLane, Scope, scopeDatabaseCalls } from './scopes.ts';
 import { startWriterWorker } from './writer-client.ts';
 
@@ -195,6 +197,9 @@ export async function openDatabase(
     // The server rebuilds a session's instance itself; upstream's loader would read a narrower window.
     installServerPlayerListGuard(database);
     // After the dedup wrapper, so a collapsed duplicate event still upserts once.
+    installBoundedInstanceActivity(database, dbVars);
+    // Before the backfills, which read more of the history than the indexes take to build.
+    installReadIndexes(database, dbVars);
     installSeenAvatars(database, dbVars);
     installEntityCacheBackfill(database, dbVars);
     // Outermost: a transaction belongs to the facade call that began it

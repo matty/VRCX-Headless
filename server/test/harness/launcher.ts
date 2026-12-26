@@ -148,6 +148,7 @@ type RunResult = { code: number | null; stdout: string; stderr: string };
 
 function cliArgs(args: string[], preloads: string[] = []): string[] {
     return [
+        '--max-semi-space-size=8',
         '--disable-warning=ExperimentalWarning',
         ...preloads.flatMap((preload) => ['--import', preload]),
         '--import',
