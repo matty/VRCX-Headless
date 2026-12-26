@@ -124,9 +124,12 @@ environment:
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
 | [Watchtower](https://watchtower.nickfedor.com/latest/http-api/endpoints/update/) (the maintained fork), which also suits Portainer's free edition | `http://watchtower:8080/v1/update?container=<name>` | `Authorization: Bearer <WATCHTOWER_HTTP_API_TOKEN>`     |
 | [GitHub Actions](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)                                              | as above                                            | as above; the workflow must declare the `version` input |
+| [Arcane](https://getarcane.app/docs/reference/api.html), from **System → Webhooks**: target type **Project**, action **Update**                   | `https://<arcane>/api/webhooks/trigger/<token>`     | nothing                                                 |
 | [Home Assistant](https://www.home-assistant.io/triggers/webhook/)                                                                                 | `http://homeassistant:8123/api/webhook/<id>`        | nothing                                                 |
 | [webhook](https://github.com/adnanh/webhook), which runs a script of yours                                                                        | `http://<host>:9000/hooks/<id>`                     | what your hook's rules ask for                          |
 | [Coolify](https://coolify.io/docs/api-reference/api/operations/deploy-by-tag-or-uuid)                                                             | the deploy URL from its docs, with your `uuid`      | `Authorization: Bearer <token>`                         |
+
+In Arcane, choose **Update** rather than **Redeploy**, which starts the old image again when it can't pull the new one. Arcane accepts the request before it runs the update, so look in its event log if the version doesn't change.
 
 Watchtower needs the Docker socket, which is full control of the host, so keep its port on an internal network.
 
