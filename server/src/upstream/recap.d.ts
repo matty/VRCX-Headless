@@ -4,4 +4,4 @@
  */
 
 /** @upstream services/recap.js getRecap */
-export type GetRecap = (range: { from: number; to: number }) => Promise<object>;
+export type GetRecap = (range: { from: number; to: number; days?: number[] }) => Promise<object>;

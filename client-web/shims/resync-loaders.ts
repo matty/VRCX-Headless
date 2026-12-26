@@ -336,6 +336,13 @@ export const LOGIN_LOADERS: LoginLoader[] = [
         calls: ['postLoginRedirect', 'replace'],
         decision: 'skip',
         reason: 'routes away from the login page at sign-in'
+    },
+    {
+        file: 'views/YearRecap/YearRecap.vue',
+        flags: ['isFriendsLoaded'],
+        calls: [],
+        decision: 'skip',
+        reason: 'offers the year recap once the app is there; the next focus offers it again'
     }
 ];
 

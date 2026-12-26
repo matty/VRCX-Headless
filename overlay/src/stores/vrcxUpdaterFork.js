@@ -44,10 +44,14 @@ export function useForkUpdater({
     // write-up for the full design.
     const forkUpdateStatus = ref('idle'); // 'idle' | 'checking' | 'in-sync' | 'installing' | 'mismatch-offline' | 'unsupported'
     // False for a dev/unpacked run with no installer to update (main.js's
-    // app:getCanSelfUpdate). Settings shows why and disables Check Now.
+    // app:getCanSelfUpdate). Settings shows why and offers no check.
     const canSelfUpdate = ref(true);
     const forkServerVersion = ref('');
     const forkUpdateError = ref('');
+    // The release a check is installing or could not install; empty when none was offered.
+    const forkUpdateVersion = ref('');
+    // When the last check found nothing newer.
+    const forkUpdateCheckedAt = ref('');
     // The GitHub repo (as a URL) updates come from, for the Change Log's link:
     // this build's own, or the one the server's operator set (VRCX_UPDATE_REPO).
     const forkUpdateRepoUrl = ref(links.github);
@@ -96,6 +100,8 @@ export function useForkUpdater({
             return;
         }
         forkUpdateStatus.value = 'checking';
+        forkUpdateError.value = '';
+        forkUpdateVersion.value = '';
         let info;
         try {
             info = await updateService.getUpdateInfo({ force: options.force });
@@ -128,6 +134,7 @@ export function useForkUpdater({
         // an older PATCH than the newest one published under its own MINOR.
         const targetVersion = info.release.tag.replace(/^v/, '');
         if (targetVersion === installedForkVersion.value) {
+            forkUpdateCheckedAt.value = new Date().toJSON();
             forkUpdateStatus.value = 'in-sync';
             return;
         }
@@ -137,9 +144,11 @@ export function useForkUpdater({
             // rather than downgrading, since the client is already on
             // something at least as new as what this (temporarily stale)
             // answer can offer.
+            forkUpdateCheckedAt.value = new Date().toJSON();
             forkUpdateStatus.value = 'in-sync';
             return;
         }
+        forkUpdateVersion.value = targetVersion;
         await installForkUpdate(info.release);
     }
 
@@ -202,6 +211,8 @@ export function useForkUpdater({
         canSelfUpdate,
         forkServerVersion,
         forkUpdateError,
+        forkUpdateVersion,
+        forkUpdateCheckedAt,
         forkUpdateRepoUrl,
         installedForkVersion,
         checkForForkUpdate,

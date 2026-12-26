@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Year recap in the main layout and Settings
+
+After a year ends, the first opening of VRCX plays a recap of it, and
+Settings > Interface can play it again. The recap covers the whole window
+from any page, so it has to be part of the main layout, which has no slot
+for one more dialog; the Interface tab has no slot for a setting either.
+Everything else is in src/views/YearRecap/ (overlay).
+
+Patch-Topic: recap
+Patch-Name: year-recap
+---
+ src/views/Layout/MainLayout.vue                     | 2 ++
+ src/views/Settings/components/Tabs/InterfaceTab.vue | 4 ++++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/src/views/Layout/MainLayout.vue b/src/views/Layout/MainLayout.vue
+index 01b304f79bce3ace9a964357d0db0559086ea8e7..523b6941af103a22e4b06973b640e2a21a1224e3 100644
+--- a/src/views/Layout/MainLayout.vue
++++ b/src/views/Layout/MainLayout.vue
+@@ -85,6 +85,7 @@
+         <ChangelogDialog />
+         <WhatsNewDialog />
+         <SpotlightDialog />
++        <YearRecap />
+     </template>
+ </template>
+ 
+@@ -127,6 +128,7 @@
+     import WorldImportDialog from '../Favorites/dialogs/WorldImportDialog.vue';
+     import WhatsNewDialog from '../../components/onboarding/WhatsNewDialog.vue';
+     import SpotlightDialog from '../../components/onboarding/SpotlightDialog.vue';
++    import YearRecap from '../YearRecap/YearRecap.vue'; // fork
+ 
+     const router = useRouter();
+     const { t } = useI18n();
+diff --git a/src/views/Settings/components/Tabs/InterfaceTab.vue b/src/views/Settings/components/Tabs/InterfaceTab.vue
+index 1b6b27b8a6c08a0e2ee45790f55bfec0c0d4c747..f3fbe370bc3a4c092cc4a09404f4f7c0063e1f6b 100644
+--- a/src/views/Settings/components/Tabs/InterfaceTab.vue
++++ b/src/views/Settings/components/Tabs/InterfaceTab.vue
+@@ -447,6 +447,9 @@
+                 </div>
+             </div>
+         </SettingsGroup>
++
++        <!-- Fork: play the last year's recap again. -->
++        <YearRecapSettings />
+     </div>
+ </template>
+ 
+@@ -505,6 +508,7 @@
+ 
+     import AccentColour from '../../../../newui/components/AccentColour.vue'; // fork
+     import NewUiToggle from '../../../../newui/components/NewUiToggle.vue'; // fork
++    import YearRecapSettings from '../../../YearRecap/YearRecapSettings.vue'; // fork
+     import SettingsGroup from '../SettingsGroup.vue';
+     import TrayDotSettings from '../TrayDotSettings.vue';
+     import SettingsItem from '../SettingsItem.vue';

@@ -214,6 +214,10 @@
             "last_known": "Not in game · last seen {time} ago"
         },
         "settings": {
+            "search": {
+                "placeholder": "Search settings",
+                "empty": "No setting found. Try another word."
+            },
             "vr": {
                 "vr_core": {
                     "start_with_steamvr": "Start with SteamVR",
@@ -225,16 +229,31 @@
                     "upstream_version": "Based on VRCX version"
                 },
                 "fork_update": {
-                    "header": "Fork Update",
-                    "status": "Status",
-                    "idle": "Not checked yet",
-                    "checking": "Checking...",
-                    "in_sync": "Up to date with the connected server",
-                    "installing": "Downloading update ({progress})",
-                    "mismatch": "This client ({client}) doesn't match the connected server ({server}) and couldn't be updated automatically — this may cause issues until it's updated manually.",
-                    "retry": "Retry",
-                    "check_now": "Check Now",
-                    "unsupported": "Self-update isn't available: this isn't an installed build (on Linux, it only works when running from the AppImage)."
+                    "header": "Updates",
+                    "idle": "Check for a new version",
+                    "idle_detail": "You have {version}. If there is an update, it installs and VRCX restarts.",
+                    "checking": "Checking for updates...",
+                    "installed": "You have {version}",
+                    "in_sync": "You're up to date",
+                    "in_sync_detail": "Version {version} · Checked {time}",
+                    "installing": "Downloading {version}",
+                    "installing_detail": "{progress} · VRCX restarts when it's done",
+                    "check_failed": "Couldn't check for updates",
+                    "no_release": "Couldn't find a matching release",
+                    "no_release_detail": "You have {client}. Either no release that matches {server} is out yet, or GitHub couldn't be reached.",
+                    "install_failed": "Couldn't update",
+                    "install_failed_detail": "You still have {client}, and {version} did not install: {error}",
+                    "unsupported": "This build can't update itself",
+                    "unsupported_detail": "Use the installed version, or the AppImage on Linux, to get updates here.",
+                    "check_now": "Check for updates",
+                    "check_again": "Check again",
+                    "retry": "Try again",
+                    "download_manually": "Download manually",
+                    "source": "Update source",
+                    "source_server": "Chosen by your server",
+                    "source_local": "Set by this build",
+                    "changelog_description": "What changed in each version",
+                    "changelog_open": "View"
                 },
                 "application": {
                     "startup_system": "Start at System Startup",
@@ -481,5 +500,54 @@
         "server_update_unchanged": "The server is still on {from}",
         "server_update_unchanged_detail": "It was asked to update five minutes ago.",
         "server_update_by_hand": "Update it by hand."
+    },
+    "year_recap": {
+        "title": "Your {year} in VRChat",
+        "portal": "{name}, {year} is through here",
+        "enter": "Step into your year",
+        "hours_before": "You spent",
+        "hours_after": "hour in VRChat | hours in VRChat",
+        "hours_in_days": "That is {days} days, day and night.",
+        "recorded_since": "VRCX's records start on {date}.",
+        "month": "{month} was your biggest month",
+        "month_detail": "{time} in that month alone.",
+        "longest_day": "Longest day",
+        "worlds": "You stayed longest in one world | Out of {count} worlds, you stayed longest in",
+        "people_before": "You crossed paths with",
+        "people_after": "people",
+        "people_lights": "There is one light here for each of them.",
+        "closest": "{name} stayed closest",
+        "closest_detail": "The nearer the light, the more hours you spent together.",
+        "friends": "new friend | new friends",
+        "end": "That was",
+        "finish": "Into {year}",
+        "again": "Play again",
+        "close": "Close the recap",
+        "next": "Next",
+        "time_hours": "{count} hour | {count} hours",
+        "time_minutes": "{count} minute | {count} minutes",
+        "total_hours": "hour | hours",
+        "total_worlds": "world | worlds",
+        "total_people": "person | people",
+        "chapters": {
+            "portal": "The portal",
+            "hours": "Your hours",
+            "days": "Your days",
+            "worlds": "Your worlds",
+            "people": "Everyone you met",
+            "closest": "Who stayed closest",
+            "friends": "New friends",
+            "end": "The whole year"
+        },
+        "settings": {
+            "header": "Year recap",
+            "play_label": "Your {year} in VRChat",
+            "play_description": "The last finished year, from what VRCX has recorded.",
+            "play": "Play",
+            "empty": "VRCX recorded nothing in {year}.",
+            "failed": "Could not load the year. Try again.",
+            "offer": "Show the recap when a new year starts",
+            "offer_description": "Once, the first time you open VRCX in the new year."
+        }
     }
 }

@@ -2,6 +2,28 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.29.0 (2026-12-26)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Bring back missing buttons in the invite dialog and icons in the VR overlay ([#104](https://github.com/matty/VRCX-Headless/pull/104)) by [@matty](https://github.com/matty)
+- Show one notification for a failed request, not two ([#103](https://github.com/matty/VRCX-Headless/pull/103)) by [@matty](https://github.com/matty)
+- Return to sign-in when the server no longer knows the session ([#108](https://github.com/matty/VRCX-Headless/pull/108)) by [@matty](https://github.com/matty)
+- Cut the external API and unused CI, and let the operating system hold the database lock ([#107](https://github.com/matty/VRCX-Headless/pull/107)) by [@matty](https://github.com/matty)
+- Give the sign-in, connection and transfer screens the New UI's look ([#109](https://github.com/matty/VRCX-Headless/pull/109)) by [@matty](https://github.com/matty)
+- Let the container update its own server, and update it from the out-of-date screen ([#110](https://github.com/matty/VRCX-Headless/pull/110)) by [@matty](https://github.com/matty)
+- Make the desktop app quicker with many friends and a long history ([#115](https://github.com/matty/VRCX-Headless/pull/115)) by [@matty](https://github.com/matty)
+- Play a recap of the year when a new one starts ([#114](https://github.com/matty/VRCX-Headless/pull/114)) by [@matty](https://github.com/matty)
+- Add a search to Settings ([#116](https://github.com/matty/VRCX-Headless/pull/116)) by [@matty](https://github.com/matty)
+- Make the desktop's update section clearer and easier to use ([#117](https://github.com/matty/VRCX-Headless/pull/117)) by [@matty](https://github.com/matty)
+
+### Client-only changes
+
+- Line up the tops of the menu, page and friends panel in the New UI ([#106](https://github.com/matty/VRCX-Headless/pull/106)) by [@matty](https://github.com/matty)
+- Shorten the long answer buttons in the Notification Center ([#112](https://github.com/matty/VRCX-Headless/pull/112)) by [@matty](https://github.com/matty)
+
 ## v20261114.28.0 (2026-12-26)
 
 The server container must be redeployed for this release.

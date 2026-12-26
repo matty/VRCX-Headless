@@ -239,8 +239,13 @@ test('signs in, loads the app with no error, and shows a real language in Settin
     await page.waitForLoadState('networkidle');
 
     await page.goto(`${origin}/#/settings`);
-    await page.getByRole('tab', { name: 'Interface' }).click();
-    const language = page.getByRole('combobox').first();
+    // The search reads the settings from the page, so this also shows that it still finds upstream's rows.
+    const search = page.getByRole('combobox', { name: 'Search settings' });
+    await search.fill('week starts');
+    await search.press('Enter');
+    await expect(page.getByRole('tab', { name: 'Interface' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('Week Starts On')).toBeInViewport();
+    const language = page.getByRole('tabpanel').getByRole('combobox').first();
     await expect.soft(language).toHaveText(/^English \(en\)$/);
     await page.waitForLoadState('networkidle');
 

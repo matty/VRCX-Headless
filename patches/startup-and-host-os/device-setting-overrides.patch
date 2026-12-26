@@ -96,10 +96,10 @@ index 7f99cca528ee7331b8e8b52589eaab338fa49c15..2bd15b2ce71652ddc6498f2e63acd5d0
          isCloseToTray,
          disableGpuAcceleration,
 diff --git a/src/views/Settings/components/Tabs/SystemTab.vue b/src/views/Settings/components/Tabs/SystemTab.vue
-index 512edfeb18f2f5c02eaa7065ebe2aed131bc3e02..f8de4332b69cf921ae89343b0f4de3eab6b3d57b 100644
+index fa16b8ab65bc8a0d39ec3f0385c50cc3b1e9a307..2e40c967b12be7cba0e6251d347d94bb0d81d01b 100644
 --- a/src/views/Settings/components/Tabs/SystemTab.vue
 +++ b/src/views/Settings/components/Tabs/SystemTab.vue
-@@ -120,11 +120,21 @@
+@@ -53,11 +53,21 @@
          <SettingsGroup :title="t('view.settings.general.application.header')">
              <SettingsItem v-if="supportsStartup" :label="startupLabel" toggle>
                  <Switch
@@ -122,15 +122,15 @@ index 512edfeb18f2f5c02eaa7065ebe2aed131bc3e02..f8de4332b69cf921ae89343b0f4de3ea
              <SettingsItem v-if="supportsStartup" :label="t('view.settings.general.application.minimized')" toggle>
                  <Switch
                      :model-value="isStartAsMinimizedState"
-@@ -213,6 +223,7 @@
+@@ -146,6 +156,7 @@
      import { links } from '@/shared/constants';
      import { openExternalLink } from '@/shared/utils';
      import { isHostLinux, isHostMacOS } from '@/shared/utils/hostOs.js';
 +    import { isServerAttached } from '@/shared/utils/serverAttached.js';
  
+     import ForkUpdateSettings from '../ForkUpdateSettings.vue'; // fork
      import SettingsGroup from '../SettingsGroup.vue';
-     import SettingsItem from '../SettingsItem.vue';
-@@ -223,7 +234,8 @@
+@@ -157,7 +168,8 @@
      const vrcxUpdaterStore = useVRCXUpdaterStore();
  
      const {
@@ -140,7 +140,7 @@ index 512edfeb18f2f5c02eaa7065ebe2aed131bc3e02..f8de4332b69cf921ae89343b0f4de3ea
          isStartAsMinimizedState,
          isCloseToTray,
          disableGpuAcceleration,
-@@ -232,6 +244,7 @@
+@@ -166,6 +178,7 @@
  
      const {
          setIsStartAtWindowsStartup,
@@ -148,7 +148,7 @@ index 512edfeb18f2f5c02eaa7065ebe2aed131bc3e02..f8de4332b69cf921ae89343b0f4de3ea
          setIsStartAsMinimizedState,
          setIsCloseToTray,
          setDisableGpuAcceleration,
-@@ -267,6 +280,8 @@
+@@ -192,6 +205,8 @@
      // (XDG autostart); macOS has no implementation and a browser tab can't
      // register anything. "Start minimized" only acts on a `--startup` launch,
      // which only that registration produces, so it shares the gate.

@@ -115,6 +115,7 @@ split-seams/return-to-local-setting.patch
 fork-hooks/request-error-toast.patch
 notifications/invite-response-confirm-buttons.patch
 notifications/vr-group-event-icons.patch
+recap/year-recap.patch
 performance/friend-lists-settle.patch
 performance/friend-lists-in-bursts.patch
 performance/bulk-friend-states.patch
@@ -122,3 +123,4 @@ performance/kept-date-formatters.patch
 activity/full-cache-in-growing-steps.patch
 performance/favorite-world-dialog-on-demand.patch
 performance/charts-dates-in-one-pass.patch
+fork-hooks/settings-search.patch

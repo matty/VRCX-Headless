@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Search the settings
+
+There are over a hundred settings on eight tabs, and finding one meant
+knowing its tab or opening each in turn. Settings now has a search box: it
+lists the settings of every tab that match, and picking one opens its tab,
+scrolls to it and highlights it.
+
+The search is a fork component (SettingsSearch.vue, overlay). The page has to
+be edited for it: it has no slot to add anything through, and the open tab was
+known only to the tabs themselves, so nothing outside them could change it.
+
+Patch-Topic: fork-hooks
+Patch-Name: settings-search
+---
+ src/views/Settings/Settings.vue | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/src/views/Settings/Settings.vue b/src/views/Settings/Settings.vue
+index 4b00e0d502561ed7ded2e10b52087e0ba72907aa..0c4efb2d2a0dc28abd8a27135604076b6c15df23 100644
+--- a/src/views/Settings/Settings.vue
++++ b/src/views/Settings/Settings.vue
+@@ -4,7 +4,8 @@
+             <div class="shrink-0 p-1.5">
+                 <span class="text-lg font-semibold text-foreground">{{ t('view.settings.header') }}</span>
+             </div>
+-            <TabsUnderline default-value="system" :items="settingsTabs" :unmount-on-hide="false" fill>
++            <SettingsSearch v-model="activeTab" :tabs="settingsTabs" />
++            <TabsUnderline v-model="activeTab" :items="settingsTabs" :unmount-on-hide="false" fill>
+                 <template #system>
+                     <SystemTab />
+                 </template>
+@@ -35,7 +36,7 @@
+ </template>
+ 
+ <script setup>
+-    import { computed, onBeforeMount } from 'vue';
++    import { computed, onBeforeMount, ref } from 'vue';
+     import { TabsUnderline } from '@/components/ui/tabs';
+     import { useI18n } from 'vue-i18n';
+ 
+@@ -44,11 +45,13 @@
+     import IntegrationsTab from './components/Tabs/IntegrationsTab.vue';
+     import MediaTab from './components/Tabs/MediaTab.vue';
+     import NotificationsTab from './components/Tabs/NotificationsTab.vue';
++    import SettingsSearch from './components/SettingsSearch.vue'; // fork
+     import SocialTab from './components/Tabs/SocialTab.vue';
+     import SystemTab from './components/Tabs/SystemTab.vue';
+     import VrTab from './components/Tabs/VrTab.vue';
+ 
+     const { t } = useI18n();
++    const activeTab = ref('system');
+     const settingsTabs = computed(() => [
+         { value: 'system', label: t('view.settings.category.system') },
+         { value: 'interface', label: t('view.settings.category.interface') },
