@@ -1,4 +1,4 @@
-/** What the panel for an instance in the menu shows (`NavCurrentInstance.vue`): its world and who may join. */
+/** What a line about an instance shows (a visit in the Game Log, an invite): its world and who may join. */
 import { useI18n } from 'vue-i18n';
 
 import { useInstanceStore, useWorldStore } from '../stores';

@@ -4,9 +4,8 @@ Date: Wed, 9 Dec 2026 00:00:00 +0000
 Subject: Let the New UI rearrange the left menu
 
 The menu listed every page with the same weight, kept Favorites, Social and
-Charts a click away behind folders, spent four rows on New Dashboard and the
-buttons at its foot, and did not lead to Current Instance at all. With the New
-UI on it opens with the instance you are in, shows a number beside the pages
+Charts a click away behind folders, and spent four rows on New Dashboard and
+the buttons at its foot. With the New UI on it shows a number beside the pages
 where one helps, lays folders out as headings under the single pages and
 remembers which are folded, and puts New Dashboard with the other icons at the
 foot. Manage opened over the menu it belongs to and kept the theme and table
@@ -19,13 +18,13 @@ page and menu item upstream adds.
 Patch-Topic: fork-hooks
 Patch-Name: new-ui-menu
 ---
- src/components/nav-menu/NavMenu.vue           | 18 +++++++++++++++---
+ src/components/nav-menu/NavMenu.vue           | 16 +++++++++++++---
  src/components/nav-menu/NavMenuFolderItem.vue |  5 +++++
  src/components/nav-menu/NavMenuFooter.vue     |  9 +++++++--
- 3 files changed, 27 insertions(+), 5 deletions(-)
+ 3 files changed, 25 insertions(+), 5 deletions(-)
 
 diff --git a/src/components/nav-menu/NavMenu.vue b/src/components/nav-menu/NavMenu.vue
-index b2b86381fb82486aba511e0db857b3e3c15348fe..34f29f8a43e7e69d68f5f802ea7b28c20fff456c 100644
+index b2b86381fb82486aba511e0db857b3e3c15348fe..3aae4e042c9875c84f22b3178cb1775f9c9022aa 100644
 --- a/src/components/nav-menu/NavMenu.vue
 +++ b/src/components/nav-menu/NavMenu.vue
 @@ -1,6 +1,6 @@
@@ -36,15 +35,7 @@ index b2b86381fb82486aba511e0db857b3e3c15348fe..34f29f8a43e7e69d68f5f802ea7b28c2
              <SidebarMenu>
                  <SidebarMenuItem>
                      <SidebarMenuButton
-@@ -15,6 +15,7 @@
-                 </SidebarMenuItem>
-             </SidebarMenu>
-         </SidebarHeader>
-+        <NavCurrentInstance :is-collapsed="isCollapsed" /><!-- fork -->
- 
-         <ContextMenu>
-             <ContextMenuTrigger as-child>
-@@ -22,7 +23,7 @@
+@@ -22,7 +22,7 @@
                      <SidebarGroup class="px-1">
                          <SidebarGroupContent>
                              <SidebarMenu v-if="navLayoutReady">
@@ -53,7 +44,7 @@ index b2b86381fb82486aba511e0db857b3e3c15348fe..34f29f8a43e7e69d68f5f802ea7b28c2
                                      <SidebarMenuItem v-if="!item.children?.length">
                                          <ContextMenu>
                                              <ContextMenuTrigger as-child>
-@@ -49,6 +50,7 @@
+@@ -49,6 +49,7 @@
                                                          <Kbd>{{ isMac ? '⌘' : 'Ctrl' }}</Kbd>
                                                          <Kbd>D</Kbd>
                                                      </span>
@@ -61,7 +52,7 @@ index b2b86381fb82486aba511e0db857b3e3c15348fe..34f29f8a43e7e69d68f5f802ea7b28c2
                                                  </SidebarMenuButton>
                                              </ContextMenuTrigger>
                                              <ContextMenuContent>
-@@ -145,7 +147,12 @@
+@@ -145,7 +146,12 @@
              @open-custom-nav="handleOpenCustomNavDialog"
              @logout-click="handleLogoutClick"
              @toggle-nav-collapse="toggleNavCollapse"
@@ -75,12 +66,11 @@ index b2b86381fb82486aba511e0db857b3e3c15348fe..34f29f8a43e7e69d68f5f802ea7b28c2
      </Sidebar>
  
      <CustomNavDialog
-@@ -207,6 +214,11 @@
+@@ -207,6 +213,10 @@
      import NavMenuFooter from './NavMenuFooter.vue';
  
      import CustomNavDialog from '../dialogs/CustomNavDialog.vue';
 +    import NavCount from '../../newui/components/NavCount.vue'; // fork
-+    import NavCurrentInstance from '../../newui/components/NavCurrentInstance.vue'; // fork
 +    import NavNewDashboard from '../../newui/components/NavNewDashboard.vue'; // fork
 +    import { isNewUi } from '../../newui/newUi'; // fork
 +    import { menuOrder } from '../../newui/menu'; // fork

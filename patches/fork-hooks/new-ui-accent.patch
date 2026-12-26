@@ -21,10 +21,10 @@ Patch-Name: new-ui-accent
  2 files changed, 8 insertions(+), 3 deletions(-)
 
 diff --git a/src/components/nav-menu/NavMenu.vue b/src/components/nav-menu/NavMenu.vue
-index 34f29f8a43e7e69d68f5f802ea7b28c20fff456c..3519f078174b083a7f0a0538eafe38c49d643d55 100644
+index 3aae4e042c9875c84f22b3178cb1775f9c9022aa..e03b31ab456ffab044205e2957ddc7d2853de3bf 100644
 --- a/src/components/nav-menu/NavMenu.vue
 +++ b/src/components/nav-menu/NavMenu.vue
-@@ -131,11 +131,11 @@
+@@ -130,11 +130,11 @@
              :themes="themes"
              :theme-mode="themeMode"
              :table-density="tableDensity"
@@ -39,9 +39,9 @@ index 34f29f8a43e7e69d68f5f802ea7b28c20fff456c..3519f078174b083a7f0a0538eafe38c4
              @show-changelog="showChangeLogDialog"
              @support-link="handleSupportLink"
              @toggle-theme="handleThemeToggle"
-@@ -217,10 +217,13 @@
+@@ -215,10 +215,13 @@
+     import CustomNavDialog from '../dialogs/CustomNavDialog.vue';
      import NavCount from '../../newui/components/NavCount.vue'; // fork
-     import NavCurrentInstance from '../../newui/components/NavCurrentInstance.vue'; // fork
      import NavNewDashboard from '../../newui/components/NavNewDashboard.vue'; // fork
 +    import { accentName } from '../../newui/accentName'; // fork
      import { isNewUi } from '../../newui/newUi'; // fork

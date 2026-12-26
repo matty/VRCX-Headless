@@ -10,7 +10,7 @@
                 </Button>
             </template>
         </PageHeader>
-        <component :is="page" :class="{ 'new-ui-fill': isFramed }" />
+        <component :is="page" v-bind="$attrs" :class="{ 'new-ui-fill': isFramed }" />
     </div>
 </template>
 
@@ -23,6 +23,9 @@
     import { Button } from '../../components/ui/button';
 
     import PageHeader from '../components/PageHeader.vue';
+
+    // What the route passes is for the page (a dashboard's id), not for the frame.
+    defineOptions({ inheritAttrs: false });
 
     defineProps({
         /** Upstream's page component. */
