@@ -247,6 +247,10 @@ describe('an app newer than its server', () => {
         await vi.advanceTimersByTimeAsync(5 * 60_000 + 6000);
         expect(text()).toContain('after five minutes');
         expect(restartApp()).not.toHaveBeenCalled();
+        // A large database takes longer than that to migrate.
+        agent.getServerUpdateInfo.mockResolvedValue(serverSays(UPDATE.version));
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(restartApp()).toHaveBeenCalledTimes(1);
     });
 
     it.each([

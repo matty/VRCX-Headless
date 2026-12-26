@@ -26,7 +26,8 @@ const data = process.env.VRCX_DATA_DIR;
 const behaviour = fs.readFileSync(path.join(root, 'behaviour'), 'utf8');
 const version = fs.readFileSync(path.join(root, 'server', 'VERSION'), 'utf8');
 fs.appendFileSync(data + '/runs', version + ' ' + process.argv.slice(2).join(' ') + '\\n');
-if (process.argv[2] !== 'serve') process.exit(3);
+if (!process.argv.includes('serve')) process.exit(3);
+fs.writeFileSync(data + '/pid', String(process.pid));
 fs.writeFileSync(data + '/failure', process.env.VRCX_SELF_UPDATE_CHILD);
 process.on('message', (m) => fs.writeFileSync(data + '/failure', JSON.stringify(m.failure)));
 if (behaviour !== 'starts') {
@@ -62,7 +63,10 @@ const at = (...names: string[]) => path.join(data, ...names);
 const read = (name: string) => (existsSync(at(name)) ? readFileSync(at(name), 'utf8') : null);
 const runs = () => (read('runs') ?? '').trim().split('\n');
 const state = () => JSON.parse(readFileSync(at('server-versions', 'state.json'), 'utf8'));
-const installed = () => readdirSync(at('server-versions')).filter((name) => name !== 'state.json');
+const installed = () =>
+    readdirSync(at('server-versions'), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name);
 const until = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 25 });
 
 function makeServer(root: string, version: string, behaviour: string, node = '24.0.0') {
@@ -264,6 +268,37 @@ describe.skipIf(process.platform === 'win32')('a server that updates itself', ()
         start();
         await until(() => expect(state()).toEqual({ current: NEW }));
         expect(read('VRCX.sqlite3.before-update')).toBeNull();
+    });
+
+    it('refuses to run beside another one, and leaves its trial alone', async () => {
+        // On trial for as long as it takes the second one to look.
+        publish(NEW, 'hangs');
+        start();
+        await until(() => expect(runs()).toHaveLength(1));
+        writeFileSync(at('ask'), NEW);
+        await until(() => expect(read('VRCX.sqlite3')).toBe('migrated'));
+        const first = bootstrap;
+        try {
+            const second = start();
+            await until(() => expect(second.exitCode).toBe(1));
+            expect(output).toContain('stop the other one first');
+            expect(runs()).toEqual(['28.0 serve', '29.0 serve']);
+            expect(read('VRCX.sqlite3')).toBe('migrated');
+            expect(read('VRCX.sqlite3.before-update')).toBe('original');
+            expect(installed()).toEqual([NEW]);
+        } finally {
+            process.kill(Number(read('pid')), 'SIGKILL');
+            first.kill('SIGKILL');
+            await ended(first);
+        }
+    });
+
+    it('knows `serve` after an option that takes a value', async () => {
+        publish(NEW, 'starts');
+        start(['--db', at('VRCX.sqlite3'), 'serve']);
+        await until(() => expect(runs()).toHaveLength(1));
+        writeFileSync(at('ask'), NEW);
+        await until(() => expect(state()).toEqual({ current: NEW }));
     });
 
     it('starts the server again for an imported database, and leaves any other exit to Docker', async () => {

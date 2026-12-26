@@ -2,10 +2,22 @@
  * The server versions on the data volume, `<VRCX_DATA_DIR>/server-versions/`: one folder per version, laid out as the
  * image's `/app`, and `state.json`, which says which one runs.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    closeSync,
+    existsSync,
+    fsyncSync,
+    mkdirSync,
+    openSync,
+    readdirSync,
+    readFileSync,
+    renameSync,
+    rmSync,
+    writeFileSync
+} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { acquireLock } from '../db/lock.ts';
 import { resolveAppDataDirectory } from '../paths.ts';
 import type { FailedUpdate } from './messages.ts';
 
@@ -66,11 +78,33 @@ export function readState(): State {
     }
 }
 
+/** Puts renames and deletions in `directory` on disk, so that a power cut cannot undo them after a later step. */
+export function flushDirectory(directory: string): void {
+    const fd = openSync(directory, 'r');
+    try {
+        fsyncSync(fd);
+    } finally {
+        closeSync(fd);
+    }
+}
+
+/**
+ * Keeps a second container, or a `serve` run beside the first, from taking this one's trial for its own and undoing it
+ * under a running server. Held until the process ends, however it ends.
+ *
+ * @throws If another process holds it
+ */
+export function lockVersions(): void {
+    mkdirSync(versionsRoot(), { recursive: true });
+    acquireLock(path.join(versionsRoot(), 'bootstrap'));
+}
+
 export function writeState(state: State): void {
     mkdirSync(versionsRoot(), { recursive: true });
     const temporary = `${statePath()}.tmp`;
     writeFileSync(temporary, `${JSON.stringify(state, null, 4)}\n`, { flush: true });
     renameSync(temporary, statePath());
+    flushDirectory(versionsRoot());
 }
 
 /**

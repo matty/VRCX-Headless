@@ -23,6 +23,7 @@ import {
     compareVersions,
     IMAGE_ROOT,
     isVersion,
+    lockVersions,
     pruneVersions,
     readState,
     versionOf,
@@ -40,7 +41,16 @@ const MAX_TRIAL_STARTS = 3;
 const RESTART_CODE = 75;
 
 const args = process.argv.slice(2);
-const isServe = args.find((arg) => !arg.startsWith('-')) === 'serve';
+const isServe = commandOf(args) === 'serve';
+
+function commandOf(argv: string[]): string | undefined {
+    try {
+        return parseArgs(argv).positional[0];
+    } catch {
+        // For the CLI to refuse, with its own message.
+        return undefined;
+    }
+}
 
 const say = (text: string) => console.log(`[update] ${text}`);
 
@@ -289,6 +299,7 @@ async function main(): Promise<number> {
         const { code } = await runServer(root, {});
         return code;
     }
+    lockVersions();
     settleWithImage();
     for (;;) {
         if (stopping) {

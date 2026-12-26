@@ -7,6 +7,7 @@
  *
  * Exits 0, or 1 after printing the failure as JSON on the last line.
  */
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, rmSync, statfsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +58,8 @@ export async function installVersion(version: string): Promise<void> {
         const target = versionRoot(version);
         rmSync(target, { recursive: true, force: true });
         renameSync(files, target);
+        // Thousands of small files: written out together, before anything depends on them.
+        spawnSync('sync');
     } catch (err) {
         throw toInstallError(err);
     } finally {

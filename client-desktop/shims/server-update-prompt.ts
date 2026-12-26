@@ -69,6 +69,9 @@ export function offerServerUpdate(
     const isNewEnough = (version: string) =>
         installed !== '' && compareMajorMinor(majorMinor(version), majorMinor(installed)) >= 0;
 
+    /** Raised by whatever takes the screen over, which ends the watching before it. */
+    let turn = 0;
+
     async function readInfo(): Promise<Info | null> {
         const reply = await agent.getServerUpdateInfo().catch(() => null);
         return reply?.ok ? reply.result : null;
@@ -91,6 +94,7 @@ export function offerServerUpdate(
     }
 
     async function look() {
+        turn++;
         card.setCommand('');
         card.setStatus('Asking the server…', 'busy');
         card.setActions(...fallbacks);
@@ -120,6 +124,7 @@ export function offerServerUpdate(
     }
 
     async function update(target: ServerUpdate) {
+        turn++;
         card.setCommand('');
         card.setActions();
         card.setStatus('Asking the server to update…', 'busy');
@@ -143,11 +148,16 @@ export function offerServerUpdate(
 
     async function follow(target: ServerUpdate) {
         const askedAt = Date.now();
+        const mine = turn;
+        let isLate = false;
         for (;;) {
             // oxlint-disable-next-line eslint/no-await-in-loop -- one look at a time, spaced out
             await new Promise((resolve) => setTimeout(resolve, POLL_MS));
             // oxlint-disable-next-line eslint/no-await-in-loop
             const info = await readInfo();
+            if (mine !== turn) {
+                return;
+            }
             if (info && isNewEnough(info.serverVersion)) {
                 finish(info.serverVersion);
                 restart();
@@ -170,9 +180,13 @@ export function offerServerUpdate(
                 );
                 return;
             }
+            if (isLate) {
+                continue;
+            }
             if (Date.now() - askedAt > PATIENCE_MS) {
+                isLate = true;
                 byHand('The server has not updated after five minutes. It may still be busy.');
-                return;
+                continue;
             }
             card.setStatus(
                 info

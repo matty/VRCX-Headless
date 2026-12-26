@@ -18,6 +18,8 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
+import { flushDirectory } from './versions.ts';
+
 const SUFFIX = '.before-update';
 /** Left free besides the copy, for the new version's own writes. */
 const MARGIN_BYTES = 64 * 1024 * 1024;
@@ -44,6 +46,7 @@ export function takeSnapshot(databasePath: string): void {
             closeSync(fd);
         }
     }
+    flushDirectory(path.dirname(databasePath));
 }
 
 /** Puts the copy back in place of the database. Does nothing when there is no copy (any more). */
@@ -54,10 +57,12 @@ export function restoreSnapshot(databasePath: string): void {
         rmSync(databasePath + WAL, { force: true });
         rmSync(`${databasePath}-shm`, { force: true });
         renameSync(copy, databasePath);
+        flushDirectory(path.dirname(databasePath));
     }
     // After the database: a cut-off restore has only this left to do.
     if (existsSync(copy + WAL)) {
         renameSync(copy + WAL, databasePath + WAL);
+        flushDirectory(path.dirname(databasePath));
     }
 }
 
