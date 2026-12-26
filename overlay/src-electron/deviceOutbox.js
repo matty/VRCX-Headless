@@ -231,14 +231,26 @@ function createOutboxFiles({
         }
     }
 
+    /**
+     * Never fails: a line whose fsync does counts as stored, as in a batch, and a caller stopped here would leave the
+     * outbox with no segment to append to.
+     */
     async function closeActive(key) {
         const state = active.get(key);
         if (!state) {
             return;
         }
         active.delete(key);
-        await syncActive(state);
-        await state.file?.close();
+        try {
+            await syncActive(state);
+        } catch (err) {
+            warn(`device outbox ${key} segment ${state.seq}: its last fsync failed (${err?.message ?? err})`);
+        }
+        try {
+            await state.file?.close();
+        } catch (err) {
+            warn(`device outbox ${key} segment ${state.seq}: closing it failed (${err?.message ?? err})`);
+        }
     }
 
     /**

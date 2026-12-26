@@ -307,6 +307,36 @@ describe('the files', () => {
     });
 
     // The renderer is not trusted with the files: only an outbox record of a bounded size is written.
+    it.each(['sync', 'close'] as const)('goes on in a new segment when the full one fails to %s', async (step) => {
+        let failing = false;
+        const fs = {
+            ...fsPromises,
+            open: async (...args: Parameters<typeof fsPromises.open>) => {
+                const handle = await fsPromises.open(...args);
+                const real = handle[step].bind(handle);
+                handle[step] = async () => {
+                    await real();
+                    if (failing && String(args[0]).endsWith('.seg')) {
+                        failing = false;
+                        throw new Error('EIO');
+                    }
+                };
+                return handle;
+            }
+        };
+        const warn = vi.fn();
+        const files = createOutboxFiles({ root, fs, segmentMaxBytes: 100, warn });
+        await files.read(KEY);
+        const record = (n: number) => ({ t: 'e', s: 'x', n, e: 'a'.repeat(50) });
+        await files.append(KEY, record(1), false);
+        failing = true;
+        expect((await files.append(KEY, record(2), false)).seq).toBe(2);
+        expect((await files.append(KEY, record(3), false)).seq).toBe(3);
+        expect(warn).toHaveBeenCalledOnce();
+        const { segments } = await files.read(KEY);
+        expect(segments.flatMap((one) => one.records)).toEqual([record(1), record(2), record(3)]);
+    });
+
     it('takes only outbox records, and none too large', async () => {
         const files = createOutboxFiles({ root, fs: fsPromises });
         await files.read(KEY);
