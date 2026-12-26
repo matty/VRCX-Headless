@@ -255,6 +255,8 @@ function getSessionSecret(handle: import('./db/database.ts').DatabaseHandle): Pr
             return generated;
         })();
         sessionSecretCache.set(handle, cached);
+        // A failure is not kept: every sign-in and session check would fail until a restart.
+        cached.catch(() => sessionSecretCache.delete(handle));
     }
     return cached;
 }

@@ -54,6 +54,19 @@ describe('session tokens', () => {
         expect(await validateSession(handle, undefined)).toBe(false);
     });
 
+    it('reads the session secret again after a read that failed', async () => {
+        const token = await createSession(handle);
+        // A handle of its own, for which no secret has been read yet.
+        const fresh = { ...handle };
+        const read = vi.spyOn(handle.configRepository, 'getString').mockRejectedValueOnce(new Error('disk I/O error'));
+        try {
+            await expect(validateSession(fresh, token)).rejects.toThrow('disk I/O error');
+            expect(await validateSession(fresh, token)).toBe(true);
+        } finally {
+            read.mockRestore();
+        }
+    });
+
     it('invalidates a token after destroySession', async () => {
         const token = await createSession(handle);
         await destroySession(handle, token);
