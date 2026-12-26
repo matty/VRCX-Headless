@@ -24,10 +24,6 @@ vi.mock('@/components/ui/popover', () => ({
 vi.mock('@/components/ui/tooltip', () => ({
     TooltipWrapper: { props: ['content'], template: '<div :title="content"><slot /></div>' }
 }));
-// The API-key dialog has its own tests; keep it out of these.
-vi.mock('@/components/HeadlessApiKeysDialog.vue', () => ({
-    default: { template: '<div data-testid="api-keys-dialog" />' }
-}));
 
 const WEB_ORIGIN = 'http://web.example:9000';
 const STORAGE_KEY = 'vrcx_headless_servers';
@@ -210,9 +206,6 @@ describe('HeadlessServerStatus.vue (web client)', () => {
         await mountComponent({ open: true });
         expect(text()).not.toContain('status_bar.headless_ca_cert');
         expect(text()).not.toContain('status_bar.headless_set_default');
-        expect(text()).not.toContain('status_bar.headless_api_keys_open_browser');
-        // but the API-keys entry is there
-        expect(text()).toContain('status_bar.headless_api_keys_open');
     });
 
     it('shows which desktop holds the game seat, with no way to release it', async () => {

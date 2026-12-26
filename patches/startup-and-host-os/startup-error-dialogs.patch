@@ -14,10 +14,10 @@ Patch-Name: startup-error-dialogs
  1 file changed, 16 insertions(+), 2 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 1f2fc5aec036877a22459cd9255abea33a826bd2..ae7aada5ac3fd7847b3d98de02a4aeab9cdadf4b 100644
+index 8386be41c7f28e9c0378820e1316b8002f10183b..14f902c576541cdfa8603146bf45b13164bd5d5d 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -107,8 +107,22 @@ tryRelaunchWithArgs(args);
+@@ -105,8 +105,22 @@ tryRelaunchWithArgs(args);
  tryCopyFromWinePrefix();
  const userDataPath = getElectronUserDataPath();
  console.log('Electron userData path:', userDataPath);

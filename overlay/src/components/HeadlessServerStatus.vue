@@ -139,28 +139,6 @@
                     <p v-if="seatError" class="text-[11px] text-destructive m-0">{{ seatError }}</p>
                 </div>
 
-                <div
-                    v-if="addStep === 'closed' && status.url"
-                    class="flex flex-col gap-1.5 border-t border-border pt-3">
-                    <span class="text-[11px] font-medium text-foreground">{{ t('status_bar.headless_api_keys') }}</span>
-                    <p class="text-[10px] leading-snug text-muted-foreground m-0">
-                        {{ t('status_bar.headless_api_keys_hint') }}
-                    </p>
-                    <div class="flex gap-2 pt-0.5">
-                        <Button size="sm" class="h-6 px-2 text-[11px]" @click="openApiKeysDialog">
-                            {{ t('status_bar.headless_api_keys_open') }}
-                        </Button>
-                        <Button
-                            v-if="isDesktop"
-                            variant="ghost"
-                            size="sm"
-                            class="h-6 px-2 text-[11px]"
-                            @click="openApiKeys">
-                            {{ t('status_bar.headless_api_keys_open_browser') }}
-                        </Button>
-                    </div>
-                </div>
-
                 <div v-if="addStep === 'closed' && isDesktop" class="flex flex-col gap-1.5 border-t border-border pt-3">
                     <span class="text-[11px] text-foreground">{{ t('status_bar.headless_ca_cert') }}</span>
                     <p class="text-[10px] text-muted-foreground m-0">
@@ -347,7 +325,6 @@
             </div>
         </PopoverContent>
     </Popover>
-    <HeadlessApiKeysDialog v-model:open="apiKeysDialogOpen" />
 </template>
 
 <script setup>
@@ -357,7 +334,6 @@
     import { useI18n } from 'vue-i18n';
     import qrcode from 'qrcode-generator';
 
-    import HeadlessApiKeysDialog from '@/components/HeadlessApiKeysDialog.vue';
     import LocalModeStatus from '@/components/LocalModeStatus.vue';
     import ServerUpdateNotice from '@/components/ServerUpdateNotice.vue';
     import { Button } from '@/components/ui/button';
@@ -444,7 +420,6 @@
     }
 
     const open = ref(false);
-    const apiKeysDialogOpen = ref(false);
     const busy = ref(false);
     const status = ref({ url: null, label: '', reachable: true });
     const servers = ref([]);
@@ -468,7 +443,7 @@
     const canReleaseSeat = isDesktop && typeof agent?.releaseSeat === 'function';
 
     // The release the server should be updated to (`serverUpdate` in `/api/update-info`), null when it is up to date.
-    // A server older than the field never sends it. Not UpdateCheckStatus.vue's subject, which is upstream's releases.
+    // A server older than the field never sends it.
     const serverUpdate = ref(null);
     // The server's version and that release's, in full.
     const serverUpdateFullVersions = ref(null);
@@ -855,20 +830,6 @@
             logoutError.value = err.message ?? t('status_bar.headless_sign_in_failed');
             busy.value = false;
         }
-    }
-
-    // The in-app dialog (HeadlessApiKeysDialog.vue) talks to the server over
-    // the desktop's RPC channel. This one opens the server's own standalone
-    // page (server/src/api-keys-page.ts) in the system browser instead, which
-    // authenticates with a browser session cookie.
-    function openApiKeysDialog() {
-        open.value = false;
-        apiKeysDialogOpen.value = true;
-    }
-
-    function openApiKeys() {
-        if (!status.value.url) return;
-        AppApi.OpenLink(new URL('/admin/api-keys', status.value.url).toString());
     }
 
     function startAddServer() {

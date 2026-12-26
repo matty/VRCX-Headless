@@ -29,10 +29,10 @@ Patch-Name: desktop-opt-in-headless-mode
  2 files changed, 30 insertions(+), 2 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 3ad0453df67ec5ee1722c4958d9cb2abefab8f17..228f9a6c68467c788286d9719d9ae9102293074c 100644
+index 4a1ab98abf05f799ac179354522409d70bd0b8b3..2e90ce363586d79e290ee4463092608473335cb0 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -211,6 +211,8 @@ interopApi.getDotNetObject('ProgramElectron').Init();
+@@ -209,6 +209,8 @@ interopApi.getDotNetObject('ProgramElectron').Init();
  // talking to api.vrchat.cloud directly, entirely — both are server-owned
  // now, exactly like the web client. VRCXStorage (above) is unaffected: it
  // manages VRCX.json, genuinely machine-local config, a separate concern.
@@ -41,7 +41,7 @@ index 3ad0453df67ec5ee1722c4958d9cb2abefab8f17..228f9a6c68467c788286d9719d9ae910
  interopApi.getDotNetObject('AppApiElectron').Init();
  interopApi.getDotNetObject('Discord').Init();
  interopApi.getDotNetObject('LogWatcher').Init();
-@@ -272,6 +274,20 @@ const serverConnection = require('./serverConnection').install({
+@@ -270,6 +272,20 @@ const serverConnection = require('./serverConnection').install({
      loadRealApp,
      restartApp
  });
@@ -62,7 +62,7 @@ index 3ad0453df67ec5ee1722c4958d9cb2abefab8f17..228f9a6c68467c788286d9719d9ae910
  
  /** @type {Electron.CrossProcessExports.BrowserWindow} */
  let mainWindow = undefined;
-@@ -612,7 +628,8 @@ function createWindow() {
+@@ -583,7 +599,8 @@ function createWindow() {
          title: 'VRCX Headless Desktop',
          webPreferences: {
              backgroundThrottling: false,
@@ -72,7 +72,7 @@ index 3ad0453df67ec5ee1722c4958d9cb2abefab8f17..228f9a6c68467c788286d9719d9ae910
          }
      });
      // The real app's own build/html/index.html (upstream, untouched) still
-@@ -642,7 +659,7 @@ function createWindow() {
+@@ -613,7 +630,7 @@ function createWindow() {
      // single-server key — loadServers() also handles migrating an older
      // install's VRCX_ServerUrl/VRCX_ServerToken into that list the first
      // time it runs.
@@ -82,7 +82,7 @@ index 3ad0453df67ec5ee1722c4958d9cb2abefab8f17..228f9a6c68467c788286d9719d9ae910
              loadRealApp();
          } else {
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 83f96f8a3d25c9525ae1ecb6867870d9fe9241ab..ac91c82114e0d92ae5295795cf939ffa5e7843da 100644
+index 95c6dfab86483cf1c46f4c2dd8823d1634d53627..2c0d2fe12334453e0c895fa768173501cdea0d05 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
 @@ -44,6 +44,17 @@ contextBridge.exposeInMainWorld('interopApi', {

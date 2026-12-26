@@ -20,18 +20,18 @@ Patch-Name: persistent-invite-notifications
  6 files changed, 63 insertions(+), 11 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index fa97eca023df58ed5c60626e95d1d758cc54f770..7fe123ff69950fa493bc5c8096bfaf42b738d7cd 100644
+index 05de45cc2b1c1b5ec411e188f2f8d5fd9d64032d..c2b9cba8f8f42c70742e34d0fbd8aa121f4f292b 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -19,6 +19,7 @@ const { applyApiKeysFrameOverride } = require('./apiKeysFrame');
- const { verifyWithCustomCa } = require('./customCaTrust');
+@@ -17,6 +17,7 @@ const fs = require('fs');
+ const os = require('os');
  const { assertUpdateDownloadAllowed } = require('./updateDownloadGuard');
  const { scheduleForceExitFallback } = require('./forceExitFallback');
 +const { showPersistentNotification } = require('./persistentNotification');
  const {
      getOverlayFrameTransport,
      getOverlayShmPath,
-@@ -328,7 +329,11 @@ ipcMain.handle('dialog:openDirectory', async () => {
+@@ -326,7 +327,11 @@ ipcMain.handle('dialog:openDirectory', async () => {
      return null;
  });
  
@@ -45,10 +45,10 @@ index fa97eca023df58ed5c60626e95d1d758cc54f770..7fe123ff69950fa493bc5c8096bfaf42
          activeNotification.close();
      }
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 7c67c7eab4c4c728d5268ed24fcf1a4f96100c8a..fa52776bcb0b5b920b8f2daf940a9ea18e76c537 100644
+index 250a58830e01b60845ee6379f6d1b466f9f7c17e..abc312d6990f3e5d36074a3f2adbe6f078a4d04c 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -104,7 +104,8 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -103,7 +103,8 @@ contextBridge.exposeInMainWorld('electron', {
      onWindowPositionChanged: (callback) => registerManagedListener('setWindowPosition', callback),
      onWindowSizeChanged: (callback) => registerManagedListener('setWindowSize', callback),
      onWindowStateChange: (callback) => registerManagedListener('setWindowState', callback),

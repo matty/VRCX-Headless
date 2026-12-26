@@ -93,7 +93,6 @@ export function isIgnoredConfigWrite(key: unknown): boolean {
 export const UPDATE_METHODS = ['getUpdateInfo', 'requestServerUpdate'] as const;
 export const USERCACHE_METHODS = ['get'] as const;
 export const ENTITYCACHE_METHODS = ['get', 'getFresh'] as const;
-export const APIKEYS_METHODS = ['list', 'create', 'revoke'] as const;
 /** The temporary auto-accept list the server holds. */
 export const TEMP_AUTO_ACCEPT_METHODS = ['get', 'setEnabled', 'setUserIds'] as const;
 

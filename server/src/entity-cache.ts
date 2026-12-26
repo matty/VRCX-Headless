@@ -32,7 +32,7 @@
  * and are never served by the fresh read. A real VRChat response for the same
  * entity clears the flag ({@link writeEntities}).
  *
- * Server-owned and additive, like `discord_ids` and `public_user_cache`:
+ * Server-owned and additive, like `public_user_cache`:
  * created here, not in upstream's `database/index.js`, and ignored by the
  * desktop app.
  */

@@ -22,18 +22,18 @@ Patch-Name: temp-auto-accept
  6 files changed, 50 insertions(+), 4 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index b06dd044287af74ded18160de79736ebd093c83d..aaee55b12e69ca70d4974dd21b6187491c7dcbc7 100644
+index 31cf1043bcabe41d8c2bc128b4f439211af0db4f..570290b1f366086813e41d3656510763ab6d13cc 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('child_process');
+@@ -15,6 +15,7 @@ const {
+ const { spawn, spawnSync } = require('child_process');
  const fs = require('fs');
  const os = require('os');
- const { applyApiKeysFrameOverride } = require('./apiKeysFrame');
 +const { createTempAutoAcceptStore } = require('./tempAutoAcceptStore');
- const { verifyWithCustomCa } = require('./customCaTrust');
  const { assertUpdateDownloadAllowed } = require('./updateDownloadGuard');
  const { scheduleForceExitFallback } = require('./forceExitFallback');
-@@ -428,6 +429,16 @@ ipcMain.handle('app:updateVr', (_event, active, hmdOverlay, wristOverlay, _menuB
+ const { showPersistentNotification } = require('./persistentNotification');
+@@ -426,6 +427,16 @@ ipcMain.handle('app:updateVr', (_event, active, hmdOverlay, wristOverlay, _menuB
      }
  });
  
@@ -50,7 +50,7 @@ index b06dd044287af74ded18160de79736ebd093c83d..aaee55b12e69ca70d4974dd21b618749
  ipcMain.handle('app:getArch', () => {
      return process.arch.toString();
  });
-@@ -605,6 +616,8 @@ function createWindow() {
+@@ -576,6 +587,8 @@ function createWindow() {
      // Pinning it here, rather than editing that upstream file, keeps this
      // purely a fork-side concern.
      mainWindow.on('page-title-updated', (titleEvent) => titleEvent.preventDefault());
@@ -60,10 +60,10 @@ index b06dd044287af74ded18160de79736ebd093c83d..aaee55b12e69ca70d4974dd21b618749
  
      // Fork: gate on an already-connected, still-valid server session
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 855ff5a448af6b8bdaa0e4aa29ab1d1f7d2ee32a..ec94c62a35eb58289ccbc22d0f6ecd00c1fbc138 100644
+index 1ea38435decd163f0c256d989eb8acefaaa03052..c366615c599732488691c4ecc037395ce56cfe15 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -92,6 +92,8 @@ const validChannels = ['launch-command'];
+@@ -91,6 +91,8 @@ const validChannels = ['launch-command'];
  
  contextBridge.exposeInMainWorld('electron', {
      getArch: () => ipcRenderer.invoke('app:getArch'),

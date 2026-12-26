@@ -20,7 +20,6 @@ split-seams/user-cache-first.patch
 split-seams/entity-cache.patch
 split-seams/request-rejection-marking.patch
 split-seams/group-stored-copy.patch
-split-seams/api-keys-frame.patch
 split-seams/custom-ca-trust.patch
 startup-and-host-os/system-startup.patch
 startup-and-host-os/start-with-steamvr.patch

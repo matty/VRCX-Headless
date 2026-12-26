@@ -18,18 +18,18 @@ Patch-Name: relaunch-after-update
  3 files changed, 41 insertions(+), 3 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 94d9646859e3a7fb020fe414a69ddef58060d173..fa97eca023df58ed5c60626e95d1d758cc54f770 100644
+index 72a0c6f485899088d5bea4e94224e35631d2cebd..05de45cc2b1c1b5ec411e188f2f8d5fd9d64032d 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -18,6 +18,7 @@ const os = require('os');
- const { applyApiKeysFrameOverride } = require('./apiKeysFrame');
- const { verifyWithCustomCa } = require('./customCaTrust');
+@@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('child_process');
+ const fs = require('fs');
+ const os = require('os');
  const { assertUpdateDownloadAllowed } = require('./updateDownloadGuard');
 +const { scheduleForceExitFallback } = require('./forceExitFallback');
  const {
      getOverlayFrameTransport,
      getOverlayShmPath,
-@@ -347,8 +348,25 @@ ipcMain.handle('notification:showNotification', (_event, title, body, icon) => {
+@@ -345,8 +346,25 @@ ipcMain.handle('notification:showNotification', (_event, title, body, icon) => {
      notification.show();
  });
  
@@ -56,7 +56,7 @@ index 94d9646859e3a7fb020fe414a69ddef58060d173..fa97eca023df58ed5c60626e95d1d758
          const options = {
              execPath: process.execPath,
              args: process.argv.slice(1)
-@@ -363,6 +381,25 @@ ipcMain.handle('app:restart', () => {
+@@ -361,6 +379,25 @@ ipcMain.handle('app:restart', () => {
          app.relaunch();
          app.quit();
      }
@@ -82,7 +82,7 @@ index 94d9646859e3a7fb020fe414a69ddef58060d173..fa97eca023df58ed5c60626e95d1d758
  });
  
  ipcMain.handle('app:getOverlayWindow', () => {
-@@ -1258,6 +1295,7 @@ app.on('before-quit', function () {
+@@ -1229,6 +1266,7 @@ app.on('before-quit', function () {
  
      // Mark it as a quitting state to make macOS Dock's "Quit" action take effect.
      appIsQuitting = true;
@@ -91,10 +91,10 @@ index 94d9646859e3a7fb020fe414a69ddef58060d173..fa97eca023df58ed5c60626e95d1d758
      destroyTray();
  
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index d190661b7c1d4b738543b306eeb992f13c053f27..7c67c7eab4c4c728d5268ed24fcf1a4f96100c8a 100644
+index 9e77bcaf0f4094c6e0700f593d0feb8a9b58d4eb..250a58830e01b60845ee6379f6d1b466f9f7c17e 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -105,7 +105,7 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -104,7 +104,7 @@ contextBridge.exposeInMainWorld('electron', {
      onWindowSizeChanged: (callback) => registerManagedListener('setWindowSize', callback),
      onWindowStateChange: (callback) => registerManagedListener('setWindowState', callback),
      desktopNotification: (title, body, icon) => ipcRenderer.invoke('notification:showNotification', title, body, icon),
@@ -104,10 +104,10 @@ index d190661b7c1d4b738543b306eeb992f13c053f27..7c67c7eab4c4c728d5268ed24fcf1a4f
      updateVr: (active, hmdOverlay, wristOverlay, menuButton, overlayHand) =>
          ipcRenderer.invoke('app:updateVr', active, hmdOverlay, wristOverlay, menuButton, overlayHand),
 diff --git a/src/stores/vrcxUpdater.js b/src/stores/vrcxUpdater.js
-index 53e0216b85a1d2cffcb4c33b3af5fbe9574ece17..49926757d37c1bdca08355379d43c5e74770a5b7 100644
+index 010c7f2d2a5e0d87c7a38dcbec0db868f4090178..ba92e270e54afaca04ebe5d506229b0a99c3821b 100644
 --- a/src/stores/vrcxUpdater.js
 +++ b/src/stores/vrcxUpdater.js
-@@ -523,7 +523,7 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
+@@ -521,7 +521,7 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
          if (!LINUX) {
              AppApi.RestartApplication(isUpgrade);
          } else {

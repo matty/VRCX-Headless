@@ -75,8 +75,6 @@ const WRITES: Record<string, string> = {
         'createOptimisticSetting: the stored hours are read back and shown after a failed write',
     'stores/settings/trayDot.js#write':
         'createOptimisticSetting: the stored rules are read back and shown after a failed write',
-    'stores/vrcxUpdaterFork.js#setForkUpdateRepo':
-        'puts the previous repository back and shows the refusal; Settings saves the field only on submit',
     'stores/currentInstance.js#publish':
         'not a person’s edit: the snapshot publisher logs a failed write and the next change writes it again'
 };

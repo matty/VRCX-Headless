@@ -18,18 +18,18 @@ Patch-Name: electron-zoom
  3 files changed, 29 insertions(+), 17 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index aaee55b12e69ca70d4974dd21b6187491c7dcbc7..3ad0453df67ec5ee1722c4958d9cb2abefab8f17 100644
+index 570290b1f366086813e41d3656510763ab6d13cc..4a1ab98abf05f799ac179354522409d70bd0b8b3 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -18,6 +18,7 @@ const os = require('os');
- const { applyApiKeysFrameOverride } = require('./apiKeysFrame');
+@@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('child_process');
+ const fs = require('fs');
+ const os = require('os');
  const { createTempAutoAcceptStore } = require('./tempAutoAcceptStore');
- const { verifyWithCustomCa } = require('./customCaTrust');
 +const { applyZoomLevel, handleZoomCall } = require('./zoom');
  const { assertUpdateDownloadAllowed } = require('./updateDownloadGuard');
  const { scheduleForceExitFallback } = require('./forceExitFallback');
  const { showPersistentNotification } = require('./persistentNotification');
-@@ -256,6 +257,11 @@ function callDotNetMethodChecked(className, methodName, args) {
+@@ -254,6 +255,11 @@ function callDotNetMethodChecked(className, methodName, args) {
  }
  
  ipcMain.handle('callDotNetMethod', (event, className, methodName, args) => {
@@ -41,7 +41,7 @@ index aaee55b12e69ca70d4974dd21b6187491c7dcbc7..3ad0453df67ec5ee1722c4958d9cb2ab
      return callDotNetMethodChecked(className, methodName, Array.isArray(args) ? args : []);
  });
  
-@@ -668,27 +674,25 @@ function createWindow() {
+@@ -639,27 +645,25 @@ function createWindow() {
  
      mainWindow.webContents.on('did-finish-load', () => {
          mainWindow.webContents.setZoomLevel(zoomLevel);
@@ -78,10 +78,10 @@ index aaee55b12e69ca70d4974dd21b6187491c7dcbc7..3ad0453df67ec5ee1722c4958d9cb2ab
      mainWindow.on('close', (closeEvent) => {
          //console.log("mainWindow.on('close')");
 diff --git a/src/components/StatusBar.vue b/src/components/StatusBar.vue
-index c89034b76ac8de13d5994269f03bf7f69270c88e..01ae7c11361b31e962e96829c46be0337b9ece06 100644
+index 666ec94853f22b863fcf7b101d51381b106a390f..140f9e3770c0519ac20c937afa45cda5ea1c1568 100644
 --- a/src/components/StatusBar.vue
 +++ b/src/components/StatusBar.vue
-@@ -434,6 +434,7 @@
+@@ -431,6 +431,7 @@
      import { TooltipWrapper } from '@/components/ui/tooltip';
      import { useI18n } from 'vue-i18n';
      import { openExternalLink } from '@/shared/utils/appActions';
@@ -89,7 +89,7 @@ index c89034b76ac8de13d5994269f03bf7f69270c88e..01ae7c11361b31e962e96829c46be033
      import { wsState } from '@/services/websocket';
  
      import dayjs from 'dayjs';
-@@ -770,12 +771,15 @@
+@@ -767,12 +768,15 @@
      }
  
      async function getZoomLevel() {

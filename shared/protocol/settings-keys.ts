@@ -543,7 +543,6 @@ export const SETTINGS_KEY_EXCLUSIONS: Readonly<Record<string, string>> = {
     VRCX_statusPresets: 'data: saved status presets',
     VRCX_currentInstanceSnapshot: 'data: the last current-instance snapshot',
     'VRCX_Headless_changelogSeen*': 'a dismissed prompt: the change log last seen',
-    VRCX_forkUpdateRepo: "the desktop updater's repository; the server refuses client writes unless allowed",
 
     // A view's own state, read by a view or a store when it loads; the next load reads the new value.
     VRCX_feedTableFilters: 'view state',

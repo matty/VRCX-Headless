@@ -365,8 +365,6 @@ const NOT_OBSERVED: Record<string, string> = {
     applyAutoLoginDelay: UI,
     applyBoopLegacyHandling: UI,
     applySettingsAndRefresh: UI,
-    applyForkRepoInfo: UI,
-    applyForkRepoInput: UI,
     applyTiming: UI,
     applyOptionsFromFileName: UI,
     applyDrop: UI,

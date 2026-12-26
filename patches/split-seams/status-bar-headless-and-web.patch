@@ -4,29 +4,27 @@ Date: Wed, 9 Dec 2026 00:00:00 +0000
 Subject: Status bar: server indicator, and no local indicators on web
 
 The status bar gains the headless-server indicator (with its context-menu
-toggle) and the update-check indicator on desktop and web. The web client
+toggle) on desktop and web. The web client
 hides what needs a local machine: SteamVR, VRChat, now playing, zoom, proxy.
-The UI is in the fork's HeadlessServerStatus.vue/UpdateCheckStatus.vue; the
+The UI is in the fork's HeadlessServerStatus.vue; the
 prunes are conditions on upstream markup, which can't be aliased.
 
 Patch-Topic: split-seams
 Patch-Name: status-bar-headless-and-web
 ---
- src/components/StatusBar.vue     | 32 ++++++++++++++++++++++++--------
+ src/components/StatusBar.vue     | 29 +++++++++++++++++++++--------
  src/components/statusBarUtils.js |  3 ++-
- 2 files changed, 26 insertions(+), 9 deletions(-)
+ 2 files changed, 23 insertions(+), 9 deletions(-)
 
 diff --git a/src/components/StatusBar.vue b/src/components/StatusBar.vue
-index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f69270c88e 100644
+index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..666ec94853f22b863fcf7b101d51381b106a390f 100644
 --- a/src/components/StatusBar.vue
 +++ b/src/components/StatusBar.vue
-@@ -13,8 +13,12 @@
+@@ -13,8 +13,10 @@
                              mask-image: linear-gradient(to right, black calc(100% - 20px), transparent 100%);
                              -webkit-mask-image: linear-gradient(to right, black calc(100% - 20px), transparent 100%);
                          ">
 +                        <HeadlessServerStatus v-if="(isLinux || isWeb) && visibility.headless" />
-+
-+                        <UpdateCheckStatus v-if="isLinux || isWeb" />
 +
                          <TooltipWrapper
 -                            v-if="!isLinux && visibility.proxy"
@@ -34,7 +32,7 @@ index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f6
                              :content="
                                  vrcxStore.proxyServer
                                      ? `${t('status_bar.proxy')}: ${vrcxStore.proxyServer}`
-@@ -34,7 +38,7 @@
+@@ -34,7 +36,7 @@
                          </TooltipWrapper>
  
                          <TooltipWrapper
@@ -43,7 +41,7 @@ index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f6
                              :content="
                                  gameStore.isSteamVRRunning
                                      ? t('status_bar.steamvr_running')
-@@ -52,7 +56,7 @@
+@@ -52,7 +54,7 @@
                          </TooltipWrapper>
  
                          <HoverCard
@@ -52,7 +50,7 @@ index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f6
                              v-model:open="gameHoverOpen"
                              :open-delay="50"
                              :close-delay="50">
-@@ -171,7 +175,7 @@
+@@ -171,7 +173,7 @@
                          </TooltipWrapper>
  
                          <div
@@ -61,7 +59,7 @@ index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f6
                              class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border min-w-0 max-w-[400px]">
                              <i v-if="!isYouTubeNowPlaying" class="ri-play-fill text-[10px] shrink-0" />
                              <i v-if="isYouTubeNowPlaying" class="ri-youtube-fill text-[#FF0000] shrink-0 text-[12px]" />
-@@ -254,7 +258,7 @@
+@@ -254,7 +256,7 @@
                          </template>
  
                          <TooltipWrapper
@@ -70,7 +68,7 @@ index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f6
                              :content="t('status_bar.zoom_tooltip')"
                              side="top"
                              :disabled="zoomEditing">
-@@ -298,7 +302,14 @@
+@@ -298,7 +300,14 @@
  
              <ContextMenuContent>
                  <ContextMenuCheckboxItem
@@ -86,7 +84,7 @@ index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f6
                      :model-value="visibility.vrchat"
                      @select.prevent
                      @update:model-value="toggleVisibility('vrchat')">
-@@ -311,13 +322,14 @@
+@@ -311,13 +320,14 @@
                      {{ t('status_bar.servers') }}
                  </ContextMenuCheckboxItem>
                  <ContextMenuCheckboxItem
@@ -102,7 +100,7 @@ index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f6
                      :model-value="visibility.proxy"
                      @select.prevent
                      @update:model-value="toggleVisibility('proxy')">
-@@ -330,6 +342,7 @@
+@@ -330,6 +340,7 @@
                      WebSocket
                  </ContextMenuCheckboxItem>
                  <ContextMenuCheckboxItem
@@ -110,7 +108,7 @@ index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f6
                      :model-value="visibility.nowPlaying"
                      @select.prevent
                      @update:model-value="toggleVisibility('nowPlaying')">
-@@ -342,7 +355,7 @@
+@@ -342,7 +353,7 @@
                      {{ t('status_bar.app_uptime_short') }}
                  </ContextMenuCheckboxItem>
                  <ContextMenuCheckboxItem
@@ -119,16 +117,15 @@ index a506a7e8ccaa9fbd7a1adbbc86dc10f1c8be18e4..c89034b76ac8de13d5994269f03bf7f6
                      :model-value="visibility.zoom"
                      @select.prevent
                      @update:model-value="toggleVisibility('zoom')">
-@@ -413,6 +426,8 @@
+@@ -413,6 +424,7 @@
          useVrcxStore
      } from '@/stores';
      import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 +    import HeadlessServerStatus from '@/components/HeadlessServerStatus.vue';
-+    import UpdateCheckStatus from '@/components/UpdateCheckStatus.vue';
      import { formatSeconds, timeToText } from '@/shared/utils';
      import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
      import { useIntervalFn, useNow } from '@vueuse/core';
-@@ -443,6 +458,7 @@
+@@ -443,6 +455,7 @@
  
      const isMacOS = computed(() => navigator.platform.includes('Mac'));
      const isLinux = computed(() => LINUX);

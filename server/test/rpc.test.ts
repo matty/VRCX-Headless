@@ -10,11 +10,7 @@ const { getUpdateInfo, checkForWebBundleUpdate } = vi.hoisted(() => ({
     getUpdateInfo: vi.fn(async () => ({ available: false })),
     checkForWebBundleUpdate: vi.fn(async () => {})
 }));
-vi.mock('../src/update-release.ts', () => ({
-    getUpdateInfo,
-    REPO_CONFIG_KEY: 'VRCX_forkUpdateRepo',
-    isClientUpdateRepoAllowed: () => process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO === '1'
-}));
+vi.mock('../src/update-release.ts', () => ({ getUpdateInfo }));
 vi.mock('../src/web-bundle.ts', () => ({ checkForWebBundleUpdate }));
 
 import { dispatchRpc } from '../src/rpc.ts';
@@ -499,78 +495,6 @@ describe('dispatchRpc db arguments', () => {
     });
 });
 
-describe('dispatchRpc update repository key', () => {
-    afterEach(() => {
-        delete process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO;
-    });
-
-    function configHandle() {
-        const stored = new Map([['vrcx_forkupdaterepo', 'me/my-fork']]);
-        return {
-            stored,
-            handle: {
-                database: {},
-                configRepository: {
-                    async getString(key, fallback) {
-                        return stored.get(String(key).toLowerCase()) ?? fallback;
-                    },
-                    async setString(key, value) {
-                        stored.set(String(key).toLowerCase(), value);
-                    },
-                    async remove(key) {
-                        stored.delete(String(key).toLowerCase());
-                    }
-                }
-            } as any
-        };
-    }
-
-    it.each(['VRCX_forkUpdateRepo', 'vrcx_FORKUPDATEREPO'])('refuses a client write to %s', async (key) => {
-        const { stored, handle } = configHandle();
-        const result = await dispatchRpc(handle, {
-            target: 'config',
-            method: 'setString',
-            args: [key, 'attacker/repo']
-        });
-        expect(result.ok).toBe(false);
-        expect(result.error).toMatch(/read-only: VRCX_forkUpdateRepo.*VRCX_UPDATE_REPO/);
-        expect(stored.get('vrcx_forkupdaterepo')).toBe('me/my-fork');
-    });
-
-    it('refuses a client remove of the key', async () => {
-        const { stored, handle } = configHandle();
-        const result = await dispatchRpc(handle, {
-            target: 'config',
-            method: 'remove',
-            args: ['VRCX_forkUpdateRepo']
-        });
-        expect(result.ok).toBe(false);
-        expect(stored.has('vrcx_forkupdaterepo')).toBe(true);
-    });
-
-    it('still lets a client read the key', async () => {
-        const { handle } = configHandle();
-        const result = await dispatchRpc(handle, {
-            target: 'config',
-            method: 'getString',
-            args: ['VRCX_forkUpdateRepo', '']
-        });
-        expect(result).toEqual({ ok: true, result: { value: 'me/my-fork', version: 0 } });
-    });
-
-    it('lets the write through when the operator allows clients to choose', async () => {
-        process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO = '1';
-        const { stored, handle } = configHandle();
-        const result = await dispatchRpc(handle, {
-            target: 'config',
-            method: 'setString',
-            args: ['VRCX_forkUpdateRepo', 'other/repo']
-        });
-        expect(result.ok).toBe(true);
-        expect(stored.get('vrcx_forkupdaterepo')).toBe('other/repo');
-    });
-});
-
 describe('dispatchRpc method allow-lists', () => {
     afterEach(() => {
         delete globalThis.WebApi;
@@ -615,15 +539,6 @@ describe('dispatchRpc method allow-lists', () => {
         expect(fn).not.toHaveBeenCalled();
     });
 
-    it('refuses apikeys methods outside its list', async () => {
-        const result = await dispatchRpc(
-            fakeHandle(),
-            { target: 'apikeys', method: 'authenticate', args: [] },
-            { apiEnabled: true }
-        );
-        expect(result).toEqual({ ok: false, error: 'Unknown RPC method: apikeys.authenticate' });
-    });
-
     it.each([
         'https://api.vrchat.cloud/api/1/auth',
         'https://api.vrchat.cloud/api/1/auth?foo=1',
@@ -661,10 +576,6 @@ describe('dispatchRpc method allow-lists', () => {
 });
 
 describe('dispatchRpc config keys', () => {
-    afterEach(() => {
-        delete process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO;
-    });
-
     function storeHandle(initial: Record<string, unknown> = {}) {
         const stored = new Map(Object.entries(initial).map(([key, value]) => [key.toLowerCase(), value]));
         const read = async (key, fallback = null) =>
@@ -724,15 +635,10 @@ describe('dispatchRpc config keys', () => {
         expect(stored.get(key.toLowerCase())).toBe('secret');
     });
 
-    it.each(['VRCX_databaseVersion', 'enablePrimaryPassword', 'VRCX_forkUpdateRepo'])(
-        'lets a client read %s',
-        async (key) => {
-            const { handle } = storeHandle({ VRCX_databaseVersion: 16, VRCX_forkUpdateRepo: 'me/fork' });
-            expect((await dispatchRpc(handle, { target: 'config', method: 'getString', args: [key, ''] })).ok).toBe(
-                true
-            );
-        }
-    );
+    it.each(['VRCX_databaseVersion', 'enablePrimaryPassword'])('lets a client read %s', async (key) => {
+        const { handle } = storeHandle({ VRCX_databaseVersion: 16 });
+        expect((await dispatchRpc(handle, { target: 'config', method: 'getString', args: [key, ''] })).ok).toBe(true);
+    });
 
     it.each([
         ['setInt', 'VRCX_databaseVersion', 1],
@@ -758,25 +664,6 @@ describe('dispatchRpc config keys', () => {
             ok: true,
             result: { value: false, version: 0 }
         });
-    });
-
-    it('refuses a write to the update repository, unless the operator allows it', async () => {
-        const { stored, handle } = storeHandle({ VRCX_forkUpdateRepo: 'me/fork' });
-        const refused = await dispatchRpc(handle, {
-            target: 'config',
-            method: 'setString',
-            args: ['VRCX_forkUpdateRepo', 'x/y']
-        });
-        expect(refused.ok).toBe(false);
-        expect(stored.get('vrcx_forkupdaterepo')).toBe('me/fork');
-        process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO = '1';
-        const allowed = await dispatchRpc(handle, {
-            target: 'config',
-            method: 'setString',
-            args: ['VRCX_forkUpdateRepo', 'x/y']
-        });
-        expect(allowed.ok).toBe(true);
-        expect(stored.get('vrcx_forkupdaterepo')).toBe('x/y');
     });
 
     it('answers config.init as a no-op without calling the server repository, and refuses arguments', async () => {

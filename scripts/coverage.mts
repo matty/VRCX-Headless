@@ -72,8 +72,7 @@ const suites = [
             'scripts/dotnet-format.mts',
             'scripts/git-hooks.mts',
             'scripts/vrcx-patches.mts',
-            'server/scripts/check-update-tests.ts',
-            'server/scripts/generate-openapi.ts'
+            'server/scripts/check-update-tests.ts'
         ],
         thresholds: { lines: 68, statements: 68, branches: 66, functions: 63 },
         // Per-folder floors, checked from the JSON report after the run:

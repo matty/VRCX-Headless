@@ -36,11 +36,6 @@ Everything here is on top of upstream VRCX, which keeps working as before. This 
 
 ### Server features
 
-- **Local read-only API (optional, off by default).** Let your own tools (a stream overlay, a Discord bot, a personal site) read your VRChat data straight from the server's local cache, without needing a VRChat login of their own. Enable it with `VRCX_API_ENABLED=1`; until then it doesn't exist, and `/api/v1/*` returns 404.
-  - Scoped, expiring API keys (`profile:read`, `playtime:read`, `users:read`, `friends:read`, `notes:read`), shown once and revocable instantly.
-  - Endpoints for your profile, time spent together (single and batch), user lookups, your friends list, notes and Discord ids, with an OpenAPI spec at `/api/v1/openapi.json`.
-  - Strictly read-only. Keys can't reach the web client, the RPC channel or key management, and the API can optionally run on its own separate port so none of that is exposed.
-  - Key management page, embedded in the web and desktop status bar. See [`docs/external-api.md`](./docs/external-api.md).
 - **Persistent user cache.** Every user VRChat returns to the server (single lookups, friends list, searches) is stored, and the app reads it back instead of asking VRChat again for anyone it has already seen. Set `VRCX_USER_CACHE_TTL` (seconds, default 7 days) to change how long a stored user is trusted.
 - **World, avatar and group cache, for entities that disappear.** Every world, avatar and group VRChat returns is stored. Lookups within `VRCX_ENTITY_CACHE_FRESH_TTL` (seconds, default 60) are answered from the cache; explicit refreshes still ask VRChat. When VRChat later reports one deleted or private, the app shows the last data it saw instead, so deleted favourites keep their name, author and thumbnail, and its dialog says it is no longer on VRChat and whether it is a saved copy or one rebuilt from the logs. After login the cache is also filled from what the database already holds (game log, friends' locations, notifications, the desktop app's old cache).
 - **A health page** (`/api/health`) shows event-loop delay, connected clients and how far behind each is, the database queue, and the connected desktops with the game seat and each one's session.

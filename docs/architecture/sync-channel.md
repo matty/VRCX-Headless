@@ -215,19 +215,19 @@ A `bodyUnavailable` reply to a change with a read twin (`shared/link/read-twins.
 
 ### On the server
 
-| Call                                                                                                                    | Recorded                                                                            |
-| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| a `db` user write the gateway wraps, a `config` write                                                                   | in the write's own transaction, with its reply: after a crash both exist or neither |
-| any other write, a non-`GET` to VRChat through `webapi`, `apikeys` other than `list`, `tempAutoAccept` other than `get` | `pending` before it runs, `done` with its reply after                               |
-| reads, `GET`s to VRChat, `config.snapshot`, every other target                                                          | not at all                                                                          |
-| a request with no `X-Vrcx-Request` (the desktop main process's reachability check, scripts)                             | not at all, and run as before                                                       |
+| Call                                                                                        | Recorded                                                                            |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| a `db` user write the gateway wraps, a `config` write                                       | in the write's own transaction, with its reply: after a crash both exist or neither |
+| any other write, a non-`GET` to VRChat through `webapi`, `tempAutoAccept` other than `get`  | `pending` before it runs, `done` with its reply after                               |
+| reads, `GET`s to VRChat, `config.snapshot`, every other target                              | not at all                                                                          |
+| a request with no `X-Vrcx-Request` (the desktop main process's reachability check, scripts) | not at all, and run as before                                                       |
 
 `recordKind` in `server/src/http/rpc-reliability.ts` decides; the table is `rpc_request` (`server/src/db/rpc-request.ts`), a fork-owned table created at start-up. The rules:
 
 - An `X-Vrcx-Request` that is not a UUID is refused with 400, so a client cannot choose ids that collide with another's.
 - One id names one call: the digest is a SHA-256 of the target, method and encoded arguments, and a repeat with another digest gets `idMismatch` and runs nothing.
 - A repeat while the first run is still going waits for it and gets its result, reads too, so a retry never starts a slow query twice.
-- A repeat of a finished call gets the stored reply. A body over 64 KiB is not written to the table; it is kept in memory for 60 seconds (at most 32 MiB of such replies, oldest dropped first), after which a repeat gets `bodyUnavailable`. A do-not-store reply (`apikeys.create`, `config.snapshot`, a proxied request to a route whose reply may carry a credential; `isDoNotStore` in `server/src/rpc-access.ts`) is recorded with no body, and a repeat gets `doneNoBody`. Neither is ever an empty success.
+- A repeat of a finished call gets the stored reply. A body over 64 KiB is not written to the table; it is kept in memory for 60 seconds (at most 32 MiB of such replies, oldest dropped first), after which a repeat gets `bodyUnavailable`. A do-not-store reply (`config.snapshot`, a proxied request to a route whose reply may carry a credential; `isDoNotStore` in `server/src/rpc-access.ts`) is recorded with no body, and a repeat gets `doneNoBody`. Neither is ever an empty success.
 - A repeat that finds `pending` with nothing running means the server stopped mid-call: it gets `unknownOutcome` and the call is not run again. Such a call is applied at most once, never guaranteed exactly once.
 - For a proxied VRChat request, the recorded status and success are VRChat's, so a change VRChat refused is not reported as saved.
 - While the server boots or shuts down, `/api/rpc` answers 503 with `notStarted` before dispatching anything (`server/src/http-server.ts`). Every other route keeps the start-up hold, so a browser loading the page during the start-up backup waits instead of failing.

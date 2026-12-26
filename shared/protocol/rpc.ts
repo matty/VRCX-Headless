@@ -6,7 +6,6 @@
 import { z } from 'zod/v4';
 
 import {
-    APIKEYS_METHODS,
     CONFIG_METHODS,
     ENTITYCACHE_METHODS,
     REQUEST_METHODS,
@@ -34,8 +33,6 @@ export const RpcRequest = z.discriminatedUnion('target', [
     call('update', UPDATE_METHODS),
     call('usercache', USERCACHE_METHODS),
     call('entitycache', ENTITYCACHE_METHODS),
-    // Only with VRCX_API_ENABLED.
-    call('apikeys', APIKEYS_METHODS),
     call('tempAutoAccept', TEMP_AUTO_ACCEPT_METHODS),
     call('request', REQUEST_METHODS)
 ]);

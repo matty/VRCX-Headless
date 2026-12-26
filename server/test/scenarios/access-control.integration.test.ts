@@ -36,7 +36,7 @@ import { scenarioServer, seedAvatarHistory, syncWhenReady, waitForSignedIn } fro
 
 const FRIEND = fakeFriend(1, { state: 'offline', location: 'offline' });
 
-const world = scenarioServer({ fake: { friends: [FRIEND] }, env: { VRCX_API_ENABLED: '1' } });
+const world = scenarioServer({ fake: { friends: [FRIEND] } });
 
 /** Another user's id, which this server has never confirmed. */
 const OTHER_USER = 'usr_00000000-0000-4000-8000-0000000000ff';
@@ -166,8 +166,6 @@ scenario('S36', 'A client reads cookies, a server-only key and the saved logins'
     expect(await reader.rpc('usercache', 'get', [OTHER_USER])).toBeNull();
     expect(await reader.rpc('entitycache', 'get', ['world', 'wrld_00000000-0000-4000-8000-000000000001'])).toBeNull();
     expect(await reader.rpc('update', 'getUpdateInfo', [{ force: false }])).toMatchObject({ repoLocked: true });
-    const created = await reader.rpc('apikeys', 'create', [{ name: 'scenario', scopes: ['profile:read'] }]);
-    expect(await reader.rpc('apikeys', 'revoke', [created.record.id])).toBeTruthy();
 });
 
 scenario('S37', 'A foreign-origin cookie request, then a revoked session across a restart', async () => {
@@ -420,10 +418,8 @@ scenario('S44', 'A client writes the update repository', async () => {
         rawRequest(server.origin, 'GET', '/api/update-info').then((reply) => JSON.parse(reply.body).webClient);
     const bundleBefore = await servedBundle();
 
-    // Refused by default, and both update answers name only the default repository.
-    await expect(client.rpc('config', 'setString', ['VRCX_forkUpdateRepo', stored])).rejects.toThrow(
-        /read-only: VRCX_forkUpdateRepo/
-    );
+    // Nothing reads the setting earlier versions kept it in: both update answers name only the default repository.
+    await client.rpc('config', 'setString', ['VRCX_forkUpdateRepo', stored]);
     const info = JSON.parse((await rawRequest(server.origin, 'GET', '/api/update-info')).body);
     expect(info).toMatchObject({ repo: DEFAULT_FORK_REPO, repoLocked: true });
     expect(await client.rpc('update', 'getUpdateInfo', [{ force: true }])).toMatchObject({
@@ -438,21 +434,10 @@ scenario('S44', 'A client writes the update repository', async () => {
     const operatorRepo = 'fixture-owner/fixture-repo';
     const operated = await world.own({ env: { VRCX_UPDATE_REPO: operatorRepo } });
     const operatedClient = await world.client(operated);
-    await expect(operatedClient.rpc('config', 'setString', ['VRCX_forkUpdateRepo', stored])).rejects.toThrow(
-        /read-only/
-    );
+    await operatedClient.rpc('config', 'setString', ['VRCX_forkUpdateRepo', stored]);
     expect(JSON.parse((await rawRequest(operated.origin, 'GET', '/api/update-info')).body)).toMatchObject({
         repo: operatorRepo,
         repoLocked: true
-    });
-
-    // Only with the operator's consent may a client choose it.
-    const open = await world.own({ env: { VRCX_ALLOW_CLIENT_UPDATE_REPO: '1' } });
-    const openClient = await world.client(open);
-    await openClient.rpc('config', 'setString', ['VRCX_forkUpdateRepo', stored]);
-    expect(await openClient.rpc('update', 'getUpdateInfo', [{ force: true }])).toMatchObject({
-        repo: stored,
-        repoLocked: false
     });
 });
 
@@ -483,11 +468,8 @@ scenario('S45', 'The app asks the server to update itself', async () => {
                 body
             });
 
-        // Only a signed-in client's own page or app: no session, another site's page, or a key of the read-only API.
-        const { key } = await client.rpc('apikeys', 'create', [{ name: 'scenario', scopes: ['profile:read'] }]);
-        expect(key).toEqual(expect.any(String));
+        // Only a signed-in client's own page or app: no session, or another site's page.
         expect((await press({})).status).toBe(401);
-        expect((await press({ Authorization: `Bearer ${key}` })).status).toBe(401);
         expect((await press(cookieHeaders(client.cookie, 'http://attacker.invalid', 'cross-site'))).status).toBe(403);
         // Nothing of the client's reaches it.
         await expect(client.rpc('update', 'requestServerUpdate', ['http://attacker.invalid/'])).rejects.toThrow(

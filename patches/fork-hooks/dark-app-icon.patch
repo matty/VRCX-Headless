@@ -39,10 +39,10 @@ index 2404d282e2a480408fa23dc5a3ca8dc0ba1d5e45..0694938394c0498a2130d89b54f5bd4c
          'src-electron/libs/linux/libopenvr_api.so',
          '.no-updater'
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b525738775bb17 100644
+index 701a488c02fe160694ba0902779b60cff5e67956..1a03307b7dc6e9c3dcd10d85e0dbf014e142b39a 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -81,6 +81,9 @@ let tray = null;
+@@ -79,6 +79,9 @@ let tray = null;
  /** @type {Electron.NativeImage | string} */
  let trayIcon = null;
  
@@ -52,7 +52,7 @@ index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b52573
  /** @type {Map<string, Electron.NativeImage | string>} */
  const trayIconCache = new Map();
  
-@@ -288,6 +291,8 @@ const serverConnection = require('./serverConnection').install({
+@@ -286,6 +289,8 @@ const serverConnection = require('./serverConnection').install({
  // Fork: opt-in headless mode (desktopMode.js) and the one-time move of the local database to a server.
  const desktopMode = require('./desktopMode');
  const { installTitleBar, registerWindowFrame, windowFrameOptions } = require('./windowFrame');
@@ -61,7 +61,7 @@ index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b52573
  registerWindowFrame({ ipcMain, getVRCXStorage: () => VRCXStorage, getMainWindow: () => mainWindow });
  require('./headlessTransfer').install(
      {
-@@ -637,7 +642,7 @@ function createWindow() {
+@@ -608,7 +613,7 @@ function createWindow() {
          y,
          width,
          height,
@@ -70,7 +70,7 @@ index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b52573
          autoHideMenuBar: true,
          titleBarStyle: 'hiddenInset',
          ...windowFrameOptions(VRCXStorage), // fork
-@@ -899,12 +904,12 @@ function destroyTray() {
+@@ -870,12 +875,12 @@ function destroyTray() {
   * Tray icon for a dot color (`null` = no dot). Colors come from the renderer's
   * tray dot rules (`src/shared/constants/trayDot.js`); `red` is the original
   * `VRCX_notify.*`, the rest are `VRCX_notify_<color>.*`
@@ -85,7 +85,7 @@ index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b52573
      if (!/^[A-Za-z_]+$/.test(base)) {
          return trayIcon;
      }
-@@ -920,7 +925,7 @@ function getTrayIconForColor(color) {
+@@ -891,7 +896,7 @@ function getTrayIconForColor(color) {
          const image = nativeImage.createFromPath(path.join(rootDir, `images/${base}.png`));
          if (image.isEmpty()) {
              // Unknown color / missing asset: better the plain red dot than no icon.
@@ -94,7 +94,7 @@ index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b52573
          }
          icon = image.resize({ width: size, height: size });
      }
-@@ -968,12 +973,21 @@ function createTray() {
+@@ -939,12 +944,21 @@ function createTray() {
   *   dot. `true` is the pre-color-rules protocol and means red.
   */
  function setTrayIconNotification(color) {
@@ -117,10 +117,10 @@ index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b52573
      console.log('Home path:', homePath);
      console.log('AppImage path:', appImagePath);
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 0c1a4963bbbd00f9a78779b7a98c2ab29c80ade8..9b9e6f07dbad9d38184ed8b1427de25e24cdecd4 100644
+index a4ae08eb2042510dbccc6897904dbd275bef66fd..fb639e0f2e217963225f0f580a457f843e31f428 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -121,6 +121,7 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -120,6 +120,7 @@ contextBridge.exposeInMainWorld('electron', {
      // Fork: the New UI's own title bar (windowFrame.js)
      setWindowFrame: (custom) => ipcRenderer.invoke('vrcx-window-frame-set', custom),
      windowAction: (action) => ipcRenderer.invoke('vrcx-window-action', action),

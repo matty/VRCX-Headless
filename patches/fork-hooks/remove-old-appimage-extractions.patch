@@ -17,10 +17,10 @@ Patch-Name: remove-old-appimage-extractions
  1 file changed, 3 insertions(+)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 704b94f298d8c1ce8d8b1352a93a2b9461996de5..9e584062d57dba9ac5b4f7033bb1d9af40d9b645 100644
+index bffe97ec00408d79551e09466cbbd986c9be8109..cc5f08d43ae1f0ff6117963459b9177a829702a1 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -125,6 +125,9 @@ if (app.isPackaged && process.defaultApp && process.platform !== 'win32') {
+@@ -123,6 +123,9 @@ if (app.isPackaged && process.defaultApp && process.platform !== 'win32') {
  const version = getVersion();
  const homePath = getHomePath();
  tryRelaunchWithArgs(args);

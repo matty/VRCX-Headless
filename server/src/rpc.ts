@@ -6,7 +6,7 @@
  * `webapi` (the server's `globalThis.WebApi`, so clients reach VRChat with the
  * server's cookie jar and never talk to `api.vrchat.cloud` themselves),
  * `update` (the server-driven desktop updater, and the server's own update), the user and entity caches,
- * `apikeys` when the external API is enabled, `tempAutoAccept` (the list
+ * `tempAutoAccept` (the list
  * the server answers invite requests from), and `request`, which tells a
  * client that lost a reply what became of its request
  * (`http/rpc-reliability.ts`, which also wraps this dispatcher).
@@ -41,7 +41,6 @@
  * (`db/user-writes.ts`) runs in one transaction of its own, so it is stored
  * whole or not at all.
  */
-import { createApiKey, listApiKeys, revokeApiKey, SCOPES } from './api-keys.ts';
 import { buildConfigSnapshot } from './http/config-snapshot.ts';
 import { getFreshEntity, getStoredEntity } from './entity-cache.ts';
 import { tempAutoAcceptTarget } from './features/temp-auto-accept.ts';
@@ -50,7 +49,6 @@ import {
     buildExecutePolicy,
     checkConfigValue,
     checkConfigWrite,
-    normalizeConfigKey,
     CONFIG_GETTERS,
     configWriteRefusal,
     isLocalAuthRequest,
@@ -67,7 +65,6 @@ import { isSavedCredentialsJson, mergeSavedCredentials } from './saved-credentia
 import { requestServerUpdate } from './server-update.ts';
 import { getUpdateInfo } from './update-release.ts';
 import { getStoredUser } from './user-cache.ts';
-import { REPO_CONFIG_KEY } from './update-release.ts';
 import {
     checkBase,
     isConfigWrite,
@@ -83,7 +80,6 @@ import { checkForWebBundleUpdate } from './web-bundle.ts';
 import { asText } from '../../shared/protocol/text.ts';
 
 export type DispatchOptions = {
-    apiEnabled?: boolean;
     getCurrentUser?: () => any;
     /** Answers `request.status` from the request record (`http/rpc-reliability.ts`) */
     requestStatus?: (id: string, heldFor: number) => Promise<unknown>;
@@ -136,21 +132,6 @@ const targets: Record<string, (handle: import('./db/database.ts').DatabaseHandle
     // short cache-first read, `get` keeps rendering a world or avatar VRChat
     // now answers 403/404 for, from the last copy the server saw.
     entitycache: () => ({ get: getStoredEntity, getFresh: getFreshEntity }),
-    // Key management for clients that already hold a session over this
-    // channel (the desktop app's in-app dialog), the RPC twin of the
-    // session-authenticated /api/keys routes. Absent unless the API is
-    // enabled, so it reads as "not available" rather than half-working.
-    apikeys: (handle, options) =>
-        options.apiEnabled
-            ? {
-                  list: async () => ({
-                      keys: await listApiKeys(handle),
-                      scopes: SCOPES
-                  }),
-                  create: (input) => createApiKey(handle, input ?? {}),
-                  revoke: (id) => revokeApiKey(handle, String(id))
-              }
-            : null,
     // What became of an earlier request whose reply the client lost. Only
     // where requests are recorded.
     request: (_handle, options) =>
@@ -212,10 +193,6 @@ function unversioned(configRepository: Record<string, any>): ConfigVersionReader
     };
 }
 
-function isUnchangedRepo(key: unknown, args: unknown): boolean {
-    return normalizeConfigKey(key) === normalizeConfigKey(REPO_CONFIG_KEY) && Array.isArray(args) && args[1] === '';
-}
-
 export async function dispatchRpc(
     handle: import('./db/database.ts').DatabaseHandle,
     request: { target?: unknown; method?: unknown; args?: unknown },
@@ -275,12 +252,7 @@ export async function dispatchRpc(
     const decodedArgs = Array.isArray(args) ? decodeRpcValue(args) : [];
     if (target === 'config') {
         const key = decodedArgs[0];
-        let decision = checkConfigWrite(method, key);
-        // An old client's "Check now" saves the repository field before it checks, and gives up if that is refused.
-        // Only the empty value, which means this build's own repository.
-        if (decision === 'refuse' && options.oldClient && method === 'setString' && isUnchangedRepo(key, args)) {
-            decision = 'ignore';
-        }
+        const decision = checkConfigWrite(method, key);
         if (decision === 'refuse') {
             return { ok: false, error: configWriteRefusal(key) };
         }

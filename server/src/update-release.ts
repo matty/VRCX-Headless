@@ -73,19 +73,6 @@ export function parseRepoSlug(input: unknown): string | null {
 }
 
 /**
- * The setting Settings → Fork Update writes. The server reads it only when
- * the operator sets `VRCX_ALLOW_CLIENT_UPDATE_REPO=1`: otherwise any signed-in
- * client could point every desktop that updates from this server at another
- * repository's installers.
- */
-export const REPO_CONFIG_KEY = 'VRCX_forkUpdateRepo';
-
-/** Whether clients may choose the update repository (`VRCX_ALLOW_CLIENT_UPDATE_REPO=1`). */
-export function isClientUpdateRepoAllowed(): boolean {
-    return process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO === '1';
-}
-
-/**
  * Throws if `VRCX_UPDATE_REPO` is set but isn't a GitHub repo — called at
  * `serve` startup so a typo fails loudly instead of surfacing later.
  */
@@ -97,64 +84,14 @@ export function assertUpdateRepoEnv() {
 }
 
 /**
- * Which repo this server checks for releases, and whether clients may change
- * it: `VRCX_UPDATE_REPO` wins and is locked; with
- * `VRCX_ALLOW_CLIENT_UPDATE_REPO=1` the shared `VRCX_forkUpdateRepo` value
- * (or this fork) is used and unlocked; otherwise this fork, locked, and the
- * stored value is not read. A set-but-invalid value throws rather than
- * silently falling back.
+ * The repo this server checks for releases: `VRCX_UPDATE_REPO`, else this
+ * fork. Only the operator chooses it, since it decides which installers every
+ * connected desktop runs. A set-but-invalid value throws rather than silently
+ * falling back.
  */
-export async function resolveRepo(): Promise<{ repo: string; locked: boolean }> {
+export function resolveRepo(): string {
     assertUpdateRepoEnv();
-    if (process.env.VRCX_UPDATE_REPO) {
-        return {
-            repo: parseRepoSlug(process.env.VRCX_UPDATE_REPO),
-            locked: true
-        };
-    }
-    if (!isClientUpdateRepoAllowed()) {
-        return { repo: DEFAULT_FORK_REPO, locked: true };
-    }
-    // Lazy: config.js needs the SQLite shim installed first (db.ts).
-    const { default: configRepository } = await import('../../vrcx-patched/src/services/config.js');
-    const saved = await configRepository.getString(REPO_CONFIG_KEY, '');
-    if (saved && !parseRepoSlug(saved)) {
-        throw new Error(`Saved update repository is not a valid GitHub repository: ${saved}`);
-    }
-    return {
-        repo: saved ? parseRepoSlug(saved) : DEFAULT_FORK_REPO,
-        locked: false
-    };
-}
-
-/**
- * Tells the operator at start that a repository a client stored earlier is
- * no longer used, and how to keep using it. The stored value is left alone so
- * either choice still works.
- */
-export async function warnIgnoredUpdateRepo(configRepository: {
-    getString: (key: string, defaultValue?: string) => Promise<string>;
-}): Promise<void> {
-    const saved = await ignoredUpdateRepo(configRepository);
-    if (!saved) {
-        return;
-    }
-    log.warn('Ignoring the update repository stored in Settings; the operator now chooses it', {
-        stored: saved,
-        using: process.env.VRCX_UPDATE_REPO ? parseRepoSlug(process.env.VRCX_UPDATE_REPO) : DEFAULT_FORK_REPO,
-        adopt: `set VRCX_UPDATE_REPO=${parseRepoSlug(saved) ?? saved}`,
-        restore: 'set VRCX_ALLOW_CLIENT_UPDATE_REPO=1 to let clients choose it again'
-    });
-}
-
-/** The update repository a client stored that this server does not follow, or null. */
-export async function ignoredUpdateRepo(configRepository: {
-    getString: (key: string, defaultValue?: string) => Promise<string>;
-}): Promise<string | null> {
-    if (isClientUpdateRepoAllowed()) {
-        return null;
-    }
-    return (await configRepository.getString(REPO_CONFIG_KEY, '')) || null;
+    return process.env.VRCX_UPDATE_REPO ? parseRepoSlug(process.env.VRCX_UPDATE_REPO) : DEFAULT_FORK_REPO;
 }
 
 /** Keyed by `repo|prefix` */
@@ -351,10 +288,11 @@ export async function getUpdateInfo({ force = false }: { force?: boolean } = {})
     serverVersion: string;
     release: ReturnType<typeof normalizeRelease> | null;
     repo: string;
+    /** Always true: a client from before the operator alone chose the repository keeps its field disabled. */
     repoLocked: boolean;
     serverUpdate?: ServerUpdate;
 }> {
-    const { repo: repoSlug, locked } = await resolveRepo();
+    const repoSlug = resolveRepo();
     const forkVersion = readForkVersion();
     const vrcxVersion = readVersion();
     const serverVersion = buildServerVersion(forkVersion, vrcxVersion);
@@ -384,7 +322,7 @@ export async function getUpdateInfo({ force = false }: { force?: boolean } = {})
         serverVersion,
         release: found.release,
         repo: repoSlug,
-        repoLocked: locked,
+        repoLocked: true,
         ...(serverUpdate && { serverUpdate })
     };
 }

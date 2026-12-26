@@ -115,7 +115,6 @@ This is headless mode. The Electron client also has a **local mode** (`VRCX_Desk
 | `tests/fixtures/` | ours | Synthetic or anonymised recordings, such as VRChat logs for the LogWatcher test (`scripts/anonymise-vrchat-log.mts` makes them). Never real ids or names: `scripts/check-fixtures.mts` guards them in CI and the pre-commit hook. |
 | `server/src/upstream/` | ours | Typed facades (`.d.ts`) of the upstream functions the fork calls, each tagged with its module and export. `server/test/contract/upstream-functions.test.ts` checks each exists. |
 | `tsconfig.upstream-contract.json` | ours | The facade check (`pnpm run typecheck:upstream`): types upstream's JavaScript from its JSDoc, with `@/` mapped, and checks it against the facades. A separate project, because the root one types every upstream export as `any`. |
-| `server/src/api-keys*.ts`, `public-api*.ts` | ours | Opt-in read-only external API (`VRCX_API_ENABLED`); see [`docs/external-api.md`](docs/external-api.md). |
 | `overlay/src/newui/` | ours | The New UI: the redesign behind the per-device switch in Settings > Interface. Read its style guide, [`docs/new-ui.md`](docs/new-ui.md), before changing or adding a page. |
 | `docs/architecture/` | ours | How the server, as the only writer of what VRChat's events cause, keeps clients and desktops in step: the sync channel, the commit gate, the device channel, the database worker, access control and their tests. Read the part's document before changing it. |
 | `docs/decisions/` | ours | One MADR record per architectural decision; an open decision gets its record when taken. |
@@ -356,7 +355,7 @@ pnpm run server -- migrate --db=<copy>    # "Already at version N" or a clean mi
 pnpm run server -- tables --db=<copy>
 ```
 
-Optionally diff its `sqlite_schema` against a fresh `migrate --create --user=<usr_...>`. Expect only `DEFAULT` clauses on columns upstream added with `ALTER TABLE`, and server-created tables (`cookies`, `notification_delivery`, `public_user_cache`, `entity_cache`, `revoked_session`, `rpc_request`, `config_version`, `device`, `device_dead_letter`, `device_api_location`, `seen_avatars`, `seen_avatars_meta`, `entity_cache_meta`, `discord_ids`) and indexes (`vrcxh_*`, `server/src/db/read-indexes.ts`).
+Optionally diff its `sqlite_schema` against a fresh `migrate --create --user=<usr_...>`. Expect only `DEFAULT` clauses on columns upstream added with `ALTER TABLE`, and server-created tables (`cookies`, `notification_delivery`, `public_user_cache`, `entity_cache`, `revoked_session`, `rpc_request`, `config_version`, `device`, `device_dead_letter`, `device_api_location`, `seen_avatars`, `seen_avatars_meta`, `entity_cache_meta`; `discord_ids` too, from a server older than its removal) and indexes (`vrcxh_*`, `server/src/db/read-indexes.ts`).
 
 ---
 
@@ -370,7 +369,6 @@ pnpm run server -- migrate [--user=usr_...]  # run the JS migration layer
 pnpm run server -- tables                    # row counts per table
 pnpm run server -- query "SELECT ..."        # read-only, positional rows
 pnpm run server -- reset-activity-cache      # rebuild cached Activity/Overlap tables
-pnpm run server -- dedupe-group-changes [--apply]  # duplicate groupChange rows stored before the server was their only writer (dry run by default)
 pnpm run server -- login                     # VRChat login, prompts for 2FA
 pnpm run server -- whoami                    # check the stored session
 pnpm run server -- pipeline                  # stream VRChat events

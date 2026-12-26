@@ -60,7 +60,6 @@ import { installRestObserver } from './ingest/rest-observer.ts';
 import { setServerTotp } from './http-auth.ts';
 import { createHttpServer } from './http-server.ts';
 import { loadOidcConfig } from './oidc.ts';
-import { createPublicApiServer, isApiEnabled } from './public-api.ts';
 import { acquireLock, installLockReleaseOnExit, isLocked, releaseLock, waitForForeignLock } from './lock.ts';
 import { log } from './log.ts';
 import { databaseFileFor, resolveDatabasePath } from './paths.ts';
@@ -90,7 +89,7 @@ import { generateTotpSecret, totpProvisioningUri, verifyTotpCode } from './totp.
 import { listenForStop, StartupStopped } from './startup-stop.ts';
 import { checkForUpdate } from './update-check.ts';
 import { publicOriginFromEnv } from './request-origin.ts';
-import { assertUpdateRepoEnv, warnIgnoredUpdateRepo } from './update-release.ts';
+import { assertUpdateRepoEnv } from './update-release.ts';
 import { warnInvalidUpdateWebhook } from './update-webhook.ts';
 import { checkForWebBundleUpdate } from './web-bundle.ts';
 import { flushCookies, installWebApi } from './webapi-init.ts';
@@ -129,19 +128,10 @@ Database:
                         as \`migrate\`, since \`serve\` also caches these
                         tables in memory and won't see the reset until it
                         restarts anyway.
-  dedupe-group-changes [--apply] [--force]
-                        Remove duplicate \`groupChange\` notifications (same
-                        group + message within 10s, written once per connected
-                        client before the feed-dedup fix). Dry run unless
-                        --apply is given; --apply first writes a
-                        \`.pre-dedupe-<timestamp>.bak\` copy next to the
-                        database. Refuses while \`serve\`/\`pipeline\` hold the
-                        write lock, unless --force is given.
   import <file>         Replace this server's database with a VRCX.sqlite3 from
                         a desktop client (a closed database or a VACUUM INTO
                         snapshot). The current database is backed up first and
-                        the server's TOTP/session secrets and API keys are
-                        kept. While \`serve\` runs the file is only staged and
+                        the server's TOTP/session secrets are kept. While \`serve\` runs the file is only staged and
                         applied when it next starts; otherwise it is applied
                         at once. The desktop client's "Switch to headless
                         server" does the same over HTTP.
@@ -212,8 +202,6 @@ Environment:
   VRCX_SERVER_HOST     HTTP/WS bind address                (default: 0.0.0.0)
   VRCX_SERVER_PORT     HTTP/WS bind port                   (default: 9000)
   VRCX_UPDATE_REPO     GitHub repo clients update from (default: this fork)
-  VRCX_ALLOW_CLIENT_UPDATE_REPO
-                       1 lets clients choose the update repo in Settings
   VRCX_UPDATE_WEBHOOK_URL
                        http(s) URL that updates this server when it gets a
                        POST, such as a Portainer stack webhook; adds "Update
@@ -560,63 +548,6 @@ async function main() {
         return 0;
     }
 
-    if (command === 'dedupe-group-changes') {
-        const databasePath = targetDatabasePath(openOptions.databasePath);
-        const lockState = isLocked(databasePath);
-        if (lockState.locked && flags.force !== true) {
-            throw new Error(
-                `${databasePath} is currently held by pid ${lockState.pid} (serve/pipeline) — ` +
-                    'stop it first, or pass --force to run anyway.'
-            );
-        }
-        const handle = await openDatabase({ ...openOptions, create: false });
-        const windowMs = 10_000;
-        const tableNames = handle.sqlite
-            .Execute(
-                "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE '%\\_notifications' ESCAPE '\\'"
-            )
-            .map((row) => String(row[0]));
-        const plan: [string, string[]][] = [];
-        for (const name of tableNames) {
-            const quoted = `"${name.replaceAll('"', '""')}"`;
-            const rows = handle.sqlite.Execute(
-                `SELECT id, created_at, sender_user_id, message FROM ${quoted} WHERE type = 'groupChange' ORDER BY created_at, id`
-            );
-            const lastKept = new Map();
-            const doomed: string[] = [];
-            for (const [id, createdAt, sender, message] of rows) {
-                const key = `${sender}\u0000${message}`;
-                const time = Date.parse(createdAt);
-                const prev = lastKept.get(key);
-                if (prev !== undefined && Math.abs(time - prev) <= windowMs) {
-                    doomed.push(String(id));
-                } else {
-                    lastKept.set(key, time);
-                }
-            }
-            console.log(`${name}: ${rows.length} groupChange row(s), ${doomed.length} duplicate(s)`);
-            plan.push([quoted, doomed]);
-        }
-        const total = plan.reduce((sum, [, ids]) => sum + ids.length, 0);
-        if (flags.apply !== true) {
-            console.log(`\nDry run: ${total} row(s) would be deleted. Re-run with --apply to delete them.`);
-        } else if (total > 0) {
-            const backup = `${handle.databasePath}.pre-dedupe-${new Date().toISOString().replaceAll(/[:.]/g, '-')}.bak`;
-            handle.sqlite.ExecuteNonQuery(`VACUUM INTO '${backup.replaceAll("'", "''")}'`);
-            console.log(`\nBackup written to ${backup}`);
-            for (const [quoted, ids] of plan) {
-                for (const id of ids) {
-                    handle.sqlite.ExecuteNonQuery(`DELETE FROM ${quoted} WHERE id = @id`, { '@id': id });
-                }
-            }
-            console.log(`Deleted ${total} duplicate row(s).`);
-        } else {
-            console.log('\nNothing to delete.');
-        }
-        await handle.close();
-        return 0;
-    }
-
     if (command === 'query') {
         const sql = positional.slice(1).join(' ');
         if (!sql) {
@@ -655,9 +586,6 @@ async function main() {
     }
 
     if (command === 'update-web-bundle') {
-        // Same config path as `serve`'s automatic check (with
-        // VRCX_ALLOW_CLIENT_UPDATE_REPO=1 it reads the shared
-        // VRCX_forkUpdateRepo setting), so the database has to be open.
         const handle = await openDatabase({ ...openOptions, create: false });
         try {
             const result = await checkForWebBundleUpdate({
@@ -968,17 +896,9 @@ async function main() {
                 trustProxy,
                 publicOrigin,
                 oidc,
-                apiEnabled: isApiEnabled(),
                 ready,
                 onImportStaged: markImportStaged,
-                getCurrentUser: () => stores?.user.currentUser,
-                getCachedUser: (id) => stores?.user.cachedUsers.get(id),
-                fetchUser: (id) =>
-                    stores?.user.currentUser?.id
-                        ? userRequest.getUser({ userId: id }).then((args) => args.ref)
-                        : Promise.resolve(null),
-                getFriends: () => (stores ? [...stores.friend.friends.values()] : []),
-                getNote: (id) => stores?.user.state.notes.get(id)
+                getCurrentUser: () => stores?.user.currentUser
             }));
             assertUpdateRepoEnv();
             warnInvalidUpdateWebhook();
@@ -1032,7 +952,6 @@ async function main() {
                 })
             );
             stopDevicePruning = startDevicePruning(handle.sql);
-            await warnIgnoredUpdateRepo(handle.configRepository);
             await warnPrimaryPasswordStored(handle.configRepository);
             // Before the stores load: a change to how sessions are counted
             // must not leave old cached numbers in place (`activity-cache.ts`).
@@ -1134,35 +1053,6 @@ async function main() {
             throw err;
         }
 
-        // Optional second listener exposing only the read-only /api/v1/* API,
-        // so it can be published without exposing login/RPC/the web client.
-        let publicServer = null;
-        const publicPort = Number(process.env.VRCX_PUBLIC_API_PORT) || 0;
-        if (publicPort && !isApiEnabled()) {
-            log.warn('VRCX_PUBLIC_API_PORT is set but VRCX_API_ENABLED is not; the API stays off.');
-        } else if (publicPort) {
-            const publicHost = process.env.VRCX_PUBLIC_API_HOST || '0.0.0.0';
-            publicServer = createPublicApiServer(handle, {
-                apiEnabled: true,
-                tls,
-                getCurrentUser: () => stores.user.currentUser,
-                getCachedUser: (id) => stores.user.cachedUsers.get(id),
-                fetchUser: (id) =>
-                    stores.user.currentUser?.id
-                        ? userRequest.getUser({ userId: id }).then((args) => args.ref)
-                        : Promise.resolve(null),
-                getFriends: () => [...stores.friend.friends.values()],
-                getNote: (id) => stores.user.state.notes.get(id)
-            });
-            await new Promise((resolve, reject) => {
-                publicServer.once('error', reject);
-                publicServer.listen(publicPort, publicHost, resolve);
-            });
-            console.log(
-                `Public read-only API (/api/v1/* only) on ${tls ? 'https' : 'http'}://${publicHost}:${publicPort}.`
-            );
-        }
-
         const lostLock = await waitForShutdown(stop.requested, lockLoss.lost, writerExit.exited, importStaged);
 
         console.log(
@@ -1175,19 +1065,14 @@ async function main() {
         // it used to hang until the container's stop timeout SIGKILLed us.
         // Stop accepting, say goodbye to the sockets, then force whatever is
         // still open after a short grace.
-        const servers = [server, publicServer].filter(Boolean);
-        const closed = Promise.all(servers.map((s) => new Promise((resolve) => s.close(resolve))));
+        const closed = new Promise((resolve) => server.close(resolve));
         // A client's call arriving from here on is told nothing ran, so it retries against the next start.
         beginShutdown();
         closeSockets();
-        for (const s of servers) {
-            s.closeIdleConnections();
-        }
+        server.closeIdleConnections();
         const grace = setTimeout(() => {
             closeSockets(true);
-            for (const s of servers) {
-                s.closeAllConnections();
-            }
+            server.closeAllConnections();
         }, 2000);
         await closed;
         clearTimeout(grace);

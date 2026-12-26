@@ -26,8 +26,8 @@ Patch-Topic: split-seams
 Patch-Name: desktop-client-connects-to-server
 ---
  src-electron/main.js    | 73 ++++++++++++++++++++++++++++++++++++-----
- src-electron/preload.js | 50 ++++++++++++++++++++++++++++
- 2 files changed, 115 insertions(+), 8 deletions(-)
+ src-electron/preload.js | 49 +++++++++++++++++++++++++++
+ 2 files changed, 114 insertions(+), 8 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
 index 126997d965390963af46e884163781ab8a45bd79..4089eb234d50b8331e806da0f8af892e48b3761a 100644
@@ -137,10 +137,10 @@ index 126997d965390963af46e884163781ab8a45bd79..4089eb234d50b8331e806da0f8af892e
      // add proxy config, doesn't work, thanks electron
      // const proxy = VRCXStorage.Get('VRCX_Proxy');
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index ee26779551af5ed24709836c883dd41d96d8a0d4..440d5450e618d5c4bf6e974dd63d29dba1d24eb6 100644
+index ee26779551af5ed24709836c883dd41d96d8a0d4..8171971e160edaa751676704a6ac61a36f879c2d 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -38,6 +38,56 @@ contextBridge.exposeInMainWorld('interopApi', {
+@@ -38,6 +38,55 @@ contextBridge.exposeInMainWorld('interopApi', {
      }
  });
  
@@ -190,8 +190,7 @@ index ee26779551af5ed24709836c883dd41d96d8a0d4..440d5450e618d5c4bf6e974dd63d29db
 +    syncConnect: (query) => ipcRenderer.send('vrcx-sync-connect', query),
 +    syncClose: () => ipcRenderer.send('vrcx-sync-close'),
 +    syncAck: (bytes) => ipcRenderer.send('vrcx-sync-ack', bytes),
-+    onSyncEvent: (callback) => registerManagedListener('vrcx-sync-event', (_event, evt) => callback(evt)),
-+    checkForUpdate: () => ipcRenderer.invoke('vrcx-check-update')
++    onSyncEvent: (callback) => registerManagedListener('vrcx-sync-event', (_event, evt) => callback(evt))
 +});
 +
  const validChannels = ['launch-command'];

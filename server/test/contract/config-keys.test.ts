@@ -51,7 +51,6 @@ const KEPT_ON_SERVER: Record<string, string> = {
     VRCXHeadless_ActivitySessionRules: "the activity cache's rule version",
     enablePrimaryPassword: 'clients read it as off, and the server never turns it on',
     VRCX_enableCustomEndpoint: 'needs a restart; the server has no login form to change it from',
-    VRCX_forkUpdateRepo: "the desktop updater's repository, which the operator sets",
     VRCX_showVrcEmojis: 'view state: the gallery tab',
     VRCX_showVrcStickers: 'view state: the gallery tab',
     VRCX_gameLogTableFilters: 'view state, rewritten by the game log lookup',

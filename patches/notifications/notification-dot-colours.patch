@@ -45,10 +45,10 @@ index ee56b4216d1cfd1662e76961289ff756909fa721..5968e98482fe6b6fbb6bd5ed8d3f9ff8
          'src-electron/libs/linux/libopenvr_api.so',
          '.no-updater'
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 7fe123ff69950fa493bc5c8096bfaf42b738d7cd..b06dd044287af74ded18160de79736ebd093c83d 100644
+index c2b9cba8f8f42c70742e34d0fbd8aa121f4f292b..31cf1043bcabe41d8c2bc128b4f439211af0db4f 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -78,8 +78,8 @@ let tray = null;
+@@ -76,8 +76,8 @@ let tray = null;
  /** @type {Electron.NativeImage | string} */
  let trayIcon = null;
  
@@ -59,7 +59,7 @@ index 7fe123ff69950fa493bc5c8096bfaf42b738d7cd..b06dd044287af74ded18160de79736eb
  
  // Get launch arguments
  let appImagePath = process.env.APPIMAGE;
-@@ -453,8 +453,8 @@ ipcMain.handle('app:getCanSelfUpdate', () => {
+@@ -451,8 +451,8 @@ ipcMain.handle('app:getCanSelfUpdate', () => {
      return false;
  });
  
@@ -70,7 +70,7 @@ index 7fe123ff69950fa493bc5c8096bfaf42b738d7cd..b06dd044287af74ded18160de79736eb
  });
  
  function tryRelaunchWithArgs(args) {
-@@ -844,23 +844,41 @@ function destroyTray() {
+@@ -815,23 +815,41 @@ function destroyTray() {
      }
  }
  
@@ -127,7 +127,7 @@ index 7fe123ff69950fa493bc5c8096bfaf42b738d7cd..b06dd044287af74ded18160de79736eb
      tray = new Tray(trayIcon);
      const contextMenu = Menu.buildFromTemplate([
          {
-@@ -895,11 +913,13 @@ function createTray() {
+@@ -866,11 +884,13 @@ function createTray() {
  }
  
  /**
@@ -145,10 +145,10 @@ index 7fe123ff69950fa493bc5c8096bfaf42b738d7cd..b06dd044287af74ded18160de79736eb
  }
  
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index fa52776bcb0b5b920b8f2daf940a9ea18e76c537..855ff5a448af6b8bdaa0e4aa29ab1d1f7d2ee32a 100644
+index abc312d6990f3e5d36074a3f2adbe6f078a4d04c..1ea38435decd163f0c256d989eb8acefaaa03052 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -95,7 +95,7 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -94,7 +94,7 @@ contextBridge.exposeInMainWorld('electron', {
      getClipboardText: () => ipcRenderer.invoke('app:getClipboardText'),
      getNoUpdater: () => ipcRenderer.invoke('app:getNoUpdater'),
      getCanSelfUpdate: () => ipcRenderer.invoke('app:getCanSelfUpdate'),

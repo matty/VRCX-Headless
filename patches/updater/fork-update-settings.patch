@@ -1,10 +1,10 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
 Date: Wed, 9 Dec 2026 00:00:00 +0000
-Subject: Settings: fork version, fork updater and update repository
+Subject: Settings: fork version and fork updater
 
-Settings shows "Based on VRCX version" and a Fork Update group (status, an
-editable update repository, Check Now/Retry, Changelog) in place of
+Settings shows "Based on VRCX version" and a Fork Update group (status,
+Check Now/Retry, Changelog) in place of
 upstream's updater, which .no-updater left as a dead message beside the
 working fork updater. The updater itself is useForkUpdater
 (src/stores/vrcxUpdaterFork.js), called once from the store. A run that
@@ -19,13 +19,13 @@ partly aliased.
 Patch-Topic: updater
 Patch-Name: fork-update-settings
 ---
- Dotnet/Update.cs                              |  19 ++
+ Dotnet/Update.cs                              |  19 +++
  src-electron/main.js                          |  14 ++
  src-electron/preload.js                       |   1 +
- src/stores/vrcxUpdater.js                     |  49 +++++-
+ src/stores/vrcxUpdater.js                     |  45 +++++-
  src/types/globals.d.ts                        |   1 +
- .../Settings/components/Tabs/SystemTab.vue    | 166 +++++++++++++-----
- 6 files changed, 206 insertions(+), 44 deletions(-)
+ .../Settings/components/Tabs/SystemTab.vue    | 137 ++++++++++++------
+ 6 files changed, 174 insertions(+), 43 deletions(-)
 
 diff --git a/Dotnet/Update.cs b/Dotnet/Update.cs
 index dcd573d0f074e21fbedfa68100feb43283bcb6c0..baaef9dd2710fa845cef7b9d9e01fb430c41bfd3 100644
@@ -66,10 +66,10 @@ index dcd573d0f074e21fbedfa68100feb43283bcb6c0..baaef9dd2710fa845cef7b9d9e01fb43
              const int chunkSize = 8192;
  
 diff --git a/src-electron/main.js b/src-electron/main.js
-index e546c07cb08871fd578ee39d5acf1ae110180f7f..469510ba87b74df5b2b7d7eae7b1e1d0b77d662c 100644
+index 5bc8555d4d8b7a24fe4a64220d75a0c204c87f07..fab0e515ecc39db8e5b55146b5e1c8c496446e75 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -347,6 +347,20 @@ ipcMain.handle('app:getNoUpdater', () => {
+@@ -345,6 +345,20 @@ ipcMain.handle('app:getNoUpdater', () => {
      return noUpdater;
  });
  
@@ -91,10 +91,10 @@ index e546c07cb08871fd578ee39d5acf1ae110180f7f..469510ba87b74df5b2b7d7eae7b1e1d0
      setTrayIconNotification(notify);
  });
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 440d5450e618d5c4bf6e974dd63d29dba1d24eb6..d190661b7c1d4b738543b306eeb992f13c053f27 100644
+index 8171971e160edaa751676704a6ac61a36f879c2d..9e77bcaf0f4094c6e0700f593d0feb8a9b58d4eb 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -94,6 +94,7 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('electron', {
      getArch: () => ipcRenderer.invoke('app:getArch'),
      getClipboardText: () => ipcRenderer.invoke('app:getClipboardText'),
      getNoUpdater: () => ipcRenderer.invoke('app:getNoUpdater'),
@@ -103,7 +103,7 @@ index 440d5450e618d5c4bf6e974dd63d29dba1d24eb6..d190661b7c1d4b738543b306eeb992f1
      flashWindow: () => ipcRenderer.invoke('app:flashWindow'),
      setThemeSource: (source) => ipcRenderer.invoke('app:setThemeSource', source),
 diff --git a/src/stores/vrcxUpdater.js b/src/stores/vrcxUpdater.js
-index 22e3e3853bec125a69d45b502b9406564e7a13f5..53e0216b85a1d2cffcb4c33b3af5fbe9574ece17 100644
+index 22e3e3853bec125a69d45b502b9406564e7a13f5..010c7f2d2a5e0d87c7a38dcbec0db868f4090178 100644
 --- a/src/stores/vrcxUpdater.js
 +++ b/src/stores/vrcxUpdater.js
 @@ -9,6 +9,7 @@ import { getWhatsNewRelease, normalizeReleaseVersion } from '../shared/constants
@@ -149,7 +149,7 @@ index 22e3e3853bec125a69d45b502b9406564e7a13f5..53e0216b85a1d2cffcb4c33b3af5fbe9
          vrcxId.value = VRCX_id;
  
          await initBranch();
-@@ -113,6 +128,27 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
+@@ -113,6 +128,25 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
  
      const currentVersion = computed(() => appVersion.value.replace(' Headless', ''));
  
@@ -160,8 +160,6 @@ index 22e3e3853bec125a69d45b502b9406564e7a13f5..53e0216b85a1d2cffcb4c33b3af5fbe9
 +        forkServerVersion,
 +        forkUpdateError,
 +        forkUpdateRepoUrl,
-+        forkUpdateRepoLocked,
-+        setForkUpdateRepo,
 +        installedForkVersion,
 +        checkForForkUpdate
 +    } = useForkUpdater({
@@ -177,7 +175,7 @@ index 22e3e3853bec125a69d45b502b9406564e7a13f5..53e0216b85a1d2cffcb4c33b3af5fbe9
      /**
       * @param {string} value
       */
-@@ -506,6 +542,7 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
+@@ -506,6 +540,7 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
  
      return {
          appVersion,
@@ -185,7 +183,7 @@ index 22e3e3853bec125a69d45b502b9406564e7a13f5..53e0216b85a1d2cffcb4c33b3af5fbe9
          autoUpdateVRCX,
          latestAppVersion,
          branch,
-@@ -534,6 +571,16 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
+@@ -534,6 +569,14 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
          showChangeLogDialog,
          restartVRCX,
          updateProgressText,
@@ -196,8 +194,6 @@ index 22e3e3853bec125a69d45b502b9406564e7a13f5..53e0216b85a1d2cffcb4c33b3af5fbe9
 +        forkServerVersion,
 +        forkUpdateError,
 +        forkUpdateRepoUrl,
-+        forkUpdateRepoLocked,
-+        setForkUpdateRepo,
 +        installedForkVersion,
 +        checkForForkUpdate,
 +        canSelfUpdate
@@ -216,7 +212,7 @@ index 515f0edae5e5e7c477b5f134be8b3a8bd2a81f5b..a1d828f38fae8f5a90e1611354a30a1d
              flashWindow: () => Promise<void>;
              setThemeSource: (source: 'system' | 'light' | 'dark') => Promise<void>;
 diff --git a/src/views/Settings/components/Tabs/SystemTab.vue b/src/views/Settings/components/Tabs/SystemTab.vue
-index 0a36f5bc5dfd6bcde87e2c3a18eb9ce02633c199..0c051e19ff5aa2c15cb982ae4ec5b838a48f5438 100644
+index 0a36f5bc5dfd6bcde87e2c3a18eb9ce02633c199..512edfeb18f2f5c02eaa7065ebe2aed131bc3e02 100644
 --- a/src/views/Settings/components/Tabs/SystemTab.vue
 +++ b/src/views/Settings/components/Tabs/SystemTab.vue
 @@ -10,7 +10,19 @@
@@ -240,7 +236,7 @@ index 0a36f5bc5dfd6bcde87e2c3a18eb9ce02633c199..0c051e19ff5aa2c15cb982ae4ec5b838
                  <div class="flex-1">
                      <span class="block truncate font-medium text-sm leading-[18px]">{{
                          t('view.settings.general.general.latest_app_version')
-@@ -33,49 +45,91 @@
+@@ -33,49 +45,75 @@
                      <span v-once class="block truncate text-xs text-muted-foreground">{{ links.github }}</span>
                  </div>
              </div>
@@ -330,29 +326,13 @@ index 0a36f5bc5dfd6bcde87e2c3a18eb9ce02633c199..0c051e19ff5aa2c15cb982ae4ec5b838
 -            </template>
 -            <div v-else class="text-sm text-muted-foreground">
 -                {{ t('view.settings.general.vrcx_updater.updater_disabled') }}
-+                <div
-+                    v-if="forkUpdateStatus !== 'checking' && forkUpdateStatus !== 'installing'"
-+                    class="flex flex-col gap-1">
-+                    <span class="block text-xs text-muted-foreground">
-+                        {{ t('view.settings.general.fork_update.repo') }}
-+                    </span>
-+                    <Input
-+                        v-model="forkRepoInput"
-+                        class="h-8"
-+                        :disabled="forkUpdateRepoLocked"
-+                        placeholder="https://github.com/owner/repo"
-+                        :aria-label="t('view.settings.general.fork_update.repo')" />
-+                    <span v-if="forkUpdateRepoLocked" class="block text-xs text-muted-foreground">
-+                        {{ t('view.settings.general.fork_update.repo_locked') }}
-+                    </span>
-+                </div>
 +                <Button
 +                    v-if="forkUpdateStatus !== 'checking' && forkUpdateStatus !== 'installing'"
 +                    size="sm"
 +                    variant="outline"
 +                    class="w-fit"
 +                    :disabled="!canSelfUpdate"
-+                    @click="checkForForkUpdate({ force: true, repoInput: forkRepoInput })">
++                    @click="checkForForkUpdate({ force: true })">
 +                    {{
 +                        forkUpdateStatus === 'mismatch-offline'
 +                            ? t('view.settings.general.fork_update.retry')
@@ -370,15 +350,7 @@ index 0a36f5bc5dfd6bcde87e2c3a18eb9ce02633c199..0c051e19ff5aa2c15cb982ae4ec5b838
              </div>
          </SettingsGroup>
  
-@@ -165,13 +219,13 @@
- </template>
- 
- <script setup>
--    import { computed, defineAsyncComponent, ref } from 'vue';
-+    import { computed, defineAsyncComponent, ref, watch } from 'vue';
-     import { Button } from '@/components/ui/button';
-+    import { Input } from '@/components/ui/input';
-     import { Switch } from '@/components/ui/switch';
+@@ -171,7 +209,6 @@
      import { storeToRefs } from 'pinia';
      import { useI18n } from 'vue-i18n';
  
@@ -386,7 +358,7 @@ index 0a36f5bc5dfd6bcde87e2c3a18eb9ce02633c199..0c051e19ff5aa2c15cb982ae4ec5b838
      import { useGeneralSettingsStore, useVRCXUpdaterStore } from '@/stores';
      import { links } from '@/shared/constants';
      import { openExternalLink } from '@/shared/utils';
-@@ -202,11 +256,37 @@
+@@ -202,11 +239,27 @@
          promptProxySettings
      } = generalSettingsStore;
  
@@ -399,20 +371,10 @@ index 0a36f5bc5dfd6bcde87e2c3a18eb9ce02633c199..0c051e19ff5aa2c15cb982ae4ec5b838
 +        noUpdater,
 +        forkUpdateStatus,
 +        forkServerVersion,
-+        forkUpdateRepoUrl,
-+        forkUpdateRepoLocked,
 +        installedForkVersion,
 +        canSelfUpdate
 +    } = storeToRefs(vrcxUpdaterStore);
 +    const { checkForVRCXUpdate, showChangeLogDialog, checkForForkUpdate, updateProgressText } = vrcxUpdaterStore;
-+
-+    // Editable copy of the saved repo; synced when the store loads/learns it,
-+    // and when the server turns out to lock it, so the disabled field never
-+    // keeps a repo the user typed that the server ignores.
-+    const forkRepoInput = ref(forkUpdateRepoUrl.value);
-+    watch([forkUpdateRepoUrl, forkUpdateRepoLocked], ([value]) => {
-+        forkRepoInput.value = value;
-+    });
  
      const ossDialog = ref(false);
      const isLinux = computed(() => LINUX);

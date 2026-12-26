@@ -166,7 +166,7 @@ describe.each(['worker', 'direct'] as const)('with a %s connection', (connection
         }
     });
 
-    it('gives config, webapi and apikeys calls a scope of their own in the interactive lane', async () => {
+    it('gives config and webapi calls a scope of their own in the interactive lane', async () => {
         const recorder = recordStatementScopes();
         const savedWebApi = globalThis.WebApi;
         globalThis.WebApi = {
@@ -181,7 +181,6 @@ describe.each(['worker', 'direct'] as const)('with a %s connection', (connection
         try {
             await rpc('config', 'setString', ['VRCX_scopeTest', 'value']);
             await rpc('webapi', 'Execute', [{ url: 'https://example.invalid/api/1/worlds' }]);
-            await rpc('apikeys', 'list', [], { apiEnabled: true });
             // Only these calls' statements: a backfill from an earlier test may still be running.
             const scopes = new Set(
                 recorder.statements
@@ -189,7 +188,7 @@ describe.each(['worker', 'direct'] as const)('with a %s connection', (connection
                     .map((statement) => statement.scope)
             );
             expect(scopes.has(undefined)).toBe(false);
-            expect(scopes.size).toBeGreaterThanOrEqual(3);
+            expect(scopes.size).toBeGreaterThanOrEqual(2);
             for (const scope of scopes) {
                 expect(scope.lane).toBe('interactive');
             }

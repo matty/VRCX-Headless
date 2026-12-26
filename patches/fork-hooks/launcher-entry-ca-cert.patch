@@ -20,10 +20,10 @@ Patch-Name: launcher-entry-ca-cert
  1 file changed, 12 insertions(+), 5 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 9e584062d57dba9ac5b4f7033bb1d9af40d9b645..4edacdb7a5b9a44ccc707fc5fcd14317af49b89a 100644
+index cc5f08d43ae1f0ff6117963459b9177a829702a1..9a70117e647be2686838c827146b864f07dac252 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
-@@ -127,6 +127,12 @@ const homePath = getHomePath();
+@@ -125,6 +125,12 @@ const homePath = getHomePath();
  tryRelaunchWithArgs(args);
  if (process.platform === 'linux') {
      require('./extractedAppImages').removeOldExtractions();
@@ -36,7 +36,7 @@ index 9e584062d57dba9ac5b4f7033bb1d9af40d9b645..4edacdb7a5b9a44ccc707fc5fcd14317
  }
  tryCopyFromWinePrefix();
  const userDataPath = getElectronUserDataPath();
-@@ -1114,11 +1120,12 @@ function updateDesktopFile() {
+@@ -1085,11 +1091,12 @@ function updateDesktopFile() {
      // relaunch never needs to fire for a desktop-icon launch at all. Purely
      // additive: `customCaCertPath`'s own self-relaunch stays as the fallback
      // for a launch that doesn't go through this Exec= line (a terminal, a

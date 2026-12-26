@@ -10,29 +10,13 @@
  *   ({@link recordFromResponse}): `GET users/{id}`, the friends list pages and user searches. That covers fetches made
  *   by the server's own stores and by clients proxying through `/api/rpc`, mass calls included, without touching a
  *   single upstream call site.
- * - **Reads** go through {@link resolveUser} (public API) and {@link getStoredUser} (the `usercache` RPC target the
- *   clients use).
+ * - **Reads** go through {@link getStoredUser}, the `usercache` RPC target the clients use.
  *
  * The stored object is the full user JSON as VRChat returned it. Nothing
  * private lives in it: `users/{id}` and friend-list entries are what any
  * friend's client sees, and `auth/user` (the account itself) is never stored.
- * Narrowing what leaves the server is the *endpoint's* job (`publicUser()` in
- * `public-api-routes.ts`), not this table's.
  *
- * `resolveUser` order for the single-user public route:
- *
- * 1. The in-memory store cache (always fresh enough, kept current by the pipeline);
- * 2. This table, if the row is younger than {@link FRESH_MS};
- * 3. VRChat (`users/{id}`), then persisted here, when logged in;
- * 4. A stale row from this table if VRChat can't be reached or errors;
- * 5. Otherwise `null` (the route answers 404).
- *
- * Protection for the account's rate limit: concurrent lookups of one id share
- * a single request, a failed lookup is remembered for {@link NEGATIVE_MS}, and
- * all lookups together make at most {@link FETCHES_PER_MINUTE} requests a
- * minute. Past that a stale row is served, or {@link LookupLimitError} thrown.
- *
- * Server-owned and additive, like `discord_ids`: created here, not in
+ * Server-owned and additive, like `entity_cache`: created here, not in
  * upstream's `database/index.js`, and ignored by the desktop app. Rows written
  * by earlier versions held only a whitelist of public fields; they are still
  * valid (merged over on the next write).
@@ -44,14 +28,10 @@ import { asText } from '../../shared/protocol/text.ts';
 
 export { WRITE_CHUNK } from './json-cache-writer.ts';
 
-export const FRESH_MS = 24 * 60 * 60 * 1000;
-export const NEGATIVE_MS = 5 * 60 * 1000;
-export const FETCHES_PER_MINUTE = 30;
-
 const USER_ID_RE = /^usr_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Where the app may read a stored user instead of asking VRChat (hours, not
-// the public route's 24h: a stored user is a good-enough answer for rendering
-// a name/avatar, and dialogs/explicit refreshes still go to the API).
+// Where the app may read a stored user instead of asking VRChat (a stored
+// user is a good-enough answer for rendering a name/avatar, and dialogs and
+// explicit refreshes still go to the API).
 const DEFAULT_STORED_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS public_user_cache (
@@ -60,37 +40,6 @@ const CREATE_TABLE = `CREATE TABLE IF NOT EXISTS public_user_cache (
     fetched_at TEXT NOT NULL
 )`;
 let ready: Promise<boolean> | null = null;
-const inFlight: Map<string, Promise<any>> = new Map();
-const failedAt: Map<string, number> = new Map();
-/** When each request of the last minute was made. */
-let fetchedAt: number[] = [];
-
-/** The user is unknown here, and asking VRChat now would exceed {@link FETCHES_PER_MINUTE}. */
-export class LookupLimitError extends Error {
-    override name = 'LookupLimitError';
-}
-
-/** Counts one request to VRChat, if the last minute has room for it. */
-function takeFetch(): boolean {
-    const now = Date.now();
-    fetchedAt = fetchedAt.filter((at) => now - at < 60_000);
-    if (fetchedAt.length >= FETCHES_PER_MINUTE) {
-        return false;
-    }
-    fetchedAt.push(now);
-    return true;
-}
-
-/** Remembers a failed lookup, and forgets those too old to matter. */
-function rememberFailure(userId: string) {
-    const now = Date.now();
-    for (const [id, at] of failedAt) {
-        if (now - at >= NEGATIVE_MS) {
-            failedAt.delete(id);
-        }
-    }
-    failedAt.set(userId, now);
-}
 
 /** @returns Milliseconds a stored user may be served in place of an API call */
 export function storedTtlMs(): number {
@@ -202,60 +151,8 @@ export async function getStoredUser(userId: string): Promise<{ user: any; fetche
     return row && Date.now() - row.fetchedAt < storedTtlMs() ? row : null;
 }
 
-/**
- * @returns The user, or null if nobody has it
- * @throws {LookupLimitError} When only VRChat could say, and too many users were asked for in the last minute
- */
-export async function resolveUser(
-    userId: string,
-    { getCachedUser, fetchUser }: { getCachedUser: (id: string) => any; fetchUser?: (id: string) => Promise<any> }
-): Promise<any> {
-    const live = getCachedUser(userId);
-    if (live) {
-        return live;
-    }
-    const row = await readRow(userId);
-    if (row && Date.now() - row.fetchedAt < FRESH_MS) {
-        return row.user;
-    }
-    if (!fetchUser || Date.now() - (failedAt.get(userId) ?? 0) < NEGATIVE_MS) {
-        return row?.user ?? null;
-    }
-    let pending = inFlight.get(userId);
-    if (pending === undefined) {
-        if (!takeFetch()) {
-            if (row) {
-                return row.user;
-            }
-            throw new LookupLimitError(
-                `Unknown user, and more than ${FETCHES_PER_MINUTE} unknown users were asked for in the last minute; ` +
-                    'try again in a minute'
-            );
-        }
-        pending = (async () => {
-            try {
-                const user = await fetchUser(userId);
-                if (user?.id === userId) {
-                    failedAt.delete(userId);
-                    await writeUser(user);
-                    return user;
-                }
-            } catch (err) {
-                log.debug(`public_user_cache: fetch failed for ${userId}: ${err?.message ?? err}`);
-            }
-            rememberFailure(userId);
-            return null;
-        })().finally(() => inFlight.delete(userId));
-        inFlight.set(userId, pending);
-    }
-    return (await pending) ?? row?.user ?? null;
-}
-
 /** Test hook. */
 export function resetUserCacheForTests() {
     ready = null;
     writer.reset();
-    inFlight.clear();
-    failedAt.clear();
-    fetchedAt = [];
 }

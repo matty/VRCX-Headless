@@ -21,7 +21,6 @@ import {
 import { storedFormOf } from '../../shared/protocol/config-stored-form.ts';
 import { log } from './log.ts';
 import { findStoredLogin, redactSavedCredentials } from './saved-credentials.ts';
-import { isClientUpdateRepoAllowed, REPO_CONFIG_KEY } from './update-release.ts';
 import { asText } from '../../shared/protocol/text.ts';
 
 // The shared lists themselves, typed as plain strings for the checks below.
@@ -32,7 +31,6 @@ export const CONFIG_METHODS: readonly string[] = access.CONFIG_METHODS;
 export const UPDATE_METHODS: readonly string[] = access.UPDATE_METHODS;
 export const USERCACHE_METHODS: readonly string[] = access.USERCACHE_METHODS;
 export const ENTITYCACHE_METHODS: readonly string[] = access.ENTITYCACHE_METHODS;
-export const APIKEYS_METHODS: readonly string[] = access.APIKEYS_METHODS;
 export const REQUEST_METHODS: readonly string[] = access.REQUEST_METHODS;
 export const TEMP_AUTO_ACCEPT_METHODS: readonly string[] = access.TEMP_AUTO_ACCEPT_METHODS;
 
@@ -47,18 +45,16 @@ export const CLIENT_TARGET_METHODS: Readonly<Record<string, readonly string[]>> 
     update: UPDATE_METHODS,
     usercache: USERCACHE_METHODS,
     entitycache: ENTITYCACHE_METHODS,
-    apikeys: APIKEYS_METHODS,
     request: REQUEST_METHODS,
     tempAutoAccept: TEMP_AUTO_ACCEPT_METHODS
 };
 
 /**
- * Calls whose reply must never be written to the request record: a new API
- * key, shown once, because it carries a secret; the settings snapshot, because
- * it is large and a client takes it again rather than asking what became of it.
- * A repeat of one is told it was done, without the reply.
+ * Calls whose reply must never be written to the request record: the settings
+ * snapshot, because it is large and a client takes it again rather than asking
+ * what became of it. A repeat of one is told it was done, without the reply.
  */
-export const DO_NOT_STORE_METHODS: readonly string[] = ['apikeys.create', 'config.snapshot'];
+export const DO_NOT_STORE_METHODS: readonly string[] = ['config.snapshot'];
 
 /**
  * Whether `url` is one of VRChat's sign-in routes (`auth` and below), whose
@@ -117,11 +113,7 @@ export function normalizeConfigKey(key: unknown): string {
  * The server's own secrets. A database import carries these over from the
  * database it replaces (`db/import.ts`).
  */
-export const SERVER_SECRET_CONFIG_KEYS: readonly string[] = [
-    'VRCX_ServerTotpSecret',
-    'VRCX_ServerSessionSecret',
-    'VRCX_ServerApiKeys'
-];
+export const SERVER_SECRET_CONFIG_KEYS: readonly string[] = ['VRCX_ServerTotpSecret', 'VRCX_ServerSessionSecret'];
 
 /**
  * Keys only the server reads and writes: its secrets, the activity cache's
@@ -134,7 +126,9 @@ export const SERVER_ONLY_CONFIG_KEYS: readonly string[] = [
     'VRCXHeadless_ActivitySessionRules',
     'seen_avatars_backfill_cursor',
     'VRCXHeadless_TempAutoAccept',
-    'VRCXHeadless_ServerUpdateAskedAt'
+    'VRCXHeadless_ServerUpdateAskedAt',
+    // Key hashes an earlier version's external API may have left; nothing reads them.
+    'VRCX_ServerApiKeys'
 ];
 
 const SERVER_ONLY = new Set(SERVER_ONLY_CONFIG_KEYS.map(normalizeConfigKey));
@@ -229,9 +223,6 @@ export function checkConfigWrite(method: string, key: unknown): ConfigWriteDecis
     }
     const normalized = normalizeConfigKey(key);
     if (SERVER_ONLY.has(normalized)) {
-        return 'refuse';
-    }
-    if (normalized === normalizeConfigKey(REPO_CONFIG_KEY) && !isClientUpdateRepoAllowed()) {
         return 'refuse';
     }
     if (normalized === SAVED_CREDENTIALS && method !== 'setString') {
@@ -352,9 +343,6 @@ function hasShape(stored: string, shape: SettingsShape): boolean {
 
 /** The error a client gets for a refused write. */
 export function configWriteRefusal(key: unknown): string {
-    if (normalizeConfigKey(key) === normalizeConfigKey(REPO_CONFIG_KEY)) {
-        return `Config key is read-only: ${REPO_CONFIG_KEY} (set VRCX_UPDATE_REPO on the server)`;
-    }
     if (isSavedCredentialsKey(key)) {
         return `Config key ${SAVED_CREDENTIALS_KEY} is written only with setString`;
     }

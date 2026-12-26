@@ -13,7 +13,6 @@ import { applyCommittedSetting } from '../commit/settings-apply.ts';
 import type { ConfigMessageBody } from '../config-sync.ts';
 import { apiRowRecorder } from '../device/api-rows.ts';
 import { ensureDeviceTables } from '../device/tables.ts';
-import { loadDiscordIds } from '../discord-ids.ts';
 import { installEntityCacheBackfill } from '../entity-cache-backfill.ts';
 import { installServerPlayerListGuard } from '../device/server-player-list.ts';
 import { installFeedDedup } from '../feed-dedup.ts';
@@ -205,9 +204,6 @@ export async function openDatabase(
     // Outermost: a transaction belongs to the facade call that began it
     // (`scopes.ts`), so the wrappers above run inside that call too.
     scopeDatabaseCalls(database);
-    if (options.readOnly !== true) {
-        await loadDiscordIds();
-    }
 
     return {
         databasePath,

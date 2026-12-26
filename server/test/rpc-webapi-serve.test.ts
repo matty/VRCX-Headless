@@ -12,11 +12,7 @@ import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../src/update-release.ts', () => ({
-    getUpdateInfo: vi.fn(async () => ({ available: false })),
-    REPO_CONFIG_KEY: 'VRCX_forkUpdateRepo',
-    isClientUpdateRepoAllowed: () => false
-}));
+vi.mock('../src/update-release.ts', () => ({ getUpdateInfo: vi.fn(async () => ({ available: false })) }));
 vi.mock('../src/web-bundle.ts', () => ({ checkForWebBundleUpdate: vi.fn(async () => {}) }));
 
 import { migrate, openDatabase } from '../src/db/database.ts';

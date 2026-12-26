@@ -27,7 +27,6 @@ export type RpcTarget =
     | 'usercache'
     | 'entitycache'
     | 'update'
-    | 'apikeys'
     | 'request'
     | 'tempAutoAccept';
 

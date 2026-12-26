@@ -37,9 +37,6 @@ vi.mock('../../client-desktop/shims/install-link.ts', () => ({
     installDesktopLink: mocks.installDesktopLink.mockImplementation(() => ({ start: mocks.startLink }))
 }));
 vi.mock('../../client-desktop/shims/update-service.ts', () => ({ updateService: sentinel('desktop updateService') }));
-vi.mock('../../client-desktop/shims/api-keys-service.ts', () => ({
-    apiKeysService: sentinel('desktop apiKeysService')
-}));
 vi.mock('../../client-desktop/shims/user-cache-target.ts', () => ({ userCacheTarget: sentinel('desktop UserCache') }));
 vi.mock('../../client-desktop/shims/webapi-target.ts', () => ({ webApiTarget: sentinel('desktop WebApi') }));
 
@@ -113,7 +110,6 @@ describe('installDesktopGlobals', () => {
         expect(window.UserCache).toEqual(sentinel('desktop UserCache'));
         expect(window.EntityCache).toEqual(sentinel('desktop EntityCache'));
         expect(window.updateService).toEqual(sentinel('desktop updateService'));
-        expect(window.apiKeysService).toEqual(sentinel('desktop apiKeysService'));
         // On the sync link, started at once: the main process holds the session.
         expect(mocks.installDesktopLink).toHaveBeenCalled();
         expect(mocks.startLink).toHaveBeenCalled();

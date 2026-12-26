@@ -11,8 +11,6 @@ import { links } from '../shared/constants';
 import { compareForkVersions, getForkAssetOfInterest } from '../shared/utils/forkUpdateAsset.js';
 import { isHostLinux } from '../shared/utils/hostOs.js';
 
-import configRepository from '../services/config';
-
 /**
  * @param {{
  *     t: (key: string, values?: object) => string;
@@ -50,149 +48,27 @@ export function useForkUpdater({
     const canSelfUpdate = ref(true);
     const forkServerVersion = ref('');
     const forkUpdateError = ref('');
-    // The GitHub repo (as a URL, for the Settings input) fork updates are
-    // fetched from. Stored in the shared (server-side) config so the server
-    // and every device agree, and so main.js's pre-window check — which asks
-    // the server, with no renderer to consult — uses it too. Locked when the
-    // operator sets VRCX_UPDATE_REPO, or unless they set
-    // VRCX_ALLOW_CLIENT_UPDATE_REPO=1.
-    const FORK_REPO_CONFIG_KEY = 'VRCX_forkUpdateRepo';
-    const defaultForkRepoUrl = links.github;
-    const forkUpdateRepoUrl = ref(defaultForkRepoUrl);
-    const forkUpdateRepoLocked = ref(false);
+    // The GitHub repo (as a URL) updates come from, for the Change Log's link:
+    // this build's own, or the one the server's operator set (VRCX_UPDATE_REPO).
+    const forkUpdateRepoUrl = ref(links.github);
 
-    /**
-     * @param {string} input GitHub URL or `owner/name`
-     * @returns {string | null} Canonical `owner/name`, or null if invalid
-     */
-    function parseForkRepo(input) {
-        const match = String(input ?? '')
-            .trim()
-            .match(
-                /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:\/.*)?$/
-            );
-        if (!match || /^\.+$/.test(match[1]) || /^\.+$/.test(match[2])) {
-            return null;
-        }
-        return `${match[1]}/${match[2]}`;
-    }
-
-    // Whether forkUpdateRepoLocked and forkUpdateRepoUrl come from the
-    // server's answer rather than a guess from the stored value.
-    let forkRepoStateKnown = false;
-
-    /**
-     * A desktop client connected to a server, which alone decides the
-     * repository. Local mode asks GitHub directly, uncached, for a fixed one.
-     */
-    function isServerRepoSource() {
-        return LINUX && typeof updateService !== 'undefined' && window.vrcxDesktopAgent?.mode !== 'local';
-    }
-
-    /**
-     * @param {{ repo?: string; repoLocked?: boolean } | undefined} info
-     */
-    function applyForkRepoInfo(info) {
-        if (!info || typeof info.repoLocked !== 'boolean') {
-            return;
-        }
-        forkUpdateRepoLocked.value = info.repoLocked;
-        if (info.repo) {
-            // Show the repo the server actually uses, not one it ignores.
+    function showUpdateRepo(info) {
+        if (info?.repo) {
             forkUpdateRepoUrl.value = `https://github.com/${info.repo}`;
         }
-        forkRepoStateKnown = true;
     }
 
-    async function learnForkRepoState() {
-        try {
-            applyForkRepoInfo(await updateService.getUpdateInfo());
-        } catch {
-            // Unknown for now; Check Now asks again before writing.
-        }
-    }
-
-    async function loadForkUpdateRepo() {
-        if (LINUX && window.vrcxDesktopAgent?.mode === 'local') {
-            // Local mode installs only this build's own releases, so a
-            // typed repository would be saved and then ignored.
-            forkUpdateRepoUrl.value = defaultForkRepoUrl;
-            forkUpdateRepoLocked.value = true;
-            forkRepoStateKnown = true;
+    async function learnForkUpdateRepo() {
+        if (!LINUX || typeof updateService === 'undefined' || window.vrcxDesktopAgent?.mode === 'local') {
             return;
         }
-        if (isServerRepoSource()) {
-            // Learn whether the server lets clients choose before showing a
-            // stored value: a locked server keeps it but ignores it.
-            await learnForkRepoState();
-            if (forkRepoStateKnown) {
-                return;
-            }
-        }
         try {
-            const saved = await configRepository.getString(FORK_REPO_CONFIG_KEY, '');
-            if (saved && parseForkRepo(saved)) {
-                forkUpdateRepoUrl.value = `https://github.com/${saved}`;
-            }
+            showUpdateRepo(await updateService.getUpdateInfo());
         } catch {
             // Keep the default.
         }
     }
-    loadForkUpdateRepo();
-
-    /**
-     * Validates and saves the repo typed in Settings to the shared config.
-     * Saving the default clears the preference.
-     *
-     * @returns {Promise<boolean>} False if the input isn't a GitHub repo or the server refused it
-     */
-    async function setForkUpdateRepo(input) {
-        const slug = parseForkRepo(input);
-        if (!slug || forkUpdateRepoLocked.value) {
-            if (!slug) {
-                toast.error(t('message.vrcx_updater.fork_repo_invalid'));
-            }
-            return false;
-        }
-        const isDefault = slug.toLowerCase() === parseForkRepo(defaultForkRepoUrl).toLowerCase();
-        const previousUrl = forkUpdateRepoUrl.value;
-        forkUpdateRepoUrl.value = `https://github.com/${slug}`;
-        try {
-            await configRepository.setString(FORK_REPO_CONFIG_KEY, isDefault ? '' : slug);
-        } catch (err) {
-            // The server refuses this write unless its operator lets clients
-            // choose the repository.
-            forkUpdateRepoUrl.value = previousUrl;
-            const message = err instanceof Error ? err.message : String(err);
-            toast.error(t('message.vrcx_updater.fork_repo_refused', { message }));
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Settings' Check Now passes its repository field. Writes it only when the
-     * server lets clients choose and it differs from the repo in effect, so an
-     * unchanged field never meets a server that refuses the write.
-     *
-     * @param {string} input
-     * @returns {Promise<boolean>} False if the check should not go ahead
-     */
-    async function applyForkRepoInput(input) {
-        if (!forkRepoStateKnown && isServerRepoSource()) {
-            await learnForkRepoState();
-        }
-        if (forkUpdateRepoLocked.value) {
-            // The check runs against the server's repository.
-            return true;
-        }
-        const slug = parseForkRepo(input);
-        const current = parseForkRepo(forkUpdateRepoUrl.value);
-        if (slug && current && slug.toLowerCase() === current.toLowerCase()) {
-            return true;
-        }
-        return setForkUpdateRepo(input);
-    }
+    learnForkUpdateRepo();
 
     // Bare `<vrcx-date>.<minor>.<patch>`, stripped of the `VRCX `/`VRCX
     // Nightly ` prefix `currentVersion` still carries — this is what's
@@ -219,9 +95,6 @@ export function useForkUpdater({
             // reason.
             return;
         }
-        if (options.repoInput !== undefined && !(await applyForkRepoInput(options.repoInput))) {
-            return;
-        }
         forkUpdateStatus.value = 'checking';
         let info;
         try {
@@ -233,7 +106,7 @@ export function useForkUpdater({
             return;
         }
         forkServerVersion.value = info.serverVersion;
-        applyForkRepoInfo(info);
+        showUpdateRepo(info);
         if (!info.release) {
             // Nothing published yet under the server's own MINOR — can't
             // tell whether the client is actually up to date, so report the
@@ -330,8 +203,6 @@ export function useForkUpdater({
         forkServerVersion,
         forkUpdateError,
         forkUpdateRepoUrl,
-        forkUpdateRepoLocked,
-        setForkUpdateRepo,
         installedForkVersion,
         checkForForkUpdate,
         installForkUpdate

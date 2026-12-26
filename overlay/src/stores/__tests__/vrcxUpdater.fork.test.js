@@ -276,40 +276,15 @@ describe('useVRCXUpdaterStore start-up announcement', () => {
     });
 });
 
-describe('useVRCXUpdaterStore.setForkUpdateRepo', () => {
-    test('a write the server refuses shows an error and restores the previous repository', async () => {
-        mocks.configRepository.getString.mockImplementation((_key, defaultValue) =>
-            Promise.resolve(defaultValue ?? '')
-        );
-        mocks.configRepository.setString.mockResolvedValue(undefined);
-        globalThis.LINUX = false;
-        globalThis.AppApi = { GetVersion: vi.fn().mockResolvedValue('VRCX Headless 2026.11.14') };
-
-        setActivePinia(createPinia());
-        const store = useVRCXUpdaterStore();
-        await flushPromises();
-        vi.clearAllMocks();
-        const before = store.forkUpdateRepoUrl;
-        mocks.configRepository.setString.mockRejectedValue(new Error('Config key is read-only: VRCX_forkUpdateRepo'));
-
-        const saved = await store.setForkUpdateRepo('https://github.com/someone/elsewhere');
-
-        expect(saved).toBe(false);
-        expect(store.forkUpdateRepoUrl).toBe(before);
-        expect(mocks.toast.error).toHaveBeenCalledWith('message.vrcx_updater.fork_repo_refused');
-    });
-});
-
-describe('useVRCXUpdaterStore Check Now and the update repository', () => {
+describe('useVRCXUpdaterStore update repository', () => {
     const defaultRepo = 'WentTheFox/VRCX-Headless';
-    const refusal = new Error('Config key is read-only: VRCX_forkUpdateRepo');
 
-    function inSyncInfo(repoLocked) {
+    function inSyncInfo(repo) {
         return {
             serverVersion: '20260718.11.0',
             release: { tag: 'v20260718.11.0', assets: [] },
-            repo: defaultRepo,
-            repoLocked
+            repo,
+            repoLocked: true
         };
     }
 
@@ -325,9 +300,7 @@ describe('useVRCXUpdaterStore Check Now and the update repository', () => {
         mocks.configRepository.getString.mockImplementation((_key, defaultValue) =>
             Promise.resolve(defaultValue ?? '')
         );
-        mocks.configRepository.setString.mockImplementation((key) =>
-            key === 'VRCX_forkUpdateRepo' ? Promise.reject(refusal) : Promise.resolve(undefined)
-        );
+        mocks.configRepository.setString.mockResolvedValue(undefined);
         globalThis.LINUX = true;
         globalThis.AppApi = {
             GetVersion: vi.fn().mockResolvedValue('VRCX Headless 20260718.11.0'),
@@ -339,7 +312,7 @@ describe('useVRCXUpdaterStore Check Now and the update repository', () => {
             getNoUpdater: vi.fn().mockResolvedValue(false),
             restartApp: vi.fn()
         };
-        globalThis.updateService = { getUpdateInfo: vi.fn().mockResolvedValue(inSyncInfo(true)) };
+        globalThis.updateService = { getUpdateInfo: vi.fn().mockResolvedValue(inSyncInfo('operator/fork')) };
     });
 
     afterAll(() => {
@@ -348,73 +321,25 @@ describe('useVRCXUpdaterStore Check Now and the update repository', () => {
         delete window.electron;
     });
 
-    test('with the field unchanged, runs the check against a server that refuses the write, with no error toast', async () => {
+    test('is the one the server updates from', async () => {
         const store = await loadStore();
-
-        await store.checkForForkUpdate({ force: true, repoInput: store.forkUpdateRepoUrl });
-
-        expect(mocks.configRepository.setString).not.toHaveBeenCalledWith('VRCX_forkUpdateRepo', expect.anything());
-        expect(globalThis.updateService.getUpdateInfo).toHaveBeenCalledWith({ force: true });
-        expect(store.forkUpdateStatus).toBe('in-sync');
-        expect(mocks.toast.error).not.toHaveBeenCalled();
+        expect(store.forkUpdateRepoUrl).toBe('https://github.com/operator/fork');
     });
 
-    test('asks the server first when loading could not learn whether the repository is locked', async () => {
-        globalThis.updateService.getUpdateInfo.mockRejectedValueOnce(new Error('offline'));
+    test('stays the default when the server cannot be asked', async () => {
+        globalThis.updateService.getUpdateInfo.mockRejectedValue(new Error('offline'));
         const store = await loadStore();
-
-        await store.checkForForkUpdate({ force: true, repoInput: 'https://github.com/someone/elsewhere' });
-
-        expect(store.forkUpdateRepoLocked).toBe(true);
-        expect(mocks.configRepository.setString).not.toHaveBeenCalledWith('VRCX_forkUpdateRepo', expect.anything());
-        expect(store.forkUpdateStatus).toBe('in-sync');
-        expect(mocks.toast.error).not.toHaveBeenCalled();
-    });
-
-    test('shows the locked server repository, not a stored value the server ignores', async () => {
-        mocks.configRepository.getString.mockImplementation((key, defaultValue) =>
-            Promise.resolve(key === 'VRCX_forkUpdateRepo' ? 'someone/elsewhere' : (defaultValue ?? ''))
-        );
-
-        const store = await loadStore();
-
-        expect(store.forkUpdateRepoLocked).toBe(true);
         expect(store.forkUpdateRepoUrl).toBe(`https://github.com/${defaultRepo}`);
     });
 
-    test('in local mode, shows the build repository locked from the start and never saves a typed one', async () => {
-        // Local mode's check always uses this build's repository, so an
-        // editable field would save a value the check then ignores. Passing
-        // proves the field is locked before any check runs, without asking
-        // GitHub at load, and a typed repository is not written.
+    test("is this build's own in local mode, without asking GitHub at load", async () => {
         window.vrcxDesktopAgent = { mode: 'local' };
-        mocks.configRepository.setString.mockResolvedValue(undefined);
-        mocks.configRepository.getString.mockImplementation((key, defaultValue) =>
-            Promise.resolve(key === 'VRCX_forkUpdateRepo' ? 'someone/elsewhere' : (defaultValue ?? ''))
-        );
         try {
             const store = await loadStore();
-
-            expect(store.forkUpdateRepoLocked).toBe(true);
             expect(store.forkUpdateRepoUrl).toBe(`https://github.com/${defaultRepo}`);
             expect(globalThis.updateService.getUpdateInfo).not.toHaveBeenCalled();
-
-            await store.checkForForkUpdate({ force: true, repoInput: 'https://github.com/someone/elsewhere' });
-            expect(mocks.configRepository.setString).not.toHaveBeenCalledWith('VRCX_forkUpdateRepo', expect.anything());
         } finally {
             delete window.vrcxDesktopAgent;
         }
-    });
-
-    test('on a server that lets clients choose, writes only a repository that differs from the one in effect', async () => {
-        mocks.configRepository.setString.mockResolvedValue(undefined);
-        globalThis.updateService.getUpdateInfo.mockResolvedValue(inSyncInfo(false));
-        const store = await loadStore();
-
-        await store.checkForForkUpdate({ force: true, repoInput: store.forkUpdateRepoUrl });
-        expect(mocks.configRepository.setString).not.toHaveBeenCalledWith('VRCX_forkUpdateRepo', expect.anything());
-
-        await store.checkForForkUpdate({ force: true, repoInput: 'https://github.com/someone/elsewhere' });
-        expect(mocks.configRepository.setString).toHaveBeenCalledWith('VRCX_forkUpdateRepo', 'someone/elsewhere');
     });
 });

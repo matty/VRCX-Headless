@@ -1347,29 +1347,6 @@ ipcMain.handle('vrcx-server-update-info', async () => {
 // #endregion
 
 /**
- * Relays `GET /api/update-check` (`server/src/update-check.ts`) the same
- * way every other server-facing call here does — the renderer can't reach
- * the server directly (CORS), so main.js does the authenticated fetch and
- * hands back the JSON.
- */
-ipcMain.handle('vrcx-check-update', async () => {
-    if (!serverUrl || !serverToken) {
-        return { ok: false };
-    }
-    try {
-        const { status: httpStatus, body } = await fetchJson(`${serverUrl}/api/update-check`, {
-            headers: { Authorization: `Bearer ${serverToken}` }
-        });
-        if (httpStatus !== 200 || !body?.ok) {
-            return { ok: false };
-        }
-        return { ok: true, result: body.result };
-    } catch {
-        return { ok: false };
-    }
-});
-
-/**
  * Loads the stored servers, makes the default one active and refreshes its
  * session. Resolves true when the real app can load.
  *

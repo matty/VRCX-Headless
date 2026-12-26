@@ -3,8 +3,8 @@
  * allow-lists accept (`server/src/rpc-access.ts`), so a shim gaining a call
  * fails here, not in a user's console. Calls are found in the source: the
  * literal `rpcCall('<target>', '<method>'` and `agent.rpc('<target>', '<method>'`
- * forms, the main process's `{ target, method }` bodies, the API key bridge's
- * method list, and the config shims' own method names.
+ * forms, the main process's `{ target, method }` bodies, and the config
+ * shims' own method names.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -29,8 +29,7 @@ const SOURCES = [
     ...filesUnder('client-web/shims', /\.ts$/),
     ...filesUnder('client-desktop/shims', /\.ts$/),
     ...filesUnder('overlay/src', /\.(js|vue)$/),
-    ...filesUnder('overlay/src-electron', /\.js$/),
-    path.join(ROOT, 'server/src/api-keys-page.ts')
+    ...filesUnder('overlay/src-electron', /\.js$/)
 ];
 
 const CALL_PATTERNS = [
@@ -51,14 +50,6 @@ function clientCalls(): Set<string> {
         // The config repository's own calls on the `config` target.
         for (const [, method] of text.matchAll(/\bthis\.#rpc\(\s*'(\w+)'/g)) {
             calls.add(`config.${method}`);
-        }
-        // The API key page asks the desktop to forward these to `apikeys`.
-        for (const [, method] of text.matchAll(/\bbridgeCall\(\s*'(\w+)'/g)) {
-            calls.add(`apikeys.${method}`);
-        }
-        const bridge = text.match(/BRIDGE_METHODS = new Set\(\[([^\]]*)\]\)/);
-        for (const [, method] of bridge?.[1].matchAll(/'(\w+)'/g) ?? []) {
-            calls.add(`apikeys.${method}`);
         }
     }
     for (const Repository of [WebConfigRepository, DesktopConfigRepository]) {

@@ -1,7 +1,6 @@
 # Daily check for whether this fork is behind upstream, either by a newer
 # VRCX release tag than `vrcx/Version` — the exact comparison
-# `pnpm run server -- check-update` and the in-app status indicator
-# (src/components/UpdateCheckStatus.vue) already use, see
+# `pnpm run server -- check-update` makes, see
 # server/src/update-check.ts and AGENTS.md's 2026-08-17 entry for the
 # "release tag, not GitHub Release object" convention — or by commits on
 # upstream master after the vrcx pin. §6 syncs to master HEAD as well as

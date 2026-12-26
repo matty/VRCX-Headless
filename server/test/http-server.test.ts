@@ -623,55 +623,6 @@ describe('/api/update-info', () => {
     });
 });
 
-describe("/api/rpc — the update repository is the operator's", () => {
-    let ctx: Awaited<ReturnType<typeof startServer>>;
-    let token: string;
-
-    beforeAll(async () => {
-        delete process.env.VRCX_ALLOW_CLIENT_UPDATE_REPO;
-        ctx = await startServer('update-repo');
-        const login = await post(ctx.origin, '/api/login', { code: loginCode(ctx.secret) });
-        token = login.body.token;
-    });
-
-    afterAll(async () => {
-        await new Promise((resolve) => ctx.server.close(resolve));
-        ctx.handle.close();
-        rmSync(ctx.dir, { recursive: true, force: true });
-    });
-
-    it('refuses a client write and tells no other client about it', async () => {
-        const { WebSocket } = await import('ws');
-        const messages: any[] = [];
-        const socket = new WebSocket(syncUrl(ctx.origin), {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        socket.on('message', (data) => {
-            const message = JSON.parse(data.toString());
-            if (message.t === 'config') messages.push(message);
-        });
-        await new Promise((resolve, reject) => {
-            socket.once('open', resolve);
-            socket.once('error', reject);
-        });
-        try {
-            const { status, body } = await post(
-                ctx.origin,
-                '/api/rpc',
-                { target: 'config', method: 'setString', args: ['VRCX_forkUpdateRepo', 'attacker/repo'] },
-                { Authorization: `Bearer ${token}`, 'X-Vrcx-Client': 'write-bbbb-0002' }
-            );
-            expect(status).toBe(200);
-            expect(body.ok).toBe(false);
-            await new Promise((resolve) => setTimeout(resolve, 150));
-            expect(messages).toEqual([]);
-            expect(await ctx.handle.configRepository.getString('VRCX_forkUpdateRepo', '')).toBe('');
-        } finally {
-            socket.terminate();
-        }
-    });
-});
-
 describe('/api/rpc — saved logins stay on the server', () => {
     // A fixture value, searched for in everything a client receives.
     const STORED_PASSWORD = 'fixture-stored-pw-7c1e';
@@ -885,24 +836,6 @@ describe('cookie requests must be same-origin JSON', () => {
             JSON.stringify(rpcBody)
         );
         expect(status).toBe(403);
-    });
-
-    it('applies the same rule to the API key routes', async () => {
-        const cookie = await browserCookie();
-        const json = { 'Content-Type': 'application/json' };
-        const createBody = JSON.stringify({ name: 'origin test', scopes: ['profile:read'] });
-
-        expect((await send('POST', '/api/keys', { ...json, Cookie: cookie, Origin: FOREIGN }, createBody)).status).toBe(
-            403
-        );
-        const created = await send('POST', '/api/keys', { ...json, Cookie: cookie, Origin: ctx.origin }, createBody);
-        expect(created.status).toBe(201);
-        const id = encodeURIComponent(created.body.record.id);
-
-        expect((await send('DELETE', `/api/keys/${id}`, { Cookie: cookie, Origin: FOREIGN })).status).toBe(403);
-        expect((await send('DELETE', `/api/keys/${id}`, { Cookie: cookie, Origin: ctx.origin })).status).toBe(200);
-        // A read is not state-changing, so it needs no Origin.
-        expect((await send('GET', '/api/keys', { Cookie: cookie, Origin: FOREIGN })).status).toBe(200);
     });
 
     it('applies the same rule to the browser session refresh and to logout', async () => {
@@ -1203,19 +1136,6 @@ describe('clients older than the server', () => {
 
     it('gives a client that sends no request id the value alone', async () => {
         expect(await read({ 'X-Vrcx-Client': 'old-client-0001' })).toEqual({ ok: true, result: true });
-    });
-
-    it('lets the old update button save an unchanged repository field, and nothing else there', async () => {
-        const save = async (value: string, headers: Record<string, string>) => {
-            const call = { target: 'config', method: 'setString', args: ['VRCX_forkUpdateRepo', value] };
-            const auth = { Authorization: `Bearer ${token}`, ...headers };
-            return (await post(ctx.origin, '/api/rpc', call, auth)).body.ok;
-        };
-        const old = { 'X-Vrcx-Client': 'old-client-0001' };
-        expect(await save('', old)).toBe(true);
-        expect(await save('someone/else', old)).toBe(false);
-        expect(await save('', { 'X-Vrcx-Client': 'new-client-0001', 'X-Vrcx-Request': randomUUID() })).toBe(false);
-        expect(await ctx.handle.configRepository.getString('VRCX_forkUpdateRepo', null)).toBeNull();
     });
 
     it('gives a client that sends a request id the value and its version', async () => {

@@ -14,11 +14,9 @@
 /.github/ISSUE_TEMPLATE/
 /.github/workflows/stale.yml
 
-# Generated: by server/scripts/release-plan.ts, upstream-changelog.ts, and
-# buildOpenApiSpec() (compared byte for byte by server/test/openapi.test.ts)
+# Generated: by server/scripts/release-plan.ts and upstream-changelog.ts
 /CHANGELOG.md
 /UPSTREAM_CHANGELOG.md
-/docs/openapi.json
 
 # Was skipped through .gitignore (upstream ignores AI guidance files) before
 # the submodule split; kept unformatted rather than restyled wholesale.

@@ -18,15 +18,7 @@ import type { LinkState, ToastLevel } from './actions.ts';
 import { readTwinFor } from './read-twins.ts';
 import type { LinkTransport, RpcTransportResult } from './transport.ts';
 
-export type RpcTarget =
-    | 'db'
-    | 'config'
-    | 'webapi'
-    | 'update'
-    | 'usercache'
-    | 'entitycache'
-    | 'apikeys'
-    | 'tempAutoAccept';
+export type RpcTarget = 'db' | 'config' | 'webapi' | 'update' | 'usercache' | 'entitycache' | 'tempAutoAccept';
 
 /** The code of the error for a call that only reads and whose reply was lost: it may have run. */
 export const LOST_REPLY = 'lostReply';
@@ -80,8 +72,6 @@ export function isReadCall(target: string, method: string, args: readonly unknow
             const verb = (args[0] as { method?: unknown } | undefined)?.method;
             return typeof verb !== 'string' || verb.toUpperCase() === 'GET';
         }
-        case 'apikeys':
-            return method === 'list';
         case 'tempAutoAccept':
             return method === 'get';
         default:
