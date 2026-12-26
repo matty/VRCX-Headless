@@ -87,6 +87,7 @@ describe('useVRCXUpdaterStore.checkForForkUpdate', () => {
         await store.checkForForkUpdate();
 
         expect(store.forkUpdateStatus).toBe('in-sync');
+        expect(store.forkUpdateCheckedAt).not.toBe('');
         expect(globalThis.AppApi.DownloadUpdate).not.toHaveBeenCalled();
     });
 
@@ -179,6 +180,7 @@ describe('useVRCXUpdaterStore.checkForForkUpdate', () => {
         expect(globalThis.AppApi.DownloadUpdate).not.toHaveBeenCalled();
         expect(window.electron.restartApp).not.toHaveBeenCalled();
         expect(store.forkUpdateStatus).toBe('in-sync');
+        expect(store.forkUpdateCheckedAt).not.toBe('');
     });
 
     test('warns without installing when the mismatched server version has no published release yet', async () => {

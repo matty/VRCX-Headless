@@ -104,10 +104,10 @@ index 8af429fd7b4011c3da9c07149c6505f10f133e9c..430bfcb0690cd2c249063d7970dab977
      updateVr: (active, hmdOverlay, wristOverlay, menuButton, overlayHand) =>
          ipcRenderer.invoke('app:updateVr', active, hmdOverlay, wristOverlay, menuButton, overlayHand),
 diff --git a/src/stores/vrcxUpdater.js b/src/stores/vrcxUpdater.js
-index 010c7f2d2a5e0d87c7a38dcbec0db868f4090178..ba92e270e54afaca04ebe5d506229b0a99c3821b 100644
+index 5d3f4a5a5779662ea8900140ef1c84a5f4bb4e53..a6aeb083575a427c658ba87c6a28edab683ba77c 100644
 --- a/src/stores/vrcxUpdater.js
 +++ b/src/stores/vrcxUpdater.js
-@@ -521,7 +521,7 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
+@@ -523,7 +523,7 @@ export const useVRCXUpdaterStore = defineStore('VRCXUpdater', () => {
          if (!LINUX) {
              AppApi.RestartApplication(isUpgrade);
          } else {
