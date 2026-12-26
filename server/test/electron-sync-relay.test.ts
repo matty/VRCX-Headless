@@ -339,3 +339,24 @@ describe("the server's update info without an RPC", () => {
         expect(await ipcHandle.get('vrcx-server-update-info')()).toMatchObject({ ok: false });
     });
 });
+
+describe('asking an older server to update itself', () => {
+    const ask = () => ipcHandle.get('vrcx-server-request-update')();
+
+    it('sends that one request, whatever the versions', async () => {
+        rpcFetch.mockResolvedValue(Response.json({ ok: true, result: { state: 'asked' } }));
+        expect(await ask()).toEqual({ ok: true, result: { state: 'asked' } });
+        const init = rpcFetch.mock.calls[0][0];
+        expect(JSON.parse(init.body as string)).toEqual({ target: 'update', method: 'requestServerUpdate', args: [] });
+        expect(init.headers).toMatchObject({ Authorization: 'Bearer token-2' });
+    });
+
+    it('tells a server that was not asked from one that stopped before it answered', async () => {
+        rpcFetch.mockResolvedValue(Response.json({ ok: false, error: 'no' }, { status: 401 }));
+        expect(await ask()).toEqual({ ok: false, error: 'The server answered 401' });
+        rpcFetch.mockRejectedValue(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }));
+        expect(await ask()).toMatchObject({ ok: false });
+        rpcFetch.mockRejectedValue(new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }));
+        expect(await ask()).toEqual({ ok: true, result: { state: 'lost' } });
+    });
+});

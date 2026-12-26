@@ -1,0 +1,94 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Keep the date formatters between rows
+
+Every table row draws its date twice, and the browser built a new formatter
+for each: half a second of a burst of feed rows went into that alone. The
+overlay module src/shared/utils/dateFormatters.js keeps one per language
+and format and gives the same text.
+
+An alias would have to replace the whole module, and with it upstream's
+choice of formats.
+
+Patch-Topic: performance
+Patch-Name: kept-date-formatters
+---
+ .../__tests__/dateCoordinator.test.js         |  5 +++++
+ src/coordinators/dateCoordinator.js           | 22 +++++++++----------
+ 2 files changed, 16 insertions(+), 11 deletions(-)
+
+diff --git a/src/coordinators/__tests__/dateCoordinator.test.js b/src/coordinators/__tests__/dateCoordinator.test.js
+index 0107b4e80c92e9cae3a2b967b43580aeaa7de801..235f09d8d88683ac2ade7a59269ec2fa65f1785c 100644
+--- a/src/coordinators/__tests__/dateCoordinator.test.js
++++ b/src/coordinators/__tests__/dateCoordinator.test.js
+@@ -8,6 +8,11 @@ vi.mock('../../stores', () => ({
+     useAppearanceSettingsStore: (...args) => mocks.useAppearanceSettingsStore(...args)
+ }));
+ 
++// fork: the kept formatters give the built-in's text (dateFormatters.fork.test.js), which these tests watch
++vi.mock('../../shared/utils/dateFormatters', () => ({
++    formatDate: (date, locale, options) => date.toLocaleDateString(locale, options)
++}));
++
+ import { formatDateFilter } from '../dateCoordinator';
+ 
+ describe('dateCoordinator.formatDateFilter', () => {
+diff --git a/src/coordinators/dateCoordinator.js b/src/coordinators/dateCoordinator.js
+index 63297412ab3429d214c300ee667e8336b04d719e..cb477ce39bddfca1f6fa5b3521ebf23324da491c 100644
+--- a/src/coordinators/dateCoordinator.js
++++ b/src/coordinators/dateCoordinator.js
+@@ -1,4 +1,5 @@
+ import { useAppearanceSettingsStore } from '../stores';
++import { formatDate } from '../shared/utils/dateFormatters'; // fork
+ 
+ function padZero(num) {
+     return String(num).padStart(2, '0');
+@@ -15,21 +16,20 @@ function toIsoLong(date) {
+ }
+ 
+ function toLocalShort(date, dateFormat, hour12) {
+-    return date
+-        .toLocaleDateString(dateFormat, {
+-            month: '2-digit',
+-            day: '2-digit',
+-            hour: 'numeric',
+-            minute: 'numeric',
+-            hourCycle: hour12 ? 'h12' : 'h23'
+-        })
++    return formatDate(date, dateFormat, {
++        month: '2-digit',
++        day: '2-digit',
++        hour: 'numeric',
++        minute: 'numeric',
++        hourCycle: hour12 ? 'h12' : 'h23'
++    })
+         .replace(' AM', 'am')
+         .replace(' PM', 'pm')
+         .replace(',', '');
+ }
+ 
+ function toLocalLong(date, dateFormat, hour12) {
+-    return date.toLocaleDateString(dateFormat, {
++    return formatDate(date, dateFormat, {
+         month: '2-digit',
+         day: '2-digit',
+         year: 'numeric',
+@@ -41,7 +41,7 @@ function toLocalLong(date, dateFormat, hour12) {
+ }
+ 
+ function toLocalTime(date, dateFormat, hour12) {
+-    return date.toLocaleTimeString(dateFormat, {
++    return formatDate(date, dateFormat, {
+         hour: 'numeric',
+         minute: 'numeric',
+         hourCycle: hour12 ? 'h12' : 'h23'
+@@ -49,7 +49,7 @@ function toLocalTime(date, dateFormat, hour12) {
+ }
+ 
+ function toLocalDate(date, dateFormat) {
+-    return date.toLocaleDateString(dateFormat, {
++    return formatDate(date, dateFormat, {
+         month: '2-digit',
+         day: '2-digit',
+         year: 'numeric'

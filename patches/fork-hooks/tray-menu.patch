@@ -136,10 +136,10 @@ index 3b98921b870ff235f260944a064bcce2d79c8840..b7428a34dfdd9e09d9c4d5c332f10a43
  
      // only initialise when the app is ready otherwise it could get called early and crash the app
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 252165dfed0a5bc31f175aefa079f6d35cd539c6..870c00d877107931abea3ed2efc1315a49970dcb 100644
+index 9b5ad547af46bac698f59aca517a0e3d2771d3a4..f41840a84926e61d02b28f0f7c9d280fe52273de 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -124,6 +124,9 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -126,6 +126,9 @@ contextBridge.exposeInMainWorld('electron', {
      // Fork: the New UI's own title bar (windowFrame.js)
      setWindowFrame: (custom) => ipcRenderer.invoke('vrcx-window-frame-set', custom),
      windowAction: (action) => ipcRenderer.invoke('vrcx-window-action', action),

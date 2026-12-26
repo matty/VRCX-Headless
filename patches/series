@@ -116,3 +116,8 @@ fork-hooks/request-error-toast.patch
 notifications/invite-response-confirm-buttons.patch
 notifications/vr-group-event-icons.patch
 recap/year-recap.patch
+performance/friend-lists-settle.patch
+performance/friend-lists-in-bursts.patch
+performance/bulk-friend-states.patch
+performance/kept-date-formatters.patch
+activity/full-cache-in-growing-steps.patch

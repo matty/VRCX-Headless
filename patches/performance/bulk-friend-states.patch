@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Read a page of friends in one pass at sign-in
+
+Signing in with a few thousand friends held the window for about a second:
+for each friend on a page of 50, upstream worked out the state of all 50,
+searching the account's lists of ids each time. It is now worked out once
+for the page, by the overlay module src/shared/utils/bulkFriendState.js.
+
+The loop is in the middle of the request's own function, so no alias can
+replace it. Offer it upstream.
+
+Patch-Topic: performance
+Patch-Name: bulk-friend-states
+---
+ src/api/friend.ts | 17 +++++------------
+ 1 file changed, 5 insertions(+), 12 deletions(-)
+
+diff --git a/src/api/friend.ts b/src/api/friend.ts
+index 136d01174263411dc404e5412626321aaf544b17..5fe11e5d71064533fc0feaf6d0d44cec73d62a5a 100644
+--- a/src/api/friend.ts
++++ b/src/api/friend.ts
+@@ -14,6 +14,7 @@ import { request } from '../services/request';
+ import { useUserStore } from '../stores/user';
+ import { applyUser } from '../coordinators/userCoordinator';
+ import { watchState } from '../services/watchState';
++import { setBulkFriendStates } from '../shared/utils/bulkFriendState'; // fork
+ 
+ function refetchActiveFriendListQueries() {
+     queryClient
+@@ -39,23 +40,15 @@ const friendReq = {
+                 json,
+                 params
+             };
++            // fork: once for the page, not once for each user on it
++            if (!watchState.isFriendsLoaded) {
++                setBulkFriendStates(json, userStore.currentUser);
++            }
+             for (const user of args.json) {
+                 if (!user.displayName) {
+                     console.error('/friends gave us garbage', user);
+                     continue;
+                 }
+-                // hacky way to add state to bulk fetch at startup
+-                if (!watchState.isFriendsLoaded) {
+-                    for (const item of json) {
+-                        if (userStore.currentUser.activeFriends.includes(item.id)) {
+-                            item.state = 'active';
+-                        } else if (userStore.currentUser.onlineFriends.includes(item.id)) {
+-                            item.state = 'online';
+-                        } else {
+-                            item.state = 'offline';
+-                        }
+-                    }
+-                }
+                 applyUser(user);
+             }
+             return args;

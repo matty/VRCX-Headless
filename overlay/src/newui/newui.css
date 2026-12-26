@@ -2058,13 +2058,17 @@ html[data-ui='new'].dark .x-container {
 /* Its buttons say what they do. */
 [data-ui='new'] [data-notice] > .flex.h-full button:not(:has(.lucide-trash-2)) {
     width: auto;
-    height: 30px;
-    padding-inline: 13px;
+    max-width: 100%;
+    height: auto;
+    min-height: 30px;
+    padding: 5px 13px;
     border-radius: 4px;
     background: var(--secondary);
     color: var(--foreground);
     font-size: 13px;
     font-weight: 500;
+    line-height: 20px;
+    text-align: left;
     cursor: pointer;
 }
 

@@ -11,8 +11,22 @@ export type ServerUpdate = {
     /** The release's page, which says what changed. */
     url: string;
     publishedAt: string;
-    /** Set when the operator configured a webhook, so the app can offer the update itself. Nothing says which. */
+    /** Set when the server can update itself or has a webhook that does, so the app can offer it. Nothing says which. */
     canUpdateFromApp?: true;
+    /** Set when the server tried to install this very version and is back on, or still on, its old one. */
+    failure?: SelfUpdateFailure;
+};
+
+/** Why a server that updates itself (`VRCX_SELF_UPDATE`) is not on the version it was asked for. */
+export type SelfUpdateFailure = {
+    /**
+     * `rolledBack`: it was installed but did not start, so the old version and its database were put back; it is not
+     * offered again. The others stopped before the running server was touched. `download`: not fetched or not what the
+     * release says it is. `space`: too little room on the data volume. `node`: it needs a newer container image.
+     */
+    reason: 'rolledBack' | 'download' | 'space' | 'node' | 'interrupted';
+    /** A status, an error code or a version; never an address or a path. */
+    detail: string;
 };
 
 /** Why the operator's webhook was not used; `detail` is a status or an error code, never an address. */
@@ -24,9 +38,9 @@ export type WebhookFailure = {
 
 /** What `update.requestServerUpdate` answers. */
 export type ServerUpdateReply =
-    /** The webhook took the request, or the connection ended after it was sent. */
+    /** The update was started: the server is fetching it, or the webhook took the request (or may have). */
     | { state: 'asked' }
-    /** Another press asked it less than five minutes ago. */
+    /** An update is under way, or another press asked the webhook less than five minutes ago. */
     | { state: 'alreadyAsked' }
     | { state: 'noUpdate' }
     | { state: 'notConfigured' }

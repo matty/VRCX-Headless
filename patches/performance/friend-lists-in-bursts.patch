@@ -1,0 +1,92 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Keep up with bursts of friend events
+
+VRChat sends friend events in bursts: a world closing, a reconnect. The
+friends panel and Friends Locations sorted, grouped and measured all of
+their rows for each one, and Friends Locations dropped frames for as long
+as a burst lasted.
+
+Both now take their lists through the overlay module
+src/shared/utils/calmFriendLists.js, which passes on the first change at
+once and the ones right after it together, and drops a list that came out
+the same. Friends Locations measures its rows again only when they are
+other rows. The lists are read inside the two components, so an alias would
+have to replace the whole component.
+
+Patch-Topic: performance
+Patch-Name: friend-lists-in-bursts
+---
+ src/views/FriendsLocations/FriendsLocations.vue | 7 +++++--
+ src/views/Sidebar/components/FriendsSidebar.vue | 9 ++++++---
+ 2 files changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/src/views/FriendsLocations/FriendsLocations.vue b/src/views/FriendsLocations/FriendsLocations.vue
+index 1cc48e3319b326f07e6511ae32a9e269e56fa6d7..dd9deb96a242edfbb09f01599e327e5ac83271f6 100644
+--- a/src/views/FriendsLocations/FriendsLocations.vue
++++ b/src/views/FriendsLocations/FriendsLocations.vue
+@@ -177,6 +177,7 @@
+     import InstanceHeadingPicture from '../../newui/components/InstanceHeadingPicture.vue'; // fork
+     import { isNewUi } from '../../newui/newUi'; // fork
+     import { roomPart } from '../../newui/roomParts'; // fork
++    import { calmFriendLists } from '../../shared/utils/calmFriendLists'; // fork
+     import { keptAliveVirtualizerOptions } from './keptAliveVirtualizer'; // fork
+     import configRepository from '../../services/config.js';
+ 
+@@ -190,7 +191,7 @@
+         activeFriends,
+         offlineFriends,
+         friendsInSameInstance
+-    } = storeToRefs(friendStore);
++    } = calmFriendLists(storeToRefs(friendStore)); // fork
+ 
+     const appearanceSettingsStore = useAppearanceSettingsStore();
+     const { isSidebarDivideByFriendGroup, sidebarFavoriteGroups, sidebarFavoriteGroupOrder, sidebarSortMethods } =
+@@ -912,7 +913,9 @@
+         scheduleVirtualMeasure({ updateGridWidth: true });
+     });
+ 
+-    watch(virtualRows, () => {
++    // fork: only when the rows are other rows, not each time their friends change
++    const rowShape = computed(() => virtualRows.value.map((row) => `${row.key}*${getRowItems(row).length}`).join());
++    watch(rowShape, () => {
+         scheduleVirtualMeasure();
+     });
+ 
+diff --git a/src/views/Sidebar/components/FriendsSidebar.vue b/src/views/Sidebar/components/FriendsSidebar.vue
+index c67809be0fad0ee883828cce9257ad2d37888226..6cc7ba07b4f66dcb425516e9a3bf965bfa7a85d2 100644
+--- a/src/views/Sidebar/components/FriendsSidebar.vue
++++ b/src/views/Sidebar/components/FriendsSidebar.vue
+@@ -265,6 +265,7 @@
+ 
+     import PanelHeading from '../../../newui/components/PanelHeading.vue'; // fork
+     import { isNewUi } from '../../../newui/newUi'; // fork
++    import { calmFriendList, calmFriendLists } from '../../../shared/utils/calmFriendLists'; // fork
+ 
+     import '@/styles/status-icon.css';
+     import { showUserDialog } from '../../../coordinators/userCoordinator';
+@@ -272,8 +273,9 @@
+     const { t } = useI18n();
+ 
+     const friendStore = useFriendStore();
+-    const { vipFriends, onlineFriends, activeFriends, offlineFriends, friendsInSameInstance } =
+-        storeToRefs(friendStore);
++    const { vipFriends, onlineFriends, activeFriends, offlineFriends, friendsInSameInstance } = calmFriendLists(
++        storeToRefs(friendStore)
++    ); // fork
+     const appearanceSettingsStore = useAppearanceSettingsStore();
+     const {
+         isSidebarGroupByInstance,
+@@ -355,9 +357,10 @@
+         return ids;
+     });
+ 
+-    const allOnlineFriends = computed(() =>
++    const sortedOnlineFriends = computed(() =>
+         [...vipFriends.value, ...onlineFriends.value].sort(getFriendsSortFunction(sidebarSortMethods.value))
+     );
++    const allOnlineFriends = calmFriendList(sortedOnlineFriends); // fork
+ 
+     const visibleFavoriteOnlineFriends = computed(() => {
+         const selectedIds = selectedFavoriteGroupIds.value;

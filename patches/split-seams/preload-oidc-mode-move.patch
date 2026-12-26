@@ -18,7 +18,7 @@ Patch-Name: preload-oidc-mode-move
  1 file changed, 2 insertions(+)
 
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 5cb3bc1c6e225b1b0ec967f83da5829a55881a6f..376288ca1fbadb926178984ffde689b73ae9cc95 100644
+index b524fa7ee7273fcdb689d56a809848595bda85aa..f5fc2f9206744d82578617b6351cf14398f151ed 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
 @@ -50,6 +50,8 @@ contextBridge.exposeInMainWorld('vrcxDesktopAgent', {

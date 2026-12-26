@@ -7,6 +7,7 @@
  */
 import { defineAsyncComponent, defineComponent, h } from 'vue';
 
+import { usePauseWhileHidden } from '../shared/utils/pauseWhileHidden';
 import { isNewUi } from './newUi';
 
 import FramedPage from './views/FramedPage.vue';
@@ -60,11 +61,14 @@ function switchPage(name, page) {
     const { staysMounted, ...frame } = FRAMED_PAGES[name] ?? {};
     return defineComponent({
         name: KEEP_ALIVE_NAMES[name] ?? `NewUiSwitch-${name}`,
-        setup: () => () => {
-            if (!isNewUi.value && !staysMounted) {
-                return h(page);
-            }
-            return newPage ? h(newPage) : h(FramedPage, { page, name, ...frame, isFramed: isNewUi.value });
+        setup() {
+            usePauseWhileHidden();
+            return () => {
+                if (!isNewUi.value && !staysMounted) {
+                    return h(page);
+                }
+                return newPage ? h(newPage) : h(FramedPage, { page, name, ...frame, isFramed: isNewUi.value });
+            };
         }
     });
 }

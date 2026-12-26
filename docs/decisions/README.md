@@ -31,3 +31,4 @@ One record per architectural decision, in the short form of [MADR 4](https://adr
 | [0020](0020-update-the-server-through-a-webhook.md)      | The app updates the server through a webhook the operator configures               | accepted              |
 | [0021](0021-export-leaves-credentials-out.md)            | A desktop going back to local mode gets the server's data without its credentials  | accepted              |
 | [0022](0022-kernel-lock-on-a-local-disk.md)              | The write lock is the operating system's, for a database on a local disk           | accepted              |
+| [0023](0023-the-container-updates-its-own-server.md)     | The container can update its own server, when the operator opts in                 | accepted              |

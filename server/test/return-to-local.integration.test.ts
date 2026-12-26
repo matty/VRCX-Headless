@@ -159,7 +159,11 @@ it('brings the data back with nothing lost, and can take it to the server again'
     expect(await handlers.get('vrcx-return-with-server-data')()).toEqual({ ok: true });
     await moved();
     const opened = vi.fn();
-    desktopMode.initLocalNative({ getDotNetObject: () => ({ Init: opened }) }, storage, desktop.dataDir);
+    desktopMode.initLocalNative(
+        { createdObjects: {}, getDotNetObject: () => ({ Init: opened, Drain() {} }) },
+        storage,
+        desktop.dataDir
+    );
     expect(opened).toHaveBeenCalledTimes(2);
     expect(worldsIn(databasePath)).toEqual(['Seen by the server']);
     const localKeys = configKeys(databasePath);

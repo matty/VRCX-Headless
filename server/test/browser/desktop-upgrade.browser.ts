@@ -107,7 +107,8 @@ for (const [name, localStorage] of [
         const desktop = await open(page, { ...OLDER, localStorage });
         await expect(prompt(page)).toBeVisible();
         await expect(prompt(page)).toHaveAccessibleName('Update VRCX to continue');
-        await expect(prompt(page)).toContainText(`This app (${OLDER.version}) is older than your VRCX server`);
+        await expect(prompt(page)).toContainText('Your server runs a newer version than this app');
+        await expect(prompt(page)).toContainText(OLDER.version);
         await expect(prompt(page)).toContainText(`Version ${SERVER_VERSION} is ready to install.`);
         // Asked, not done: nothing is downloaded until the user says so.
         expect(downloads(desktop)).toEqual([]);
@@ -140,11 +141,14 @@ test('an older app that cannot update itself points to the downloads', async ({ 
 
 test('a newer app says the server needs the update, and can leave it', async ({ page }) => {
     const desktop = await open(page, { ...NEWER, localStorage: LEFT_BY_OLD_VERSION });
-    await expect(prompt(page)).toHaveAccessibleName('Your VRCX server needs an update');
-    await expect(prompt(page)).toContainText(`This app (${NEWER.version}) is newer than your VRCX server`);
+    await expect(prompt(page)).toHaveAccessibleName('Your VRCX server is out of date');
+    await expect(prompt(page)).toContainText(NEWER.version);
+    await expect(prompt(page)).toContainText(SERVER_VERSION);
+    await expect(prompt(page)).toContainText('docker compose pull');
     await expect(page.getByRole('button', { name: 'Update and restart' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Restart VRCX' }).click();
-    await expect.poll(() => desktop.restarts).toEqual([false]);
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await expect(prompt(page)).toContainText('docker compose pull');
+    expect(desktop.restarts).toEqual([]);
     await page.getByRole('button', { name: 'Sign out of this server' }).click();
     await expect.poll(() => desktop.setupPageOpened()).toBe(true);
 });

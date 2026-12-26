@@ -20,9 +20,9 @@ Patch-Topic: fork-hooks
 Patch-Name: new-ui-notifications
 ---
  .../components/NotificationCenterSheet.vue    | 11 +++++--
- .../Sidebar/components/NotificationItem.vue   | 31 ++++++++++++++++---
+ .../Sidebar/components/NotificationItem.vue   | 32 ++++++++++++++++---
  .../Sidebar/components/NotificationList.vue   |  8 +++--
- 3 files changed, 42 insertions(+), 8 deletions(-)
+ 3 files changed, 43 insertions(+), 8 deletions(-)
 
 diff --git a/src/views/Sidebar/components/NotificationCenterSheet.vue b/src/views/Sidebar/components/NotificationCenterSheet.vue
 index 0d6f0496cf9004750db28fef3b6ab96e748661c4..368f31a24caaea2c8ee8473a20c089f5ba97987b 100644
@@ -68,7 +68,7 @@ index 0d6f0496cf9004750db28fef3b6ab96e748661c4..368f31a24caaea2c8ee8473a20c089f5
  
      const { unseenCount: unseenToastCount, markSeen: markToastsSeen } = useToastHistory();
 diff --git a/src/views/Sidebar/components/NotificationItem.vue b/src/views/Sidebar/components/NotificationItem.vue
-index 6179497d2b269f5bfad3f0752d882884d4f31b55..c08fcd0ba8668c754bc3b4e33f68624e62bfb76f 100644
+index 6179497d2b269f5bfad3f0752d882884d4f31b55..eb051791d2318f37f13327fb2903fb036e0daff0 100644
 --- a/src/views/Sidebar/components/NotificationItem.vue
 +++ b/src/views/Sidebar/components/NotificationItem.vue
 @@ -1,7 +1,11 @@
@@ -133,7 +133,15 @@ index 6179497d2b269f5bfad3f0752d882884d4f31b55..c08fcd0ba8668c754bc3b4e33f68624e
                                          :ariaLabel="t('view.notification.actions.decline_with_message')">
                                          <MessageCircle class="size-3" />
                                      </button>
-@@ -266,7 +276,7 @@
+@@ -115,6 +125,7 @@
+                                     <button
+                                         type="button"
+                                         class="inline-flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
++                                        :data-label="shortAnswer(response, t)"
+                                         :ariaLabel="response.text"
+                                         @click.stop="handleResponse(response)">
+                                         <component :is="getResponseIcon(response)" class="size-3" />
+@@ -266,7 +277,7 @@
      import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item';
      import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
      import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
@@ -142,12 +150,12 @@ index 6179497d2b269f5bfad3f0752d882884d4f31b55..c08fcd0ba8668c754bc3b4e33f68624e
      import { Badge } from '@/components/ui/badge';
      import { Separator } from '@/components/ui/separator';
      import { TooltipWrapper } from '@/components/ui/tooltip';
-@@ -282,9 +292,12 @@
+@@ -282,9 +293,12 @@
      import { useUserDisplay } from '../../../composables/useUserDisplay';
  
      import Location from '../../../components/Location.vue';
 +    import { isNewUi } from '../../../newui/newUi'; // fork
-+    import { notificationSentence } from '../../../newui/notificationWords'; // fork
++    import { notificationSentence, shortAnswer } from '../../../newui/notificationWords'; // fork
  
      const props = defineProps({
          notification: { type: Object, required: true },
@@ -155,7 +163,7 @@ index 6179497d2b269f5bfad3f0752d882884d4f31b55..c08fcd0ba8668c754bc3b4e33f68624e
          isUnseen: { type: Boolean, default: false }
      });
  
-@@ -360,6 +373,16 @@
+@@ -360,6 +374,16 @@
          return '';
      });
  

@@ -128,7 +128,7 @@ Whoever chooses the update repository chooses what every desktop that updates fr
 
 Earlier versions let a client store one (`VRCX_forkUpdateRepo`); a value left behind is not read. Both answers still carry `repoLocked`, always true, for clients that have the field. The desktop's own download guard (`overlay/src-electron/updateDownloadGuard.js`) is a further layer: over plain HTTP to a non-loopback server it installs only this build's own repository.
 
-`GET /api/update-info` is unauthenticated, because a desktop asks it before it has a session; it carries only the server's version, public release metadata and whether an update webhook is configured (`serverUpdate.canUpdateFromApp`, a boolean).
+`GET /api/update-info` is unauthenticated, because a desktop asks it before it has a session; it carries only the server's version, public release metadata, whether the server can update from the app (`serverUpdate.canUpdateFromApp`, a boolean) and why its last own update failed (`serverUpdate.failure`, a fixed reason and a short code).
 
 ## The update webhook
 
@@ -139,7 +139,16 @@ Earlier versions let a client store one (`VRCX_forkUpdateRepo`); a value left be
 - **When.** Only while `serverUpdate` is offered, and once per 5 minutes for all clients together: presses that arrive together share one request, and the time of the last one is stored (`VRCXHeadless_ServerUpdateAskedAt`, server-only) before the webhook is called, so a client that lost the reply and asks again after the restart starts nothing. A definite failure clears it.
 - **What counts as asked.** No redirect is followed, and there are 10 s to answer. The update can stop this process before it is answered, so a timeout or a dropped connection after the request was sent counts as asked; an error status, a redirect, or a failure before that does not.
 
-The client then watches the server's version (`overlay/src/composables/useServerUpdate.js`): newer means updated, unchanged after 5 minutes means it was not. The version-mismatch prompt has no button, because an app newer than its server sends it nothing ([`sync-channel.md`](sync-channel.md)).
+The client then watches the server's version (`overlay/src/composables/useServerUpdate.js`): newer means updated, unchanged after 5 minutes means it was not. The version-mismatch screen follows it the same way (`client-desktop/shims/server-update-prompt.ts`). An app newer than its server may send this one request: the main process builds it (`vrcx-server-request-update`), so the page cannot put anything else in it ([`sync-channel.md`](sync-channel.md)).
+
+## The self-updating container
+
+With `VRCX_SELF_UPDATE=1`, `requestServerUpdate` asks the container's first process instead of a webhook ([decision 0023](../decisions/0023-the-container-updates-its-own-server.md)). `server/docker-entrypoint.sh` starts `server/src/bootstrap/main.ts`, which runs the server as a child; they talk over Node's IPC channel (`bootstrap/messages.ts`). That process is the image's own whichever version runs, so an old one must be able to run a new server: keep `messages.ts` and the archive's layout compatible.
+
+- **What a client can cause** is the newest release of the update repository being installed, once at a time. It names no version and no address. The bootstrap takes the repository from `VRCX_UPDATE_REPO` or the default, and refuses a version that is not newer than the running one.
+- **What is installed** is the release's `VRCX-Headless-Server_<version>.tar.gz`, by its SHA-256 digest, through the web bundle's strict extractor (no links, no paths outside), in a short-lived process.
+- **A trial.** The old server is stopped, the database and its log copied beside it (`.before-update`), and the new version started. When it reports `started`, after migrations and before the VRChat sign-in, it becomes the current version and the copy goes. If it exits or hangs before that, the copy is put back and the old version runs. `server-versions/state.json` is written before each step, so a power cut is taken up where it was. The process holds a lock of its own (`server-versions/bootstrap-lock`), so a second `serve` on the volume refuses to start instead of undoing the first one's trial.
+- **The rest is Docker's.** Any other exit of the server ends the container with the same code, for the restart policy; only the exit after a database import (75) is restarted in place.
 
 ## Requests and sessions
 
@@ -189,6 +198,6 @@ A request with a body must also be `Content-Type: application/json`. A refusal i
 | Change the origin check or bearer-only routes            | `server/src/request-origin.ts`, `server/src/http-server.ts`, `server/src/device/routes.ts`                                                                  | `server/test/request-origin.test.ts`, `server/test/http-server.test.ts`, `server/test/device/routes-auth.test.ts`, `server/test/sync/upgrade.test.ts` |
 | Change sessions, refresh or revocation                   | `server/src/http-auth.ts`                                                                                                                                   | `server/test/http-auth.test.ts`, `server/test/http-server.test.ts`, `server/test/db-import.test.ts`                                                   |
 | Change the update repository rule                        | `server/src/update-release.ts`                                                                                                                              | `server/test/update-release.test.ts`                                                                                                                  |
-| Change who may start a server update, or when            | `server/src/server-update.ts`, `server/src/update-webhook.ts`                                                                                               | `server/test/server-update-webhook.test.ts`, scenario S45                                                                                             |
+| Change who may start a server update, or when            | `server/src/server-update.ts`, `server/src/update-webhook.ts`, `server/src/self-update.ts`, `server/src/bootstrap/`                                         | `server/test/server-update-webhook.test.ts`, `self-update.test.ts`, `bootstrap.test.ts`, scenario S45                                                 |
 
 End to end against the real `serve` and a fake VRChat, `server/test/scenarios/access-control.integration.test.ts` runs scenarios S36 (allow-lists and the one read path), S37 (origin check, revocation across a restart), S42 (SQL injection), S43 (saved logins), S44 (update repository) and S45 (update webhook); [`testing.md`](testing.md) maps them.

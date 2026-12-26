@@ -116,6 +116,25 @@ function initLocalNative(interopApi, storage, vrcxPath) {
     }
     interopApi.getDotNetObject('SQLite').Init();
     interopApi.getDotNetObject('WebApi').Init();
+    moveSqliteOffMainThread(interopApi);
+}
+
+/** How long quitting waits for writes; `forceExitFallback.js` ends a process still running after 3 s. */
+const DRAIN_TIMEOUT_MS = 2000;
+
+/**
+ * From here on, calls to `SQLite` go to `Dotnet/SQLiteWorker.cs`, which runs
+ * them on a thread of its own: a slow query run on the main process's thread
+ * froze every window until it was done. Writes still queued when the app
+ * quits are finished first.
+ *
+ * @param {{ createdObjects: Record<string, any>; getDotNetObject(name: string): any }} interopApi
+ */
+function moveSqliteOffMainThread(interopApi) {
+    const worker = interopApi.getDotNetObject('SQLiteWorker');
+    interopApi.createdObjects.SQLite = worker;
+    // `app.exit()`, how main.js quits, skips `before-quit` and `will-quit`.
+    process.once('exit', () => worker.Drain(DRAIN_TIMEOUT_MS));
 }
 
 /**

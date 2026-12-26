@@ -78,6 +78,8 @@
             "open_all": "All notifications",
             "join": "Join",
             "reply": "Reply",
+            "dismiss": "Dismiss",
+            "unsubscribe": "Unsubscribe",
             "people": "{count} person | {count} people",
             "sentences": {
                 "invite": "invited you",
@@ -470,6 +472,12 @@
         "server_update_failed_tls": "The connection to the update webhook is not trusted ({code}).",
         "server_update_failed_unreachable": "The update webhook could not be reached ({code}).",
         "server_update_failed_not_sent": "The server could not be asked.",
+        "server_update_failed_rolled_back": "The new version did not start, so the server put back the old one and its data. The next release will be offered when it is out.",
+        "server_update_failed_download": "The new version could not be downloaded ({code}).",
+        "server_update_failed_space": "The server's data volume has too little free space. Free some and try again.",
+        "server_update_failed_node": "This release needs a newer container image. Pull the image to update.",
+        "server_update_failed_interrupted": "The update was cut short ({code}). The server still runs the old version.",
+        "server_update_rolled_back": "The server went back to {from}: {to} did not work",
         "server_update_unchanged": "The server is still on {from}",
         "server_update_unchanged_detail": "It was asked to update five minutes ago.",
         "server_update_by_hand": "Update it by hand."

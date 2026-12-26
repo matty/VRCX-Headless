@@ -34,6 +34,7 @@ import { imageOfRepo, isImagePublished, runningImage } from './container-image.t
 import { githubGet } from './github-api.ts';
 import { buildServerVersion, readForkMinorVersion, readForkVersion, readVersion } from './globals.ts';
 import { log } from './log.ts';
+import { canSelfUpdate, hasServerArchive, selfUpdateFailure } from './self-update.ts';
 import { updateWebhook } from './update-webhook.ts';
 import { asText } from '../../shared/protocol/text.ts';
 import type { ServerUpdate } from '../../shared/protocol/update-info.ts';
@@ -101,6 +102,8 @@ type CachedLookup = {
     release: ReturnType<typeof normalizeRelease> | null;
     /** The newest release of any version. */
     newest: ServerUpdate | null;
+    /** Whether that release has the server's own archive, which a server that updates itself installs. */
+    newestHasArchive: boolean;
     at: number;
 };
 
@@ -133,14 +136,14 @@ function normalizeRelease(data: Record<string, any>): {
  * @param repo `owner/name`
  * @param prefix E.g. `v20260718.20.`
  * @returns `release`, the raw GitHub release object with the highest PATCH
- *   matching `prefix`, or `null` if none do; and `newest`, the highest version
- *   among the releases read
+ *   matching `prefix`, or `null` if none do; and `newest`, the raw release of
+ *   the highest version among those read
  */
 async function findReleases(
     repo: string,
     prefix: string
-): Promise<{ release: Record<string, any> | null; newest: ServerUpdate | null }> {
-    let newest: ServerUpdate | null = null;
+): Promise<{ release: Record<string, any> | null; newest: Record<string, any> | null }> {
+    let newest: Record<string, any> | null = null;
     // GitHub lists every MINOR's releases together, newest first, so a server
     // that is many releases behind finds its own MINOR on a later page.
     // An unauthenticated request can't see drafts, so an
@@ -162,17 +165,22 @@ async function findReleases(
  * The highest version among `releases` and `best`. A server with a GitHub token is shown drafts too, so they are
  * skipped.
  */
-function newestRelease(releases: Record<string, any>[], best: ServerUpdate | null): ServerUpdate | null {
+function newestRelease(releases: Record<string, any>[], best: Record<string, any> | null): Record<string, any> | null {
     for (const release of releases) {
-        const version = /^v(\d{8}\.\d+\.\d+)$/.exec(asText(release.tag_name))?.[1];
+        const version = versionOfTag(release.tag_name);
         if (!version || release.draft || release.prerelease) {
             continue;
         }
-        if (!best || compareVersions(version, best.version) > 0) {
-            best = { version, url: release.html_url, publishedAt: release.published_at };
+        if (!best || compareVersions(version, versionOfTag(best.tag_name)) > 0) {
+            best = release;
         }
     }
     return best;
+}
+
+/** `20260718.20.3` for the tag `v20260718.20.3`, null for any other. */
+function versionOfTag(tag: unknown): string | null {
+    return /^v(\d{8}\.\d+\.\d+)$/.exec(asText(tag))?.[1] ?? null;
 }
 
 /** Positive when `a` (`20260718.20.3`) is newer than `b`, comparing only the first `parts` numbers. */
@@ -261,9 +269,12 @@ async function lookUpImage(image: string, version: string, force: boolean): Prom
  *
  * The image is the one this container runs, since that is what updating it pulls; without one (a checkout),
  * the one the release's repository publishes.
+ *
+ * A server that can update itself (`self-update.ts`) needs the release's archive instead of the image, and is not
+ * offered a version it has already tried and undone.
  */
 async function findServerUpdate(
-    newest: ServerUpdate | null,
+    { newest, newestHasArchive }: CachedLookup,
     serverVersion: string,
     repo: string,
     force: boolean
@@ -271,11 +282,19 @@ async function findServerUpdate(
     if (!newest || compareVersions(newest.version, serverVersion, 2) <= 0) {
         return undefined;
     }
+    if (canSelfUpdate() && newestHasArchive) {
+        const failure = selfUpdateFailure(newest.version);
+        return {
+            ...newest,
+            ...(failure?.reason !== 'rolledBack' && { canUpdateFromApp: true as const }),
+            ...(failure && { failure })
+        };
+    }
     const published = await lookUpImage(runningImage() ?? imageOfRepo(repo), newest.version, force);
     if (!published) {
         return undefined;
     }
-    return updateWebhook() ? { ...newest, canUpdateFromApp: true } : newest;
+    return updateWebhook() && !canSelfUpdate() ? { ...newest, canUpdateFromApp: true } : newest;
 }
 
 /**
@@ -301,11 +320,16 @@ export async function getUpdateInfo({ force = false }: { force?: boolean } = {})
     const cacheKey = `${repoSlug}|${prefix}`;
     let found = cache.get(cacheKey);
     if (force || !found || Date.now() - found.at >= CACHE_TTL_MS) {
-        found = { release: null, newest: null, at: 0 };
+        found = { release: null, newest: null, newestHasArchive: false, at: 0 };
         try {
             const { release, newest } = await findReleases(repoSlug, prefix);
             found.release = release && normalizeRelease(release);
-            found.newest = newest;
+            found.newest = newest && {
+                version: versionOfTag(newest.tag_name),
+                url: newest.html_url,
+                publishedAt: newest.published_at
+            };
+            found.newestHasArchive = newest !== null && hasServerArchive(newest);
         } catch {
             // Network hiccup — "nothing to offer" rather than an error the
             // caller has to special-case.
@@ -317,7 +341,7 @@ export async function getUpdateInfo({ force = false }: { force?: boolean } = {})
         cache.set(cacheKey, found);
     }
 
-    const serverUpdate = await findServerUpdate(found.newest, serverVersion, repoSlug, force);
+    const serverUpdate = await findServerUpdate(found, serverVersion, repoSlug, force);
     return {
         serverVersion,
         release: found.release,

@@ -1,8 +1,9 @@
 /**
  * Fork (VRCX-Headless): follows a server update asked for with the "Update
- * server" button. The server asks the operator's webhook, which stops it and
- * starts the new one, so the reply may never come and the link drops: what
- * the button did is read from the server's version afterwards.
+ * server" button. The server is stopped and the new one started, by itself or
+ * by the operator's webhook, so the reply may never come and the link drops:
+ * what the button did is read from the server's version afterwards, or from
+ * the failure it reports when it updates itself.
  *
  * The state is the page's, not a component's, so it survives the status bar
  * being rebuilt. The web client reloads itself when the new server speaks
@@ -77,11 +78,26 @@ export function noteServerVersion(version) {
     }
 }
 
+/** Whether the request is still out: until it is answered, the server may tell of an earlier attempt's failure. */
+let asking = false;
+
+/**
+ * Tells the progress what the server says of the release it should run, whose `failure` ends the update.
+ *
+ * @param {{ version: string; failure?: { reason: string; detail: string } } | null} update
+ */
+export function noteServerUpdateFailure(update) {
+    const { phase, from, to, askedAt } = serverUpdateProgress;
+    if (!asking && update?.failure && (phase === 'updating' || phase === 'unchanged') && update.version === to) {
+        setProgress({ phase: 'failed', from, to, askedAt, failure: update.failure });
+    }
+}
+
 /**
  * @param {object} options
  * @param {() => Promise<void>} options.refresh Reads the server's update info, handing its version to
- *   `noteServerVersion`; must settle within seconds when the server is away
- * @param {(phase: 'updated' | 'unchanged') => void} options.onEnd
+ *   `noteServerVersion` and its update to `noteServerUpdateFailure`; must settle within seconds when the server is away
+ * @param {(phase: 'updated' | 'unchanged' | 'failed') => void} options.onEnd
  */
 export function useServerUpdate({ refresh, onEnd }) {
     let pollTimer = null;
@@ -118,10 +134,13 @@ export function useServerUpdate({ refresh, onEnd }) {
         const askedAt = Date.now();
         setProgress({ phase: 'updating', from, to, askedAt });
         let reply;
+        asking = true;
         try {
             reply = await window.serverUpdateService.request();
         } catch {
             reply = { state: 'failed', reason: 'not_sent', detail: '' };
+        } finally {
+            asking = false;
         }
         if (serverUpdateProgress.phase !== 'updating' || serverUpdateProgress.askedAt !== askedAt) {
             return;
@@ -158,7 +177,7 @@ export function useServerUpdate({ refresh, onEnd }) {
     watch(
         () => serverUpdateProgress.phase,
         (phase) => {
-            if (phase === 'updated' || phase === 'unchanged') {
+            if (phase === 'updated' || phase === 'unchanged' || phase === 'failed') {
                 onEnd(phase);
             }
         }
