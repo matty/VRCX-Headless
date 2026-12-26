@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { APP_ID, jumpList, pickedIn, withoutPick } from '../../../../src-electron/taskbarMenu';
 import { createTrayMenu, nativeTemplate, placeMenu, readModel } from '../../../../src-electron/trayMenu';
 
+const OPEN = { id: 'app:open', label: 'Open VRCX' };
 const MODEL = {
     title: 'Someone',
     subtitle: 'The Great Pug',
@@ -31,7 +32,7 @@ const MODEL = {
             ]
         },
         { layout: 'list', items: [] },
-        { layout: 'switches', items: [{ id: 'dark-icon', label: 'Dark icon', checked: false }] }
+        { layout: 'switches', items: [{ id: 'a-switch', label: 'A switch', checked: false }] }
     ]
 };
 
@@ -45,7 +46,7 @@ function setup(platform, jumpListResults = []) {
         constructor(options) {
             this.options = options;
             this.on = register;
-            this.webContents = { send: vi.fn(), once: register };
+            this.webContents = { send: vi.fn(), on: register, once: register };
             Object.assign(this, {
                 loadFile: vi.fn(),
                 show: vi.fn(),
@@ -53,7 +54,7 @@ function setup(platform, jumpListResults = []) {
                 hide: vi.fn(),
                 setBounds: vi.fn()
             });
-            Object.assign(this, { setAlwaysOnTop: vi.fn(), isDestroyed: () => false });
+            Object.assign(this, { setAlwaysOnTop: vi.fn(), destroy: () => ipc.closed(), isDestroyed: () => false });
             popups.push(this);
         }
     }
@@ -72,12 +73,11 @@ function setup(platform, jumpListResults = []) {
             Menu: { buildFromTemplate: (template) => template },
             screen: {
                 getCursorScreenPoint: () => ({ x: 1800, y: 1050 }),
-                getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } })
+                getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } })
             }
         }),
         rootDir: '/app',
         getMainWindow: () => /** @type {any} */ ({ webContents: page }),
-        getIconFile: () => 'VRCX.png',
         platform,
         ...calls
     });
@@ -113,7 +113,7 @@ describe('the menu the desktop draws', () => {
             { label: 'Online', type: 'radio', checked: true },
             { label: 'Do Not Disturb', type: 'radio', checked: false }
         ]);
-        expect(template.find((item) => item.label === 'Dark icon')).toMatchObject({ type: 'checkbox', checked: false });
+        expect(template.find((item) => item.label === 'A switch')).toMatchObject({ type: 'checkbox', checked: false });
         expect(JSON.stringify(template)).not.toContain('"3"');
     });
 
@@ -165,7 +165,86 @@ describe('the menu the desktop draws', () => {
     });
 });
 
+/** What the menu's page answers when it is filled. */
+function draw(ipc, popup) {
+    ipc['tray-menu-drawn']({ sender: popup.webContents }, 500);
+    ipc['tray-menu-painted']({ sender: popup.webContents });
+}
+
 describe('the styled menu', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    const icon = { x: 1700, y: 1048, width: 24, height: 24 };
+
+    // Why: making its window at the first right click kept the user waiting for a new process.
+    it('has its window ready before it is asked for, and hidden', () => {
+        const { ipc, popups, sendModel } = setup('win32');
+        sendModel(MODEL);
+        const [popup] = popups;
+        ipc['did-finish-load']();
+        draw(ipc, popup);
+        expect(popup.show).not.toHaveBeenCalled();
+        ipc['tray:right-click']({}, icon);
+        expect(popup.webContents.send).toHaveBeenCalledOnce();
+        draw(ipc, popup);
+        expect(popup.show).toHaveBeenCalledOnce();
+        expect(popups).toHaveLength(1);
+    });
+
+    // Why: it came up with its last picture first, and again for a click reported twice, as if it opened two times.
+    it('opens once per click, and only when it has been drawn at its size', () => {
+        const { ipc, popups, sendModel } = setup('win32');
+        sendModel(MODEL);
+        const [popup] = popups;
+        ipc['did-finish-load']();
+        ipc['tray:right-click']({}, icon);
+        ipc['tray:right-click']({}, icon);
+        ipc['tray-menu-drawn']({ sender: popup.webContents }, 500);
+        expect(popup.webContents.send).toHaveBeenLastCalledWith('tray-menu-placed');
+        expect(popup.show).not.toHaveBeenCalled();
+        ipc['tray-menu-painted']({ sender: popup.webContents });
+        ipc['tray:right-click']({}, icon);
+        vi.runAllTimers();
+        expect(popup.show).toHaveBeenCalledOnce();
+        // A page that never says it was drawn does not keep the menu away.
+        vi.advanceTimersByTime(1000);
+        ipc['tray:right-click']({}, icon);
+        ipc['tray-menu-drawn']({ sender: popup.webContents }, 500);
+        vi.runAllTimers();
+        expect(popup.show).toHaveBeenCalledTimes(2);
+    });
+
+    it('is made on the way to the icon when no page has loaded, and again after a crash', () => {
+        const { ipc, popups } = setup('win32');
+        ipc['tray:mouse-enter']();
+        expect(popups).toHaveLength(1);
+        ipc['render-process-gone']();
+        ipc['tray:right-click']({}, icon);
+        expect(popups).toHaveLength(2);
+        ipc['did-finish-load']();
+        expect(popups[1].webContents.send).toHaveBeenCalledOnce();
+    });
+
+    it('goes to the icon, or to the pointer when Windows does not say where the icon is', () => {
+        const { ipc, popups, sendModel } = setup('win32');
+        sendModel(MODEL);
+        ipc['did-finish-load']();
+        const open = (bounds) => {
+            vi.advanceTimersByTime(1000);
+            ipc['tray:right-click']({}, bounds);
+            draw(ipc, popups[0]);
+            const { x, width } = popups[0].setBounds.mock.lastCall[0];
+            return x + width / 2;
+        };
+        expect(open({ ...icon, x: 1000 })).toBe(1012);
+        expect(open({ x: 0, y: 0, width: 0, height: 0 })).toBeGreaterThan(1700);
+    });
+
     it('is drawn, placed on the display, and reused', () => {
         const { ipc, tray, popups, sendModel } = setup('win32');
         expect(tray.setContextMenu).not.toHaveBeenCalled();
@@ -174,14 +253,16 @@ describe('the styled menu', () => {
         const [popup] = popups;
         ipc['did-finish-load']();
         const [, content] = popup.webContents.send.mock.lastCall;
-        expect(content).toMatchObject({ title: 'Someone', icon: 'VRCX.png', look: { '--popover': '#fff' } });
+        expect(content).toMatchObject({ title: 'Someone', look: { '--popover': '#fff' } });
         expect(content.look).not.toHaveProperty('not-a-variable');
         expect(popup.show).not.toHaveBeenCalled();
-        ipc['tray-menu-drawn']({ sender: popup.webContents }, 500);
+        draw(ipc, popup);
         expect(popup.show).toHaveBeenCalledOnce();
         const bounds = popup.setBounds.mock.lastCall[0];
-        expect(bounds.x + bounds.width).toBeLessThanOrEqual(1920);
-        expect(bounds.y + bounds.height).toBeLessThanOrEqual(1040);
+        // Its margin of 12 is only shadow.
+        expect(bounds.x + bounds.width - 12).toBeLessThanOrEqual(1920);
+        expect(bounds.y + bounds.height - 12).toBeLessThanOrEqual(1040);
+        vi.advanceTimersByTime(1000);
         ipc['tray:right-click']();
         expect(popups).toHaveLength(1);
     });
@@ -207,11 +288,11 @@ describe('the styled menu', () => {
         }
     });
 
-    it('goes below the pointer when the taskbar is at the top, and never past the display', () => {
+    it('goes below the icon when the taskbar is at the top, and never past the display', () => {
         const area = { x: 0, y: 40, width: 1920, height: 1000 };
-        const below = placeMenu({ x: 100, y: 20 }, { width: 320, height: 500 }, area);
-        expect(below).toMatchObject({ x: 88, y: 40 });
-        expect(placeMenu({ x: 100, y: 20 }, { width: 320, height: 5000 }, area)).toMatchObject({ y: 40, height: 1000 });
+        const top = { x: 100, y: 8, width: 24, height: 24 };
+        expect(placeMenu(top, { width: 320, height: 500 }, area)).toMatchObject({ x: -8, y: 32 });
+        expect(placeMenu(top, { width: 320, height: 5000 }, area)).toMatchObject({ y: 32, height: 1000 });
     });
 });
 
@@ -283,7 +364,7 @@ describe("the taskbar button's menu", () => {
         expect(menu.takeLaunch(start('status:busy'))).toBe(true);
         expect(page.send).toHaveBeenLastCalledWith('trayMenuPicked', 'status:busy');
         expect(calls.showMainWindow).not.toHaveBeenCalled();
-        menu.takeLaunch(start('dark-icon'));
+        menu.takeLaunch(start('a-switch'));
         menu.takeLaunch(start('app:quit'));
         expect(page.send).toHaveBeenCalledOnce();
         expect(calls.quit).not.toHaveBeenCalled();
@@ -307,18 +388,27 @@ describe("the styled menu's page", () => {
 
     beforeEach(() => {
         document.body.innerHTML = '<div id="menu" tabindex="-1"></div>';
-        window.vrcxTrayMenu = { onShow: (fn) => (show = fn), drawn, pick };
+        window.vrcxTrayMenu = { onShow: (fn) => (show = fn), onPlaced: vi.fn(), drawn, pick };
         // oxlint-disable-next-line typescript/no-implied-eval -- a plain script of the page, run in this one
         new Function(readFileSync(path.join(root, 'client-desktop/tray-menu.js'), 'utf8'))();
-        show({ ...readModel(MODEL), icon: 'VRCX_dark.png' });
+        show({ ...readModel(MODEL), open: OPEN });
     });
 
     it('draws names as text and marks what is on', () => {
-        show({ ...readModel(MODEL), title: '<b>x</b>', icon: 'VRCX.png' });
+        show({ ...readModel(MODEL), title: '<b>x</b>', open: OPEN });
         expect(document.querySelector('strong').innerHTML).toBe('&lt;b&gt;x&lt;/b&gt;');
         expect(document.querySelector('[data-id="status:active"]').getAttribute('aria-checked')).toBe('true');
         expect(document.querySelector('[data-id="page:feed"] .badge').textContent).toBe('3');
         expect(drawn).toHaveBeenCalled();
+    });
+
+    it('opens the window from anywhere in its header', () => {
+        for (const part of ['.header img', '.header strong', '.header .open']) {
+            pick.mockClear();
+            /** @type {HTMLElement} */ (document.querySelector(part)).click();
+            expect(pick).toHaveBeenCalledWith('app:open');
+        }
+        expect(document.querySelectorAll('[data-id="app:open"]')).toHaveLength(1);
     });
 
     it('puts folders on a line per app', () => {
@@ -338,9 +428,9 @@ describe("the styled menu's page", () => {
         const focused = () => /** @type {HTMLElement} */ (document.activeElement).dataset.id;
         document.getElementById('menu').focus();
         press('ArrowUp');
-        expect(focused()).toBe('dark-icon');
+        expect(focused()).toBe('a-switch');
         press('Home');
-        expect(focused()).toBe('status:active');
+        expect(focused()).toBe('app:open');
         press('Escape');
         expect(pick).toHaveBeenLastCalledWith('');
     });

@@ -17,7 +17,6 @@ vi.mock('../../stores', () => ({
 }));
 vi.mock('../../stores/currentInstance', () => ({ useCurrentInstanceStore: () => state.stores }));
 
-import { isDarkIcon, setDarkIcon } from '../../shared/utils/darkIcon';
 import { useTrayMenu } from '../useTrayMenu';
 
 let scope;
@@ -40,7 +39,6 @@ beforeEach(() => {
         showLaunchDialog: vi.fn()
     };
     window.electron = {
-        setDarkIcon: vi.fn(),
         setTrayMenu: vi.fn(),
         onTrayMenuPicked: (fn) => {
             pick = (id) => fn({}, id);
@@ -53,7 +51,6 @@ beforeEach(() => {
 
 afterEach(() => {
     scope.stop();
-    setDarkIcon(false);
     delete window.electron;
 });
 
@@ -95,10 +92,6 @@ describe('the tray menu of a signed-in account', () => {
         pick('mark-read');
         expect(state.stores.markAllAsSeen).toHaveBeenCalled();
         expect(state.stores.clearAllNotifications).toHaveBeenCalled();
-        pick('dark-icon');
-        await nextTick();
-        expect(isDarkIcon.value).toBe(true);
-        expect(item('dark-icon').checked).toBe(true);
     });
 
     it('is emptied at sign-out', () => {

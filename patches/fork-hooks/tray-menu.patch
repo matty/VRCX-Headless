@@ -6,7 +6,7 @@ Subject: Fill the tray icon's menu and the taskbar button's
 Right-clicking the tray icon offered Open, DevTools and Quit. It now sets the
 VRChat status, opens the pages people go to most with their counts, opens the
 photo and data folders, marks notifications as read, rejoins the last
-instance, switches the dark icon and restarts VRCX. On Windows it is drawn in
+instance and restarts VRCX. On Windows it is drawn in
 the app's own colours; Linux and macOS draw tray menus themselves. DevTools
 still opens with Ctrl+Shift+I.
 
@@ -24,13 +24,13 @@ Patch-Topic: fork-hooks
 Patch-Name: tray-menu
 ---
  electron-builder.config.js          |  2 ++
- src-electron/main.js                | 47 ++++++++++++-----------------
+ src-electron/main.js                | 46 ++++++++++++-----------------
  src-electron/preload.js             |  3 ++
  src/components/nav-menu/NavMenu.vue |  2 ++
- 4 files changed, 27 insertions(+), 27 deletions(-)
+ 4 files changed, 26 insertions(+), 27 deletions(-)
 
 diff --git a/electron-builder.config.js b/electron-builder.config.js
-index 0694938394c0498a2130d89b54f5bd4cb15373f5..c41a338bb31c230e033d9c958ef536322b5f21ec 100644
+index 2404d282e2a480408fa23dc5a3ca8dc0ba1d5e45..8c0357a9c5c8e34a4f5aac565ef2eff6a5b1ebad 100644
 --- a/electron-builder.config.js
 +++ b/electron-builder.config.js
 @@ -25,6 +25,8 @@ module.exports = {
@@ -43,7 +43,7 @@ index 0694938394c0498a2130d89b54f5bd4cb15373f5..c41a338bb31c230e033d9c958ef53632
          'images/VRCX.png',
          'images/VRCX.ico',
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 3c1bd5e12f19376f8a689b5db0090884ddfc9a29..d17a781f4f1f16488e790c41f116444e1c80578b 100644
+index 4fde0290df235a5070b982d238cf59e693beb4f7..6ed088c4fa95f15d4f2fed8dcb3c67ecd677a0ca 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -6,7 +6,6 @@ const {
@@ -54,9 +54,9 @@ index 3c1bd5e12f19376f8a689b5db0090884ddfc9a29..d17a781f4f1f16488e790c41f116444e
      dialog,
      Notification: ElectronNotification,
      nativeImage,
-@@ -294,6 +293,20 @@ const { installTitleBar, registerWindowFrame, windowFrameOptions } = require('./
- const { iconName, registerDarkIcon } = require('./darkIcon');
- registerDarkIcon({ ipcMain, getVRCXStorage: () => VRCXStorage, onChange: () => refreshIcons() });
+@@ -289,6 +288,19 @@ const serverConnection = require('./serverConnection').install({
+ const desktopMode = require('./desktopMode');
+ const { installTitleBar, registerWindowFrame, windowFrameOptions } = require('./windowFrame');
  registerWindowFrame({ ipcMain, getVRCXStorage: () => VRCXStorage, getMainWindow: () => mainWindow });
 +// Fork: the tray icon's menu (trayMenu.js) and, on Windows, the taskbar button's.
 +const { withoutPick } = require('./taskbarMenu');
@@ -65,7 +65,6 @@ index 3c1bd5e12f19376f8a689b5db0090884ddfc9a29..d17a781f4f1f16488e790c41f116444e
 +    rootDir,
 +    getMainWindow: () => mainWindow,
 +    showMainWindow: () => showWindow(mainWindow),
-+    getIconFile: () => `${iconName(VRCXStorage)}.png`,
 +    restart: restartApp,
 +    quit: () => {
 +        appIsQuitting = true;
@@ -75,7 +74,7 @@ index 3c1bd5e12f19376f8a689b5db0090884ddfc9a29..d17a781f4f1f16488e790c41f116444e
  require('./headlessTransfer').install(
      {
          getMainWindow: () => mainWindow,
-@@ -328,6 +341,9 @@ if (!gotTheLock) {
+@@ -323,6 +335,9 @@ if (!gotTheLock) {
      app.quit();
  } else {
      app.on('second-instance', (_event, commandLine, _workingDirectory) => {
@@ -85,7 +84,7 @@ index 3c1bd5e12f19376f8a689b5db0090884ddfc9a29..d17a781f4f1f16488e790c41f116444e
          showWindow(mainWindow, commandLine);
          if (mainWindow && commandLine.length >= 2) {
              try {
-@@ -426,7 +442,7 @@ function restartApp() {
+@@ -421,7 +436,7 @@ function restartApp() {
          destroyTray();
          app.exit(0);
      } else {
@@ -94,7 +93,7 @@ index 3c1bd5e12f19376f8a689b5db0090884ddfc9a29..d17a781f4f1f16488e790c41f116444e
          app.quit();
      }
  }
-@@ -936,32 +952,8 @@ function getTrayIconForColor(color) {
+@@ -931,32 +946,8 @@ function getTrayIconForColor(color) {
  function createTray() {
      trayIcon = getTrayIconForColor(null);
      tray = new Tray(trayIcon);
@@ -128,7 +127,7 @@ index 3c1bd5e12f19376f8a689b5db0090884ddfc9a29..d17a781f4f1f16488e790c41f116444e
  
      tray.on('click', () => {
          mainWindow.show();
-@@ -1347,6 +1339,7 @@ app.whenReady().then(async () => {
+@@ -1333,6 +1324,7 @@ app.whenReady().then(async () => {
      }
      createWindow();
      createTray();
@@ -137,13 +136,13 @@ index 3c1bd5e12f19376f8a689b5db0090884ddfc9a29..d17a781f4f1f16488e790c41f116444e
  
      // only initialise when the app is ready otherwise it could get called early and crash the app
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index d48b0e5aa6fcca136a475048880d8cb6561fc2c7..0711078e6623f41489386f9639d9882beeba8921 100644
+index fd9c8bf1de11ff7c6c7c2e49334f3a03c7feb9d3..69a33e0651d9eba8d4ea41558888d4f945f2de27 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -127,6 +127,9 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -126,6 +126,9 @@ contextBridge.exposeInMainWorld('electron', {
+     // Fork: the New UI's own title bar (windowFrame.js)
      setWindowFrame: (custom) => ipcRenderer.invoke('vrcx-window-frame-set', custom),
      windowAction: (action) => ipcRenderer.invoke('vrcx-window-action', action),
-     setDarkIcon: (dark) => ipcRenderer.invoke('vrcx-dark-icon-set', dark), // fork: darkIcon.js
 +    // Fork: the tray menu's entries, and the one picked (trayMenu.js)
 +    setTrayMenu: (menu) => ipcRenderer.invoke('vrcx-tray-menu-set', menu),
 +    onTrayMenuPicked: (callback) => registerManagedListener('trayMenuPicked', callback),
@@ -151,10 +150,10 @@ index d48b0e5aa6fcca136a475048880d8cb6561fc2c7..0711078e6623f41489386f9639d9882b
      onSystemThemeChanged: (callback) => registerManagedListener('systemThemeChanged', callback),
      openFileDialog: () => ipcRenderer.invoke('dialog:openFile'),
 diff --git a/src/components/nav-menu/NavMenu.vue b/src/components/nav-menu/NavMenu.vue
-index 7b53fafe6d6fb27ecd37ce6c7fdc5c5f33e1113f..f14174345b4d18e6fd32a38c2c7050e57ed4dbf5 100644
+index b7d5f4d49f951d1f3da0ab0d25543805359e3b09..983a98cd8f3eb51d47e0fe0bf55d2b55486f90a5 100644
 --- a/src/components/nav-menu/NavMenu.vue
 +++ b/src/components/nav-menu/NavMenu.vue
-@@ -178,6 +178,7 @@
+@@ -177,6 +177,7 @@
      import { useNavTheme } from './composables/useNavTheme';
      import { useToolActions } from '../../composables/useToolActions';
      import { useToolNavPinning } from '../../composables/useToolNavPinning';
@@ -162,7 +161,7 @@ index 7b53fafe6d6fb27ecd37ce6c7fdc5c5f33e1113f..f14174345b4d18e6fd32a38c2c7050e5
      import { Kbd } from '@/components/ui/kbd';
      import {
          ContextMenu,
-@@ -240,6 +241,7 @@
+@@ -239,6 +240,7 @@
  
      const { directAccessPaste } = useSearchStore();
      const { triggerTool } = useToolActions();

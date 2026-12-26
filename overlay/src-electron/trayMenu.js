@@ -28,6 +28,8 @@ const { createTaskbarMenu, pickedIn } = require('./taskbarMenu');
  * @typedef {{ label?: string; layout: 'list' | 'choices' | 'switches'; taskbar?: boolean; items: Item[] }} Group
  *   `taskbar` puts it in the taskbar button's menu on Windows too (taskbarMenu.js).
  *
+ * @typedef {import('electron').Rectangle} Rectangle
+ *
  * @typedef {{ title: string; subtitle: string; look: Record<string, string>; groups: Group[] }} Model
  */
 
@@ -35,6 +37,12 @@ const LAYOUTS = ['list', 'choices', 'switches'];
 const WIDTH = 296;
 /** Room around the menu for its shadow, as in tray-menu.html. */
 const MARGIN = 12;
+/** Between the menu and the icon, the taskbar or the display's edge. */
+const GAP = 4;
+/** Windows can report one right click more than once; those this close together are one. */
+const SAME_CLICK_MS = 300;
+/** How long the menu's first picture at its new size is waited for. */
+const PAINT_LIMIT_MS = 150;
 
 const text = (value, max = 80) => (typeof value === 'string' ? value.slice(0, max) : '');
 
@@ -114,24 +122,27 @@ function nativeTemplate(model, pick) {
 }
 
 /**
- * Where the menu goes: its corner at the pointer, above it and to its right if there is room, as Windows places tray
- * menus, and always whole on the display.
+ * Where the menu goes: centred on the icon and on the side of it that is away from the taskbar, always whole on the
+ * display.
  *
- * @param {{ x: number; y: number }} pointer
+ * @param {Rectangle} icon
  * @param {{ width: number; height: number }} size Its margins included
- * @param {{ x: number; y: number; width: number; height: number }} area The display's, without the taskbar
+ * @param {Rectangle} area The display's, without the taskbar
+ * @returns {Rectangle}
  */
-function placeMenu(pointer, size, area) {
-    const height = Math.min(size.height, area.height);
+function placeMenu(icon, size, area) {
+    const height = Math.round(Math.min(size.height, area.height));
     const [right, bottom] = [area.x + area.width, area.y + area.height];
-    const x = pointer.x - MARGIN + size.width > right ? pointer.x + MARGIN - size.width : pointer.x - MARGIN;
-    const above = pointer.y + MARGIN - height;
-    const y = above < area.y ? pointer.y - MARGIN : above;
+    const above = icon.y + MARGIN - GAP - height;
+    const y = above < area.y ? icon.y + icon.height + GAP - MARGIN : above;
+    // The margin is only shadow, so it may reach past the display: the menu itself stands GAP from the edge.
+    const reach = MARGIN - GAP;
+    const within = (value, from, to) => Math.round(Math.max(from, Math.min(value, to)));
     return {
-        x: Math.round(Math.max(area.x, Math.min(x, right - size.width))),
-        y: Math.round(Math.max(area.y, Math.min(y, bottom - height))),
+        x: within(icon.x + (icon.width - size.width) / 2, area.x - reach, right + reach - size.width),
+        y: within(y, area.y - reach, bottom + reach - height),
         width: size.width,
-        height: Math.round(height)
+        height
     };
 }
 
@@ -141,7 +152,6 @@ function placeMenu(pointer, size, area) {
  *     rootDir: string;
  *     getMainWindow: () => import('electron').BrowserWindow | undefined;
  *     showMainWindow: () => void;
- *     getIconFile: () => string;
  *     restart: () => void;
  *     quit: () => void;
  *     platform?: string;
@@ -152,7 +162,6 @@ function createTrayMenu({
     rootDir,
     getMainWindow,
     showMainWindow,
-    getIconFile,
     restart,
     quit,
     platform = process.platform
@@ -168,7 +177,14 @@ function createTrayMenu({
     let shownNative = '';
     /** @type {import('electron').BrowserWindow | null} */
     let popup = null;
-    let pointer = { x: 0, y: 0 };
+    let isPopupLoaded = false;
+    /** Whether it was asked for and is not up yet. */
+    let isOpening = false;
+    let openedAt = -Infinity;
+    /** @type {NodeJS.Timeout | undefined} */
+    let paintLimit;
+    /** @type {Rectangle} The icon's place at the click. */
+    let anchor = { x: 0, y: 0, width: 0, height: 0 };
 
     /** @param {Item} item */
     function pick(item) {
@@ -206,29 +222,25 @@ function createTrayMenu({
         }
     }
 
-    /** What the styled menu shows, in order. */
-    const styledGroups = () => [
-        { label: '', layout: 'list', items: [OPEN] },
-        ...(model?.groups ?? []),
-        { label: '', layout: 'list', items: [...OWN_GROUP] }
-    ];
+    /** What the styled menu shows, in order, under its header, which opens the window. */
+    const styledGroups = () => [...(model?.groups ?? []), { label: '', layout: 'list', items: [...OWN_GROUP] }];
 
     function fillPopup() {
         popup?.webContents.send('tray-menu-show', {
             title: model?.title || 'VRCX Headless',
             subtitle: model?.subtitle ?? '',
             look: model?.look ?? {},
-            icon: getIconFile(),
+            open: OPEN,
             groups: styledGroups()
         });
     }
 
-    function openPopup() {
-        pointer = screen.getCursorScreenPoint();
-        if (popup && !popup.isDestroyed()) {
-            fillPopup();
+    /** Makes the menu's window, hidden. It takes a new process, so it is done before anyone asks for the menu. */
+    function preparePopup() {
+        if (!isStyled || (popup && !popup.isDestroyed())) {
             return;
         }
+        isPopupLoaded = false;
         popup = new BrowserWindow({
             width: WIDTH + 2 * MARGIN,
             height: 200,
@@ -241,25 +253,71 @@ function createTrayMenu({
             maximizable: false,
             skipTaskbar: true,
             alwaysOnTop: true,
-            webPreferences: { preload: path.join(__dirname, 'trayMenu-preload.js') }
+            webPreferences: {
+                preload: path.join(__dirname, 'trayMenu-preload.js'),
+                // It is drawn while hidden, so that it is not shown empty or with its last content.
+                backgroundThrottling: false
+            }
         });
         popup.setAlwaysOnTop(true, 'pop-up-menu');
         popup.on('blur', () => popup?.hide());
         popup.on('closed', () => (popup = null));
-        popup.webContents.once('did-finish-load', fillPopup);
+        // The next right click makes a new one.
+        popup.webContents.on('render-process-gone', () => popup?.destroy());
+        popup.webContents.once('did-finish-load', () => {
+            isPopupLoaded = true;
+            if (isOpening) {
+                fillPopup();
+            }
+        });
         popup.loadFile(path.join(rootDir, 'client-desktop/tray-menu.html'));
+    }
+
+    /** @param {Rectangle} [icon] Empty when Windows cannot tell where the icon is */
+    function openPopup(icon) {
+        const now = Date.now();
+        if (now - openedAt < SAME_CLICK_MS) {
+            return;
+        }
+        openedAt = now;
+        anchor = icon?.width ? icon : { ...screen.getCursorScreenPoint(), width: 0, height: 0 };
+        isOpening = true;
+        preparePopup();
+        if (isPopupLoaded) {
+            fillPopup();
+        }
     }
 
     const isPopup = (event) => popup !== null && event.sender === popup.webContents;
 
     ipcMain.on('tray-menu-drawn', (event, height) => {
-        if (!isPopup(event) || !(height > 0)) {
+        if (!isPopup(event) || !isOpening || !(height > 0)) {
             return;
         }
         const size = { width: WIDTH + 2 * MARGIN, height: height + 2 * MARGIN };
-        popup.setBounds(placeMenu(pointer, size, screen.getDisplayNearestPoint(pointer).workArea));
-        popup.show();
-        popup.focus();
+        const bounds = placeMenu(anchor, size, screen.getDisplayMatching(anchor).workArea);
+        // Twice: moving to a display with another scale makes Windows resize it after the first.
+        popup.setBounds(bounds);
+        popup.setBounds(bounds);
+        // Shown at once, it would flash up with the picture of its last size before this one.
+        popup.webContents.send('tray-menu-placed');
+        clearTimeout(paintLimit);
+        paintLimit = setTimeout(showPopup, PAINT_LIMIT_MS);
+    });
+
+    function showPopup() {
+        clearTimeout(paintLimit);
+        if (isOpening && popup && !popup.isDestroyed()) {
+            isOpening = false;
+            popup.show();
+            popup.focus();
+        }
+    }
+
+    ipcMain.on('tray-menu-painted', (event) => {
+        if (isPopup(event)) {
+            showPopup();
+        }
     });
 
     ipcMain.on('tray-menu-picked', (event, id) => {
@@ -267,9 +325,9 @@ function createTrayMenu({
             return;
         }
         popup.hide();
-        const item = styledGroups()
-            .flatMap((group) => /** @type {Item[]} */ (group.items))
-            .find((entry) => entry.id === id);
+        const item = [OPEN, ...styledGroups().flatMap((group) => /** @type {Item[]} */ (group.items))].find(
+            (entry) => entry.id === id
+        );
         if (item) {
             pick(item);
         }
@@ -295,6 +353,7 @@ function createTrayMenu({
             return;
         }
         model = readModel(raw);
+        preparePopup();
         refreshNative();
         refreshTaskbar(model);
         if (model && waiting) {
@@ -336,7 +395,9 @@ function createTrayMenu({
             tray = next;
             shownNative = '';
             if (isStyled) {
-                tray.on('right-click', openPopup);
+                tray.on('right-click', (_event, bounds) => openPopup(bounds));
+                // Before the app's page has loaded, or without one.
+                tray.on('mouse-enter', preparePopup);
             } else {
                 refreshNative();
             }
