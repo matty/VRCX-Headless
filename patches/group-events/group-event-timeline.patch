@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Group event timeline as a tool
+
+The Group Calendar dialog lists one day at a time, so it does not show which
+of your groups' events overlap, what is on now or what comes next. A page
+with those events on a time axis does. Like the Recap it is a route-type,
+nav-eligible tool, so it is found on the Tools page and can be added to the
+sidebar without changing the default layout. The page is made of overlay
+files; only the route and the tool's entry have to be in upstream's lists.
+
+Patch-Topic: group-events
+Patch-Name: group-event-timeline
+---
+ src/plugins/router.js         |  6 ++++++
+ src/shared/constants/tools.js | 10 ++++++++++
+ 2 files changed, 16 insertions(+)
+
+diff --git a/src/plugins/router.js b/src/plugins/router.js
+index 36614bc8d40f3738e4cca7329805919b282c7d47..21b90f0c456c4b06d19326cc61bd579d1315358d 100644
+--- a/src/plugins/router.js
++++ b/src/plugins/router.js
+@@ -140,6 +140,12 @@ const routes = [
+                 component: CurrentInstance,
+                 meta: { navKeys: ['tool-current-instance', 'tools'] }
+             },
++            {
++                path: 'tools/group-event-timeline',
++                name: 'group-event-timeline',
++                component: () => import('./../views/GroupEventTimeline/GroupEventTimeline.vue'),
++                meta: { navKeys: ['tool-group-event-timeline', 'tools'] }
++            },
+             {
+                 path: 'tools/recap',
+                 name: 'recap',
+diff --git a/src/shared/constants/tools.js b/src/shared/constants/tools.js
+index 51007466d86b0a46731cc051db1194519ca26204..699c4a2135674db3b3b606f5b5151e08078e1c3b 100644
+--- a/src/shared/constants/tools.js
++++ b/src/shared/constants/tools.js
+@@ -166,6 +166,16 @@ const toolDefinitions = [
+         navEligible: true,
+         action: { type: 'dialog', dialogKey: 'group-calendar' }
+     },
++    {
++        key: 'group-event-timeline',
++        category: 'group',
++        iconKey: 'calendar',
++        navIcon: 'ri-calendar-schedule-line',
++        titleKey: 'view.tools.group.event_timeline',
++        descriptionKey: 'view.tools.group.event_timeline_description',
++        navEligible: true,
++        action: { type: 'route', routeName: 'group-event-timeline' }
++    },
+     {
+         key: 'blocked-groups',
+         category: 'group',

@@ -1,0 +1,256 @@
+/**
+ * Reads who plays when out of an event's description. VRChat has no field for it, so groups write it as lines such as
+ * `6:00PM EST - DJ Name - Genre` or `19:30 CET / 18:30 UTC / 13:30 EST - DJ Name`. A line without a time zone is not
+ * guessed at: a wrong time is worse than none, and the description still shows it.
+ */
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+/** A first set may be a little before the event itself. */
+const EARLY_MS = 60 * MINUTE;
+/** One line with a time is a note about the event, not a line-up. */
+const MIN_SETS = 2;
+
+/** People write the winter name of their zone all year, so each name means the place's clock on that day. */
+const PLACES = {
+    'America/New_York': ['EST', 'EDT', 'ET'],
+    'America/Chicago': ['CST', 'CDT', 'CT'],
+    'America/Denver': ['MST', 'MDT', 'MT'],
+    'America/Los_Angeles': ['PST', 'PDT', 'PT'],
+    'America/Sao_Paulo': ['BRT'],
+    'Europe/London': ['BST'],
+    'Europe/Lisbon': ['WET', 'WEST'],
+    'Europe/Paris': ['CET', 'CEST'],
+    'Europe/Helsinki': ['EET', 'EEST'],
+    'Europe/Moscow': ['MSK'],
+    'Asia/Tokyo': ['JST'],
+    'Asia/Seoul': ['KST'],
+    'Australia/Sydney': ['AEST', 'AEDT'],
+    'Pacific/Auckland': ['NZST', 'NZDT'],
+    UTC: ['UTC', 'GMT']
+};
+const PLACE_OF = new Map(Object.entries(PLACES).flatMap(([place, names]) => names.map((name) => [name, place])));
+const NAMES = [...PLACE_OF.keys()].sort((a, b) => b.length - a.length).join('|');
+
+const TIME = /(\d{1,2})(?:[:.h：∶](\d{2}))?(?:\s*([ap])\.?m\b\.?)?(?!\d)/iy;
+const ZONE = new RegExp(String.raw`\s*\(?(?:(?:UTC|GMT)([+-]\d{1,2})(?::?(\d{2}))?|(${NAMES}))(?![\p{L}\d])`, 'uy');
+const SECOND_NAME = new RegExp(String.raw`\s*/\s*(?:${NAMES})(?![\p{L}\d])`, 'uy');
+const RANGE = /\s*(?:[-–—~]|to\b)\s*/iy;
+const NEXT_TIME = /[\s/|,()]*/y;
+const DISCORD_TIME = /<t:(\d{9,11})(?::\w)?>/y;
+const LINE_START = /[^\p{L}\p{N}<]*/uy;
+const BEFORE_NAME = /^[\s\-–—|:>•~)=\]*]+/;
+const BEFORE_NOTE = /\s(?:[-–—|•~]|\/\/)\s/;
+
+/** @typedef {number | string} Zone Minutes ahead of UTC, or a place's name */
+/** @typedef {{ minutes: number; zone?: Zone } | { ms: number }} Clock */
+/** @typedef {{ startMs: number; endMs: number; name: string; note: string }} SetTime */
+
+/** Reads a line from its start, one pattern after another. */
+class Reader {
+    constructor(text) {
+        this.text = text;
+        this.at = 0;
+    }
+    take(pattern) {
+        pattern.lastIndex = this.at;
+        const match = pattern.exec(this.text);
+        if (match) {
+            this.at = pattern.lastIndex;
+        }
+        return match;
+    }
+    get rest() {
+        return this.text.slice(this.at);
+    }
+}
+
+/** @returns {Zone | undefined} */
+function readZone(reader) {
+    const match = reader.take(ZONE);
+    if (!match) {
+        return undefined;
+    }
+    const [, hours, minutes, name] = match;
+    if (name) {
+        while (reader.take(SECOND_NAME)) {
+            // `EST/EDT` is one zone.
+        }
+        return PLACE_OF.get(name);
+    }
+    return Number(hours) * 60 + Math.sign(Number(hours)) * Number(minutes ?? 0);
+}
+
+/** @returns {Clock | null} */
+function readClock(reader) {
+    const discord = reader.take(DISCORD_TIME);
+    if (discord) {
+        return { ms: Number(discord[1]) * 1000 };
+    }
+    const from = reader.at;
+    const match = reader.take(TIME);
+    const [hour, minute, half] = [Number(match?.[1]), Number(match?.[2] ?? 0), match?.[3]?.toLowerCase()];
+    // A bare number is not a time.
+    const isTime = match && (match[2] || half) && minute < 60 && (half ? hour >= 1 && hour <= 12 : hour <= 24);
+    if (!isTime) {
+        reader.at = from;
+        return null;
+    }
+    const hours = half ? (hour % 12) + (half === 'p' ? 12 : 0) : hour;
+    return { minutes: hours * 60 + minute, zone: readZone(reader) };
+}
+
+/** @returns {{ start: Clock; end: Clock | null } | null} */
+function readSpan(reader) {
+    const start = readClock(reader);
+    if (!start) {
+        return null;
+    }
+    const from = reader.at;
+    const end = reader.take(RANGE) && readClock(reader);
+    if (!end) {
+        reader.at = from;
+        return { start, end: null };
+    }
+    // In `20:00 - 21:00 CET` the zone is of both.
+    return { start: { zone: end.zone, ...definedOf(start) }, end: { zone: start.zone, ...definedOf(end) } };
+}
+
+const definedOf = (clock) => Object.fromEntries(Object.entries(clock).filter(([, value]) => value !== undefined));
+
+/** The same moment is often given in several zones; the one that never changes with the season is the safest. */
+function pickSpan(spans) {
+    return (
+        spans.find(({ start }) => 'ms' in start) ??
+        spans.find(({ start }) => start.zone === 'UTC' || typeof start.zone === 'number') ??
+        spans.find(({ start }) => start.zone !== undefined) ??
+        spans[0]
+    );
+}
+
+function readLine(line) {
+    const reader = new Reader(line);
+    reader.take(LINE_START);
+    const spans = [];
+    for (let span = readSpan(reader); span; span = readSpan(reader)) {
+        spans.push(span);
+        const from = reader.at;
+        reader.take(NEXT_TIME);
+        const next = reader.at;
+        if (!readClock(reader)) {
+            reader.at = from;
+            break;
+        }
+        reader.at = next;
+    }
+    const [name, ...notes] = reader.rest
+        .replace(BEFORE_NAME, '')
+        .split(BEFORE_NOTE)
+        .map((part) => part.trim())
+        .filter(Boolean);
+    return spans.length && name ? { ...pickSpan(spans), name, note: notes.join(' - ') } : null;
+}
+
+const formats = new Map();
+/** Minutes a zone is ahead of UTC at a moment. */
+function offsetAt(zone, ms) {
+    if (typeof zone === 'number') {
+        return zone;
+    }
+    if (!formats.has(zone)) {
+        formats.set(
+            zone,
+            new Intl.DateTimeFormat('en-US', {
+                timeZone: zone,
+                hourCycle: 'h23',
+                year: 'numeric',
+                month: 'numeric',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: 'numeric'
+            })
+        );
+    }
+    const parts = Object.fromEntries(
+        formats
+            .get(zone)
+            .formatToParts(ms)
+            .map(({ type, value }) => [type, Number(value)])
+    );
+    const local = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+    return Math.round((local - ms) / MINUTE);
+}
+
+/** Every moment from `fromMs` until before `toMs` at which a clock shows this time. */
+function momentsOf(clock, fromMs, toMs) {
+    if ('ms' in clock) {
+        return clock.ms >= fromMs && clock.ms < toMs ? [clock.ms] : [];
+    }
+    const moments = [];
+    for (let day = Math.floor(fromMs / DAY) * DAY - DAY; day < toMs + DAY; day += DAY) {
+        const local = day + clock.minutes * MINUTE;
+        const ms = local - offsetAt(clock.zone, local - offsetAt(clock.zone, local) * MINUTE) * MINUTE;
+        if (ms >= fromMs && ms < toMs && !moments.includes(ms)) {
+            moments.push(ms);
+        }
+    }
+    return moments;
+}
+
+/** The zone the text is about when its times have none, as under `Set times (EST)`; none when it names several. */
+function zoneOfText(text) {
+    const places = new Set(
+        [...text.matchAll(new RegExp(String.raw`(?<![\p{L}\d])(?:${NAMES})(?![\p{L}\d+-])`, 'gu'))].map(([name]) =>
+            PLACE_OF.get(name)
+        )
+    );
+    return places.size === 1 ? [...places][0] : undefined;
+}
+
+/**
+ * @param {string | undefined} description
+ * @param {{ startMs: number; endMs: number }} span When the event is, which says what day a set is on
+ * @returns {SetTime[]} In order of time; empty when the description has no line-up. A set ends where the next starts,
+ *   unless its line says when
+ */
+export function parseSetTimes(description, { startMs, endMs }) {
+    const lines = (description ?? '').split(/\r?\n/).map(readLine).filter(Boolean);
+    if (lines.length < MIN_SETS) {
+        return [];
+    }
+    const commonZone = zoneOfText(description);
+    const sets = [];
+    let previousMs = startMs;
+    for (const { start, end, name, note } of lines) {
+        const clock = { zone: commonZone, ...definedOf(start) };
+        if (!('ms' in clock) && clock.zone === undefined) {
+            continue;
+        }
+        const during = momentsOf(clock, startMs, endMs);
+        // Only an event longer than a day has more than one to pick from.
+        const setMs =
+            during.find((ms) => ms >= previousMs) ?? during[0] ?? momentsOf(clock, startMs - EARLY_MS, startMs)[0];
+        if (setMs === undefined) {
+            continue;
+        }
+        previousMs = setMs;
+        const saidEnd =
+            end && momentsOf({ zone: clock.zone, ...definedOf(end) }, setMs + 1, setMs + DAY).find((ms) => ms > setMs);
+        const same = sets.find((set) => set.startMs === setMs);
+        if (same) {
+            // Two stages, or two who play together on lines of their own.
+            same.name += ` & ${name}`;
+            same.note = [same.note, note].filter(Boolean).join(' & ');
+        } else {
+            sets.push({ startMs: setMs, saidEnd, name, note });
+        }
+    }
+    if (sets.length < MIN_SETS) {
+        return [];
+    }
+    sets.sort((a, b) => a.startMs - b.startMs);
+    return sets.map(({ saidEnd, ...set }, index) => {
+        const nextMs = sets[index + 1]?.startMs ?? endMs;
+        return { ...set, endMs: saidEnd ? Math.min(saidEnd, nextMs) : nextMs };
+    });
+}

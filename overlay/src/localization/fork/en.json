@@ -167,12 +167,38 @@
             }
         },
         "tools": {
+            "group": {
+                "event_timeline": "Event Timeline",
+                "event_timeline_description": "Your groups' events on a timeline, with what is on now and next"
+            },
             "other": {
                 "current_instance": "Current Instance",
                 "current_instance_description": "See everyone in your current instance, or the last one you were in",
                 "recap": "Recap",
                 "recap_description": "Your week, month or year in VRChat: top worlds, people and friends"
             }
+        },
+        "group_event_timeline": {
+            "header": "Event Timeline",
+            "set_times": "Set times",
+            "previous": "Earlier",
+            "next": "Later",
+            "jump_to_now": "Now",
+            "zoom": "Zoom",
+            "refresh": "Refresh",
+            "only_followed": "Only events I follow",
+            "now": "Now {time}",
+            "live": "On now",
+            "follow": "Follow",
+            "following": "Following",
+            "copy_link": "Copy link",
+            "open_group": "Open group",
+            "loading": "Loading the events",
+            "failed": "Some events could not be loaded.",
+            "retry": "Try again",
+            "empty": "Your groups have no events in these days.",
+            "no_match": "No event matches your search and filters.",
+            "clear_filters": "Clear filters"
         },
         "recap": {
             "header": "Recap",

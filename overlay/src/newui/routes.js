@@ -47,6 +47,7 @@ export const FRAMED_PAGES = {
     tools: { title: 'nav_tooltip.tools' },
     gallery: { title: 'view.tools.pictures.gallery', isTool: true },
     'screenshot-metadata': { title: 'dialog.screenshot_metadata.header', isTool: true },
+    'group-event-timeline': { title: 'view.group_event_timeline.header', isTool: true },
     recap: { title: 'view.recap.header', isTool: true },
     'vrchat-store': { title: 'view.tools.marketplace.vrchat_store', isTool: true },
     settings: { title: 'nav_tooltip.settings', staysMounted: true }

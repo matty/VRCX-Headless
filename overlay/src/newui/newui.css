@@ -1107,6 +1107,7 @@ html[data-ui='new'].dark .x-container {
 :is(
         [data-new-ui-page='gallery'],
         [data-new-ui-page='screenshot-metadata'],
+        [data-new-ui-page='group-event-timeline'],
         [data-new-ui-page='recap'],
         [data-new-ui-page='vrchat-store']
     )
