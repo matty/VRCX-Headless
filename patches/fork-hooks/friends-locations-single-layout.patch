@@ -23,7 +23,7 @@ Patch-Name: friends-locations-single-layout
  1 file changed, 22 insertions(+), 3 deletions(-)
 
 diff --git a/src/views/FriendsLocations/FriendsLocations.vue b/src/views/FriendsLocations/FriendsLocations.vue
-index 7cdadcf6852d23a01536f81c382b34994bdf41a5..901c518e8ff919f6269acc700d0b9d2d250a5ec8 100644
+index 7cdadcf6852d23a01536f81c382b34994bdf41a5..1cc48e3319b326f07e6511ae32a9e269e56fa6d7 100644
 --- a/src/views/FriendsLocations/FriendsLocations.vue
 +++ b/src/views/FriendsLocations/FriendsLocations.vue
 @@ -143,7 +143,7 @@
@@ -48,7 +48,7 @@ index 7cdadcf6852d23a01536f81c382b34994bdf41a5..901c518e8ff919f6269acc700d0b9d2d
      import InstanceHeadingPicture from '../../newui/components/InstanceHeadingPicture.vue'; // fork
      import { isNewUi } from '../../newui/newUi'; // fork
      import { roomPart } from '../../newui/roomParts'; // fork
-+    import { keptAliveVirtualizerOptions } from '../../shared/utils/keptAliveVirtualizer'; // fork
++    import { keptAliveVirtualizerOptions } from './keptAliveVirtualizer'; // fork
      import configRepository from '../../services/config.js';
  
      const { t } = useI18n();
