@@ -19,7 +19,7 @@ Patch-Name: second-launch-shows-window
  1 file changed, 3 insertions(+)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 4edacdb7a5b9a44ccc707fc5fcd14317af49b89a..4b42928456c71ee2b5e49cf83fd599274d6a2260 100644
+index 49ed354bccbc1e39dd9acb6a6ba9d39e30cbc1b7..8da45ee9c6f5bbbd49bc87c738db22840a84e639 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -22,6 +22,7 @@ const { applyZoomLevel, handleZoomCall } = require('./zoom');

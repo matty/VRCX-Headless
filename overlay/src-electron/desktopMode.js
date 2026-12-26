@@ -9,8 +9,10 @@
  * The mode is `VRCX_DesktopMode` in VRCX.json. An install without the key keeps
  * what it was: headless if it has a server on record, otherwise local. The
  * renderer gets it as `--vrcx-mode=` (see `rendererArguments`) and cannot
- * change it; changing it relaunches the app.
+ * change it; changing it relaunches the app. `headlessTransfer.js` moves an
+ * install to headless mode, `returnToLocal.js` back.
  */
+const { applyIncoming, discardIncoming, hasIncoming, localDatabasePath } = require('./localDatabase');
 
 const MODE_KEY = 'VRCX_DesktopMode';
 
@@ -48,16 +50,68 @@ function setDesktopMode(storage, mode) {
     storage.Save();
 }
 
+/** @type {string | null} */
+let returnFailure = null;
+
+/**
+ * Why the server's copy could not be put in place at this start, once.
+ *
+ * @returns {string | null}
+ */
+function takeReturnFailure() {
+    const failure = returnFailure;
+    returnFailure = null;
+    return failure;
+}
+
+/**
+ * The end of a return from headless mode with the server's data
+ * (`returnToLocal.js`): its copy takes the database's place, if one waits.
+ * When it cannot, the install goes back to headless mode, so the app never
+ * opens on data the user did not choose.
+ *
+ * @param {{ Get(key: string): string; Set(key: string, value: string): void; Save(): void }} storage VRCXStorage
+ * @param {string} vrcxPath VRCX's data folder
+ * @returns {boolean} Whether the local database may be opened
+ */
+function finishReturnToLocal(storage, vrcxPath) {
+    const file = localDatabasePath(storage, vrcxPath);
+    if (!hasIncoming(file)) {
+        return true;
+    }
+    // `main.js` takes the lock, and quits without it, only after this. Asking twice is harmless.
+    if (!require('electron').app.requestSingleInstanceLock()) {
+        return false;
+    }
+    try {
+        const { backup } = applyIncoming(file);
+        console.log("The server's data is now this computer's database.", backup ? `The old one: ${backup}` : '');
+        return true;
+    } catch (err) {
+        console.error("Could not put the server's data in place:", err);
+        returnFailure = err instanceof Error ? err.message : String(err);
+        setDesktopMode(storage, 'headless');
+        try {
+            discardIncoming(file);
+        } catch (discardErr) {
+            // The next start tries again.
+            console.error('Could not remove the unused copy:', discardErr);
+        }
+        return false;
+    }
+}
+
 /**
  * Upstream's own startup, in local mode: open the database and the VRChat
  * session. The fork's `main.js` hook calls this where upstream called the two
  * `Init()`s.
  *
  * @param {{ getDotNetObject(name: string): { Init(): void } }} interopApi
- * @param {{ Get(key: string): string }} storage
+ * @param {{ Get(key: string): string; Set(key: string, value: string): void; Save(): void }} storage
+ * @param {string} vrcxPath VRCX's data folder
  */
-function initLocalNative(interopApi, storage) {
-    if (getDesktopMode(storage) !== 'local') {
+function initLocalNative(interopApi, storage, vrcxPath) {
+    if (getDesktopMode(storage) !== 'local' || !finishReturnToLocal(storage, vrcxPath)) {
         return;
     }
     interopApi.getDotNetObject('SQLite').Init();
@@ -94,6 +148,7 @@ module.exports = {
     getDesktopMode,
     setDesktopMode,
     initLocalNative,
+    takeReturnFailure,
     connectForMode,
     rendererArguments
 };

@@ -58,6 +58,7 @@ import { rpcReplacer } from '../../shared/protocol/codec.ts';
 import { Gateway } from './db/gateway.ts';
 import type { DeviceChannel } from './device/channel.ts';
 import { handleDeviceRoute, isDeviceRoute } from './device/routes.ts';
+import { handleExport } from './http/export-route.ts';
 import { collectHealth, EventLoopDelay, healthLogFields } from './http/health.ts';
 import { RpcReliability } from './http/rpc-reliability.ts';
 import { CLOSE_CODES } from '../../shared/protocol/version.ts';
@@ -1179,6 +1180,12 @@ async function handleRequest(
             // The rest of a rejected upload is not worth reading.
             res.once('finish', () => req.destroy());
         }
+        return;
+    }
+
+    // The way back: a desktop returning to local mode takes a copy of the data (http/export-route.ts).
+    if (req.method === 'GET' && url.pathname === '/api/export') {
+        await handleExport(handle, req, res, sendJson);
         return;
     }
 

@@ -71,7 +71,7 @@ For host-OS checks use `src/shared/utils/hostOs.js` (`isHostWindows()`/`isHostLi
 
 ### Who owns what
 
-This is headless mode. The Electron client also has a **local mode** (`VRCX_DesktopMode`, `src-electron/desktopMode.js`), the default for a new install, in which it is upstream's desktop app: the machine owns `VRCX.sqlite3` and the VRChat session through the native `SQLite`/`WebApi`. The client picks one at startup (the main process passes `--vrcx-mode=` to the preload, `vrcxDesktopAgent.mode`), and the status bar's "Local" entry switches a local install to headless once, sending its database to the server (`server/src/db/import.ts`). Everything below the table about desktop clients talking to the server describes headless mode.
+This is headless mode. The Electron client also has a **local mode** (`VRCX_DesktopMode`, `src-electron/desktopMode.js`), the default for a new install, in which it is upstream's desktop app: the machine owns `VRCX.sqlite3` and the VRChat session through the native `SQLite`/`WebApi`. The client picks one at startup (the main process passes `--vrcx-mode=` to the preload, `vrcxDesktopAgent.mode`), and the status bar's "Local" entry switches a local install to headless, sending its database to the server (`server/src/db/import.ts`); "Go back to local mode" in the Headless panel returns, with a copy of the server's data without its credentials (`server/src/db/export.ts`, `src-electron/returnToLocal.js`) or with the database still on the machine. Everything below the table about desktop clients talking to the server describes headless mode.
 
 | Concern | Owner | Notes |
 |---|---|---|
@@ -107,7 +107,7 @@ This is headless mode. The Electron client also has a **local mode** (`VRCX_Desk
 | `client-web/**` | ours | Browser-client shims. |
 | `client-desktop/**` | ours | Desktop shims, the device reader and outbox (`client-desktop/device/`), and the server-connection gate. Build: `client-desktop/README.md`. |
 | `server/src/sync/**` | ours | The sync hub behind `/api/sync`: sequence numbers, the replay buffer, per-connection flow control, the upgrade's checks and the tap on the server's VRChat pipeline. |
-| `server/src/db/**` | ours | The only fork code that opens a SQLite connection (`node:sqlite`, enforced by lint outside tests): the `window.SQLite` shim, the writer worker and its gateway, `openDatabase`/`migrate`, the start-up backup, the database import and the SQLite version floor. |
+| `server/src/db/**` | ours | The only fork code that opens a SQLite connection (`node:sqlite`, enforced by lint outside tests): the `window.SQLite` shim, the writer worker and its gateway, `openDatabase`/`migrate`, the start-up backup, the database import and export and the SQLite version floor. |
 | `server/src/device/**` | ours | The device channel's server end: the `/api/device/*` routes, the desktop registry and game seat, each desktop's session, and the restore of an open session after a restart. |
 | `server/src/ingest/**` | ours | What the server applies from outside its own pipeline: desktops' game-log lines run through upstream's game-log flow, and VRChat answers a client fetched. |
 | `server/src/commit/**` | ours | The commit gate: publishes each row the server commits, the `changed` sets, notices of what the server did on the user's behalf, and settings applied from clients' config writes. |
@@ -298,7 +298,7 @@ pnpm run vrcx:bump <tag>                   # e.g. v2026.07.18, or origin/master 
 
 These break the split *without* a patch conflict. Check every one. Run them in `vrcx-patched/` after the bump, with `OLD` from above: `git diff $OLD` compares the old pin with the new upstream plus the patches.
 
-- [ ] **Schema version bumped?** `grep -n 'const databaseVersion' src/stores/vrcx.js`. Read automatically, but run the new migrations against the live DB.
+- [ ] **Schema version bumped?** `grep -n 'const databaseVersion' src/stores/vrcx.js`. Read automatically by the server, but run the new migrations against the live DB, and raise `NEWEST_SCHEMA_VERSION` in `overlay/src-electron/localDatabase.js` (`server/test/return-to-local.test.ts` fails until it matches).
 - [ ] **`apply*` call added or changed?** `server/test/contract/rest-observation.test.ts` names it; put it in observed, exempt or not observed, and for an observed one check that `server/src/ingest/rest-apply.ts` still does what the call site does.
 - [ ] **New or renamed `database.*` methods?** `git diff $OLD -- src/services/database/`. `server/test/db-manifest.test.ts` fails on each one until it has a class in `shared/protocol/db-manifest.ts`; a client cannot call it before then. **Renames break call sites**; new DDL needs a migration run.
 - [ ] **`initUserTables` prefixing changed?** Asserted in `server/test/db.test.ts`.

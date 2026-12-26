@@ -1124,7 +1124,7 @@ export function createDeviceReader(options: ReaderOptions) {
     };
 }
 
-export type DeviceChannel = { reader: DeviceReader; sender: DeviceSender };
+export type DeviceChannel = { reader: DeviceReader; sender: DeviceSender; outbox: Outbox };
 
 /**
  * Opens this server's outbox and identity, and starts the reader and the
@@ -1164,7 +1164,7 @@ export async function startDeviceChannel({
     reader.attach(sender);
     await reader.prepare();
     sender.start();
-    return { reader, sender };
+    return { reader, sender, outbox };
 }
 
 let current: Promise<DeviceChannel | null> | null = null;

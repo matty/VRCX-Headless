@@ -33,6 +33,7 @@ import { setNoticePublisher, watchDialogNotices } from './commit/notices.ts';
 import { createTempAutoAccept, installTempAutoAccept } from './features/temp-auto-accept.ts';
 import { installNotificationRelay } from './sync/notification-relay.ts';
 import { backupDatabaseBeforeStartup, resolveBackupCount } from './db/backup.ts';
+import { removeLeftoverExports } from './db/export.ts';
 import { applyPendingImport, hasPendingImport, ImportError, IMPORT_EXIT_CODE, stageImportFile } from './db/import.ts';
 import {
     assertDatabaseUpgraded,
@@ -995,6 +996,9 @@ async function main() {
             console.log(
                 `Listening on ${useHttps ? 'https' : 'http'}://${host}:${port}; requests wait for the database.`
             );
+
+            // Copies made for `GET /api/export` that a killed server left.
+            removeLeftoverExports(databasePath);
 
             // A database staged by `PUT /api/import` or the `import` command
             // replaces the current one before anything opens it.

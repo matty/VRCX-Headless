@@ -49,6 +49,7 @@ Two suites cover a desktop app that is not its server's version. Both start `ser
 
 - `server/test/desktop-upgrade.integration.test.ts` runs the updater that comes before any window (`src-electron/forkUpdater.js`, with the real download guard) from a list of older versions, on Linux and Windows. When a release breaks something older apps depend on, add the version it broke to `OLDER_VERSIONS`.
 - `server/test/browser/desktop-upgrade.browser.ts` loads the built desktop renderer (`build/html`) in Chromium, with the real preload and `serverConnection.js` behind it (`desktop-app.ts`), as an app older or newer than the server, with and without what an older version left in `localStorage`. The window must ask for the update, never stay blank.
+- `server/test/browser/return-to-local.browser.ts` goes back to local mode in the same renderer, through the status bar's panel, with the real `returnToLocal.js` behind it. The start that follows, which puts the copy in place, is `server/test/return-to-local.test.ts`'s and `return-to-local.integration.test.ts`'s.
 
 They run this checkout's code under another version number, not an old release's own code. Electron, the .NET download and the relaunch are replaced.
 
@@ -112,7 +113,7 @@ A timing limit in a scenario is wide enough to catch a stall on a slow runner, n
 
 File names are `server/test/scenarios/<name>.integration.test.ts`.
 
-**Other tests that start the real server**, outside the scenario numbering and run in every set: `request-record` (the server killed during a wrapped write or a change sent to VRChat, and the repeat), `config-snapshot` (one snapshot at start, taken again on resync; another client's change survives it), `settings-startup-writes` (a starting app writes only the listed init-time keys; a setting changed in one app applies live in another), `properties/single-committer` (below), `server/test/ingest/lookups.integration.test.ts` (a 40-player instance stays within the lookup budget, at most one request per player and kind, none for replayed lines), `server/test/boot.integration.test.ts`, `server/test/headless-client-boot.integration.test.ts` and `server/test/harness-login.integration.test.ts` (the harness itself: login, no request off loopback, frames past the origin check).
+**Other tests that start the real server**, outside the scenario numbering and run in every set: `request-record` (the server killed during a wrapped write or a change sent to VRChat, and the repeat), `config-snapshot` (one snapshot at start, taken again on resync; another client's change survives it), `settings-startup-writes` (a starting app writes only the listed init-time keys; a setting changed in one app applies live in another), `properties/single-committer` (below), `server/test/ingest/lookups.integration.test.ts` (a 40-player instance stays within the lookup budget, at most one request per player and kind, none for replayed lines), `server/test/return-to-local.integration.test.ts` (a desktop takes the server's data back to local mode and moves it to the server again), `server/test/boot.integration.test.ts`, `server/test/headless-client-boot.integration.test.ts` and `server/test/harness-login.integration.test.ts` (the harness itself: login, no request off loopback, frames past the origin check).
 
 ## Property tests
 

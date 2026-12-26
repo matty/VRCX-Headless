@@ -142,6 +142,87 @@ function appendCaCertControl(container) {
 }
 
 /**
+ * The way out when the server is gone for good: this screen is all the app
+ * shows then, so the same choice in the app's status bar is out of reach.
+ *
+ * @param {HTMLElement} container
+ */
+function appendLocalModeLink(container) {
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.textContent = 'Use VRCX without a server';
+    link.style.cssText = LINK_STYLE;
+    link.addEventListener('click', () => renderLocalMode());
+    container.append(link);
+}
+
+function renderLocalMode() {
+    root.innerHTML = '';
+
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = 'display:flex;align-items:center;justify-content:center;height:100vh;';
+    const container = document.createElement('div');
+    container.style.cssText = FORM_STYLE;
+
+    const title = document.createElement('h1');
+    title.textContent = 'Use VRCX without a server';
+    title.style.cssText = TITLE_STYLE;
+
+    const paragraph = (text) => {
+        const element = document.createElement('p');
+        element.textContent = text;
+        element.style.cssText = 'margin:0;font-size:0.875rem;color:#bbb;';
+        return element;
+    };
+    const database = paragraph('');
+    const errorText = document.createElement('p');
+    errorText.style.cssText = ERROR_STYLE;
+    errorText.hidden = true;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Restart in local mode';
+    button.style.cssText = BUTTON_STYLE;
+    button.addEventListener('click', () => {
+        button.disabled = true;
+        const failed = (message) => {
+            errorText.textContent = message ?? 'Could not go back to local mode.';
+            errorText.hidden = false;
+            button.disabled = false;
+        };
+        window.vrcxDesktopAgent
+            .returnKeepingLocal()
+            .then((result) => {
+                if (!result.ok) {
+                    failed(result.error);
+                }
+                // On success the main process restarts the app.
+            })
+            .catch((err) => failed(err.message));
+    });
+
+    container.append(
+        title,
+        database,
+        paragraph(
+            'Nothing recorded on a server comes with it. To bring that along, connect to the server and use "Go back to local mode" in the status bar. Your saved servers are kept.'
+        ),
+        errorText,
+        button
+    );
+    appendChangeServerLink(container);
+    container.lastChild.textContent = 'Back';
+    wrapper.append(container);
+    root.append(wrapper);
+
+    window.vrcxDesktopAgent.getReturnInfo().then(({ exists, modified }) => {
+        database.textContent = exists
+            ? `VRCX opens the database already on this computer, last used ${new Date(modified).toLocaleString()}.`
+            : 'There is no VRCX database on this computer, so you start with an empty one.';
+    });
+}
+
+/**
  * @param {string} [url]
  * @param {string} [error]
  */
@@ -179,6 +260,7 @@ function renderUrlForm(url, error) {
         form.append(errorText);
     }
 
+    appendLocalModeLink(form);
     appendCaCertControl(form);
 
     form.addEventListener('submit', (submitEvent) => {
@@ -622,6 +704,7 @@ function renderPicker(servers, error) {
     addLink.addEventListener('click', () => renderUrlForm());
     container.append(addLink);
 
+    appendLocalModeLink(container);
     appendCaCertControl(container);
 
     wrapper.append(container);

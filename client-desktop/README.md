@@ -33,7 +33,14 @@ The desktop client has two modes, kept in `VRCX.json` as `VRCX_DesktopMode`:
 - **`local`** (the default for a new install): upstream's desktop app. `VRCX.sqlite3` and the VRChat login live on this machine. The status bar shows **Local**, which opens the way to the other mode.
 - **`headless`**: a headless server owns both and this client relays to it (everything below). An install that already had a server stays in this mode.
 
-The status bar's **Local** entry offers **Move my data to a server** (sends a snapshot of this database to the server, which replaces its own data after a backup, then the app reopens as its client) and **Use a server that already has my data** (connect only; nothing is sent). Both ask for the server URL and a current 6-digit code, and the server must already have TOTP set up. The local database is never changed or deleted. There is no way back in the UI yet. See [`server/README.md`](../server/README.md#importing-a-desktop-database) for what the server does with it.
+The status bar's **Local** entry offers **Move my data to a server** (sends a snapshot of this database to the server, which replaces its own data after a backup, then the app reopens as its client) and **Use a server that already has my data** (connect only; nothing is sent). Both ask for the server URL and a current 6-digit code, and the server must already have TOTP set up. The local database is never changed or deleted by either. See [`server/README.md`](../server/README.md#importing-a-desktop-database) for what the server does with it.
+
+The way back is **Go back to local mode** in the status bar's Headless panel:
+
+- **Bring the server's data to this computer** downloads a copy of the server's database (`src-electron/returnToLocal.js`), checks it, and restarts the app in local mode. The copy takes the database's place at that start, before anything opens it (`src-electron/localDatabase.js`); the old one goes to `backups/VRCX-<timestamp>-before-return.sqlite3`, of which the newest three are kept. If it cannot be put in place, the app stays in headless mode and says why. You sign in to VRChat again.
+- **Use the database already on this computer** only changes the mode. The connection screen offers the same as **Use VRCX without a server**, for a server that is gone.
+
+Neither changes the server, and the saved servers are kept. See [`server/README.md`](../server/README.md#taking-the-data-back-to-a-desktop).
 
 ## First run (headless mode)
 
