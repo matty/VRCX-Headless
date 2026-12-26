@@ -44,6 +44,8 @@ import type { ServerUpdate } from '../../shared/protocol/update-info.ts';
 // API hit on every single desktop client connect/server-switch, which per
 // CLAUDE.md's trigger design happens often.
 const CACHE_TTL_MS = 30 * 60 * 1000;
+/** How soon a lookup that failed is tried again. */
+const FAILED_RETRY_MS = 60_000;
 
 export const DEFAULT_FORK_REPO = 'WentTheFox/VRCX-Headless';
 const MAX_CACHED_REPOS = 20;
@@ -104,7 +106,8 @@ type CachedLookup = {
     newest: ServerUpdate | null;
     /** Whether that release has the server's own archive, which a server that updates itself installs. */
     newestHasArchive: boolean;
-    at: number;
+    /** When GitHub is asked again. */
+    retryAt: number;
 };
 
 /**
@@ -239,7 +242,8 @@ export const IMAGE_WAIT_MS = 1500;
 async function lookUpImage(image: string, version: string, force: boolean): Promise<boolean | null> {
     const key = `${image}:${version}`;
     const known = imageAnswers.get(key);
-    if (known && (known.published || (!force && Date.now() - known.at < CACHE_TTL_MS))) {
+    const ttl = known?.published === null ? FAILED_RETRY_MS : CACHE_TTL_MS;
+    if (known && (known.published || (!force && Date.now() - known.at < ttl))) {
         return known.published;
     }
     let lookup = imageLookups.get(key);
@@ -318,9 +322,10 @@ export async function getUpdateInfo({ force = false }: { force?: boolean } = {})
     const prefix = `v${vrcxVersion.replaceAll('.', '')}.${readForkMinorVersion(forkVersion)}.`;
 
     const cacheKey = `${repoSlug}|${prefix}`;
-    let found = cache.get(cacheKey);
-    if (force || !found || Date.now() - found.at >= CACHE_TTL_MS) {
-        found = { release: null, newest: null, newestHasArchive: false, at: 0 };
+    const known = cache.get(cacheKey);
+    let found = known;
+    if (force || !found || Date.now() >= found.retryAt) {
+        found = { release: null, newest: null, newestHasArchive: false, retryAt: Date.now() + CACHE_TTL_MS };
         try {
             const { release, newest } = await findReleases(repoSlug, prefix);
             found.release = release && normalizeRelease(release);
@@ -331,10 +336,10 @@ export async function getUpdateInfo({ force = false }: { force?: boolean } = {})
             };
             found.newestHasArchive = newest !== null && hasServerArchive(newest);
         } catch {
-            // Network hiccup — "nothing to offer" rather than an error the
-            // caller has to special-case.
+            // Network hiccup — what was last known, or "nothing to offer",
+            // rather than an error the caller has to special-case.
+            found = { ...(known ?? found), retryAt: Date.now() + FAILED_RETRY_MS };
         }
-        found.at = Date.now();
         if (cache.size >= MAX_CACHED_REPOS && !cache.has(cacheKey)) {
             cache.delete(cache.keys().next().value);
         }
