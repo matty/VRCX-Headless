@@ -12,7 +12,10 @@
  * with neither. A caller cannot override them; a test of a foreign-origin
  * request builds it itself.
  */
+import { LINK_TIMINGS } from '../../../../shared/link/link.ts';
+import { RPC_TIMINGS } from '../../../../shared/link/rpc.ts';
 import { encodeRpcValue } from '../../../../shared/protocol/codec.ts';
+import { advanceClock } from '../clock.ts';
 import { installFakeDesktopPreload } from './fake-preload.ts';
 import { records } from './recorder.ts';
 import { asText } from '../../../../shared/protocol/text.ts';
@@ -74,28 +77,6 @@ function readRpcCall(body: string, requestId: string | null): PageRpcCall {
     } catch {
         return { target: '', method: '', args: [], requestId };
     }
-}
-
-let clockOffset = 0;
-/** Moves the page's clock on: `Date.now()` and `new Date()` with no argument read ahead by `ms` from then on. */
-function advanceClock(ms: number) {
-    if (clockOffset === 0) {
-        const RealDate = Date;
-        class ShiftedDate extends RealDate {
-            constructor(...args: any[]) {
-                if (args.length === 0) {
-                    super(RealDate.now() + clockOffset);
-                } else {
-                    super(...(args as [any]));
-                }
-            }
-            static now() {
-                return RealDate.now() + clockOffset;
-            }
-        }
-        globalThis.Date = ShiftedDate as DateConstructor;
-    }
-    clockOffset += ms;
 }
 
 function isSameOrigin(url: URL): boolean {
@@ -266,7 +247,10 @@ const roots: Record<string, unknown> = {
     watchState,
     wsState,
     coordinators: { gameLog: gameLogCoordinator, user: userCoordinator },
-    sync
+    sync,
+    // The link's own times, so a test can shorten one.
+    linkTimings: LINK_TIMINGS,
+    rpcTimings: RPC_TIMINGS
 };
 
 function readPath(path: string): unknown {

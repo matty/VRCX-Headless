@@ -57,24 +57,11 @@ jobs:
       - run: node scripts/dotnet-format.mts --check
         if: ${{ !cancelled() }}
 
+  # Setting a runner up takes about 25 s, so more shards than this save little.
   client:
-    name: Client tests
+    name: Client tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          cache: pnpm
-      - uses: ./.github/actions/install-deps
-      - run: pnpm test
-
-  integration:
-    name: Integration tests (${{ matrix.shard }}/3)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -87,7 +74,25 @@ jobs:
           node-version: 24
           cache: pnpm
       - uses: ./.github/actions/install-deps
-      - run: pnpm run test:integration --shard=${{ matrix.shard }}/3
+      - run: pnpm test --shard=${{ matrix.shard }}/3
+
+  integration:
+    name: Integration tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/install-deps
+      - run: pnpm run test:integration --shard=${{ matrix.shard }}/4
 
   browser:
     name: Browser tests (by hand)

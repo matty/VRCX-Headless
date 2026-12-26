@@ -15,9 +15,11 @@ import { expect } from 'vitest';
 import { expectedRows, TABLE_OF } from '../harness/expected-rows.ts';
 import { FAKE_VRCHAT_CONFIG_JSON, FAKE_VRCHAT_REGISTRY } from '../harness/headless-client/fake-preload.ts';
 import {
+    CLOCK_CONTROL,
     createScriptedDevice,
     currentUserBody,
     fixtureLines,
+    passTime,
     waitFor,
     type DeviceLine,
     type FakeVRChat,
@@ -211,7 +213,7 @@ scenario('S9', 'A user-location frame arrives while a device session is open', a
 });
 
 scenario('S10', 'The device vanishes mid-session; later the fake shows the account offline', async () => {
-    const server = await world.own();
+    const server = await world.own({ preloads: [CLOCK_CONTROL] });
     const { fake } = await world.get();
     const client = await world.client(server);
     const lines = movedTo(fixtureLines(SHORT_SESSION)).filter((line) => line[2] !== 'vrc-quit');
@@ -227,8 +229,13 @@ scenario('S10', 'The device vanishes mid-session; later the fake shows the accou
 
     // The device is gone; VRChat shows the account offline for longer than close rule 1 needs.
     fake.pushFrame({ type: 'user-location', content: { userId: fake.account.id, location: 'offline' } });
-    await settle(CLOSE_RULE_1_MS + 5_000);
-    await waitFor(async () => (await deviceHealth(client, device.deviceId)).session === 'idle', 45_000);
+    await settle(2_000);
+    const resetClock = await passTime(server, CLOSE_RULE_1_MS + 5_000);
+    try {
+        await waitFor(async () => (await deviceHealth(client, device.deviceId)).session === 'idle', 45_000);
+    } finally {
+        resetClock();
+    }
     // The close ended the instance at the server's time: one "left" row for each player still there, recorded as the
     // server's own, so a later replay of the device's log can tell them apart.
     for (const name of stillThere) {
@@ -527,7 +534,7 @@ scenario(
     'S32',
     'The network drops long enough for close rule 1, then returns with the game still running',
     async () => {
-        const server = await world.own();
+        const server = await world.own({ preloads: [CLOCK_CONTROL] });
         const { fake } = await world.get();
         const client = await world.client(server);
         const lines = movedTo(fixtureLines(SHORT_SESSION)).filter(
@@ -536,49 +543,55 @@ scenario(
         const device = await startedDevice(server, lines, { state: { gameRunning: true, steamVRRunning: false } });
 
         fake.pushFrame({ type: 'user-location', content: { userId: fake.account.id, location: 'offline' } });
-        await settle(CLOSE_RULE_1_MS + 5_000);
-        await waitFor(async () => (await deviceHealth(client, device.deviceId)).session === 'idle', 45_000);
-        const apiRowsBefore = countRows(server, `SELECT 1 FROM gamelog_location`);
-
-        // The device returns: a new hello and its initial state reopen the session, and live lines are the session's.
-        const again = device.restart();
-        await again.start();
-        const left = movedTo(fixtureLines(SHORT_SESSION)).filter((line) => line[2] === 'player-left');
-        again.queueLines(left.map((line) => line.with(1, format(Date.now()))));
-        const replies = await again.flush();
-        expect(replies.at(-1)).toMatchObject({ acked: again.lastN });
-        expect(await deviceHealth(client, again.deviceId)).toMatchObject({ session: 'running', holdsSeat: true });
-        // The close ended each player's stay once; their leave lines after it, in the reopened session, add none.
-        for (const line of left) {
-            expect(leftRows(server, line[3])).toHaveLength(1);
-        }
-
-        // The reopened session is the server's game: VRChat reporting the account in an instance writes no world join
-        // of the API path's own, though a closed session would.
-        const location = lines.find((line) => line[2] === 'location')[3];
-        fake.pushFrame({
-            type: 'user-location',
-            content: { userId: fake.account.id, location, travelingToLocation: '' }
-        });
-        // A player joining and leaving now is stored in the instance the device is still in: the reopened session is
-        // seeded with the location the close kept, though not with its players, whose stays the close ended.
-        const file = lines.at(-1)[0];
-        const newcomer = ['Fixture S32 Newcomer', 'usr_00000000-0000-4000-d000-000000000032'];
-        again.queueLines([
-            [file, format(Date.now()), 'player-joined', ...newcomer],
-            [file, format(Date.now() + 1_000), 'player-left', ...newcomer]
-        ]);
-        await again.flush();
-        await waitFor(() => leftRows(server, newcomer[0]).length === 1, 30_000);
         await settle(2_000);
-        expect(countRows(server, `SELECT 1 FROM gamelog_location`)).toBe(apiRowsBefore);
-        expect(
-            queryRows(server, `SELECT type, location FROM gamelog_join_leave WHERE display_name = ? ORDER BY id`, [
-                newcomer[0]
-            ]).map((row) => [row.type, row.location])
-        ).toEqual([
-            ['OnPlayerJoined', location],
-            ['OnPlayerLeft', location]
-        ]);
+        // The device's times below come from this process, so its clock moves with the server's.
+        const resetClock = await passTime(server, CLOSE_RULE_1_MS + 5_000);
+        try {
+            await waitFor(async () => (await deviceHealth(client, device.deviceId)).session === 'idle', 45_000);
+            const apiRowsBefore = countRows(server, `SELECT 1 FROM gamelog_location`);
+
+            // The device returns: a new hello and its initial state reopen the session, and live lines are the session's.
+            const again = device.restart();
+            await again.start();
+            const left = movedTo(fixtureLines(SHORT_SESSION)).filter((line) => line[2] === 'player-left');
+            again.queueLines(left.map((line) => line.with(1, format(Date.now()))));
+            const replies = await again.flush();
+            expect(replies.at(-1)).toMatchObject({ acked: again.lastN });
+            expect(await deviceHealth(client, again.deviceId)).toMatchObject({ session: 'running', holdsSeat: true });
+            // The close ended each player's stay once; their leave lines after it, in the reopened session, add none.
+            for (const line of left) {
+                expect(leftRows(server, line[3])).toHaveLength(1);
+            }
+
+            // The reopened session is the server's game: VRChat reporting the account in an instance writes no world join
+            // of the API path's own, though a closed session would.
+            const location = lines.find((line) => line[2] === 'location')[3];
+            fake.pushFrame({
+                type: 'user-location',
+                content: { userId: fake.account.id, location, travelingToLocation: '' }
+            });
+            // A player joining and leaving now is stored in the instance the device is still in: the reopened session is
+            // seeded with the location the close kept, though not with its players, whose stays the close ended.
+            const file = lines.at(-1)[0];
+            const newcomer = ['Fixture S32 Newcomer', 'usr_00000000-0000-4000-d000-000000000032'];
+            again.queueLines([
+                [file, format(Date.now()), 'player-joined', ...newcomer],
+                [file, format(Date.now() + 1_000), 'player-left', ...newcomer]
+            ]);
+            await again.flush();
+            await waitFor(() => leftRows(server, newcomer[0]).length === 1, 30_000);
+            await settle(2_000);
+            expect(countRows(server, `SELECT 1 FROM gamelog_location`)).toBe(apiRowsBefore);
+            expect(
+                queryRows(server, `SELECT type, location FROM gamelog_join_leave WHERE display_name = ? ORDER BY id`, [
+                    newcomer[0]
+                ]).map((row) => [row.type, row.location])
+            ).toEqual([
+                ['OnPlayerJoined', location],
+                ['OnPlayerLeft', location]
+            ]);
+        } finally {
+            resetClock();
+        }
     }
 );
