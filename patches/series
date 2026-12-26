@@ -104,3 +104,4 @@ fork-hooks/new-ui-notifications.patch
 fork-hooks/readable-table-columns.patch
 fork-hooks/new-ui-profile.patch
 fork-hooks/nav-menu-labels-on-phone.patch
+recap/recap-tool.patch

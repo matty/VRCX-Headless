@@ -39,9 +39,13 @@ Every Vitest command of `package.json` first runs `pnpm run vrcx:stale` and refu
 
 ## The browser test
 
-`server/test/browser/web-client.browser.ts` is the only test that runs the built web bundle (`build/html-web`) in a browser, in Chromium and in Firefox. It starts the fake VRChat and the real `serve` with the harness, signs in through the bundle's own TOTP form with the server's secret, waits for the app to show the fake account's friend (signed in, friend list read) and for the network to go quiet, then opens Settings and checks that the Language names a real language. It fails on any page error, any console error, any non-2xx or failed request, and a "Something went wrong" toast. The sign-in page's two probes are the exceptions, before sign-in only: `/api/web/session/refresh` answering 401 (no session yet) and `/api/totp/setup` answering 403 (TOTP already set up).
+`server/test/browser/web-client.browser.ts` runs the built web bundle (`build/html-web`) in a browser, in Chromium and in Firefox. It starts the fake VRChat and the real `serve` with the harness, signs in through the bundle's own TOTP form with the server's secret, waits for the app to show the fake account's friend (signed in, friend list read) and for the network to go quiet, then opens Settings and checks that the Language names a real language. It fails on any page error, any console error, any non-2xx or failed request, and a "Something went wrong" toast. The sign-in page's two probes are the exceptions, before sign-in only: `/api/web/session/refresh` answering 401 (no session yet) and `/api/totp/setup` answering 403 (TOTP already set up).
 
 Its database is a real install's: settings of every stored type (strings, booleans, integers, floats, JSON arrays and objects, a table layout), the first-run welcome dismissed, two keys a stale client wrote as "[object Object]", and the last release's web bundle installed on the data volume at the server's own version. The browser opens the server as `http://vrcx-headless.test`, which each browser resolves to loopback (`playwright.config.ts`), not as `127.0.0.1`: a browser treats localhost as a secure page, but an owner opens a server over plain HTTP on its LAN address, which is not one, and lacks APIs such as `crypto.randomUUID`. The test checks the page is not a secure context. It guards three bugs nothing else could see: a request id made with `crypto.randomUUID`, which stopped the app at start on a LAN address; a server serving that older bundle over its own, whose client misread every setting (the language showed as "[object Object]", and the app stopped at start with a JSON.parse error), and the "[object Object]" values that client wrote back.
+
+### The three clients on one page
+
+`server/test/browser/recap.browser.ts` opens the Recap page in the browser client, the desktop app in headless mode and the desktop app in local mode, on the same database, and expects the same numbers. It is the only test of local mode's renderer: `desktop-app.ts` answers the native `SQLite` from the file through `server/src/db/connection.ts`, not through .NET. The page and the server run in different time zones.
 
 ### Updating from an older version
 
@@ -204,7 +208,7 @@ pnpm run soak -- [--minutes=3] [--restart-every=1] [--out=soak-report.json]
 
 ## Checked by hand
 
-The suite cannot show real VRChat or a real desktop build, and the browser test covers only sign-in, the first load, Settings and the desktop's update prompt; elsewhere the headless client stands in for both clients. These are run on a release candidate with a real account, and recorded in its pull request with the date, the build and what was seen.
+The suite cannot show real VRChat or a real desktop build, and the browser tests cover only sign-in, the first load, Settings, the desktop's update prompt and the Recap page; elsewhere the headless client stands in for both clients. These are run on a release candidate with a real account, and recorded in its pull request with the date, the build and what was seen.
 
 **On a desktop with VRChat** (both the Windows and the Linux build):
 
