@@ -97,6 +97,7 @@ export function createLink({
         transport,
         clientId,
         toast: (level, text) => actions.toast(level, text),
+        onSaving: (progress) => actions.onSaving(progress),
         state: () => state,
         timers,
         now,
