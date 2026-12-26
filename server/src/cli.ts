@@ -54,6 +54,7 @@ import {
     loadFavouritesLoaders
 } from './ingest/favourites-refresh.ts';
 import { loadRestApplyFunctions } from './ingest/rest-apply.ts';
+import { saveCompileCache } from './compile-cache.ts';
 import { startDeviceIngest } from './ingest/serve-ingest.ts';
 import { installRestObserver } from './ingest/rest-observer.ts';
 import { setServerTotp } from './http-auth.ts';
@@ -1112,6 +1113,8 @@ async function main() {
             healthLog.unref();
             server.once('close', () => clearInterval(healthLog));
             console.log(`Serving on ${useHttps ? 'https' : 'http'}://${host}:${port}. Press Ctrl-C to stop.`);
+            // After the line above, so it never delays a client waiting for the server.
+            setTimeout(saveCompileCache, 1000).unref();
 
             // One check at boot; after that the desktop clients' own update
             // checks drive this (see web-bundle.ts — deliberately no timer).

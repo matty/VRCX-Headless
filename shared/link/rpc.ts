@@ -11,7 +11,7 @@
  * before; the toasts make a failure visible where a caller drops its promise.
  */
 import { randomId as newRandomId } from './random-id.ts';
-import { decodeRpcValue, rpcReplacer } from '../protocol/codec.ts';
+import { decodeRpcValue, stringifyRpc } from '../protocol/codec.ts';
 import { CONFIG_READS, DB_MAINTENANCE_METHODS } from '../protocol/access.ts';
 import { dbManifestEntry } from '../protocol/db-manifest.ts';
 import type { LinkState, ToastLevel } from './actions.ts';
@@ -200,7 +200,7 @@ export function createLinkRpc({
         const name = `${target}.${method}`;
         const id = randomId();
         const write = !isReadCall(target, method, args);
-        const body = JSON.stringify({ target, method, args, ...extra }, rpcReplacer);
+        const body = stringifyRpc({ target, method, args, ...extra });
         const headers = { 'X-Vrcx-Client': clientId, 'X-Vrcx-Request': id };
         const timeoutMs =
             target === 'db' && DB_MAINTENANCE_METHODS.includes(method) ? null : RPC_TIMINGS.attemptTimeoutMs;

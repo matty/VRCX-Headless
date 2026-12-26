@@ -103,5 +103,10 @@ fork-hooks/new-ui-favorite-groups.patch
 fork-hooks/new-ui-notifications.patch
 fork-hooks/readable-table-columns.patch
 fork-hooks/new-ui-profile.patch
+fork-hooks/context-menus-on-demand.patch
+fork-hooks/friends-locations-single-layout.patch
 fork-hooks/nav-menu-labels-on-phone.patch
 recap/recap-tool.patch
+branding-and-versioning/app-icon.patch
+fork-hooks/dark-app-icon.patch
+fork-hooks/tray-menu.patch
