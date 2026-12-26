@@ -26,7 +26,8 @@ export type RpcTarget =
     | 'usercache'
     | 'entitycache'
     | 'apikeys'
-    | 'tempAutoAccept';
+    | 'tempAutoAccept'
+    | 'recap';
 
 /** The code of the error for a call that only reads and whose reply was lost: it may have run. */
 export const LOST_REPLY = 'lostReply';

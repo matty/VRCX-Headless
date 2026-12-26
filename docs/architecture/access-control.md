@@ -56,6 +56,7 @@ Every reply is `{ ok, result }` or `{ ok: false, error }`; a refused whole-value
 | `apikeys`        | `list`, `create`, `revoke`                                                                        | Absent unless `VRCX_API_ENABLED`; `list` returns no hashes ([`../external-api.md`](../external-api.md))                                                                   |
 | `request`        | `status`                                                                                          | What became of an earlier request ([`sync-channel.md`](sync-channel.md))                                                                                                  |
 | `tempAutoAccept` | `get`, `setEnabled`, `setUserIds`                                                                 | Type-checks its arguments (`server/src/features/temp-auto-accept.ts`)                                                                                                     |
+| `recap`          | `get`                                                                                             | Read-only. Takes one period, at most 367 days long, and answers at most 50 rows a list (`server/src/features/recap.ts`, `overlay/src/services/recap.js`)                  |
 
 The desktop main process forwards any target and method the renderer names, so these lists are enforced on the server only. `server/test/rpc-client-calls.test.ts` finds every RPC call in the fork's client code and fails when one is not on a server allow-list.
 

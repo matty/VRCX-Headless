@@ -35,6 +35,7 @@ export const ENTITYCACHE_METHODS: readonly string[] = access.ENTITYCACHE_METHODS
 export const APIKEYS_METHODS: readonly string[] = access.APIKEYS_METHODS;
 export const REQUEST_METHODS: readonly string[] = access.REQUEST_METHODS;
 export const TEMP_AUTO_ACCEPT_METHODS: readonly string[] = access.TEMP_AUTO_ACCEPT_METHODS;
+export const RECAP_METHODS: readonly string[] = access.RECAP_METHODS;
 
 /**
  * Per target, the methods a client may call: the shared lists themselves, so
@@ -49,7 +50,8 @@ export const CLIENT_TARGET_METHODS: Readonly<Record<string, readonly string[]>> 
     entitycache: ENTITYCACHE_METHODS,
     apikeys: APIKEYS_METHODS,
     request: REQUEST_METHODS,
-    tempAutoAccept: TEMP_AUTO_ACCEPT_METHODS
+    tempAutoAccept: TEMP_AUTO_ACCEPT_METHODS,
+    recap: RECAP_METHODS
 };
 
 /**

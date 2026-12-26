@@ -4,6 +4,10 @@
  * of the real `src-electron/serverConnection.js` with `electron` replaced,
  * signed in to a real `serve`. Only the native (.NET) objects are inert.
  *
+ * With `local` it is the app in local mode instead: no server, its own
+ * database behind the native `SQLite`, and VRChat (the fake) behind the
+ * native `WebApi`.
+ *
  * The app's version and sync protocol are the caller's to choose, so one
  * build can stand in for an app older or newer than its server.
  */
@@ -14,6 +18,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 
 import { PROTOCOL } from '../../../shared/protocol/version.ts';
+import { SQLiteShim } from '../../src/db/connection.ts';
 import { mintSession, nextLoginCode, repoRoot, type ServerUnderTest } from '../harness/index.ts';
 
 const RENDERER = path.join(repoRoot, 'vrcx-patched', 'build', 'html');
@@ -31,7 +36,10 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 export type DesktopAppOptions = {
-    server: ServerUnderTest;
+    /** The server it is paired with, unless `local`. */
+    server?: ServerUnderTest;
+    /** Local mode on this database, signed in to the fake, whose session `cookie` is. */
+    local?: { databasePath: string; cookie: string };
     /** The app's own version, as `app.getVersion()` answers. */
     version: string;
     /** The sync protocol the app speaks; this build's own by default. */
@@ -109,13 +117,34 @@ async function signIn(server: ServerUnderTest): Promise<string> {
     return token;
 }
 
+/** The .NET classes local mode uses and headless mode does not. */
+function localNatives({ databasePath, cookie }: DesktopAppOptions['local']) {
+    const sqlite = new SQLiteShim();
+    sqlite.open(databasePath);
+    const answers: Record<string, (...args: any[]) => unknown> = {
+        'SQLite.ExecuteJson': (sql, args) => sqlite.ExecuteJson(sql, new Map(args ?? [])),
+        'SQLite.ExecuteNonQuery': (sql, args) => sqlite.ExecuteNonQuery(sql, new Map(args ?? [])),
+        'SQLite.ExecuteInsert': (sql, args) => sqlite.ExecuteInsert(sql, new Map(args ?? [])),
+        'WebApi.ExecuteJson': async (request) => {
+            const { url, method = 'GET', headers = {}, body } = JSON.parse(request);
+            const target = new URL(url);
+            if (target.hostname !== '127.0.0.1') {
+                return JSON.stringify({ status: 404, message: '{}' });
+            }
+            const response = await fetch(target, { method, headers: { ...headers, Cookie: cookie }, body });
+            return JSON.stringify({ status: response.status, message: await response.text() });
+        }
+    };
+    return { answers, close: () => sqlite.close() };
+}
+
 /** Opens the desktop app in `page`, already paired with `server`. Call once per page. */
 export async function openDesktopApp(page: Page, options: DesktopAppOptions): Promise<DesktopApp> {
     if (!existsSync(path.join(RENDERER, 'index.html'))) {
         throw new Error('The desktop renderer is not built: run `pnpm run prod-linux`');
     }
     const { server, version, canSelfUpdate = true } = options;
-    const token = await signIn(server);
+    const native = options.local ? localNatives(options.local) : null;
     const nativeCalls: DesktopApp['nativeCalls'] = [];
     const restarts: boolean[] = [];
     const pageErrors: string[] = [];
@@ -123,7 +152,8 @@ export async function openDesktopApp(page: Page, options: DesktopAppOptions): Pr
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
     // `VRCX.json`, holding the paired server as the app stores it.
-    const storage = new Map([['VRCX_Servers', JSON.stringify([{ url: server.origin, token, isDefault: true }])]]);
+    const servers = server ? [{ url: server.origin, token: await signIn(server), isDefault: true }] : [];
+    const storage = new Map([['VRCX_Servers', JSON.stringify(servers)]]);
     const { handlers, listeners, module } = loadMainProcess(version);
     const ownProtocol = `protocol=${PROTOCOL}`;
     let spokenProtocol = `protocol=${options.protocol ?? PROTOCOL}`;
@@ -149,7 +179,7 @@ export async function openDesktopApp(page: Page, options: DesktopAppOptions): Pr
         },
         restartApp() {}
     });
-    if (!(await connection.connectDefaultServer())) {
+    if (server && !(await connection.connectDefaultServer())) {
         throw new Error('The desktop could not refresh its session with the test server');
     }
 
@@ -164,7 +194,8 @@ export async function openDesktopApp(page: Page, options: DesktopAppOptions): Pr
         'VRCXStorage.Get': (key: string) => storage.get(key) ?? '',
         'LogWatcher.Get': () => [],
         'LogWatcher.GetLogLines': () => [],
-        'LogWatcher.GetNotificationLog': () => []
+        'LogWatcher.GetNotificationLog': () => [],
+        ...native?.answers
     };
     await page.exposeFunction('mainInvoke', async (channel: string, args: any[]) => {
         if (channel === 'callDotNetMethod') {
@@ -210,14 +241,21 @@ export async function openDesktopApp(page: Page, options: DesktopAppOptions): Pr
         const electron = {
             contextBridge: { exposeInMainWorld: (name, api) => { window[name] = api; } },
             ipcRenderer: {
-                invoke: (channel, ...args) => window.mainInvoke(channel, args),
+                // Electron's IPC carries a Map, Playwright's does not: SQL arguments go as entries.
+                invoke: (channel, ...args) =>
+                    window.mainInvoke(
+                        channel,
+                        args.map((arg) =>
+                            Array.isArray(arg) ? arg.map((item) => (item instanceof Map ? [...item] : item)) : arg
+                        )
+                    ),
                 send: (channel, ...args) => void window.mainSend(channel, args),
                 on: (channel, listener) => listeners.set(channel, [...(listeners.get(channel) ?? []), listener]),
                 removeListener: (channel, listener) =>
                     listeners.set(channel, (listeners.get(channel) ?? []).filter((item) => item !== listener))
             }
         };
-        const process = { argv: ['--vrcx-mode=headless'] };
+        const process = { argv: ['--vrcx-mode=${server ? 'headless' : 'local'}'] };
         ((require, process) => { ${preload}\n })(() => electron, process);
     })();`);
 
@@ -243,6 +281,9 @@ export async function openDesktopApp(page: Page, options: DesktopAppOptions): Pr
         speakProtocol: (protocol) => {
             spokenProtocol = `protocol=${protocol}`;
         },
-        close: () => void listeners.get('vrcx-sync-close')?.({})
+        close: () => {
+            void listeners.get('vrcx-sync-close')?.({});
+            native?.close();
+        }
     };
 }
