@@ -41,16 +41,20 @@ function drawItem(item, layout) {
     return button;
 }
 
-function drawHeader({ title, subtitle, icon }) {
-    const header = element('header');
+/** Who is signed in, all of it one button that opens the window. */
+function drawHeader({ title, subtitle, open }) {
+    const header = element('button', 'header');
+    header.dataset.id = open.id;
+    header.setAttribute('role', ROLES.list);
     const picture = document.createElement('img');
-    picture.src = `../images/${icon}`;
+    picture.src = '../images/VRCX.png';
     picture.alt = '';
-    const words = element('div');
+    const words = element('span', 'words');
     words.append(element('strong', '', title));
     if (subtitle) {
         words.append(element('small', '', subtitle));
     }
+    words.append(element('span', 'open', open.label));
     header.append(picture, words);
     return header;
 }
@@ -91,6 +95,11 @@ window.vrcxTrayMenu.onShow((content) => {
     // Its whole height, also when the window is still too low for it: the border is not in scrollHeight.
     window.vrcxTrayMenu.drawn(menu.scrollHeight + 2);
 });
+
+// The window has its size: say so once it has been drawn, which is by the second frame from here.
+window.vrcxTrayMenu.onPlaced(() =>
+    requestAnimationFrame(() => requestAnimationFrame(() => window.vrcxTrayMenu.painted()))
+);
 
 menu.addEventListener('click', (event) => {
     const button = /** @type {HTMLElement} */ (event.target).closest('button');

@@ -11,7 +11,6 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 import { useFriendStore, useLaunchStore, useNotificationStore, useUiStore, useUserStore } from '../stores';
-import { isDarkIcon, setDarkIcon } from '../shared/utils/darkIcon';
 import { useCurrentInstanceStore } from '../stores/currentInstance';
 import { userRequest } from '../api';
 
@@ -120,10 +119,6 @@ export function useTrayMenu({ triggerTool }) {
                             ? [{ id: 'rejoin', label: t('tray_menu.rejoin'), show: true }]
                             : [])
                     ]
-                },
-                {
-                    layout: 'switches',
-                    items: [{ id: 'dark-icon', label: t('app_icon.dark'), checked: isDarkIcon.value }]
                 }
             ]
         };
@@ -163,8 +158,6 @@ export function useTrayMenu({ triggerTool }) {
                 return useUiStore().clearAllNotifications();
             case 'rejoin':
                 return snapshot.value && useLaunchStore().showLaunchDialog(snapshot.value.location);
-            case 'dark-icon':
-                return setDarkIcon(!isDarkIcon.value);
         }
     });
 

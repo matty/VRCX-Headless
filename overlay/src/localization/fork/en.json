@@ -25,11 +25,6 @@
         "anyway": "Go back anyway",
         "failed": "Could not go back to local mode."
     },
-    "app_icon": {
-        "dark": "Dark icon",
-        "dark_description": "A black icon with a white X, in the menu and the browser tab on this device.",
-        "dark_description_desktop": "A black icon with a white X, in the tray, the window and the menu on this device."
-    },
     "tray_menu": {
         "go_to": "Go to",
         "folders": "Folders",
