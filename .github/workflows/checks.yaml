@@ -1,0 +1,145 @@
+# Every check of a change but the server tests and the image build, which
+# server-docker.yaml runs. The jobs marked "by hand" are slow or need Windows:
+# they run only when the workflow is started from the Actions tab.
+name: Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Patches, format, lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+      # The full history shows that the pin is one of upstream's commits.
+      - uses: ./.github/actions/prepare-vrcx
+        with:
+          full-history: true
+      - run: node scripts/vrcx-patches.mts check
+      - uses: ./.github/actions/install-deps
+      # Each check runs even when an earlier one failed, so one run shows them all.
+      - run: pnpm run format:check
+        if: ${{ !cancelled() }}
+      - run: node scripts/check-fixtures.mts
+        if: ${{ !cancelled() }}
+      - run: pnpm run lint
+        if: ${{ !cancelled() }}
+      - run: pnpm run typecheck
+        if: ${{ !cancelled() }}
+      - run: pnpm run typecheck:upstream
+        if: ${{ !cancelled() }}
+      - run: node scripts/check-upstream-format.mts
+        if: ${{ !cancelled() }}
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        if: ${{ !cancelled() }}
+        with:
+          dotnet-version: '10.0.x'
+      - run: node scripts/dotnet-format.mts --check
+        if: ${{ !cancelled() }}
+
+  client:
+    name: Client tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/install-deps
+      - run: pnpm test
+
+  integration:
+    name: Integration tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/install-deps
+      - run: pnpm run test:integration --shard=${{ matrix.shard }}/3
+
+  browser:
+    name: Browser tests (by hand)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/install-deps
+      - run: pnpm exec playwright install --with-deps chromium firefox
+      - run: pnpm run test:browser
+      - run: node scripts/check-client-bundle.ts build/html-web
+      - run: node scripts/check-web-app-api.mts build/html-web
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: failure()
+        with:
+          name: browser-traces
+          path: test-results/
+          if-no-files-found: ignore
+
+  desktop:
+    name: Desktop code (by hand, ${{ matrix.os }})
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/install-deps
+        with:
+          cache-name: desktop-checks
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test tests/dotnet/VRCX.Tests -c Release
+      # Windows only: the real script host, and a check that its tests were not skipped.
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          pnpm exec vitest run --config server/vitest.config.ts windows-update-script --reporter=default --reporter=json --outputFile.json=update-test.json
+          node server/scripts/check-update-tests.ts update-test.json
+      - run: pnpm run prod-linux

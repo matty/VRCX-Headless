@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Database maintenance plus the VRChat session commands. The VRChat-session
- * commands (`login`, `whoami`, `logout`, `pipeline`) drive the real reactive
+ * commands (`login`, `whoami`, `logout`) drive the real reactive
  * stores (`src/stores/auth.js`, `src/services/websocket.js`) via
  * `./session.ts`, not a bespoke scaffold — see phase 2b step 7 in CLAUDE.md
  * for why that's worth calling out. The HTTP `serve` command arrives in
@@ -76,8 +76,7 @@ import {
     startUpdateLoopOnce,
     superviseSession,
     waitForPipelineConnected,
-    whenAccountInitialised,
-    wsState
+    whenAccountInitialised
 } from './session.ts';
 import { onClientSignedIn } from './shims/webapi.ts';
 import { createSyncHub } from './sync/hub.ts';
@@ -114,7 +113,7 @@ Database:
   info                 Show where the database lives and what version it is
   migrate [--user=ID] [--force]
                         Run the JS migration layer against the database.
-                        Refuses if \`serve\`/\`pipeline\` currently hold the
+                        Refuses if \`serve\` currently holds the
                         database's write lock, unless --force is given.
   tables               Print row counts for the main tables
   query <sql>          Run a read-only SQL query and print positional rows
@@ -124,7 +123,7 @@ Database:
                         bounded overlap fix, to clear out any "100% overlap"
                         numbers computed by the old, unbounded logic — see
                         CLAUDE.md's activity.js/clock.js patch entry. Refuses
-                        while \`serve\`/\`pipeline\` hold the write lock, same
+                        while \`serve\` holds the write lock, same
                         as \`migrate\`, since \`serve\` also caches these
                         tables in memory and won't see the reset until it
                         restarts anyway.
@@ -152,7 +151,6 @@ VRChat session:
   login                Log in to VRChat (prompts for credentials and 2FA)
   whoami               Show the currently logged-in VRChat account
   logout               Clear the stored session (keeps saved credentials)
-  pipeline             Connect to the VRChat event pipeline and stream events
 
 Transport:
   setup-totp           Set up the TOTP secret that protects the HTTP/WS
@@ -490,7 +488,7 @@ async function main() {
         const lockState = isLocked(databasePath);
         if (lockState.locked && flags.force !== true) {
             throw new Error(
-                `${databasePath} is currently held by pid ${lockState.pid} (serve/pipeline). ` +
+                `${databasePath} is currently held by pid ${lockState.pid} (serve). ` +
                     'Migrating a live database is the riskiest way to corrupt it — stop that process first, ' +
                     'or pass --force if you are certain it is safe.'
             );
@@ -526,7 +524,7 @@ async function main() {
         const lockState = isLocked(databasePath);
         if (lockState.locked && flags.force !== true) {
             throw new Error(
-                `${databasePath} is currently held by pid ${lockState.pid} (serve/pipeline). ` +
+                `${databasePath} is currently held by pid ${lockState.pid} (serve). ` +
                     'That process caches these tables in memory and would just overwrite the reset on its next write — ' +
                     'stop it first (it will rebuild correctly on restart), or pass --force to reset anyway.'
             );
@@ -579,9 +577,8 @@ async function main() {
             }
         }
         // Non-zero specifically means "a sync is needed and nobody's cut a
-        // release for it yet" — not an error — so the scheduled CI workflow
-        // (task: daily check) can key off the exit code directly, the same
-        // way `git diff --exit-code` uses its own exit code as a signal.
+        // release for it yet" — not an error — so a script can key off the exit code, as with
+        // `git diff --exit-code`.
         return result.vrcxUpdateAvailable && !result.forkReleaseAvailable ? 1 : 0;
     }
 
@@ -646,73 +643,6 @@ async function main() {
         }
     }
 
-    if (command === 'pipeline') {
-        const stop = listenForStop();
-        const databasePath = targetDatabasePath(openOptions.databasePath);
-        if (!existsSync(databasePath)) {
-            // Its usual "No VRCX database at ..." error, before the lock.
-            await openDatabase({ ...openOptions, create: false });
-        }
-        // The lock before the writer opens the file, as `serve` does.
-        await stop.during(() => waitForForeignLock(databasePath));
-        const lockLoss = lockLossSignal();
-        const writerExit = writerExitSignal();
-        acquireLock(databasePath, { onLost: lockLoss.report, fence: fenceFlag });
-        installLockReleaseOnExit(databasePath);
-        let handle: import('./db/database.ts').DatabaseHandle;
-        try {
-            assertDatabaseNotNewer(databasePath);
-            handle = await openDatabase({
-                ...openOptions,
-                create: false,
-                connection: 'worker',
-                onWriterExit: writerExit.report
-            });
-        } catch (err) {
-            releaseLock(databasePath);
-            throw err;
-        }
-        let stores: Awaited<ReturnType<typeof bootstrapSession>>['stores'];
-        try {
-            ({ stores } = await stop.during(() => bootstrapSession(handle)));
-            const user = await stop.during(() => restoreSession(stores));
-            if (!user?.id) {
-                throw new Error('Not logged in, or the stored session is no longer valid. Run `login`.');
-            }
-            await stop.during(() => waitForPipelineConnected());
-        } catch (err) {
-            if (err instanceof StartupStopped) {
-                await endStoppedStart(handle, databasePath);
-                return 0;
-            }
-            // As `serve` does: what is queued is written before the lock goes.
-            await closeAfterFailedStart(handle, databasePath);
-            throw err;
-        }
-        // Real self-rescheduling daemon loop (phase 2b step 8): friend/group
-        // refresh, DB optimize, etc. Started here rather than in
-        // bootstrapSession/mountHeadlessApp, since one-shot commands
-        // (login/whoami/logout) have no use for a recurring timer that
-        // outlives them by one tick before the process exits anyway.
-        startUpdateLoopOnce(stores);
-        console.log('Streaming pipeline events. Press Ctrl-C to stop.');
-        let lastMessageCount = wsState.messageCount;
-        const interval = setInterval(() => {
-            if (wsState.messageCount === lastMessageCount) return;
-            lastMessageCount = wsState.messageCount;
-            console.log(`pipeline messages received: ${wsState.messageCount}`);
-        }, 1000);
-        const lostLock = await waitForShutdown(stop.requested, lockLoss.lost, writerExit.exited);
-        clearInterval(interval);
-        // Same order as `serve`: producers stop, the database drains and closes, then the lock goes.
-        closeWebSocket();
-        quietShutdownErrors();
-        await shutdownDatabase(handle, { lostLock });
-        releaseLock(handle.databasePath);
-        console.log(`\nReceived ${wsState.messageCount} events (${wsState.bytesReceived} bytes)`);
-        return lostLock ? 1 : 0;
-    }
-
     if (command === 'setup-totp') {
         const handle = await openDatabase({ ...openOptions, create: false });
         try {
@@ -759,7 +689,7 @@ async function main() {
             throw err instanceof ImportError ? new Error(err.message) : err;
         }
         if (isLocked(databasePath).locked) {
-            console.log('serve/pipeline is running: the import is applied the next time serve starts.');
+            console.log('serve is running: the import is applied the next time serve starts.');
             return 0;
         }
         acquireLock(databasePath);
@@ -789,7 +719,7 @@ async function main() {
         }
 
         // Hold the write lock before the backup *and* before the listener:
-        // no other `serve`/`pipeline` can write while the snapshot is taken,
+        // no other `serve` can write while the snapshot is taken,
         // and a second instance fails here instead of after binding the port.
         // A lock left by a hard-killed container is waited out first.
         await stop.during(() => waitForForeignLock(databasePath));

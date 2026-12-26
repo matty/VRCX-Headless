@@ -42,7 +42,6 @@ const MAX_ARGUMENTS: ReadonlyMap<string, number> = new Map([
         'login',
         'whoami',
         'logout',
-        'pipeline',
         'setup-totp',
         'serve'
     ].map((command): [string, number] => [command, 0])

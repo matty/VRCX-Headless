@@ -60,10 +60,10 @@ index 31cf1043bcabe41d8c2bc128b4f439211af0db4f..570290b1f366086813e41d3656510763
  
      // Fork: gate on an already-connected, still-valid server session
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 1ea38435decd163f0c256d989eb8acefaaa03052..c366615c599732488691c4ecc037395ce56cfe15 100644
+index a1c64706eebfb79b59164771aac8328b0ce7ae86..c779906ec39e676fd2317f913ecc19ab87e3d6de 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -91,6 +91,8 @@ const validChannels = ['launch-command'];
+@@ -90,6 +90,8 @@ const validChannels = ['launch-command'];
  
  contextBridge.exposeInMainWorld('electron', {
      getArch: () => ipcRenderer.invoke('app:getArch'),
@@ -73,7 +73,7 @@ index 1ea38435decd163f0c256d989eb8acefaaa03052..c366615c599732488691c4ecc037395c
      getNoUpdater: () => ipcRenderer.invoke('app:getNoUpdater'),
      getCanSelfUpdate: () => ipcRenderer.invoke('app:getCanSelfUpdate'),
 diff --git a/src/stores/notification/index.js b/src/stores/notification/index.js
-index d1529660406f8e1ef6853b7d5e9b145487238f55..9727dbfd009afe538b7f09b2290bfaaf29172ae1 100644
+index b19632fc7c75c1299fabb1c04c005097e9cb0eb4..690c63d0d6f2798bba55d42c2d4a886568e9d934 100644
 --- a/src/stores/notification/index.js
 +++ b/src/stores/notification/index.js
 @@ -28,6 +28,7 @@ import {
@@ -84,7 +84,7 @@ index d1529660406f8e1ef6853b7d5e9b145487238f55..9727dbfd009afe538b7f09b2290bfaaf
  import { useGameLogNotifications } from './gameLogNotifications'; // fork
  import { AppDebug } from '../../services/appConfig';
  import { createOverlayDispatch } from './overlayDispatch';
-@@ -298,11 +299,14 @@ export const useNotificationStore = defineStore('Notification', () => {
+@@ -287,11 +288,14 @@ export const useNotificationStore = defineStore('Notification', () => {
          if (ref.type === 'friendRequest' && generalSettingsStore.autoDeclineFriendRequests) {
              handleAutoDeclineFriendRequest(ref);
          }
@@ -101,7 +101,7 @@ index d1529660406f8e1ef6853b7d5e9b145487238f55..9727dbfd009afe538b7f09b2290bfaaf
              return;
          }
  
-@@ -321,13 +325,14 @@ export const useNotificationStore = defineStore('Notification', () => {
+@@ -310,13 +314,14 @@ export const useNotificationStore = defineStore('Notification', () => {
              return;
          }
          if (

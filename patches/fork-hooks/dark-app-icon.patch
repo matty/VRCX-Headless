@@ -117,10 +117,10 @@ index 701a488c02fe160694ba0902779b60cff5e67956..1a03307b7dc6e9c3dcd10d85e0dbf014
      console.log('Home path:', homePath);
      console.log('AppImage path:', appImagePath);
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index a4ae08eb2042510dbccc6897904dbd275bef66fd..fb639e0f2e217963225f0f580a457f843e31f428 100644
+index 2c89959f828834d2ae43f4de92c4c8dedf544f1f..66555db05c96a4fd28ce11dbb53fe24ad2aa8e7c 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -120,6 +120,7 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -119,6 +119,7 @@ contextBridge.exposeInMainWorld('electron', {
      // Fork: the New UI's own title bar (windowFrame.js)
      setWindowFrame: (custom) => ipcRenderer.invoke('vrcx-window-frame-set', custom),
      windowAction: (action) => ipcRenderer.invoke('vrcx-window-action', action),

@@ -1,7 +1,6 @@
 /**
  * Fork: the game log as a second source for notifications. The live path
- * records when the game received each notification and recovers invite-family
- * ones the pipeline never delivered; the backfill replays the last days of
+ * recovers invite-family ones the pipeline never delivered; the backfill replays the last days of
  * logs after login. Moved out of `src/stores/notification/index.js` unchanged
  * (AGENTS.md §2, invariant 7); the store calls it once from its setup.
  */
@@ -11,7 +10,7 @@ import { parseLogNotification } from '../../shared/utils/gameLogNotification';
 import { isResyncing } from '../../shared/utils/resyncState';
 
 // Fork-only (CLAUDE.md §5): the game log as a second source for notifications.
-// Only the invite family is recovered from it; other types just get their delivery timing recorded.
+// Only the invite family is recovered from it.
 const GAME_LOG_RECOVERABLE_TYPES = new Set(['invite', 'requestInvite', 'inviteResponse', 'requestInviteResponse']);
 // A log line this fresh is a live miss worth a toast; older ones are recovered quietly.
 const GAME_LOG_LIVE_WINDOW_MS = 2 * 60 * 1000;
@@ -24,7 +23,7 @@ const GAME_LOG_BACKFILL_DAYS = 14;
  *     notificationTable: import('vue').Ref<{ data: any[] }>;
  *     unseenNotifications: import('vue').Ref<string[]>;
  *     applyNotification: (json: object) => any;
- *     handleNotification: (args: { json: object; fromGameLog?: boolean }) => void;
+ *     handleNotification: (args: { json: object }) => void;
  * }} store
  */
 export function useGameLogNotifications({
@@ -54,16 +53,6 @@ export function useGameLogNotifications({
         }
         const alreadyKnown = () => notificationTable.value.data.some((n) => n.id === json.id);
         try {
-            database
-                .recordNotificationDelivery({
-                    id: json.id,
-                    type: json.type,
-                    senderUsername: json.senderUsername,
-                    createdAt: json.created_at,
-                    source: 'log',
-                    at: gameLog.dt
-                })
-                .catch(() => {});
             if (
                 !GAME_LOG_RECOVERABLE_TYPES.has(json.type) ||
                 json.senderUserId === userStore.currentUser.id ||
@@ -75,7 +64,7 @@ export function useGameLogNotifications({
             }
             console.warn('Recovered a notification the pipeline never delivered, from the game log:', json);
             if (Date.now() - Date.parse(gameLog.dt) < GAME_LOG_LIVE_WINDOW_MS) {
-                handleNotification({ json, fromGameLog: true });
+                handleNotification({ json });
                 // Added just now, with no await since it was found missing: it is this call's.
                 return notificationTable.value.data.find((n) => n.id === json.id);
             }

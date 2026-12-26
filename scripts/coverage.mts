@@ -2,7 +2,7 @@
 /**
  * Runs both test suites with coverage and enforces the fork's floors: overall
  * coverage per suite, and changed-line coverage for the change being checked.
- * CI runs this (`.github/workflows/coverage.yaml`); run it locally the same way.
+ * Run it by hand; no workflow does.
  *
  * Usage: `node scripts/coverage.mts [--base=<ref>]`
  *

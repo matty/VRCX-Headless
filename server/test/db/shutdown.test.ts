@@ -1,5 +1,5 @@
 /**
- * How the database closes on the way out of `serve` and `pipeline`: what is
+ * How the database closes on the way out of `serve`: what is
  * queued is written within a deadline, what is left after it fails, an open
  * transaction is rolled back, a worker that does not answer is terminated,
  * and a fenced database waits for nothing.

@@ -126,8 +126,7 @@ describe('classifyFile', () => {
             'src/views/PlayerList/__tests__/columns.test.js',
             '.github/workflows/release-plan.yaml',
             'build-scripts/rename-builds.js',
-            'packaging/arch/PKGBUILD',
-            'packaging/arch/release-assets'
+            'packaging/windows/verify-installer.ps1'
         ]) {
             expect(classifyFile(file), file).toBe('none');
         }
@@ -155,8 +154,6 @@ describe('classifyFile', () => {
             'scripts/git-hooks.mts',
             'tsconfig.json',
             'tsconfig.upstream-contract.json',
-            'knip.json',
-            '.dependency-cruiser.cjs',
             'server/vitest.config.ts',
             'server/vitest.integration.config.ts',
             'server/src/upstream/game-log.d.ts',

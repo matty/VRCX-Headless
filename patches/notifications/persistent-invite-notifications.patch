@@ -45,10 +45,10 @@ index 05de45cc2b1c1b5ec411e188f2f8d5fd9d64032d..c2b9cba8f8f42c70742e34d0fbd8aa12
          activeNotification.close();
      }
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 250a58830e01b60845ee6379f6d1b466f9f7c17e..abc312d6990f3e5d36074a3f2adbe6f078a4d04c 100644
+index 1bc74b20faf15a3fec36b3fe7fd6642d67a6a203..0d952b056678a2bbeab1f44f0a6e77fdc4b85e04 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -103,7 +103,8 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -102,7 +102,8 @@ contextBridge.exposeInMainWorld('electron', {
      onWindowPositionChanged: (callback) => registerManagedListener('setWindowPosition', callback),
      onWindowSizeChanged: (callback) => registerManagedListener('setWindowSize', callback),
      onWindowStateChange: (callback) => registerManagedListener('setWindowState', callback),

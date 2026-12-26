@@ -108,8 +108,7 @@ describe('the device routes', () => {
     it.each([
         ['vrcx-device-hello', 'hello'],
         ['vrcx-device-events', 'events'],
-        ['vrcx-device-release-seat', 'release-seat'],
-        ['vrcx-device-forget', 'forget']
+        ['vrcx-device-release-seat', 'release-seat']
     ])('%s posts to /api/device/%s with the bearer token and no cookie', async (channel, route) => {
         reply = async () => Response.json({ released: true }, { headers: { 'Retry-After': '5' } });
         const answer = await invoke(channel, { deviceId: 'dev' });

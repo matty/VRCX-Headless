@@ -56,9 +56,9 @@ await client.stop();
 
 ## Scenarios
 
-`server/test/scenarios/` holds S1 to S45 (S28 is a release-candidate checklist in `docs/release.md`, not a test), grouped by what they test: `access-control`, `database`, `sync`, `gate` and `device`. Each file calls `scenario(id, title, body)`; `setup.ts`'s `scenarioServer()` starts the file's fake, template and server when a scenario first asks, so a file whose scenarios are all skipped starts nothing.
+`server/test/scenarios/` holds S1 to S45 (there is no S28), grouped by what they test: `access-control`, `database`, `sync`, `gate` and `device`. Each file calls `scenario(id, title, body)`; `setup.ts`'s `scenarioServer()` starts the file's fake, template and server when a scenario first asks, so a file whose scenarios are all skipped starts nothing.
 
-`status.ts` has a row for each scenario, marking the three that need the large database; those run nightly, the rest on every pull request. `status.test.ts` checks every row is registered once, in one file. A pull request labelled `scenarios:all` runs every scenario. Scenarios that need a long wait use the feature's own times (close rule 1's 60 s); anything longer belongs in the soak or the benchmarks, not here.
+`status.ts` has a row for each scenario, marking the three that need the large database; those run only with `VRCX_SCENARIO_RUN=nightly` or `all`, the rest on every pull request. `status.test.ts` checks every row is registered once, in one file. Scenarios that need a long wait use the feature's own times (close rule 1's 60 s); anything longer belongs in the soak or the benchmarks, not here.
 
 ## The scripted device
 

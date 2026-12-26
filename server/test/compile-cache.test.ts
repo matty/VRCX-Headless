@@ -12,14 +12,11 @@ const run = (args: string[], env: NodeJS.ProcessEnv = {}) => {
 };
 
 describe('enableServerCompileCache', () => {
-    it.each([['serve'], ['pipeline'], ['--log-level=debug', 'serve']])(
-        'keeps it in the data directory for %s',
-        (...args) => {
-            const { directory, enable } = run(args);
-            expect(directory).toBe(path.join(resolveAppDataDirectory(), COMPILE_CACHE_DIR_NAME));
-            expect(enable).toHaveBeenCalledWith(directory);
-        }
-    );
+    it.each([['serve'], ['--log-level=debug', 'serve']])('keeps it in the data directory for %s', (...args) => {
+        const { directory, enable } = run(args);
+        expect(directory).toBe(path.join(resolveAppDataDirectory(), COMPILE_CACHE_DIR_NAME));
+        expect(enable).toHaveBeenCalledWith(directory);
+    });
 
     it('leaves the short commands alone', () => {
         expect(run(['info']).enable).not.toHaveBeenCalled();

@@ -82,7 +82,7 @@ index 4a1ab98abf05f799ac179354522409d70bd0b8b3..2e90ce363586d79e290ee44630926084
              loadRealApp();
          } else {
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 95c6dfab86483cf1c46f4c2dd8823d1634d53627..2c0d2fe12334453e0c895fa768173501cdea0d05 100644
+index 832bfae53d0e771d1941de1ccd78ff509dc40a7c..aebb2d14ef3f9979083b8eb72502f806ea8df80f 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
 @@ -44,6 +44,17 @@ contextBridge.exposeInMainWorld('interopApi', {

@@ -138,7 +138,7 @@ index 3f921003d56af504bbe20fca0f975447092be904..102331f108f1d8a23396effda096e8ef
  
      const { state, userDialog, applyUserDialogLocation, checkNote } = userStore;
 diff --git a/src/stores/notification/index.js b/src/stores/notification/index.js
-index 77c0eed0702e5544744ccdd52e32b78b9012ac25..5b0acc1aaaf11bff8aa8978761f49d564225c4c9 100644
+index 82cafbb28d21d215743d946330b0f70d42dcb5da..cf588d136a3dd59c0f3b902050221c031f33f28a 100644
 --- a/src/stores/notification/index.js
 +++ b/src/stores/notification/index.js
 @@ -30,6 +30,7 @@ import { database, dbVars } from '../../services/database';
@@ -149,7 +149,7 @@ index 77c0eed0702e5544744ccdd52e32b78b9012ac25..5b0acc1aaaf11bff8aa8978761f49d56
  import { AppDebug } from '../../services/appConfig';
  import { createOverlayDispatch } from './overlayDispatch';
  import { flashWindow } from '../../shared/utils/base/ui';
-@@ -865,6 +866,9 @@ export const useNotificationStore = defineStore('Notification', () => {
+@@ -854,6 +855,9 @@ export const useNotificationStore = defineStore('Notification', () => {
       * @param {object} noty
       */
      function playNotyAlarm(noty) {
@@ -159,7 +159,7 @@ index 77c0eed0702e5544744ccdd52e32b78b9012ac25..5b0acc1aaaf11bff8aa8978761f49d56
          if (!watchState.isFriendsLoaded) {
              return;
          }
-@@ -884,6 +888,9 @@ export const useNotificationStore = defineStore('Notification', () => {
+@@ -873,6 +877,9 @@ export const useNotificationStore = defineStore('Notification', () => {
       * @param noty
       */
      function playNoty(noty) {

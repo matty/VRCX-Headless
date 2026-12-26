@@ -1304,7 +1304,6 @@ ipcMain.handle('vrcx-device-hello', (_event, body) =>
 );
 ipcMain.handle('vrcx-device-events', (_event, body) => postDevice('events', body));
 ipcMain.handle('vrcx-device-release-seat', (_event, body) => postDevice('release-seat', body));
-ipcMain.handle('vrcx-device-forget', (_event, body) => postDevice('forget', body));
 
 /** The server's `/api/health`, for the seat line in the status bar; null when it cannot be read. */
 ipcMain.handle('vrcx-server-health', async () => {

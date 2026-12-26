@@ -1,6 +1,6 @@
 /**
  * A single-writer lock for `VRCX.sqlite3`, held by whichever long-running
- * process (`serve`, `pipeline`) currently owns the VRChat pipeline
+ * process (`serve`) currently owns the VRChat pipeline
  * connection. SQLite/WAL itself gives no exclusivity signal to build this
  * on — `server/src/db/connection.ts` deliberately uses `locking_mode=NORMAL`
  * (ported from `Dotnet/SQLite.cs`'s own connection string) so short-lived
@@ -11,7 +11,7 @@
  * dependency (throws `EEXIST` if another lock is already there).
  *
  * This only protects against *this fork's own* processes stepping on each
- * other (two `serve`s, or `serve` + `pipeline`, against the same file) —
+ * other (two `serve`s against the same file) —
  * it can't stop an old, unmodified upstream desktop build from opening the
  * same `VRCX.sqlite3` directly, since that build has no idea this lockfile
  * convention exists. That gap is exactly what CLAUDE.md's own "back up
@@ -58,8 +58,8 @@
  *
  * A holder that finds its lock taken over anyway (the whole process was
  * paused for over `STALE_AFTER_MS`: a suspended VM, a stopped container)
- * tells its owner through `acquireLock`'s `onLost`, and `serve`/`pipeline`
- * shut down: two processes must not keep writing one database.
+ * tells its owner through `acquireLock`'s `onLost`, and `serve`
+ * shuts down: two processes must not keep writing one database.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -312,7 +312,7 @@ function heldError(databasePath: string, record: LockRecord | null): Error {
             : '';
     return new Error(
         `Another process already has ${databasePath} open (pid ${record?.pid ?? 'unknown'}${where}). ` +
-            'Only one `serve`/`pipeline` can run against a database at a time. ' +
+            'Only one `serve` can run against a database at a time. ' +
             `If you are sure nothing else is using it, delete ${lockPathFor(databasePath)}.`
     );
 }

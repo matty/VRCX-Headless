@@ -24,7 +24,7 @@
  * are recorded without a body), but the copy should be treated like the
  * database itself. A snapshot whose record cannot be emptied is discarded
  * for a raw copy too, rather than leaving no backup. `serve` takes the database write lock before
- * calling this, so no other `serve`/`pipeline` can be writing to it during
+ * calling this, so no other `serve` can be writing to it during
  * the copy.
  *
  * Why gzip: a VRCX database is mostly text, so it compresses to a small

@@ -34,9 +34,6 @@
  */
 import type { LinkActions, ResyncForm } from './actions.ts';
 
-/** Message types held while a resync runs, and delivered when it ends. */
-export const HELD_TYPES = new Set(['vrc', 'observed', 'row', 'changed', 'notification', 'notice', 'config']);
-
 export const RESYNC_LIMITS = {
     /**
      * A hold larger than this, the size of the hub's own buffer, is dropped and the resync starts again. Its age has no

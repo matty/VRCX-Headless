@@ -314,7 +314,7 @@ const EXEMPT: (Site & { reason: string })[] = [
         file: 'stores/notification/gameLogNotifications.js',
         in: 'handleGameLogNotification',
         call: 'handleNotification',
-        argument: '{ json, fromGameLog: true }',
+        argument: '{ json }',
         reason: 'a notification read from the game log'
     }
 ];

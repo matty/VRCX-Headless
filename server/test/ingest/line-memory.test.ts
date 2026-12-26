@@ -43,7 +43,6 @@ const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
 
 beforeEach(() => {
     stores.user.currentUser.id = 'usr_00000000-0000-0000-0000-000000000001';
-    vi.spyOn(database, 'recordNotificationDelivery').mockResolvedValue(undefined);
     vi.spyOn(database, 'hasNotification').mockResolvedValue(false);
     vi.spyOn(database, 'addNotificationToDatabase').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => {});

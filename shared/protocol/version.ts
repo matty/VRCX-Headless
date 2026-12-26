@@ -36,22 +36,3 @@ export function parseMajorMinor(version: string): string | null {
     const match = /^(\d+)\.(\d+)(?:\.|$)/.exec(version);
     return match ? `${match[1]}.${match[2]}` : null;
 }
-
-/**
- * Orders two MAJOR.MINOR strings numerically: negative when `a` is older,
- * positive when newer, 0 when equal. A string that is not a MAJOR.MINOR sorts
- * before every one that is, so an unknown version is treated as the oldest.
- */
-export function compareMajorMinor(a: string, b: string): number {
-    const left = splitMajorMinor(a);
-    const right = splitMajorMinor(b);
-    if (!left || !right) {
-        return (left ? 1 : 0) - (right ? 1 : 0);
-    }
-    return left[0] - right[0] || left[1] - right[1];
-}
-
-function splitMajorMinor(value: string): [number, number] | null {
-    const match = /^(\d+)\.(\d+)$/.exec(value);
-    return match ? [Number(match[1]), Number(match[2])] : null;
-}

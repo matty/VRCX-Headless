@@ -7,8 +7,7 @@
  * the latest upstream VRCX version" is just "does any fork release tag start
  * with `v<latestVrcxVersion, dots stripped>.`".
  *
- * Used by the `check-update` CLI command, for a human or for the scheduled
- * CI workflow that opens an issue when a sync is needed.
+ * Used by the `check-update` CLI command.
  */
 import { URLSearchParams } from 'node:url';
 
@@ -21,18 +20,10 @@ const FORK_REPO = DEFAULT_FORK_REPO;
 
 // Upstream cuts a release roughly every few weeks (CLAUDE.md §6) — this just
 // needs to avoid hammering GitHub's unauthenticated rate limit (60/hr/IP) on
-// every CI run, not track changes in near-real-time.
+// every run, not track changes in near-real-time.
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 let cached: { result: Awaited<ReturnType<typeof computeUpdateStatus>>; at: number } | null = null;
-
-/**
- * The label the scheduled CI workflow (task: daily check) searches for
- * before opening a new issue, so a sync that's still pending after several
- * days doesn't accumulate a duplicate issue on every run — one label
- * constant shared between "what to search for" and "what to tag it with".
- */
-export const ISSUE_LABEL = 'upstream-sync-needed';
 
 /**
  * Raw title/body (for `gh issue create --title --body`, or anything else
@@ -102,9 +93,7 @@ async function computeUpdateStatus(): Promise<{
 }
 
 /**
- * @param [options] `force` bypasses the cache — the
- *   CI workflow (task: daily check) wants a fresh answer every run, not
- *   whatever an unrelated `serve` process happened to cache hours ago.
+ * @param [options] `force` bypasses the cache
  */
 export async function checkForUpdate({ force = false }: { force?: boolean } = {}): Promise<
     Awaited<ReturnType<typeof computeUpdateStatus>>

@@ -85,5 +85,5 @@ The certificate is at `~/.config/VRCX/custom-ca.pem`; the `.desktop` file is nor
 
 ## CI
 
-- `.github/workflows/client-desktop.yaml` (pushes and PRs touching client code): builds the .NET side, the Vue app and the x64 AppImage, boots it under `xvfb-run` to check it starts, uploads it as an artifact, and builds both client bundles on Windows too. No signing, no publishing.
+- `.github/workflows/checks.yaml`: the client tests on every pull request, and, when started by hand, the .NET tests and the desktop bundle on Linux and Windows. It does not package the app or boot it.
 - `.github/workflows/desktop-release.yaml`: the release build, on a release tag ([`docs/release.md`](../docs/release.md)).

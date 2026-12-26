@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildServerVersion } from '../../src/globals.ts';
-import { CLOSE_CODES, compareMajorMinor, parseMajorMinor, PROTOCOL } from '../../../shared/protocol/version.ts';
+import { CLOSE_CODES, parseMajorMinor, PROTOCOL } from '../../../shared/protocol/version.ts';
 
 describe('parseMajorMinor', () => {
     it.each([
@@ -15,28 +15,6 @@ describe('parseMajorMinor', () => {
 
     it.each(['', 'test', '20261114', 'v20261114.1.0', '20261114.x.0'])('refuses %j', (version) => {
         expect(parseMajorMinor(version)).toBeNull();
-    });
-});
-
-describe('compareMajorMinor', () => {
-    it('orders the minor numerically, not as text', () => {
-        expect(compareMajorMinor('20261114.9', '20261114.10')).toBeLessThan(0);
-        expect(compareMajorMinor('20261114.10', '20261114.9')).toBeGreaterThan(0);
-    });
-
-    it('orders by the major first', () => {
-        expect(compareMajorMinor('20261114.30', '20261201.1')).toBeLessThan(0);
-        expect(compareMajorMinor('20261201.1', '20261114.30')).toBeGreaterThan(0);
-    });
-
-    it('calls equal versions equal', () => {
-        expect(compareMajorMinor('20261114.10', '20261114.10')).toBe(0);
-    });
-
-    it('sorts a malformed version before every real one', () => {
-        expect(compareMajorMinor('test', '20261114.1')).toBeLessThan(0);
-        expect(compareMajorMinor('20261114.1', 'test')).toBeGreaterThan(0);
-        expect(compareMajorMinor('test', 'other')).toBe(0);
     });
 });
 

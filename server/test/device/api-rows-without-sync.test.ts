@@ -1,5 +1,5 @@
 /**
- * A command that opens the database with no sync channel (`pipeline`) still
+ * A command that opens the database with no sync channel (`login`) still
  * records the world joins it writes from VRChat's API. In a file of its own:
  * the data layer is one module per process, and a database opened with a
  * sync channel first would have installed the recorder already.

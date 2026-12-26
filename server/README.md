@@ -171,11 +171,10 @@ pnpm run server -- login
 - `migrate [--user=usr_…]`: run VRCX's migration layer
 - `tables`: row counts per table
 - `query "SELECT …"`: read-only query, positional rows
-- `reset-activity-cache [--force]`: wipe the cached Activity/Overlap tables (they rebuild from the game log and feed). Refuses while `serve`/`pipeline` hold the write lock
+- `reset-activity-cache [--force]`: wipe the cached Activity/Overlap tables (they rebuild from the game log and feed). Refuses while `serve` holds the write lock
 - `check-update [--force] [--json]`: is there a newer upstream VRCX release, and does this fork have a matching one? Exits 1 when a sync is needed and no fork release exists; `--force` bypasses the 6 h cache
 - `update-web-bundle [--force]`: install the newest web client bundle now (`--force` bypasses the 30-minute cache)
 - `login` / `whoami` / `logout`: VRChat session (`logout` keeps saved credentials). `login` runs its database work on a worker thread, as `serve` does, but takes no write lock
-- `pipeline`: stream VRChat pipeline events
 - `setup-totp`: set the TOTP secret protecting `serve`
 - `import <file>`: replace this server's database with a desktop `VRCX.sqlite3` (see [Importing a desktop database](#importing-a-desktop-database))
 - `serve`: start the HTTP/WS server and the `updateLoop` daemon
@@ -289,7 +288,7 @@ Before opening the database (and so before migrations), `serve` writes a gzip-co
 - The HTTP listener starts before the copy and holds requests until the database is open, so clients wait instead of failing.
 - An old copy is deleted only after the new one is on disk. Copies stay on the same volume; they are not off-machine backups.
 
-A database that a newer server has migrated is refused: an older `serve`, `pipeline` or `login` exits with code 1, changing neither the database nor `backups/`. Update the server, or restore a copy made before the newer one first ran. This compares upstream VRCX's schema version only. The fork's own tables have no version, so going back to an older server whose fork tables differ is not noticed.
+A database that a newer server has migrated is refused: an older `serve` or `login` exits with code 1, changing neither the database nor `backups/`. Update the server, or restore a copy made before the newer one first ran. This compares upstream VRCX's schema version only. The fork's own tables have no version, so going back to an older server whose fork tables differ is not noticed.
 
 To restore: stop the server, delete `-wal`/`-shm` (or SQLite replays the old WAL over the restored file), and decompress a snapshot:
 
@@ -330,7 +329,7 @@ Cookies and saved credentials use the .NET app's format, so both can read the fi
 
 > **Back up `VRCX.sqlite3` before pointing the server at a real install**, and never run the desktop app and the server on the same file at once. VRCX assumes it is the only writer.
 
-`serve` and `pipeline` take an exclusive lock (`<database>.lock`, a PID file) when they open the database, so a second one on the same file refuses to start ("already running (pid N)"). `migrate` refuses to run under a live writer unless `--force`. A symbolic link to the database file counts as the file it points to: the lock, `backups/` and a staged import sit next to that file, whichever name the server was given. The lock is released on a clean shutdown and cleaned up after a crash. It also works between containers sharing a volume: the holder refreshes it every 10 s, and another container's lock counts as held until it has gone 60 s without a refresh, so after a hard kill (`docker kill`, OOM, power loss) the restarted `serve` waits up to a minute. If a server finds its lock taken over (e.g. the process was suspended for over a minute), it exits non-zero rather than write alongside the new holder. Delete `<database>.lock` by hand only if you're sure nothing uses the database. An upstream desktop build knows nothing of this lock, hence the warning above.
+`serve` takes an exclusive lock (`<database>.lock`, a PID file) when it opens the database, so a second one on the same file refuses to start ("already running (pid N)"). `migrate` refuses to run under a live writer unless `--force`. A symbolic link to the database file counts as the file it points to: the lock, `backups/` and a staged import sit next to that file, whichever name the server was given. The lock is released on a clean shutdown and cleaned up after a crash. It also works between containers sharing a volume: the holder refreshes it every 10 s, and another container's lock counts as held until it has gone 60 s without a refresh, so after a hard kill (`docker kill`, OOM, power loss) the restarted `serve` waits up to a minute. If a server finds its lock taken over (e.g. the process was suspended for over a minute), it exits non-zero rather than write alongside the new holder. Delete `<database>.lock` by hand only if you're sure nothing uses the database. An upstream desktop build knows nothing of this lock, hence the warning above.
 
 A stop during start-up (a wait for another container's lock, a migration, VRChat not answering) ends it the same way, releasing the lock. If a schema upgrade fails (a full disk, say), `serve` and the other commands that sign in exit with code 1 instead of running on the old schema, and the next start tries again.
 

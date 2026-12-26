@@ -237,7 +237,7 @@ describe('a database a newer server has migrated', () => {
         writeFileSync(path.join(backups(), 'VRCX-2026-01-01T00-00-00-000Z.sqlite3.gz'), 'the good copy');
     });
 
-    it.each(['serve', 'pipeline', 'login'])('is refused by %s, untouched, its backups too', async (command) => {
+    it.each(['serve', 'login'])('is refused by %s, untouched, its backups too', async (command) => {
         const before = readFileSync(scratch.databasePath);
         const env = {
             VRCX_DB_BACKUPS: '1',
@@ -296,7 +296,7 @@ describe.skipIf(process.platform === 'win32')('SIGTERM during start-up', () => {
         }
     }
 
-    it.each(['serve', 'pipeline'])('stops %s cleanly while VRChat does not answer', async (command) => {
+    it('stops serve cleanly while VRChat does not answer', async () => {
         let asked = false;
         const silent = await startFakeVRChat({ friends: [FRIEND], account: fake.account });
         silent.setRoute('GET /api/1/auth/user', () => {
@@ -313,7 +313,7 @@ describe.skipIf(process.platform === 'win32')('SIGTERM during start-up', () => {
             }
         });
         try {
-            const { code, ms } = await stopDuringStart(command, () => asked);
+            const { code, ms } = await stopDuringStart('serve', () => asked);
             expect(code).toBe(0);
             expect(ms).toBeLessThan(9_000);
             expect(existsSync(`${scratch.databasePath}.lock`)).toBe(false);

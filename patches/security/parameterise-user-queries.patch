@@ -207,7 +207,7 @@ index 63a2b777a659da7e632ba1719acd90341309f3f2..cfa7b35e6fd39ea8a2da431cbb13a5a9
      },
  
 diff --git a/src/services/database/notifications.js b/src/services/database/notifications.js
-index a7c07536450eb8ae4d01aa835240a47cfff3b4f2..289f2d4f77cd875ee227f3c007e8e2caa9a417fa 100644
+index 9060686012d1ed90c25a7b2ae426316f0d3e93b7..00be96a110221951bc65324f6763d02c86059cf5 100644
 --- a/src/services/database/notifications.js
 +++ b/src/services/database/notifications.js
 @@ -45,7 +45,7 @@ const notifications = {

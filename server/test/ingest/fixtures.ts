@@ -330,15 +330,6 @@ export async function ingestWorld(options: Partial<DeviceIngestOptions> = {}) {
         notificationsReady: () => fake.settings.signedIn,
         async handleGameLogNotification(gameLog: { dt: string; json: string }) {
             notifications.push(gameLog);
-            // As the fork's source does: it records when the game received the notification.
-            await db.handle.database.recordNotificationDelivery({
-                id: JSON.parse(gameLog.json).id,
-                type: 'invite',
-                senderUsername: '',
-                createdAt: gameLog.dt,
-                source: 'log',
-                at: gameLog.dt
-            });
         }
     });
     const newChannel = () =>

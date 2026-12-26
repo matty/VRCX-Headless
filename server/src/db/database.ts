@@ -162,7 +162,7 @@ export async function openDatabase(
     let publishChanged: ((set: ChangedSet) => void) | undefined;
     if (options.readOnly !== true) {
         // Beneath `feed-dedup`, so a duplicate it collapses publishes nothing.
-        // Installed without a sync channel too (`pipeline`), so the world joins
+        // Installed without a sync channel too (`login`), so the world joins
         // a command writes from the API are recorded all the same.
         const gate = installCommitGate(database, options.publish ?? (() => {}), {
             // A direct connection has stored each statement by the time it returns.

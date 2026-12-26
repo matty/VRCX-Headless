@@ -149,7 +149,7 @@ export function installCloseEventPolyfill() {
  * `src/services/websocket.js:82`, which makes the identical bare
  * `new WebSocket(url)` call. Invariant 1 forbids editing that call site, so
  * this wraps the *global* constructor instead — confirmed live (2026-08-14):
- * `pipeline` failed with a `WebSocket Error` toast every 5s exactly like the
+ * the connection failed with a `WebSocket Error` toast every 5s exactly like the
  * original bug, until this was added.
  *
  * Only patches the zero-options call shape (`new WebSocket(url)`), which is
@@ -774,7 +774,7 @@ export function installNarrowWindowPolyfill() {
  * (the tab logs it and keeps running). Node does not share that default: an
  * unhandled rejection with no listener registered crashes the whole process
  * (`node:internal/process/promises`'s own `triggerUncaughtException`). `serve`
- * and `pipeline` are meant to be long-running, and `src/**`'s reactive,
+ * is meant to be long-running, and `src/**`'s reactive,
  * watcher-driven store graph (§8's phase 2b write-up — logins, relogins and
  * auto-login retries all run through `watch()` callbacks Vue itself invokes,
  * not something a caller can wrap in try/catch) produces exactly this shape

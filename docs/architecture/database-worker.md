@@ -6,7 +6,7 @@ How the server runs SQLite off its event loop, and the rules that keep statement
 
 `node:sqlite` is synchronous and Node has no asynchronous API for it, so a statement on the main thread holds the thread that also serves the pipeline, the timers and every client. On the main thread, one slow statement (a large read, a `VACUUM`, a checkpoint) would delay everything behind it. A `worker_threads` worker is the way to get the SQL off the loop with the driver Node ships.
 
-The long-running commands (`serve`, `pipeline`) and `login` open the database on the writer worker. Upstream's data layer is unchanged: `src/services/sqlite.js`, the only caller of `window.SQLite`, already awaits every call, so `window.SQLite` can be a gateway whose methods return promises.
+`serve` and `login` open the database on the writer worker. Upstream's data layer is unchanged: `src/services/sqlite.js`, the only caller of `window.SQLite`, already awaits every call, so `window.SQLite` can be a gateway whose methods return promises.
 
 ```
 upstream data layer ─┐
@@ -50,7 +50,6 @@ The write lock is outside the folder: `server/src/lock.ts` and `server/src/lock-
 | Command                                                       | Connection                            | `<database>.lock`                                                                                       |
 | ------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `serve`                                                       | writer worker, with checkpoint timers | taken before the safety copy, the import and the worker open the file; held until the worker has closed |
-| `pipeline`                                                    | writer worker                         | taken before the worker opens the file; held until it has closed                                        |
 | `login`                                                       | writer worker                         | **not taken**: a login beside a running `serve` is allowed                                              |
 | `migrate`, `reset-activity-cache`                             | direct                                | not taken; refuse while another process holds it, unless `--force`                                      |
 | `import`                                                      | none (file swap)                      | taken for the swap when nobody holds it; otherwise the import is staged for the next `serve`            |
@@ -74,7 +73,7 @@ One worker owns the long-running server's read-write connection (`startWriterWor
 - **Every reply carries `inTransaction`**, the connection's state after the request. It is how the gateway learns that a transaction opened or closed, whatever statement did it.
 - **Request kinds** (`worker-protocol.ts`): `statement` (one of the four contract methods), `exec` (SQL the server runs for itself: a rollback, a pragma), `checkpoint` (with an optional shorter busy timeout, restored afterwards) and `close`. A statement may carry `inTransactionOnly`: the worker refuses it with code `VRCX_TRANSACTION_ENDED` if no transaction is open, so a statement of a call whose transaction an error has ended, already posted, is never committed on its own.
 - **Prepared statements** are cached by SQL text in a least-recently-used cache of 256 (`statement-cache.ts`), only for statements with parameters. Upstream inlines values into the SQL text in places (`saveMutualGraphSnapshot`, `addFriendLogHistoryArray`), so caching parameterless text would only churn. The direct shim caches nothing.
-- **Worker death.** If the worker exits or errors when not asked to close, every pending request is rejected, the gateway refuses everything from then on ("The database writer is gone"), and `serve` and `pipeline` shut down and exit with code 1 (`writerExitSignal` in `cli.ts`). The worker is never restarted in the same process: a new one could resume in the middle of a transaction. A supervisor restarts the process.
+- **Worker death.** If the worker exits or errors when not asked to close, every pending request is rejected, the gateway refuses everything from then on ("The database writer is gone"), and `serve` shuts down and exits with code 1 (`writerExitSignal` in `cli.ts`). The worker is never restarted in the same process: a new one could resume in the middle of a transaction. A supervisor restarts the process.
 
 ## The gateway
 
@@ -145,7 +144,7 @@ A write's messages to clients must not leave before its transaction commits. `Ga
 
 ## The fence and the write lock
 
-`serve` and `pipeline` hold `<database>.lock` (`lock.ts`): an exclusive-create lock file with the holder's pid, PID-namespace identity and a token, refreshed every 10 s (`HEARTBEAT_MS`) and judged stale after 60 s (`STALE_AFTER_MS`). The lock is taken before the writer opens the file, and released only after the writer has closed or been terminated, so no other `serve` or `pipeline` can open the file while this one may still write to it. `waitForForeignLock` waits out a lock from another PID namespace that may be a dead container's leftover.
+`serve` holds `<database>.lock` (`lock.ts`): an exclusive-create lock file with the holder's pid, PID-namespace identity and a token, refreshed every 10 s (`HEARTBEAT_MS`) and judged stale after 60 s (`STALE_AFTER_MS`). The lock is taken before the writer opens the file, and released only after the writer has closed or been terminated, so no other `serve` can open the file while this one may still write to it. `waitForForeignLock` waits out a lock from another PID namespace that may be a dead container's leftover.
 
 If another process takes the lock over (this one was paused for over a minute), this one must stop writing at once, including what it already has queued. A fence sent to the writer as a message would queue behind the statements already posted, so the fence is one flag in a `SharedArrayBuffer` (`fence.ts`):
 
@@ -174,7 +173,7 @@ There is no `PRAGMA optimize` timer of the fork's: upstream's update loop runs `
 
 ## Shutdown
 
-`serve` stops in this order (`cli.ts`; `pipeline` does the same with fewer producers):
+`serve` stops in this order (`cli.ts`):
 
 1. Close the HTTP listeners, say goodbye to sync sockets, and force what is still open after 2 s.
 2. Stop what writes on its own: the pipeline socket, the session supervisor and restore retries, device pruning and ingest, the temporary auto-accept list and the notice publisher. Upstream's update loop has no stop.
@@ -207,8 +206,6 @@ The server creates these itself, as `WebApi.cs` created `cookies`: upstream's mi
 | `public_user_cache`                                   | `server/src/user-cache.ts`                                 | users the server has fetched                                                                                                                                                                                                                           |
 
 A database an earlier version ran on may still hold `discord_ids`, which nothing reads any more.
-
-`notification_delivery` is created by upstream code the fork patches (`patches/notifications/game-log-notification-source.patch`), not by the server.
 
 A new fork table goes beside these: create it from the module that owns it through `handle.sql` (never a connection of its own), and add it to the expected schema differences in AGENTS.md §6.3.
 

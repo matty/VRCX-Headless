@@ -1,5 +1,5 @@
 /**
- * Ctrl-C and SIGTERM for `serve` and `pipeline`, heard from the moment the
+ * Ctrl-C and SIGTERM for `serve`, heard from the moment the
  * command starts. Starting up can take minutes (another container's lock, a
  * large backup or migration, VRChat not answering), and as a container's PID 1
  * a process with no handler ignores the signal, so `docker stop` would wait

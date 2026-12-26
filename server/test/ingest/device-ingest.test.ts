@@ -247,8 +247,7 @@ describe('device ingest', () => {
             { dt: T, json: '{"id":"not_line"}' },
             { dt: T1, json: '{"id":"not_backfill"}' }
         ]);
-        // Both were stored before they were acknowledged; only the line moved the cursor.
-        expect(await world.rows('notification_delivery')).toBe(2);
+        // Only the line moved the cursor.
         expect(world.channel.registry.get(world.device.deviceId).cursorSecond).toBe(T);
     });
 

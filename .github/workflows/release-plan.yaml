@@ -14,7 +14,7 @@
 #
 # The same guard would leave the release branch's push- and pull_request-
 # triggered checks at "action_required" (they never run for a GITHUB_TOKEN
-# push), so the plan job dispatches ci.yaml and server-docker.yaml on
+# push), so the plan job dispatches checks.yaml and server-docker.yaml on
 # `release/next` itself. `workflow_dispatch` is the one event GitHub still
 # accepts from GITHUB_TOKEN, and the runs attach to the PR's head commit, so
 # the reviewed changelog gets real checks instead of a manual push by hand.
@@ -151,7 +151,7 @@ jobs:
         run: |
           set -euo pipefail
           head="$(git rev-parse HEAD)"
-          for workflow in ci.yaml server-docker.yaml fork-format.yaml coverage.yaml; do
+          for workflow in checks.yaml server-docker.yaml; do
               # A repository may keep some of these switched off.
               state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow" --jq .state)"
               if [ "$state" != active ]; then

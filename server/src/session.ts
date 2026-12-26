@@ -210,8 +210,8 @@ export function accountReady(): boolean {
  *
  * Without this, nothing anywhere ever promotes a `serve` process from
  * "never connected" to "connected" — verified by reading every call site
- * of `restoreSession`/`waitForPipelineConnected`/`updateLoop()`: both live
- * commands (`serve`, `pipeline`) call them exactly once, at boot, with no
+ * of `restoreSession`/`waitForPipelineConnected`/`updateLoop()`: `serve`
+ * calls them exactly once, at boot, with no
  * retry path. `restoreSession()`'s own 30s timeout can't distinguish
  * "genuinely logged out" from "VRChat/the network wasn't ready yet" — and
  * a container that restarts automatically (e.g. on every push touching

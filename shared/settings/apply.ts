@@ -66,15 +66,6 @@ const AVATAR_PROVIDER_V1 = 'https://api.avtrdb.com/v1/avatar/search/vrcx';
 const AVATAR_PROVIDER_V2 = 'https://api.avtrdb.com/v2/avatar/search/vrcx';
 const AVATAR_PROVIDER_V3 = 'https://api.avtrdb.com/v3/avatar/search/vrcx';
 
-/** The constants the upstream lines below use, for the drift test. */
-export const COPIED_CONSTANTS = {
-    MAX_TABLE_PAGE_SIZE,
-    DEFAULT_TABLE_PAGE_SIZES,
-    TRUST_COLOR_DEFAULTS,
-    DEFAULT_SIDEBAR_SORT_METHODS,
-    DEFAULT_AVATAR_PROVIDERS
-} as const;
-
 const clampInt = (value: unknown, min: number, max: number) => {
     const n = parseInt(asText(value), 10);
     return Math.min(max, Math.max(min, n));
@@ -497,6 +488,5 @@ export async function applySetting(
     return value;
 }
 
-/** The lowercased keys with a rule or a field set, for the contract test. */
-export const RULE_KEYS: readonly string[] = Object.keys(RULES);
+/** The lowercased keys with a field set, for the contract test. */
 export const FIELD_SET_KEYS: readonly string[] = Object.keys(FIELD_SETS);
