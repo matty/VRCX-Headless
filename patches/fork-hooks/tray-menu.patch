@@ -43,7 +43,7 @@ index 0694938394c0498a2130d89b54f5bd4cb15373f5..c41a338bb31c230e033d9c958ef53632
          'images/VRCX.png',
          'images/VRCX.ico',
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 60ab5584995887a92acb95d975b525738775bb17..4046fcc6f37d1e49561bbad983aa22450cf1b81f 100644
+index 3c1bd5e12f19376f8a689b5db0090884ddfc9a29..d17a781f4f1f16488e790c41f116444e1c80578b 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -6,7 +6,6 @@ const {
@@ -137,10 +137,10 @@ index 60ab5584995887a92acb95d975b525738775bb17..4046fcc6f37d1e49561bbad983aa2245
  
      // only initialise when the app is ready otherwise it could get called early and crash the app
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 9b9e6f07dbad9d38184ed8b1427de25e24cdecd4..b8fc3f0fdea1503a3bac0bd813ee52521a725a6a 100644
+index d48b0e5aa6fcca136a475048880d8cb6561fc2c7..0711078e6623f41489386f9639d9882beeba8921 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -122,6 +122,9 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -127,6 +127,9 @@ contextBridge.exposeInMainWorld('electron', {
      setWindowFrame: (custom) => ipcRenderer.invoke('vrcx-window-frame-set', custom),
      windowAction: (action) => ipcRenderer.invoke('vrcx-window-action', action),
      setDarkIcon: (dark) => ipcRenderer.invoke('vrcx-dark-icon-set', dark), // fork: darkIcon.js

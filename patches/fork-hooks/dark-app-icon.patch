@@ -39,7 +39,7 @@ index 2404d282e2a480408fa23dc5a3ca8dc0ba1d5e45..0694938394c0498a2130d89b54f5bd4c
          'src-electron/libs/linux/libopenvr_api.so',
          '.no-updater'
 diff --git a/src-electron/main.js b/src-electron/main.js
-index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b525738775bb17 100644
+index 4fde0290df235a5070b982d238cf59e693beb4f7..3c1bd5e12f19376f8a689b5db0090884ddfc9a29 100644
 --- a/src-electron/main.js
 +++ b/src-electron/main.js
 @@ -81,6 +81,9 @@ let tray = null;
@@ -53,7 +53,7 @@ index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b52573
  const trayIconCache = new Map();
  
 @@ -288,6 +291,8 @@ const serverConnection = require('./serverConnection').install({
- // Fork: opt-in headless mode (desktopMode.js) and the one-time move of the local database to a server.
+ // Fork: opt-in headless mode (desktopMode.js) and the moves of the local database to a server and back.
  const desktopMode = require('./desktopMode');
  const { installTitleBar, registerWindowFrame, windowFrameOptions } = require('./windowFrame');
 +const { iconName, registerDarkIcon } = require('./darkIcon');
@@ -117,10 +117,10 @@ index 416bcc71bff071287583002d158cee0de68d2648..60ab5584995887a92acb95d975b52573
      console.log('Home path:', homePath);
      console.log('AppImage path:', appImagePath);
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 0c1a4963bbbd00f9a78779b7a98c2ab29c80ade8..9b9e6f07dbad9d38184ed8b1427de25e24cdecd4 100644
+index fd9c8bf1de11ff7c6c7c2e49334f3a03c7feb9d3..d48b0e5aa6fcca136a475048880d8cb6561fc2c7 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -121,6 +121,7 @@ contextBridge.exposeInMainWorld('electron', {
+@@ -126,6 +126,7 @@ contextBridge.exposeInMainWorld('electron', {
      // Fork: the New UI's own title bar (windowFrame.js)
      setWindowFrame: (custom) => ipcRenderer.invoke('vrcx-window-frame-set', custom),
      windowAction: (action) => ipcRenderer.invoke('vrcx-window-action', action),
