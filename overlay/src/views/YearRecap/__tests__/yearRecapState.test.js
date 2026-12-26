@@ -72,6 +72,32 @@ describe('by itself', () => {
         expect(state.playing.value).not.toBeNull();
     });
 
+    it('asks to be called again while a dialog is open, and opens once it has closed', async () => {
+        const dialog = '<div role="dialog" data-state="open"></div>';
+        document.body.innerHTML = dialog;
+        expect(await state.offerYear()).toBe(true);
+        document.body.innerHTML = '';
+        mocks.getRecap.mockImplementationOnce(async () => {
+            document.body.innerHTML = dialog;
+            return RECAP;
+        });
+        expect(await state.offerYear()).toBe(true);
+        expect(state.playing.value).toBeNull();
+        document.body.innerHTML = '';
+        expect(await state.offerYear()).toBe(false);
+        expect(state.playing.value).not.toBeNull();
+    });
+
+    it('stays closed when it is switched off while it was loading', async () => {
+        mocks.getRecap.mockImplementationOnce(async () => {
+            mocks.config.set('VRCXHeadless_yearRecap', false);
+            return RECAP;
+        });
+        expect(await state.offerYear()).toBe(false);
+        expect(state.playing.value).toBeNull();
+        expect(mocks.config.has('VRCXHeadless_yearRecapSeen')).toBe(false);
+    });
+
     it('leaves the database alone for a while after an empty year or a failure', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         mocks.getRecap.mockResolvedValueOnce({ ...RECAP, visits: 0 }).mockRejectedValueOnce(new Error('offline'));

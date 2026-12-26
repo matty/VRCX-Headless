@@ -370,7 +370,6 @@
         );
         covered.forEach((element) => element.toggleAttribute('inert', true));
         window.addEventListener('keydown', onKeyDown, true);
-        root.value.focus({ preventScroll: true });
         // Numbers are drawn from the font, so it has to be there first; without it the next one in line does.
         await Promise.race([
             document.fonts?.load('100px "Year Recap Display"').catch(() => {}),
@@ -399,6 +398,8 @@
         observer.observe(root.value);
         void stage.goTo(0);
         root.value.classList.add('is-open');
+        // Not before: what is hidden takes no focus.
+        root.value.focus({ preventScroll: true });
         const opening = animateHole(false);
         opening.finished.then(
             () => opening.cancel(),

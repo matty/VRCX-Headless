@@ -19,7 +19,7 @@
 </template>
 
 <script setup>
-    import { computed, onMounted, ref } from 'vue';
+    import { computed, onMounted, onUnmounted, ref } from 'vue';
     import { useI18n } from 'vue-i18n';
 
     import { Button } from '../../components/ui/button';
@@ -59,7 +59,13 @@
         isEnabled.value = value;
     });
 
-    onMounted(async () => {
+    async function showStored() {
         isEnabled.value = await isOfferEnabled();
+    }
+    // Another device may have changed it since this page was last looked at.
+    onMounted(() => {
+        void showStored();
+        window.addEventListener('focus', showStored);
     });
+    onUnmounted(() => window.removeEventListener('focus', showStored));
 </script>

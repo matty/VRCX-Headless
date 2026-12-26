@@ -117,6 +117,7 @@ test('opens by itself in January, once, and plays again from Settings', async ({
     const recap = page.getByRole('dialog', { name: 'Your 2026 in VRChat' });
     await expect(recap).toBeVisible({ timeout: 60_000 });
     await expect(shownChapter(page)).toContainText('2026 is through here');
+    await expect(recap).toBeFocused();
     await recap.getByRole('button', { name: 'Step into your year' }).click();
 
     const chapters: [string, (string | RegExp)[]][] = [

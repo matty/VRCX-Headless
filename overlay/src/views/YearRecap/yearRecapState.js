@@ -54,7 +54,10 @@ export function createOfferSwitch(show) {
     });
 }
 
-/** Whether the person is looking at VRCX with nothing else going on: not in VRChat, and no dialog open. */
+const isDialogOpen = () =>
+    !!document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
+
+/** Whether the person is looking at VRCX, and not in VRChat. */
 function isGoodMoment() {
     return (
         watchState.isLoggedIn &&
@@ -62,42 +65,54 @@ function isGoodMoment() {
         !playing.value &&
         !document.hidden &&
         document.hasFocus() &&
-        !useGameStore().isGameRunning &&
-        !document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')
+        !useGameStore().isGameRunning
     );
 }
 
 let isOffering = false;
 let retryAt = 0;
 
-/** Opens the recap if a new year has begun and nobody has been shown it. Cheap enough to call whenever VRCX is focused. */
+/**
+ * Opens the recap if a new year has begun and nobody has been shown it. Cheap enough to call whenever VRCX is focused.
+ *
+ * @returns {Promise<boolean>} Whether only an open dialog is in the way: nothing tells when it closes, so ask again
+ */
 export async function offerYear() {
     const now = new Date();
     if (isOffering || !isSeason(now) || now.getTime() < retryAt || !isGoodMoment()) {
-        return;
+        return false;
+    }
+    if (isDialogOpen()) {
+        return true;
     }
     isOffering = true;
     try {
         const year = finishedYear(now);
-        const isSeen = async () => (await configRepository.getInt(SEEN_KEY, 0)) >= year;
-        if (!(await isOfferEnabled()) || (await isSeen())) {
-            return;
+        const isWanted = async () => (await isOfferEnabled()) && (await configRepository.getInt(SEEN_KEY, 0)) < year;
+        if (!(await isWanted())) {
+            return false;
         }
         const played = await load(year);
         if (!played) {
             retryAt = now.getTime() + RETRY_MS;
-            return;
+            return false;
         }
-        // Reading a year takes a moment: another device may have shown it, or something else have come up here.
-        if (isGoodMoment() && !(await isSeen())) {
-            // Before it opens, so one that fails to play is not in the way at every start.
-            await configRepository.setInt(SEEN_KEY, year);
-            playing.value = played;
+        // Reading a year takes a moment: another device may have shown it, or something else have come up here. What can
+        // change on this device is checked last, with nothing to wait for before it opens.
+        if (!(await isWanted()) || !isGoodMoment()) {
+            return false;
         }
+        if (isDialogOpen()) {
+            return true;
+        }
+        playing.value = played;
+        // Not once it has played, so one that fails to is not in the way at every start.
+        await configRepository.setInt(SEEN_KEY, year);
     } catch (err) {
         console.error('Year recap: could not offer it', err);
         retryAt = now.getTime() + RETRY_MS;
     } finally {
         isOffering = false;
     }
+    return false;
 }

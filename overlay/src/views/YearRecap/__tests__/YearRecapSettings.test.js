@@ -44,3 +44,13 @@ it('shows the stored switch and saves a new one', async () => {
     expect(mocks.save).toHaveBeenCalledWith(true);
     expect(control.attributes('aria-checked')).toBe('true');
 });
+
+it('shows what another device chose, once this one is looked at again', async () => {
+    const wrapper = mount(YearRecapSettings);
+    await flushPromises();
+    mocks.isOfferEnabled.mockResolvedValue(true);
+    window.dispatchEvent(new Event('focus'));
+    await flushPromises();
+    expect(wrapper.find('[role="switch"]').attributes('aria-checked')).toBe('true');
+    wrapper.unmount();
+});

@@ -179,7 +179,13 @@ describe('the year recap', () => {
 
     it('covers the app but not the window buttons, and gives it back', async () => {
         document.querySelector('#before').focus();
+        const focus = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function () {
+            // A browser does not focus what is hidden.
+            expect(this.classList).toContain('is-open');
+        });
         await open();
+        expect(focus).toHaveBeenCalledTimes(1);
+        focus.mockRestore();
         const [app, buttons] = [document.querySelector('#root'), document.querySelector('.window-buttons')];
         expect(app.hasAttribute('inert')).toBe(true);
         expect(buttons.hasAttribute('inert')).toBe(false);

@@ -19,7 +19,12 @@
     let timer;
     function offerSoon() {
         clearTimeout(timer);
-        timer = setTimeout(offerYear, SETTLE_MS);
+        const asked = setTimeout(async () => {
+            if ((await offerYear()) && timer === asked) {
+                offerSoon();
+            }
+        }, SETTLE_MS);
+        timer = asked;
     }
 
     // VRCX is often left running over new year: looking at it again counts as opening it.
@@ -30,6 +35,7 @@
     });
     onUnmounted(() => {
         clearTimeout(timer);
+        timer = undefined;
         window.removeEventListener('focus', offerSoon);
         stopPlaying();
     });
