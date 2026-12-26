@@ -240,6 +240,18 @@ describe('web link actions', () => {
             expect(upstream.toast.dismiss).toHaveBeenCalledWith(SAVED);
         });
 
+        it('ends its card when the New UI was switched off in between', () => {
+            const { actions } = build();
+            actions.onSaving(progress);
+            onScreen({ id: SAVED, type: 'loading' });
+            vi.stubGlobal('document', { documentElement: { getAttribute: () => null } });
+            actions.onSaving({ ...progress, waiting: 0, outcome: 'saved' });
+            expect(upstream.toast.success).toHaveBeenCalledWith('Your change was saved.', {
+                id: SAVED,
+                duration: 5000
+            });
+        });
+
         it('does not bring back a card closed by hand', () => {
             const { actions } = build();
             actions.onSaving(progress);

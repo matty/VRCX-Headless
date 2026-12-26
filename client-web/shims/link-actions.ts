@@ -310,17 +310,15 @@ function showToast(level: ToastLevel, text: string) {
 
 /** Shows a change that is taking more than one attempt, on a card that then says how it ended. New UI only. */
 export function showSaving(progress: SavingProgress) {
-    if (!isNewUi()) {
-        return;
-    }
     if (progress.waiting > 0) {
-        if (!savingCardShown || isSavingCardUp()) {
+        if (isNewUi() && (!savingCardShown || isSavingCardUp())) {
             savingCardShown = true;
             // vue-sonner hands on fields it does not know (`useNotificationDetails.js` reads this one).
             toast.loading('Saving your change', { id: SAVING_ID, saving: progress } as object);
         }
         return;
     }
+    // Also with the New UI switched off since: the card would otherwise wait for good once it is back on.
     savingCardShown = false;
     if (!isSavingCardUp()) {
         return;
