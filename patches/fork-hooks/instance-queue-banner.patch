@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Show the instance queue across the top of the app
+
+Upstream shows a queue as a toast in the corner and, once a place is ready,
+a toast that goes after four seconds, with no way to take the place from it
+and no word of how long it is held. The fork shows a banner instead: the
+position while you wait, then the place that is ready with a Join button and
+the time left, as the game does.
+
+The banner and the store behind it are overlay files, and the store follows
+upstream's instance store without editing it. Two things need an upstream
+edit. VRChat's message says when the hold ends and the pipeline handler drops
+it, so it is passed on. And the layout has no slot above its panels: an alias
+would replace the whole layout, which the browser client already wraps for
+phones.
+
+Patch-Topic: fork-hooks
+Patch-Name: instance-queue-banner
+---
+ src/services/websocket.js       | 2 +-
+ src/views/Layout/MainLayout.vue | 2 ++
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/services/websocket.js b/src/services/websocket.js
+index fcf3cf854103128d7594f978404c8f37356ec73b..3b815c235882ead4f9f74ee7dcd079f7f1f45696 100644
+--- a/src/services/websocket.js
++++ b/src/services/websocket.js
+@@ -461,7 +461,7 @@ function handlePipeline(args) {
+ 
+         case 'instance-queue-ready':
+             // var expiry = Date.parse(content.expiry);
+-            instanceStore.instanceQueueReady(content.instanceLocation);
++            instanceStore.instanceQueueReady(content.instanceLocation, content.expiry); // fork: expiry
+             break;
+ 
+         case 'instance-queue-left':
+diff --git a/src/views/Layout/MainLayout.vue b/src/views/Layout/MainLayout.vue
+index 0e9aa0f3023890884b53cf2e0c72ae57426ce1fd..01b304f79bce3ace9a964357d0db0559086ea8e7 100644
+--- a/src/views/Layout/MainLayout.vue
++++ b/src/views/Layout/MainLayout.vue
+@@ -1,6 +1,7 @@
+ <template>
+     <template v-if="watchState.isLoggedIn">
+         <div class="flex flex-col flex-1 h-full min-h-0 min-w-0 overflow-hidden">
++            <InstanceQueueBanner />
+             <SidebarProvider
+                 :open="sidebarOpen"
+                 :width="navWidth"
+@@ -110,6 +111,7 @@
+     import GlobalToolsDialogs from '../Tools/components/GlobalToolsDialogs.vue';
+     import GroupEditDialog from '../../components/dialogs/GroupDialog/GroupEditDialog.vue';
+     import GroupEventEditDialog from '../../components/dialogs/GroupDialog/GroupEventEditDialog.vue';
++    import InstanceQueueBanner from '../../components/InstanceQueueBanner.vue'; // fork
+     import InventoryBundleDialog from '../../components/dialogs/InventoryBundleDialog.vue';
+     import InviteGroupDialog from '../../components/dialogs/InviteGroupDialog.vue';
+     import LaunchDialog from '../../components/dialogs/LaunchDialog.vue';
