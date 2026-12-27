@@ -7,9 +7,16 @@ This fork splits [VRCX](https://github.com/vrcx-team/VRCX) into:
 
 Upstream declines UI PRs (`.github/CONTRIBUTING.md`), so **everything we diverge on is ours to maintain permanently**. This guide exists to make each upstream sync mechanical: upstream is pinned unmodified as the `vrcx/` submodule, and every fork edit to it is a labelled patch replayed on top.
 
-**Layout:** §1–§4 and §6–§8 are here. §5 → [`patches/README.md`](patches/README.md), §9 → [`docs/known-limitations.md`](docs/known-limitations.md), §10 → [`docs/release.md`](docs/release.md). Section numbers are stable.
+**Layout:** §1–§4 and §6–§8 are here. §5 → [`patches/README.md`](patches/README.md), §9 → [`docs/known-limitations.md`](docs/known-limitations.md) and [`docs/architecture/updates.md`](docs/architecture/updates.md) (the updaters), §10 → [`docs/release.md`](docs/release.md). Section numbers are stable.
 
-**Keep the README's "What this fork adds" list current.** When you add, remove or materially change a user-visible feature, setting, server capability, platform support or release behaviour, update that section of `README.md` in the same change: one short user-facing bullet in the matching sub-list. New features only, no bug fixes. It is separate from §5, whose patches record why upstream files are edited.
+**Keep the docs current.** [`docs/README.md`](docs/README.md) lists every page. In the same change as the code:
+
+- **[`docs/features.md`](docs/features.md)**: when you add, remove or materially change a user-visible feature, setting, server capability, platform support or release behaviour, one short user-facing bullet in the matching sub-list. New features only, no bug fixes. It is separate from §5, whose patches record why upstream files are edited.
+- **`docs/guide/`**: the page a changed variable, command, option or step is on. A new page goes in `docs/README.md` too.
+- **[`docs/glossary.md`](docs/glossary.md)**: a new term.
+- **`README.md`** is only the front page: what it is, the quick start and links. Details go in `docs/`.
+
+Write them short and plain, for someone who does not know the code: what it does, then how, then the exceptions that matter.
 
 **About to change something? Read §2 "Invariants" first.**
 
@@ -101,7 +108,7 @@ This is headless mode. The Electron client also has a **local mode** (`VRCX_Desk
 | `overlay/` | ours | Fork-owned files that must sit inside upstream's tree (modules, `*.fork.test.js`, `.cs` files, icons, the desktop setup and splash pages), at the same path. |
 | `.githooks/`, `scripts/git-hooks.mts` | ours | Local hooks: post-checkout, post-merge and post-rewrite rebuild a stale `vrcx-patched/`; pre-commit / pre-push run the same checks CI does (`vrcx:stale`, format, lint, typecheck, the facade check, upstream-line format, patch queue, fixtures, C# format, then the tests on push), only the ones the staged or pushed files call for. `pnpm install` sets `core.hooksPath` to `.githooks` (`pnpm run hooks:install` does it by hand). Add a check to the `CHECKS` list there when CI gains one. |
 | `scripts/vrcx-patches.mts` | ours | The patch queue: `vrcx:apply`, `export`, `bump`, `check`, `which`, `status` (root `package.json`). |
-| `server/**` | ours | The headless server. Setup: `server/README.md`. |
+| `server/**` | ours | The headless server. Setup: `docs/getting-started.md`. |
 | `server/test/harness/` | ours | Test harness: a fake VRChat, a launcher that runs the real `serve` against a scratch database, a scripted client and a headless client. Never opens a real database or reaches the internet; see its `README.md`. |
 | `shared/**` | ours | Code the server and both clients load: the wire contract in `shared/protocol` (message schemas, the RPC codec, the RPC method lists the server enforces, the protocol version, the pipeline relay policy, the database manifest, the settings-key table, the device channel's schemas), and the clients' end of the sync channel in `shared/link` (connect, resume, dispatch, RPC, the row router, the settings cache, and the stand-in socket upstream's `websocket.js` is given), which reaches upstream only through actions the client shims pass in, and `shared/settings` (a setting's store fields assigned as upstream's initialiser does, on the server and on clients). Imports nothing from `vrcx-patched/` or `server/`; `shared/protocol` imports only `zod/v4`. The resolve hook loads it as ESM. |
 | `client-web/**` | ours | Browser-client shims. |
@@ -116,6 +123,7 @@ This is headless mode. The Electron client also has a **local mode** (`VRCX_Desk
 | `server/src/upstream/` | ours | Typed facades (`.d.ts`) of the upstream functions the fork calls, each tagged with its module and export. `server/test/contract/upstream-functions.test.ts` checks each exists. |
 | `tsconfig.upstream-contract.json` | ours | The facade check (`pnpm run typecheck:upstream`): types upstream's JavaScript from its JSDoc, with `@/` mapped, and checks it against the facades. A separate project, because the root one types every upstream export as `any`. |
 | `overlay/src/newui/` | ours | The New UI: the redesign behind the per-device switch in Settings > Interface. Read its style guide, [`docs/new-ui.md`](docs/new-ui.md), before changing or adding a page. |
+| `docs/guide/`, `docs/getting-started.md`, `docs/features.md`, `docs/glossary.md` | ours | The user documentation, indexed in `docs/README.md`. |
 | `docs/architecture/` | ours | How the server, as the only writer of what VRChat's events cause, keeps clients and desktops in step: the sync channel, the commit gate, the device channel, the database worker, access control and their tests. Read the part's document before changing it. |
 | `docs/decisions/` | ours | One MADR record per architectural decision; an open decision gets its record when taken. |
 | `docs/upstream-changes.md` | ours | Upstream changes skipped, and why, and those taken before upstream merged them. |
@@ -366,7 +374,7 @@ Optionally diff its `sqlite_schema` against a fresh `migrate --create --user=<us
 
 ## 7. Server usage
 
-Full setup and Docker: **`server/README.md`**.
+Full setup and Docker: **[`docs/getting-started.md`](docs/getting-started.md)**; every variable and command: [`docs/guide/`](docs/README.md#running-the-server).
 
 ```bash
 pnpm run server -- info                      # DB location, version, logged-in user
@@ -383,7 +391,7 @@ pnpm run server -- check-update              # is upstream ahead of our last syn
 
 `login`/`whoami`/`serve` can only be verified against a real account outside CI (`api.vrchat.cloud` is unreachable from CI).
 
-`serve` holds the database's write lock (`server/src/db/lock.ts`), so a second one refuses to start; `login` runs its database work on a worker thread as `serve` does, but takes no lock (`server/README.md`, "Commands").
+`serve` holds the database's write lock (`server/src/db/lock.ts`), so a second one refuses to start; `login` runs its database work on a worker thread as `serve` does, but takes no lock (§9).
 
 Every command but `check-update` refuses to start on a Node whose bundled SQLite is older than 3.51.3 (`server/src/db/sqlite-version.ts`).
 
@@ -403,7 +411,7 @@ Complete and in use: server, web client, desktop client over the device channel,
 
 ## 9. Known limitations
 
-**[`docs/known-limitations.md`](docs/known-limitations.md)**: deliberate scope cuts, and the fork updater's design. Read it before touching `src-electron/forkUpdater.js`, `src/stores/vrcxUpdaterFork.js` or `server/src/update-release.ts`.
+**[`docs/known-limitations.md`](docs/known-limitations.md)**: deliberate scope cuts. **[`docs/architecture/updates.md`](docs/architecture/updates.md)**: the design of the updaters. Read it before touching `src-electron/forkUpdater.js`, `src/stores/vrcxUpdaterFork.js` or `server/src/update-release.ts`.
 
 ---
 

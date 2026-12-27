@@ -2,7 +2,7 @@
 
 The fork has a redesign of the whole app. **Settings > Interface > New UI** turns the redesign on for one device. It is off by default, and with it off every page is upstream's, unchanged.
 
-This guide has two parts: what the design is, for anyone building a page, and how the switch works.
+This guide has two parts: what the design is ([colour](#colour), [shape](#shape-and-spacing), [type](#type), [patterns](#patterns), [accessibility](#accessibility)), and [how it is built](#how-it-is-built), with the steps for changing a page.
 
 ## The look in one paragraph
 

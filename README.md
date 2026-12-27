@@ -1,108 +1,105 @@
 <div align="center">
 
-# <img src="https://raw.githubusercontent.com/vrcx-team/VRCX/master/images/VRCX.ico" width="64" height="64"> </img> VRCX-Headless
+<img src="https://raw.githubusercontent.com/vrcx-team/VRCX/master/images/VRCX.ico" width="96" height="96" alt="">
+
+# VRCX-Headless
+
+**[VRCX](https://github.com/vrcx-team/VRCX), running 24/7 on your own server and in sync on every device.**
 
 [![GitHub release](https://img.shields.io/github/release/WentTheFox/VRCX-Headless.svg)](https://github.com/WentTheFox/VRCX-Headless/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/WentTheFox/VRCX-Headless/total?color=6451f1)](https://github.com/WentTheFox/VRCX-Headless/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[Getting started](docs/getting-started.md) · [Features](docs/features.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
-**VRCX-Headless** is a fork of [VRCX](https://github.com/vrcx-team/VRCX) that splits the app into a headless server and a client. The server owns `VRCX.sqlite3` and the VRChat API connection; the client is the same Vue app VRCX has always shipped, running either in the desktop shell or a browser, so you can see the same data in sync across several devices instead of one machine holding the only copy.
+VRCX-Headless is a fork of VRCX that splits it into a **server**, which stays signed in to VRChat and keeps your history, and **clients**, the VRCX app you know, in a browser or on the desktop. Nothing is missed while your PC is off.
 
-- **Server setup, Docker images and CLI reference → [`server/README.md`](./server/README.md)** (multi-arch, runs on a Raspberry Pi)
-- **Building and running the Electron desktop client → [`client-desktop/README.md`](./client-desktop/README.md)**
-- **Architecture, fork invariants and the upstream merge procedure → [`AGENTS.md`](./AGENTS.md)**
+## Features
 
-## What this fork adds
+- **Always on.** The server records your feed, friend log and notifications around the clock. It runs in Docker, also on a Raspberry Pi.
+- **Any device.** Use it from a browser, with a layout for phones, or from the desktop app for Windows and Linux. Data and settings stay in sync.
+- **Your existing data.** Move your VRCX database to the server, and back again if you change your mind.
+- **Everything VRCX does on a PC.** The desktop app keeps the game log, VR overlay, Discord presence and game launch.
+- **More to see.** Current Instance, Recap, avatar performance, an optional new design, and saved copies of deleted worlds and avatars.
+- **Private by default.** Your VRChat session and saved passwords stay on your server, behind a 2FA code or single sign-on.
 
-Everything here is on top of upstream VRCX, which keeps working as before. This lists new user-facing features only, not fixes for things the fork itself broke or upstream behaviour it preserved; the technical details live in [`AGENTS.md`](./AGENTS.md) and [`patches/README.md`](./patches/README.md).
+See [all features](docs/features.md).
 
-### Architecture
+## Quick start
 
-- **Headless server** (Node, Docker, multi-arch incl. Raspberry Pi). It owns the VRChat login, the pipeline WebSocket, the polling loop and `VRCX.sqlite3`, and is the only writer of the database. One instance runs 24/7, so nothing is missed while your PC is off.
-- **Browser client** (`PLATFORM=web`): the same Vue UI, served from any device, kept in sync with the server over one event stream that resumes after a short disconnect without reloading. Settings are shared across devices: a change made on one applies live on the others and on the server, and only a theme, language or font change asks for a reload. Two devices editing the same list (auto-accept groups, feed filters) cannot silently overwrite each other's change. What one device fetches from VRChat (a profile, a group, notifications) reaches the others too, and when the server reconnects to VRChat the changes it catches up on arrive without a burst of alerts. The Feed and Game Log update live in every client, and each event is stored once, by the server.
-- **Quiet catch-up after a server restart or a long disconnect**: a client rebuilds what it shows while staying signed in, without a burst of old notifications or error toasts. A desktop with the game running keeps its current instance and player list.
-- **Phone layout in the browser client** ([how it works](docs/phone-layout.md)): below 768 px the app shows one panel at a time, with a bottom tab bar for the Feed, your friends, notifications, search and the full menu, which shows the same unread dots as the desktop menu. Profiles and other large dialogs fill the screen, and the back gesture closes them a level at a time. Toolbars, filters and search boxes wrap onto more lines instead of running off the screen, and Favourites shows its groups above the favourites. Pinch zoom works, the sign-in page fits a small screen and it can be added to the home screen as an app (over HTTPS). It changes nothing on a desktop and never changes the layout your desktop saved.
-- **Electron desktop client** for Linux and Windows. By default it is upstream's desktop app (local database, local VRChat login). Headless mode, where it connects to your server instead, is opt-in. A .NET sidecar provides the machine-local parts either way: game log tailing, VR overlay, Discord Rich Presence, registry access, screenshots and game launch. The CefSharp client is gone.
-- **Smooth with thousands of friends and years of history**: in local mode the desktop client reads and writes its database in the background, so a slow query no longer freezes the window. Friend lists keep up with bursts of events, and pages you have left stop updating until you come back to them.
-- **Opt-in headless mode, with a way in and a way back.** In the desktop client's status bar, "Local" offers to move your local database to a server (it replaces what that server has, after a backup there) or to join a server that already has your data. The server keeps its own login secrets and resumes your VRChat session from the imported cookies. To stop using a server, "Go back to local mode" at the end of Settings > Advanced brings a copy of the server's data to your computer, or reopens the database already there. The old local database is kept in `backups/`, and you sign in to VRChat again, since the server never hands out its login or saved passwords.
-- **Saved VRChat passwords stay on the server**; clients log in with a placeholder the server completes.
-- **TOTP login** for the server, with first-time enrollment from the browser or CLI.
-- **Optional single sign-on** (OpenID Connect, built for passkey-only providers like Pocket ID) that replaces the code login when `VRCX_OIDC_*` is set: a link in the browser, a device login in the desktop app. Details in [`server/README.md`](./server/README.md).
-- **Multiple servers** on the desktop client: a server switcher, a remembered default and a setup screen.
-- **Desktop and server versions kept in step**: a desktop app older than its server updates itself as it starts, and if that fails, or the server is updated while the app is open, a prompt offers the update; one newer than its server (after a server rollback, say) says so and sends it nothing until the matching version is installed. The desktop follows the server's events over the same resumable stream as the browser.
-- **Changes you make survive a dropped connection**: they are retried and applied once, and if the server cannot confirm a change you are told, then told again once it is back whether it was saved. One case stays unknown: a change the server was passing on to VRChat when it stopped, which you are told it cannot confirm.
-- **Reuses your existing database.** The server runs upstream's own data layer unchanged, so a desktop VRCX `VRCX.sqlite3` can be moved over (see [`server/README.md`](./server/README.md)).
+You need Docker with Compose. Save this as `compose.yaml`:
 
-### Server features
+```yaml
+services:
+  vrcx:
+    image: ghcr.io/wentthefox/vrcx-headless-server:latest
+    command: serve
+    volumes:
+      - ./vrcx-data:/data
+    ports:
+      - '9000:9000'
+    restart: unless-stopped
+    stop_grace_period: 30s
+```
 
-- **Persistent user cache.** Every user VRChat returns to the server (single lookups, friends list, searches) is stored, and the app reads it back instead of asking VRChat again for anyone it has already seen. Set `VRCX_USER_CACHE_TTL` (seconds, default 7 days) to change how long a stored user is trusted.
-- **World, avatar and group cache, for entities that disappear.** Every world, avatar and group VRChat returns is stored. Lookups within `VRCX_ENTITY_CACHE_FRESH_TTL` (seconds, default 60) are answered from the cache; explicit refreshes still ask VRChat. When VRChat later reports one deleted or private, the app shows the last data it saw instead, so deleted favourites keep their name, author and thumbnail, and its dialog says it is no longer on VRChat and whether it is a saved copy or one rebuilt from the logs. After login the cache is also filled from what the database already holds (game log, friends' locations, notifications, the desktop app's old cache).
-- **A health page** (`/api/health`) shows event-loop delay, connected clients and how far behind each is, the database queue, and the connected desktops with the game seat and each one's session.
-- **Server CLI** for logging in, inspecting and querying the database, running migrations and maintenance tasks, and starting the server. See [Commands in `server/README.md`](./server/README.md#commands).
-- **Seen-avatars index** (`seen_avatars`), shown on a user's Avatars tab ahead of the external avatar database.
-- **avtrDB lookups** done server-side with a compliant User-Agent (`AVTRDB_CONTACT`), with readable errors when the provider blocks a request.
-- **Game log as a second notification source**, so notifications still arrive when the VRChat pipeline is down.
-- **Game-log data survives a server or client restart**: the server stores the game log from the desktop's VRChat log, and the desktop keeps what the server has not stored yet and re-reads VRChat's log after any gap, so each line is stored once, whichever side restarted.
-- **Live Game Log in the browser**: every row the server stores appears at once in the Game Log of every connected client.
-- **Auto Change Status works with the headless server**: the desktop reports when the game runs, so the server follows your current instance and can change your status as it empties and fills.
-- **Automatic VRChat settings backup**, taken by the desktop that has VRChat's settings, stored on the server and shared.
-- **Fast on a long history and a slow connection**: the server indexes the feed and notifications so searches and lookups stay quick after years of data, and compresses the web app and large replies.
-- **Automatic database safety backups**: before `serve` opens `VRCX.sqlite3` and runs migrations, it writes a gzip-compressed copy to `backups/` next to the database and keeps the newest few (`VRCX_DB_BACKUPS`, default 5, `0` disables). The HTTP listener comes up first and holds requests until the database is ready, so a restart does not refuse connections during the copy.
-- **Fork update checker**: Settings > System has an Updates panel that checks for a new version, installs it with visible progress, and says what went wrong with a link to download it yourself if it can't. Settings also shows the upstream VRCX version the fork is based on, and the server operator can set the repository to update from (`VRCX_UPDATE_REPO`).
-- **Browser requests checked for origin**: the server refuses a browser's state-changing request that does not come from its own pages. Over HTTPS or on `localhost`, browsers need no setting behind a reverse proxy. Over plain HTTP at another address (a LAN IP, say) the server checks `Origin` instead, so behind a plain-HTTP proxy that rewrites `Host`, set `VRCX_PUBLIC_ORIGIN` to the public URL (see [Behind a reverse proxy](./server/README.md#behind-a-reverse-proxy)).
-- **Server update notice**: when a newer release needs your server updated, the status bar's Headless entry says so, with a link to what changed. With `VRCX_SELF_UPDATE=1` on the container, or an update webhook (Portainer, Watchtower, GitHub Actions and others), the app gets an "Update server" button too ([setup](./server/README.md#updating-from-the-app)), also on the screen a desktop newer than its server shows.
-- **Self-updating container**: with `VRCX_SELF_UPDATE=1` the Docker container downloads and starts a new server version when you press "Update server", and goes back to the old version and its data if the new one does not start.
-- **Web client auto-updates**: a running server installs a newer PATCH release's browser bundle by itself (SHA-256 verified, no restart or redeploy), so browser users get UI fixes without pulling a new image. `VRCX_WEB_BUNDLE_UPDATE=0` opts out.
+Create the database, sign in to VRChat and start the server:
 
-### Desktop client features
+```bash
+mkdir -p vrcx-data
+```
 
-- **Self-updater** for Windows (installer) and Linux (AppImage) with hash verification and a startup splash, driven by this fork's GitHub releases.
-- **Cross-platform release pipeline**: Windows (x64/arm64) and Linux (x64/arm64) builds, plus Docker images, tagged `<vrcx-date>.<minor>.<patch>`. A fork of this repository can publish its own: its builds update from the repository that published them.
-- **Windows support in the Electron client**: game launch, native registry backup/restore, clipboard, "open folder", open-instance-in-running-VRChat, auto-launch of helper apps with VRChat, and a SteamVR VR overlay.
-- **Linux support**: autostart `.desktop` entry, open instances in a running VRChat under Wine/Proton, VR overlay via OpenGL, Steam path autodetection.
-- **Start with SteamVR** option.
-- **Per-device setting overrides**: a setting shared across your devices can be overridden on one device only, kept on that device and falling back to the shared value if it goes stale. "Start at startup" is the first.
-- **Persistent invite notifications** that stay on screen until dismissed while the game is closed.
-- **Customizable tray and in-app notification dot colors** per notification type.
-- **Tray menu with shortcuts**: right-click the tray icon to set your VRChat status, open a page (with its counts), open your photo and data folders, mark notifications as read or rejoin your last instance. On Windows it takes the app's own look, and the taskbar button's right-click menu has the pages too.
-- **Temporary auto-accept for specific friends** (Auto Change Status dialog): pick friends whose invite requests are accepted automatically, for example in case you fall asleep. It's off by default. With a VRCX server the server keeps the list and answers the requests, so it keeps working with every app closed, and it switches itself off after the hours you set (12 by default); a list that was on before you upgraded must be turned on again. In a desktop app in local mode it survives an app restart or update, but not a system restart.
+```bash
+docker compose run --rm vrcx migrate
+```
 
-### UI and behaviour changes
+```bash
+docker compose run --rm vrcx login
+```
 
-- **New UI (preview, off by default)**: a redesign you turn on per device under Settings > Interface. Every page and dialog keeps its controls and takes a near-black, edge-to-edge look in neutral greys, in light as well. The accent is monochrome until you pick a color: a ready-made one or any of your own. The page is a raised panel between the menu and your friends, or runs flush between them if you prefer. The desktop app's window takes the same look, with a title bar of its own in place of the system's. Signing in to your server has this look for everyone, dark or light as your system is. Friends Locations and Current Instance show each instance as a room, headed by a picture of its world, and the Game Log is a timeline of your visits by day. A person's profile keeps who they are in a card at the side while you go through its tabs. The Notification Center puts what needs an answer first, as cards you can join, reply or accept from. The left menu counts friends online, people around you and unread notifications. See the [style guide](docs/new-ui.md).
-- **Instance queue banner**: while you wait for a full instance, a bar across the top of the app shows your position. When your place is ready it turns into a Join button with a countdown of how long VRChat holds it, on every connected device.
-- **Pop-up notifications that wait for you** (with the New UI): each card shows how long it has left, stops while you point at it, tap it or reach it with Alt+T, and opens to show details and buttons, such as who an automatic invite went to or an error to copy. The same message again is counted on one card, and a change the server is slow to answer shows its progress and then how it ended.
-- **Search in Settings**: type a word to find a setting on any tab, in the language the app is in. Picking one opens its tab, scrolls to it and highlights it.
-- **Current Instance view** (Tools, optionally added to the sidebar): everyone in your current instance, shown on any connected device. The server keeps it from your desktop's game log, so other devices show it, but it updates only while the desktop app is running: with the app closed they show what it last sent, and it catches up when the app reopens. People who leave stay listed, faded, after everyone still there, with the time they spent in the instance. After the game closes it keeps showing the last instance you were in, with every timer frozen.
-- **Recap** (Tools, optionally added to the sidebar): your week, month or year in VRChat, from what VRCX recorded: time played, worlds visited, people met, your top worlds, the people you spent the most time with, new friends, and friends you haven't seen lately. It works in the browser and in the desktop app, with a server or without one.
-- **Year recap**: the first time you open VRCX in a new year, a portal opens to a full-screen look back at the year before: your hours, your days, the worlds you stayed longest in, everyone you met, who stayed closest and your new friends. It shows once across your devices and can be played again, or switched off, in Settings > Interface.
-- Headless server status indicator in the status bar, with a server switcher, a **Log out** that keeps the server saved so you can sign in to it again, a **Sign in** entry for a server you logged out of, and which desktop's game the server follows, with a **Release seat** button in the desktop app.
-- Option to show a friend's status instead of "Private" in the sidebar.
-- DeepL as a third bio translation provider.
-- **Activity counts whole sessions**: the Activity heatmap and the overlap with a friend no longer stop counting a session after 8 hours when its end was seen (sessions whose end had to be guessed still count at most 8 hours).
-- **Avatar performance breakdown**: a Performance tab in the avatar dialog lists every ranked stat (triangles, texture memory, PhysBones, meshes, …) per platform with its rank and the limit for the next-better rank, and highlights the stats that set the avatar's overall rating.
-- **Built-in changelog**: the Change Log dialog shows this fork's own `CHANGELOG.md` (one section per release, split into changes that need a server redeploy and client-only ones, each entry a merged PR with its author) together with upstream VRCX's release notes for the version the fork is based on, in one list, newest first. When either has a release your account hasn't seen yet, the dialog opens by itself on start with just those, like upstream VRCX's own changelog.
-- **Toast history**: a Toasts tab in the Notification Center keeps every pop-up message the client has shown since it started, so a toast that disappeared before you read it can still be looked up. It is kept in memory only, so a reload or restart clears it.
-- **What the server did for you shows everywhere**: every connected app shows the server's automatic invite, automatic decline, automatic status change and old-print clean-up as a toast, and the new inventory bundles and free store items its checks find in their dialogs. Only the server deletes old prints.
+```bash
+docker compose up -d
+```
 
-### Building from source
+Open `http://<server>:9000` and scan the QR code with a 2FA app. To use the desktop app too, install it from the [latest release](https://github.com/WentTheFox/VRCX-Headless/releases/latest).
 
-Upstream VRCX is the `vrcx/` submodule, pinned to the release the fork is based on; the fork's edits to it are labelled patches in [`patches/`](patches/README.md), which `vrcx:apply` puts on top of it in `vrcx-patched/`:
+[Getting started](docs/getting-started.md) covers each step, moving an existing database and connecting the desktop app.
+
+> [!IMPORTANT]
+> The server speaks plain HTTP by default. Before you reach it from outside your home network, [put HTTPS in front of it](docs/guide/reverse-proxy.md).
+
+## Documentation
+
+| I want to…                     | Read                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| Set it up                      | [Getting started](docs/getting-started.md)                             |
+| Change a setting on the server | [Configuration](docs/guide/configuration.md)                           |
+| Update, back up or restore     | [Updating](docs/guide/updating.md), [Database](docs/guide/database.md) |
+| Fix a problem                  | [Troubleshooting](docs/guide/troubleshooting.md)                       |
+| Look up a word                 | [Glossary](docs/glossary.md)                                           |
+| Know how it works              | [Architecture](docs/architecture/README.md)                            |
+
+## Building from source
+
+Needs Node 24.15 or newer and pnpm 11.22 or newer.
 
 ```bash
 git clone --recursive https://github.com/WentTheFox/VRCX-Headless.git
 cd VRCX-Headless
-pnpm run vrcx:apply              # upstream + the fork's patches and files, in vrcx-patched/
+pnpm run vrcx:apply              # builds vrcx-patched/: upstream VRCX plus the fork's changes
 pnpm install --frozen-lockfile
+pnpm run server -- serve
 ```
 
-The `--recursive` matters: without it `vrcx/` is an empty folder and nothing builds or runs. If you already cloned without it, run `git submodule update --init` first. GitHub's "Download ZIP" and the source archives of a release do not contain the submodule either, so use `git clone`.
+`--recursive` matters: upstream VRCX is a submodule, which GitHub's ZIP downloads leave out. See [Development](docs/development.md) for the web and desktop clients.
 
-Git hooks rebuild `vrcx-patched/` after later pulls. The server: [`server/README.md`](server/README.md). The desktop client: [`client-desktop/README.md`](client-desktop/README.md). Contributing and the day-to-day workflow: [`docs/development.md`](docs/development.md); the design rules: [`AGENTS.md`](AGENTS.md).
+## Contributing
 
-## About VRCX itself
+Bug reports and small fixes are welcome; open an issue before a large change. Start with [CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
-The feature tour, install steps, FAQ and Terms of Service notes for the desktop app are upstream's, and live in [VRCX's own README](https://github.com/vrcx-team/VRCX#readme) and [wiki](https://github.com/vrcx-team/VRCX/wiki), so they stay current without being copied here. The same copy is in `vrcx/README.md` once the submodule is checked out.
+## License and credits
+
+[MIT](LICENSE). Built on [VRCX](https://github.com/vrcx-team/VRCX) by the VRCX team, whose [README](https://github.com/vrcx-team/VRCX#readme) and [wiki](https://github.com/vrcx-team/VRCX/wiki) cover the app itself.
 
 VRCX-Headless is not endorsed by VRChat and does not reflect the views or opinions of VRChat or anyone officially involved in producing or managing VRChat properties. VRChat and all associated properties are trademarks or registered trademarks of VRChat Inc. VRChat © VRChat Inc.

@@ -1,6 +1,8 @@
 # How the app works
 
-How the headless server, the browser client and the desktop client work together in headless mode: who reads each input, who writes the database, the channels between them, and what each guarantees. Each part has its own document, listed under [The parts](#the-parts); [AGENTS.md](../../AGENTS.md) §1–§4 has the fork's layout, the seams with upstream and the rules for changing upstream code.
+**In short:** the server is the only one signed in to VRChat and the only writer of the database. Every client runs upstream's app, shows what the server sends it, and asks the server for everything else. A desktop also sends the server what happens in the game.
+
+How the headless server, the browser client and the desktop client work together in headless mode: who reads each input, who writes the database, the channels between them, and what each guarantees. Each part has its own document, listed under [The parts](#the-parts); the terms are in the [Glossary](../glossary.md); [AGENTS.md](../../AGENTS.md) §1–§4 has the fork's layout, the seams with upstream and the rules for changing upstream code.
 
 A desktop client in local mode, the default for a new install, is upstream's own app with its own database and none of this applies to it.
 
@@ -71,6 +73,7 @@ The usual setup is one server and one client at a time; more work. Each client f
 | [device-channel.md](device-channel.md)   | How a desktop sends the game log and game state, the outbox, the game seat, server ingest and game sessions                                                                         | `client-desktop/device/`, `server/src/device/`, `server/src/ingest/`                                                      |
 | [database-worker.md](database-worker.md) | SQLite on a worker thread, scopes and transactions, the write lock, maintenance, shutdown, the fork's tables                                                                        | `server/src/db/`                                                                                                          |
 | [access-control.md](access-control.md)   | What a signed-in client may call, saved logins, `Execute`, the update repository, origin checks, the device routes                                                                  | `server/src/rpc-access.ts`, `server/src/http/rpc-db-policy.ts`, `server/src/request-origin.ts`                            |
+| [updates.md](updates.md)                 | How the desktop app and the browser client update themselves                                                                                                                        | `overlay/src-electron/forkUpdater.js`, `server/src/web-bundle.ts`                                                         |
 | [testing.md](testing.md)                 | The harness, scenarios, property and contract tests, benchmarks, and what is checked by hand                                                                                        | `server/test/`                                                                                                            |
 
 The reasons behind the larger choices are in [`docs/decisions/`](../decisions/README.md).

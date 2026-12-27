@@ -1,96 +1,60 @@
-# Building the desktop client
+# Building the desktop app
 
-The Electron desktop client (`client-desktop/**` + `vrcx-patched/src-electron/**`, with the fork's patches) never opens `VRCX.sqlite3` or talks to VRChat's API itself: it always connects to a `serve` instance running elsewhere ([`server/README.md`](../server/README.md)). Releases are built by CI ([`docs/release.md`](../docs/release.md)); this is the manual sequence.
+To install or use the app, see [Desktop app](../docs/guide/desktop-app.md). Releases are built by CI ([Releases](../docs/release.md#desktop-release-artifacts)); this is how to build it yourself.
 
-## Prerequisites
+The app is Electron plus a .NET side for the log, the VR overlay, Discord and the registry. Its code is in `client-desktop/`, `overlay/src-electron/` and upstream's `src-electron/`.
 
-- .NET 10 SDK
-- Node ≥ 24.15, with `pnpm run vrcx:apply` and then `pnpm install --frozen-lockfile` run at the repo root (README's "Building from source")
+## You need
+
+- the .NET 10 SDK
+- Node 24.15 or newer, with `pnpm run vrcx:apply` and `pnpm install --frozen-lockfile` already run at the repository root ([Development](../docs/development.md#set-up))
 
 ## 1. Build the .NET side
 
-Compiles the native bindings (`AppApiElectron`, `Discord`, `LogWatcher`, `AssetBundleManager`, `AppApiVrElectron`) into `vrcx-patched/build/Electron/<rid>/`. One project covers every OS and arch; the RID picks the target (`linux-x64`, `linux-arm64`, `win-x64`, `win-arm64`).
+One project covers every system. The runtime id at the end picks the target: `linux-x64`, `linux-arm64`, `win-x64` or `win-arm64`.
 
 ```bash
 dotnet build 'vrcx-patched/Dotnet/VRCX-Electron.csproj' -p:Configuration=Release -p:WarningLevel=0 -p:Platform=x64 -t:"Restore;Clean;Build" -m -r linux-x64
 ```
 
-## 2. Build the Vue app and package
+The output is in `vrcx-patched/build/Electron/<rid>/`.
+
+## 2. Build the app
 
 ```bash
-pnpm run prod-linux            # vrcx-patched/build/html; "linux" means the Electron build, on every OS
-pnpm run build-electron        # x64; or build-electron-arm64
+pnpm run prod-linux
 ```
 
-`build-electron` first downloads a self-contained .NET runtime (needs network), then runs electron-builder. Output in `vrcx-patched/build/`: an AppImage on Linux, an NSIS installer plus `win-unpacked/` on Windows. For a quick unpackaged run: `pnpm run start-electron` after `prod-linux`.
+`linux` is upstream's name for the Electron build, on every system ([AGENTS.md](../AGENTS.md) §1).
 
-The `PLATFORM=linux`/`LINUX` naming is upstream's and means "Electron", not the host OS; see `AGENTS.md` §1 for what each OS supports.
+To run it without packaging:
 
-## Local and headless mode
-
-The desktop client has two modes, kept in `VRCX.json` as `VRCX_DesktopMode`:
-
-- **`local`** (the default for a new install): upstream's desktop app. `VRCX.sqlite3` and the VRChat login live on this machine. The status bar shows **Local**, which opens the way to the other mode.
-- **`headless`**: a headless server owns both and this client relays to it (everything below). An install that already had a server stays in this mode.
-
-The status bar's **Local** entry offers **Move my data to a server** (sends a snapshot of this database to the server, which replaces its own data after a backup, then the app reopens as its client) and **Use a server that already has my data** (connect only; nothing is sent). Both ask for the server URL and a current 6-digit code, and the server must already have TOTP set up. The local database is never changed or deleted by either. See [`server/README.md`](../server/README.md#importing-a-desktop-database) for what the server does with it.
-
-The way back is **Go back to local mode** at the end of Settings > Advanced, kept out of the way because few need it:
-
-- **Bring the server's data to this computer** downloads a copy of the server's database (`src-electron/returnToLocal.js`), checks it, and restarts the app in local mode. The copy takes the database's place at that start, before anything opens it (`src-electron/localDatabase.js`); the old one goes to `backups/VRCX-<timestamp>-before-return.sqlite3`, of which the newest three are kept. If it cannot be put in place, the app stays in headless mode and says why. You sign in to VRChat again.
-- **Use the database already on this computer** only changes the mode. The connection screen offers the same as **Use VRCX without a server**, for a server that is gone.
-
-Neither changes the server, and the saved servers are kept. See [`server/README.md`](../server/README.md#taking-the-data-back-to-a-desktop).
-
-## First run (headless mode)
-
-There is no bundled server. Without a valid stored session the client opens its setup page (`overlay/client-desktop/setup.html`):
-
-1. Enter the URL of a running `serve` instance.
-2. Enter the current 6-digit TOTP code, or, if the server has never been enrolled, scan the QR code shown and confirm a code (the server side: `server/README.md`'s "TOTP setup").
-
-Sessions survive `serve` restarts and are refreshed at every launch, so this screen returns only if you were never paired, logged out, or didn't open the app for 180 days.
-
-When several servers are known, the screen lists them all: clicking one reuses its stored session, and **Set default** chooses which one the next launch connects to. A self-signed server certificate can be imported from this screen.
-
-## Device outbox (headless mode)
-
-The desktop sends its game-log lines and game state to the server over the device channel (`/api/device/*`, its bearer session only; `client-desktop/device/`). Events wait in an outbox on disk until the server acknowledges them, so a game start or stop, with its exact time, survives the server being down and the app or the machine restarting.
-
-- **Where:** under VRCX's own data folder, one folder per server: `%APPDATA%\VRCX\device-outbox\<server>\` on Windows, `~/.config/VRCX/device-outbox/<server>/` on Linux. Not the Electron profile, which Linux keeps in `~/.cache`. Switching servers leaves the other server's outbox on disk; it is sent when the desktop next uses that server.
-- **Format:** numbered segment files (`00000001.seg`, …), append-only, one record per line, each line with a CRC-32 of its JSON. A line torn by a crash is skipped on the next start. A segment is deleted whole once everything in it is acknowledged; files are never rewritten.
-- **Durability:** game-state events and forwarded crash-relaunch lines are fsynced before they count as stored; log lines, which can be read again from VRChat's log, are fsynced in batches about every 500 ms.
-- **Caps:** 100,000 events or 50 MiB. When full, the log lines are dropped (the log is replayed from the server's cursor instead); game-state events and crash-relaunch lines never are.
-- **Replay:** after the server answers `restart`, or the outbox overflows, the desktop starts a new stream and replays the log from the server's cursor. Until that replay starts, live log lines are not stored, and a replay that fails or is cut short has the lines it stored discarded before the next one. No line is lost only because the device reader replays across log files from the server's cursor, and the server's cursor (a time and a hash of the line) skips lines it has already seen.
-- The stream id and the device id are kept in `VRCX.json` (`VRCX_DeviceStreams`, `VRCX_DeviceId`). Deleting a server's outbox folder loses its unsent game-state events and forwarded lines (such as the crash-relaunch row), which no log line can bring back; unsent log lines are replayed, from the VRChat log files that still exist.
-
-## Device reader (headless mode)
-
-In headless mode `window.LogWatcher` is the device reader (`client-desktop/device/reader.ts`), which wraps the native LogWatcher: upstream gets the same lines as before, and each line is also copied to the outbox. Screenshots, stickers and the other desktop-only line types stay out of it, except VRChat quitting. The server stores the game-log rows of these lines; the desktop's own game-log writes are answered empty, and the rows arrive from the server. The one row only the desktop can compute, that it relaunched VRChat after a crash, is added to the outbox as a line of its own (`client-desktop/device/forward-line.ts`).
-
-- It runs from start-up, signed in or not, and whether or not the server can be reached: game-state changes and log lines are stored from the first second. Upstream is handed log lines only while signed in, as before.
-- It reads the log from one second before the server's cursor. If the server cannot be reached at start, it reads from the newest line it stored instead (`VRCX_DeviceReaderCursors` in `VRCX.json`), and when the server answers it reads again only the lines the server lacks and puts them ahead of what it stored. That pending read is kept with the cursor, so it still happens if the app is closed or stops before the server answers.
-- After an overflow or a `restart` it reads every log file written since the server's cursor, so the replay crosses from one VRChat session's file to the next.
-- It needs a preload with the device channel; with an older one the native LogWatcher is left in place.
-
-## Troubleshooting (Linux)
-
-**Opens to the setup screen although it was paired.** The _default_ server (marked **Default**) is probably the unreachable one, e.g. an old test server. Pick another entry, and use **Set default**.
-
-**Crashes at launch, or the taskbar icon appears and vanishes.** Run the AppImage from a terminal:
-
-- **GPU/Vulkan driver crash** (`'--ozone-platform=wayland' is not compatible with Vulkan` … `GPU process isn't usable. Goodbye.`, or a SIGSEGV of the GPU process under X11): launch with `--disable-gpu`, on the command line or in the `.desktop` file's `Exec=` line. It isn't the default because it costs working GPUs their acceleration.
-- **Stale FUSE mount** after a `kill -9`: every launch fails silently. `mount | grep AppImage` shows it; clear it with `fusermount -u <mount path>` (or `umount -l`). A normal `kill` doesn't cause this.
-
-**No window and no logs at all, with a custom CA certificate imported.** Versions up to v20261114.23.0 could not restart themselves with the certificate when run as a mounted AppImage. Update, or set the variable yourself:
-
-```
-Exec=env NODE_EXTRA_CA_CERTS=<path-to-custom-ca.pem> <path-to-AppImage> --ozone-platform-hint=auto
+```bash
+pnpm run start-electron
 ```
 
-The certificate is at `~/.config/VRCX/custom-ca.pem`; the `.desktop` file is normally `~/.local/share/applications/VRCX-Headless.desktop`.
+To package it (needs network, as it downloads a .NET runtime); `build-electron-arm64` is the ARM version:
+
+```bash
+pnpm run build-electron
+```
+
+The output is in `vrcx-patched/build/`: an AppImage on Linux, an installer and `win-unpacked/` on Windows.
+
+## How it works
+
+| Topic                                           | Page                                                     |
+| ----------------------------------------------- | -------------------------------------------------------- |
+| Reading VRChat's log, the outbox, the game seat | [Device channel](../docs/architecture/device-channel.md) |
+| Following the server                            | [Sync channel](../docs/architecture/sync-channel.md)     |
+| The updater                                     | [Updates](../docs/architecture/updates.md)               |
+| Local and headless mode                         | [AGENTS.md](../AGENTS.md) §1, "Who owns what"            |
+
+Kept in `VRCX.json` on the machine: the mode (`VRCX_DesktopMode`, `local` or `headless`), the device's id (`VRCX_DeviceId`), its stream for each server (`VRCX_DeviceStreams`) and how far it has read the log (`VRCX_DeviceReaderCursors`).
+
+In local mode nothing in `client-desktop/device/` is installed: the app is upstream's.
 
 ## CI
 
-- `.github/workflows/checks.yaml`: the client tests on every pull request, and, when started by hand, the .NET tests and the desktop bundle on Linux and Windows. It does not package the app or boot it.
-- `.github/workflows/desktop-release.yaml`: the release build, on a release tag ([`docs/release.md`](../docs/release.md)).
+- `.github/workflows/checks.yaml` runs the client tests on every pull request and, when started by hand, the .NET tests and the desktop bundle on Linux and Windows. It does not package or start the app.
+- `.github/workflows/desktop-release.yaml` builds the release.
