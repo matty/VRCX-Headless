@@ -7,7 +7,7 @@
 You need Node 24.15 or newer and pnpm 11.22 or newer, plus the .NET 10 SDK for the C# side.
 
 ```bash
-git clone --recursive https://github.com/WentTheFox/VRCX-Headless.git
+git clone --recursive https://github.com/matty/VRCX-Headless.git
 cd VRCX-Headless
 pnpm run vrcx:apply              # builds vrcx-patched/: the pin + patches/ + overlay/
 pnpm install --frozen-lockfile

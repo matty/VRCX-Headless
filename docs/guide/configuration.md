@@ -53,17 +53,17 @@ Details in [HTTPS and reverse proxies](reverse-proxy.md).
 
 Details in [Updating](updating.md).
 
-| Variable                          | Default                    | What it does                                                                                             |
-| --------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `VRCX_SELF_UPDATE`                | off                        | `1` lets the app update the server in its container                                                      |
-| `VRCX_SELF_UPDATE_START_LIMIT_MS` | 20 minutes                 | How long a new version may take to start before the old one is put back                                  |
-| `VRCX_UPDATE_WEBHOOK_URL`         |                            | A URL that updates this server. **A secret**                                                             |
-| `VRCX_UPDATE_WEBHOOK_METHOD`      | `POST`                     | `POST`, `GET`, `PUT` or `PATCH`                                                                          |
-| `VRCX_UPDATE_WEBHOOK_HEADERS`     |                            | Headers, one `Name: value` per line                                                                      |
-| `VRCX_UPDATE_WEBHOOK_BODY`        |                            | Request body, sent as JSON unless a `Content-Type` header says otherwise                                 |
-| `VRCX_WEB_BUNDLE_UPDATE`          | on                         | `0` stops automatic updates of the browser client                                                        |
-| `VRCX_UPDATE_REPO`                | `WentTheFox/VRCX-Headless` | GitHub repository to update from (`owner/name` or URL). It decides what every connected desktop installs |
-| `GITHUB_TOKEN` or `GH_TOKEN`      |                            | Raises GitHub's limit on update checks from 60 to 5,000 an hour                                          |
+| Variable                          | Default               | What it does                                                                                                                                                              |
+| --------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VRCX_SELF_UPDATE`                | off                   | `1` lets the app update the server in its container                                                                                                                       |
+| `VRCX_SELF_UPDATE_START_LIMIT_MS` | 20 minutes            | How long a new version may take to start before the old one is put back                                                                                                   |
+| `VRCX_UPDATE_WEBHOOK_URL`         |                       | A URL that updates this server. **A secret**                                                                                                                              |
+| `VRCX_UPDATE_WEBHOOK_METHOD`      | `POST`                | `POST`, `GET`, `PUT` or `PATCH`                                                                                                                                           |
+| `VRCX_UPDATE_WEBHOOK_HEADERS`     |                       | Headers, one `Name: value` per line                                                                                                                                       |
+| `VRCX_UPDATE_WEBHOOK_BODY`        |                       | Request body, sent as JSON unless a `Content-Type` header says otherwise                                                                                                  |
+| `VRCX_WEB_BUNDLE_UPDATE`          | on                    | `0` stops automatic updates of the browser client                                                                                                                         |
+| `VRCX_UPDATE_REPO`                | `matty/VRCX-Headless` | GitHub repository to update from (`owner/name` or URL). It decides what every connected desktop installs. A server run from source defaults to `WentTheFox/VRCX-Headless` |
+| `GITHUB_TOKEN` or `GH_TOKEN`      |                       | Raises GitHub's limit on update checks from 60 to 5,000 an hour                                                                                                           |
 
 `VRCX_SERVER_IMAGE` is set in the image; leave it alone.
 

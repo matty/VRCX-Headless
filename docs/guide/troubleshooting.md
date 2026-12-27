@@ -85,4 +85,4 @@ The server logs the main figures too.
 
 ## Still stuck?
 
-Check [Known limitations](../known-limitations.md), then [open an issue](https://github.com/WentTheFox/VRCX-Headless/issues) with the version and the log. Remove names and ids you don't want public.
+Check [Known limitations](../known-limitations.md), then [open an issue](https://github.com/matty/VRCX-Headless/issues) with the version and the log. Remove names and ids you don't want public.

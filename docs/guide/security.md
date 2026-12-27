@@ -3,7 +3,7 @@
 ## What you need to do
 
 - **Protect the database and its backups.** `VRCX.sqlite3` holds your VRChat session, your saved VRChat passwords in **plain text**, as upstream VRCX stores them, and the server's own secrets.
-- **Use [HTTPS](reverse-proxy.md)** outside a network you trust. Over plain HTTP the session can be read by others on the network, and desktops install updates only from `WentTheFox/VRCX-Headless`.
+- **Use [HTTPS](reverse-proxy.md)** outside a network you trust. Over plain HTTP the session can be read by others on the network, and desktops install updates only from the repository that published them (`matty/VRCX-Headless`).
 - **Keep the update webhook secret**, if you [use one](updating.md#call-a-webhook).
 - **Choose `VRCX_UPDATE_REPO` with care.** Every connected desktop installs what that repository publishes, without asking. Clients can't change it.
 

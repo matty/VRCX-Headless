@@ -1,6 +1,6 @@
 # Desktop app
 
-Get it from the [latest release](https://github.com/WentTheFox/VRCX-Headless/releases/latest): a `Setup` file for Windows, an `AppImage` for Linux, each for x64 and arm64. Windows may warn about an unknown publisher, because the installer is self-signed.
+Get it from the [latest release](https://github.com/matty/VRCX-Headless/releases/latest): a `Setup` file for Windows, an `AppImage` for Linux, each for x64 and arm64. Windows may warn about an unknown publisher, because the installer is self-signed.
 
 ## Local or headless
 

@@ -6,8 +6,8 @@
 
 **[VRCX](https://github.com/vrcx-team/VRCX), running 24/7 on your own server and in sync on every device.**
 
-[![GitHub release](https://img.shields.io/github/release/WentTheFox/VRCX-Headless.svg)](https://github.com/WentTheFox/VRCX-Headless/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/WentTheFox/VRCX-Headless/total?color=6451f1)](https://github.com/WentTheFox/VRCX-Headless/releases/latest)
+[![GitHub release](https://img.shields.io/github/release/matty/VRCX-Headless.svg)](https://github.com/matty/VRCX-Headless/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/matty/VRCX-Headless/total?color=6451f1)](https://github.com/matty/VRCX-Headless/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [Getting started](docs/getting-started.md) · [Features](docs/features.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
@@ -34,7 +34,7 @@ You need Docker with Compose. Save this as `compose.yaml`:
 ```yaml
 services:
   vrcx:
-    image: ghcr.io/wentthefox/vrcx-headless-server:latest
+    image: ghcr.io/matty/vrcx-headless-server:latest
     command: serve
     volumes:
       - ./vrcx-data:/data
@@ -62,7 +62,7 @@ docker compose run --rm vrcx login
 docker compose up -d
 ```
 
-Open `http://<server>:9000` and scan the QR code with a 2FA app. To use the desktop app too, install it from the [latest release](https://github.com/WentTheFox/VRCX-Headless/releases/latest).
+Open `http://<server>:9000` and scan the QR code with a 2FA app. To use the desktop app too, install it from the [latest release](https://github.com/matty/VRCX-Headless/releases/latest).
 
 [Getting started](docs/getting-started.md) covers each step, moving an existing database and connecting the desktop app.
 
@@ -85,7 +85,7 @@ Open `http://<server>:9000` and scan the QR code with a 2FA app. To use the desk
 Needs Node 24.15 or newer and pnpm 11.22 or newer.
 
 ```bash
-git clone --recursive https://github.com/WentTheFox/VRCX-Headless.git
+git clone --recursive https://github.com/matty/VRCX-Headless.git
 cd VRCX-Headless
 pnpm run vrcx:apply              # builds vrcx-patched/: upstream VRCX plus the fork's changes
 pnpm install --frozen-lockfile
@@ -100,6 +100,6 @@ Bug reports and small fixes are welcome; open an issue before a large change. St
 
 ## License and credits
 
-[MIT](LICENSE). Built on [VRCX](https://github.com/vrcx-team/VRCX) by the VRCX team, whose [README](https://github.com/vrcx-team/VRCX#readme) and [wiki](https://github.com/vrcx-team/VRCX/wiki) cover the app itself.
+[MIT](LICENSE). Forked from [WentTheFox/VRCX-Headless](https://github.com/WentTheFox/VRCX-Headless) and built on [VRCX](https://github.com/vrcx-team/VRCX) by the VRCX team, whose [README](https://github.com/vrcx-team/VRCX#readme) and [wiki](https://github.com/vrcx-team/VRCX/wiki) cover the app itself.
 
 VRCX-Headless is not endorsed by VRChat and does not reflect the views or opinions of VRChat or anyone officially involved in producing or managing VRChat properties. VRChat and all associated properties are trademarks or registered trademarks of VRChat Inc. VRChat © VRChat Inc.

@@ -16,7 +16,7 @@ In a new folder, save this as `compose.yaml`:
 ```yaml
 services:
   vrcx:
-    image: ghcr.io/wentthefox/vrcx-headless-server:latest
+    image: ghcr.io/matty/vrcx-headless-server:latest
     command: serve
     volumes:
       - ./vrcx-data:/data
@@ -85,7 +85,7 @@ The server restarts with your data, and the app reopens connected to it. The dat
 
 The desktop app adds what a browser can't do: the game log, the VR overlay, Discord presence and game launch.
 
-1. Install it from the [latest release](https://github.com/WentTheFox/VRCX-Headless/releases/latest): the `Setup` file on Windows, the `AppImage` on Linux.
+1. Install it from the [latest release](https://github.com/matty/VRCX-Headless/releases/latest): the `Setup` file on Windows, the `AppImage` on Linux.
 2. Click **Local** in the status bar, then **Use a server that already has my data**.
 3. Enter the server's address and the current code.
 
