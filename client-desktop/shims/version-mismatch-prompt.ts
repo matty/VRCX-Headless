@@ -95,8 +95,11 @@ const openReleases = (style: 'primary' | 'secondary') =>
 let connectedServer = '';
 /** The server version whose update was put off: not asked about again until the app restarts or the server moves on. */
 let putOff = '';
-/** The screen while it can be put off, to be made one that stays. */
-let optional: { overlay: HTMLElement; require: (reason: ProtocolCloseReasonType, leave: Leave) => void } | null = null;
+/**
+ * The screen while it can be put off. `follow` moves it to the version the server runs now, and with `leave` makes it
+ * one that stays.
+ */
+let optional: { overlay: HTMLElement; follow: (serverVersion: string, leave: Leave | null) => void } | null = null;
 
 type Leave = () => Promise<void>;
 
@@ -134,11 +137,11 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
         return;
     }
     if (document.getElementById(MISMATCH_PROMPT_ID)) {
-        if (!leaveServer || !optional?.overlay.isConnected) {
+        if (!optional?.overlay.isConnected) {
             return;
         }
         if (reason?.client === 'older') {
-            optional.require(reason, leaveServer);
+            optional.follow(reason.serverVersion, leaveServer);
             return;
         }
         // The server went back to an older version meanwhile: another screen altogether.
@@ -150,6 +153,9 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
     const card = createMismatchCard();
     let installed = '';
     let serverVersion = reason?.serverVersion ?? '';
+    /** Raised by whatever takes the screen over, which ends the looking before it. */
+    let turn = 0;
+    let installing = false;
 
     function describe() {
         card.setTitle(
@@ -193,12 +199,20 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
     if (!leaveServer) {
         optional = {
             overlay: card.overlay,
-            require: (nowReason, leave) => {
-                optional = null;
-                leaveServer = leave;
-                serverVersion = nowReason.serverVersion;
+            follow: (version, leave) => {
+                const moved = version !== serverVersion;
+                serverVersion = version;
+                if (leave) {
+                    optional = null;
+                    leaveServer = leave;
+                    later.replaceWith(useAnotherServer);
+                }
                 describe();
-                later.replaceWith(useAnotherServer);
+                // The release on offer was for the version before. One being installed goes on: the app updates itself
+                // the rest of the way when it starts.
+                if (moved && turn > 0 && !installing) {
+                    void offerUpdate();
+                }
             }
         };
     }
@@ -210,9 +224,6 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
         await offerServerUpdate(card, { installed, fallbacks: [openReleases('secondary'), useAnotherServer] });
         return;
     }
-
-    /** Raised by whatever takes the screen over, which ends the looking before it. */
-    let turn = 0;
 
     const offerByHand = (why: string) => {
         card.setStatus(why, 'bad');
@@ -226,11 +237,15 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
     function offer(update: Update) {
         card.setStatus(`Version ${update.version} is ready to install.`, 'good');
         const install = button('Update and restart', 'primary', () => {
+            installing = true;
             card.setActions();
             card.setStatus(`Downloading version ${update.version}…`, 'busy');
             installUpdate(update, (percent) => {
                 card.setStatus(`Downloading version ${update.version}… ${percent}%`, 'busy');
-            }).catch((err) => offerByHand(`The update failed: ${messageOf(err)}`));
+            }).catch((err) => {
+                installing = false;
+                offerByHand(`The update failed: ${messageOf(err)}`);
+            });
         });
         card.setActions(install, openReleases('secondary'), wayOut());
     }
@@ -241,9 +256,15 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
         card.setStatus('Looking for the update…', 'busy');
         card.setActions(wayOut());
         try {
-            offer(await findUpdate(installed));
+            const update = await findUpdate(installed);
+            if (mine === turn) {
+                offer(update);
+            }
             return;
         } catch (err) {
+            if (mine !== turn) {
+                return;
+            }
             offerByHand(messageOf(err));
         }
         // The server can be updated before the release that has the app is out, so it is looked for until it is there.

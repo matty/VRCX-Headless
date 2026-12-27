@@ -215,6 +215,30 @@ describe('a server of a newer release that speaks the same protocol', () => {
         expect(text()).toContain('Sign out of this server');
     });
 
+    it.each([
+        ['the same protocol', () => serverRuns('20261114.19')],
+        [
+            'another protocol',
+            async () => {
+                const reason = JSON.stringify({ client: 'older', serverVersion: '20261114.19' });
+                agent.emit({ type: 'close', query: agent.connects.at(-1), code: CLOSE_CODES.protocol, reason });
+                await settle();
+            }
+        ]
+    ])('offers the release of the server as it is now, updated again on %s', async (_name, updateAgain) => {
+        const lookup = Promise.withResolvers<any>();
+        agent.getServerUpdateInfo.mockReturnValueOnce(lookup.promise);
+        await serverRuns('20261114.18');
+        const release = { ...INFO.release, tag: 'v20261114.19.0' };
+        agent.getServerUpdateInfo.mockResolvedValue({ ok: true, result: { ...INFO, release } });
+        await updateAgain();
+        expect(text()).toContain('Version 20261114.19.0 is ready to install.');
+        // The answer for the version before comes too late to count.
+        lookup.resolve({ ok: true, result: INFO });
+        await settle();
+        expect(text()).toContain('Version 20261114.19.0 is ready to install.');
+    });
+
     it('says nothing in a build without a version', async () => {
         vi.stubGlobal('AppApi', { GetVersion: async () => 'VRCX Nightly Build' });
         await serverRuns('20261114.17');
