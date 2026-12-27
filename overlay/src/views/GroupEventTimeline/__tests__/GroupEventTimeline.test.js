@@ -386,6 +386,20 @@ describe('the event timeline page', () => {
         expect(wrapper.find('[data-event-id="live"]').attributes('aria-label')).toContain('Following');
     });
 
+    it('shows every event when the set times of one cannot be read', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        // What a mistake in the reader would do.
+        const broken = {
+            toString: () => 'x',
+            toLowerCase: () => 'x',
+            split() {
+                throw new RangeError('Invalid time zone specified');
+            }
+        };
+        mocks.loadGroupEvents.mockResolvedValue(answer({ events: [{ ...EVENTS[0], description: broken }, EVENTS[1]] }));
+        expect(titles(await open())).toEqual(['live', 'next']);
+    });
+
     it('asks for the events also when the setting for featured ones cannot be read', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         mocks.getBool.mockRejectedValue(new Error('offline'));

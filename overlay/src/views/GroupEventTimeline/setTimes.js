@@ -163,7 +163,7 @@ function pickSpan(spans) {
     return (
         spans.find(({ start }) => 'ms' in start) ??
         spans.find(({ start }) => start.zone === 'UTC' || typeof start.zone === 'number') ??
-        spans.find(({ start }) => (start.zone ?? null) !== null) ??
+        spans.find(({ start }) => hasZone(start)) ??
         spans[0]
     );
 }
@@ -238,10 +238,16 @@ function momentsAt(zone, local) {
     return moments.length ? moments : [local - offsetAt(zone, local - DAY) * MINUTE];
 }
 
+/** Whether a time says, in a zone that is read, which moment it is. */
+const hasZone = (clock) => (clock.zone ?? null) !== null;
+
 /** Every moment from `fromMs` until before `toMs` at which a clock shows this time. */
 function momentsOf(clock, fromMs, toMs) {
     if ('ms' in clock) {
         return clock.ms >= fromMs && clock.ms < toMs ? [clock.ms] : [];
+    }
+    if (!hasZone(clock)) {
+        return [];
     }
     const moments = [];
     for (let day = Math.floor(fromMs / DAY) * DAY - DAY; day < toMs + DAY; day += DAY) {
@@ -287,11 +293,11 @@ function readSections(text) {
     return sections;
 }
 
-/** Whether a section is for another stage rather than the next day, or the rest of a list with a remark in it. */
-const isOtherStage = (section, previous) =>
-    Boolean(previous) &&
-    (section.lines.length > 1 || previous.lines.length > 1) &&
-    !DAY_NAMES.some((pattern) => pattern.test(section.heading));
+const isNextDay = ({ heading }) => DAY_NAMES.some((pattern) => pattern.test(heading));
+
+/** Whether a section may be for another stage, rather than for the next day or the rest of a list with remarks. */
+const mayBeOtherStage = (section, previous) =>
+    (section.lines.length > 1 || previous?.lines.length > 1) && !isNextDay(section);
 
 /** Whether a clock's time is earlier in the day than a moment is. */
 const isEarlierInDay = ({ minutes, zone }, ms) =>
@@ -306,8 +312,8 @@ const isEarlierInDay = ({ minutes, zone }, ms) =>
 export function parseSetTimes(description, { startMs, endMs }) {
     const sections = readSections(description ?? '');
     const lines = sections.flatMap((section, index) => {
-        const mayStartAgain = isOtherStage(section, sections[index - 1]);
-        return section.lines.map((line) => ({ ...line, index, mayStartAgain }));
+        const mayStartAgain = mayBeOtherStage(section, sections[index - 1]);
+        return section.lines.map((line) => ({ ...line, index, mayStartAgain, isNextDay: isNextDay(section) }));
     });
     if (lines.length < MIN_SETS) {
         return [];
@@ -316,15 +322,25 @@ export function parseSetTimes(description, { startMs, endMs }) {
     const sets = [];
     let previousMs = startMs;
     let previousIndex = 0;
-    for (const { start, end, name, note, index, mayStartAgain } of lines) {
+    /** The first set of the stage or day that is being read. */
+    let firstMs;
+    for (const { start, end, name, note, index, mayStartAgain, isNextDay: isDay } of lines) {
         const clock = { zone: commonZone, ...definedOf(start) };
-        if (!('ms' in clock) && (clock.zone ?? null) === null) {
+        if (!('ms' in clock) && !hasZone(clock)) {
             continue;
         }
-        if (index !== previousIndex && mayStartAgain && !('ms' in clock) && isEarlierInDay(clock, previousMs)) {
-            previousMs = startMs;
+        if (index !== previousIndex) {
+            // A list that is past its first day has gone through these hours before: what divides it is a remark.
+            const isInFirstDay = firstMs === undefined || previousMs - firstMs < DAY;
+            const startsAgain = mayStartAgain && isInFirstDay && !('ms' in clock) && isEarlierInDay(clock, previousMs);
+            if (startsAgain) {
+                previousMs = startMs;
+            }
+            if (startsAgain || isDay) {
+                firstMs = undefined;
+            }
+            previousIndex = index;
         }
-        previousIndex = index;
         const during = momentsOf(clock, startMs, endMs);
         // More than one to pick from only in an event longer than a day, or in the hour that comes twice.
         const setMs =
@@ -333,6 +349,7 @@ export function parseSetTimes(description, { startMs, endMs }) {
             continue;
         }
         previousMs = setMs;
+        firstMs ??= setMs;
         const saidEnd =
             end && momentsOf({ zone: clock.zone, ...definedOf(end) }, setMs + 1, setMs + DAY).find((ms) => ms > setMs);
         const same = sets.find((set) => set.startMs === setMs);

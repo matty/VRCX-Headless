@@ -92,6 +92,20 @@ describe('reading set times from a description', () => {
         expect(names(`6:00PM EST / 4:30AM IST - A\n${known}`, evening)).toEqual(['A', 'B', 'C']);
     });
 
+    it('lets a set go on until the next one when its end is in a zone it does not know', () => {
+        const evening = span('2026-12-26T17:00Z', '2026-12-26T23:00Z');
+        const sets = parseSetTimes('18:00 UTC - 19:00 IST A\n20:00 UTC B', evening);
+        expect(short(sets).map(([start, name]) => [start.slice(11), name])).toEqual([
+            ['18:00', 'A'],
+            ['20:00', 'B']
+        ]);
+        expect(sets[0].endMs).toBe(sets[1].startMs);
+        // An end without any zone, after a start that needs none.
+        const discord = evening.startMs / 1000;
+        const [first, second] = parseSetTimes(`<t:${discord}> - 17:30 A\n<t:${discord + 7200}> B`, evening);
+        expect(first.endMs).toBe(second.startMs);
+    });
+
     it('gives both ends of a span the AM or PM that only one has', () => {
         const day = span('2026-12-26T14:00Z', '2026-12-27T14:00Z');
         const times = (text) =>
@@ -147,6 +161,31 @@ describe('reading set times from a description', () => {
             const text = '20:00 UTC A\nlive\n01:00 UTC B\nvinyl only\n20:00 UTC C\nall night\n01:00 UTC D';
             expect(days(text)).toEqual(['A 26T20:00', 'B 27T01:00', 'C 27T20:00', 'D 28T01:00']);
         });
+    });
+
+    it('takes a remark for no other stage once a list is past its first day', () => {
+        const long = span('2026-12-26T18:00Z', '2026-12-28T06:00Z');
+        const starts = (text) => short(parseSetTimes(text, long)).map(([start, name]) => `${name} ${start.slice(8)}`);
+        const days = '20:00 UTC A\n22:00 UTC B\n01:00 UTC C\n20:00 UTC D\n22:00 UTC E';
+        const inOrder = ['A 26T20:00', 'B 26T22:00', 'C 27T01:00', 'D 27T20:00', 'E 27T22:00'];
+        expect(starts(`${days}\nvinyl only\n01:00 UTC F\n03:00 UTC G`)).toEqual([
+            ...inOrder,
+            'F 28T01:00',
+            'G 28T03:00'
+        ]);
+        expect(starts(`${days}\nlive\n23:00 UTC F\nvinyl only\n01:00 UTC G\n03:00 UTC H`).slice(5)).toEqual([
+            'F 27T23:00',
+            'G 28T01:00',
+            'H 28T03:00'
+        ]);
+        // A stage after two days with a heading each does start again.
+        const twoDays = '20:00 UTC A\n22:00 UTC B\nDay 2\n20:00 UTC C\n22:00 UTC D';
+        expect(starts(`${twoDays}\nSecond stage\n19:00 UTC E\n21:00 UTC F`).slice(0, 4)).toEqual([
+            'E 26T19:00',
+            'A 26T20:00',
+            'F 26T21:00',
+            'B 26T22:00'
+        ]);
     });
 
     describe('on the night daylight saving changes', () => {

@@ -215,6 +215,16 @@
         return te(key) || te(key, 'en') ? t(key) : name;
     }
 
+    /** One description that cannot be read must not take the page with it. */
+    function setsOf(item) {
+        try {
+            return parseSetTimes(item.event.description, item);
+        } catch (err) {
+            console.error('Event timeline: could not read the set times of', item.event.id, err);
+            return [];
+        }
+    }
+
     const items = computed(() =>
         events.value
             .map((event) => ({ event, ...eventSpan(event) }))
@@ -223,7 +233,7 @@
                 ...item,
                 groupName: groupNameOf(item.event),
                 isFollowing: followedIds.value.has(item.event.id),
-                sets: parseSetTimes(item.event.description, item)
+                sets: setsOf(item)
             }))
     );
     /** Each one seen so far, so the choice does not change while scrolling. */
