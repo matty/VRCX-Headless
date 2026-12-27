@@ -313,8 +313,8 @@ const isEarlierInDay = ({ minutes, zone }, ms) =>
 
 /** The midnight after a moment, by a zone's clock. */
 function midnightOf(zone, ms) {
-    const offset = offsetAt(zone, ms) * MINUTE;
-    return (Math.floor((ms + offset) / DAY) + 1) * DAY - offset;
+    const local = ms + offsetAt(zone, ms) * MINUTE;
+    return Math.min(...momentsAt(zone, (Math.floor(local / DAY) + 1) * DAY));
 }
 
 /**

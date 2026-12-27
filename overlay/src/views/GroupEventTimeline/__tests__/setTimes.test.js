@@ -255,6 +255,17 @@ describe('reading set times from a description', () => {
             expect(iso(sets[3].endMs)).toBe('06:45');
         });
 
+        it('finds the next day after the night that is an hour shorter', () => {
+            const text = 'Day 1\n01:30 CET One\n03:30 CET Two\nDay 2\n00:00 CET Three\n01:00 CET Four';
+            const sets = parseSetTimes(text, span('2027-03-28T00:00Z', '2027-03-31T00:00Z'));
+            expect(sets.map(({ startMs }) => new Date(startMs).toISOString().slice(8, 16))).toEqual([
+                '28T00:30',
+                '28T01:30',
+                '28T22:00',
+                '28T23:00'
+            ]);
+        });
+
         it('still reads a time that is skipped', () => {
             const text = '2:30 AM ET - One\n4:00 AM ET - Two';
             expect(starts(text, '2027-03-14T06:00Z', '2027-03-14T10:00Z')).toEqual(['07:30', '08:00']);
