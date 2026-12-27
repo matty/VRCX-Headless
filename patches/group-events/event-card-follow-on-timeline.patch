@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Tell the event timeline of a follow made on an event card
+
+The event timeline keeps the events you follow for some minutes. An event
+followed in the group dialog, which opens over it, or in the Group Calendar
+had no star there and was missing under "Only events I follow" until then.
+These cards ask VRChat themselves and nothing else says that they did, so
+the call has to be where they do it.
+
+Patch-Topic: group-events
+Patch-Name: event-card-follow-on-timeline
+---
+ src/views/Tools/components/GroupCalendarEventCard.vue | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/views/Tools/components/GroupCalendarEventCard.vue b/src/views/Tools/components/GroupCalendarEventCard.vue
+index e33f403ecd84d6ecba169973aa5d1b46c89eb131..769a443b2de404ac23bac0c09625a0c4f4d0cb7f 100644
+--- a/src/views/Tools/components/GroupCalendarEventCard.vue
++++ b/src/views/Tools/components/GroupCalendarEventCard.vue
+@@ -89,6 +89,7 @@
+     import { useGalleryStore, useGroupStore } from '../../../stores';
+     import { formatDateFilter, hasGroupPermission } from '../../../shared/utils';
+     import { groupRequest, queryRequest } from '../../../api';
++    import { noteFollowing } from '../../GroupEventTimeline/groupEvents';
+     import TooltipWrapper from '@/components/ui/tooltip/TooltipWrapper.vue';
+     import GroupCalendarEventDetails from './GroupCalendarEventDetails.vue';
+ 
+@@ -184,6 +185,7 @@
+             eventId: event.id,
+             isFollowing: !props.isFollowing
+         });
++        noteFollowing(event, args.params.isFollowing);
+         emit('update-following-calendar-data', args.json);
+     }
+ 

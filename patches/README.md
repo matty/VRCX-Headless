@@ -60,7 +60,7 @@ The fork's English strings live in `overlay/src/localization/fork/en.json`, laid
 - `friends-and-users/`: Add a patch here when it changes friend sync, presence, the friend log, the sidebar, the user dialog or avatar lookups.
 - `current-instance/`: Add a patch here when it changes the Current Instance page or the instance card it shares with the profile tab (drift test: `src/components/__tests__/instanceCardDrift.test.js`).
 - `recap/`: Add a patch here when it changes how the Recap page or the year recap is reached; they are in `overlay/src/views/Recap/` and `overlay/src/views/YearRecap/`.
-- `group-events/`: Add a patch here when it changes how the group event timeline is reached; the page is in `overlay/src/views/GroupEventTimeline/`.
+- `group-events/`: Add a patch here when it changes how the group event timeline is reached, or tells it of what upstream's own pages change; the page is in `overlay/src/views/GroupEventTimeline/`.
 - `activity/`: Add a patch here when it changes the Activity tab's sessions, caches or counting.
 - `performance/`: Add a patch here when it only makes the app faster or smoother and changes nothing else a user sees.
 - `security/`: Add a patch here when it closes a security hole in upstream's own code. Offer it upstream, and drop it at the sync after upstream takes it.

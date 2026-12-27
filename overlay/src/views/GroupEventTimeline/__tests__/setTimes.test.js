@@ -81,6 +81,74 @@ describe('reading set times from a description', () => {
         expect(short(sets)[0]).toEqual([first, 'One', '']);
     });
 
+    it('leaves out a time in a zone it does not know, and does not take another for it', () => {
+        const evening = span('2026-12-26T12:00Z', '2026-12-27T04:00Z');
+        const known = '7:00PM EST B\n8:00PM EST C';
+        for (const line of ['6:00PM IST A', '6:00PM IST - A', '6:00-6:30PM (AKST) A', '6PM IST/HST A']) {
+            expect(names(`${line}\n${known}`, evening)).toEqual(['B', 'C']);
+        }
+        expect(names('Times in IST, EST viewers welcome\n6:00PM A\n7:00PM B', evening)).toEqual([]);
+        // Given in one that is known too, it is read.
+        expect(names(`6:00PM EST / 4:30AM IST - A\n${known}`, evening)).toEqual(['A', 'B', 'C']);
+    });
+
+    it('gives both ends of a span the AM or PM that only one has', () => {
+        const day = span('2026-12-26T14:00Z', '2026-12-27T14:00Z');
+        const times = (text) =>
+            parseSetTimes(text, day).map(({ startMs, endMs }) =>
+                [startMs, endMs].map((ms) => new Date(ms).toISOString().slice(11, 16)).join('-')
+            );
+        expect(times('10:00-11:00PM UTC A\n11:00-12:00AM UTC B\n12:00-1:00AM UTC C')).toEqual([
+            '22:00-23:00',
+            '23:00-00:00',
+            '00:00-01:00'
+        ]);
+        expect(times('3PM-4:30 UTC A\n11:00PM-12:30 UTC B')).toEqual(['15:00-16:30', '23:00-00:30']);
+        expect(times('20:00-9:00PM UTC A\n11:00-1:00PM UTC B')).toEqual(['20:00-21:00', '11:00-13:00']);
+    });
+
+    it('takes WEST for a zone only after a time', () => {
+        expect(names('Instance: US WEST\n23:30 One\n00:30 Two')).toEqual([]);
+        expect(names('Times in EST, instance US WEST\n6:00PM One\n7:00PM Two')).toEqual(['One', 'Two']);
+        const summer = span('2026-07-04T18:00Z', '2026-07-04T23:00Z');
+        expect(short(parseSetTimes('20:00 WEST One\n21:00 Two', summer))).toEqual([
+            ['2026-07-04T19:00', 'One', ''],
+            ['2026-07-04T20:00', 'Two', '']
+        ]);
+    });
+
+    it('takes a time with a dot only with a zone or AM or PM of its own', () => {
+        const dates = 'Doors 23:30 CET\nNext dates:\n01.12 - House\n02.12 - Techno\n03.12 - Trance';
+        expect(names(dates)).toEqual([]);
+        expect(names('23.30 CET One\n00.30 - 01.30 CET Two\n7.30pm EST Three')).toEqual(['One', 'Two', 'Three']);
+    });
+
+    describe('in an event of several days', () => {
+        const DAYS = span('2026-12-26T18:00Z', '2026-12-28T06:00Z');
+        const days = (text) => short(parseSetTimes(text, DAYS)).map(([start, name]) => `${name} ${start.slice(8)}`);
+
+        it('starts again for another stage', () => {
+            expect(days('Main\n20:00 UTC A\n22:00 UTC B\n\nSecond\n21:00 UTC C\n23:00 UTC D')).toEqual([
+                'A 26T20:00',
+                'C 26T21:00',
+                'B 26T22:00',
+                'D 26T23:00'
+            ]);
+        });
+
+        it('goes on for the next day, with or without a heading that says so', () => {
+            const two = ['A 26T20:00', 'B 26T22:00', 'C 27T20:00', 'D 27T22:00'];
+            for (const heading of ['', 'Day 2', 'Sunday', '27 December', 'Dec 27th', '27.12.']) {
+                expect(days(`20:00 UTC A\n22:00 UTC B\n${heading}\n20:00 UTC C\n22:00 UTC D`)).toEqual(two);
+            }
+        });
+
+        it('does not start again after a remark about a set', () => {
+            const text = '20:00 UTC A\nlive\n01:00 UTC B\nvinyl only\n20:00 UTC C\nall night\n01:00 UTC D';
+            expect(days(text)).toEqual(['A 26T20:00', 'B 27T01:00', 'C 27T20:00', 'D 28T01:00']);
+        });
+    });
+
     describe('on the night daylight saving changes', () => {
         const starts = (text, from, to) => parseSetTimes(text, span(from, to)).map(({ startMs }) => iso(startMs));
         const iso = (ms) => new Date(ms).toISOString().slice(11, 16);

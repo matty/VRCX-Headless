@@ -50,7 +50,7 @@ vi.mock('../../Tools/components/GroupCalendarEventDetails.vue', () => ({
     default: { props: ['event'], template: '<p>{{ event.description }}</p>' }
 }));
 
-const { monthsOf } = await import('../groupEvents');
+const { monthsOf, noteFollowing } = await import('../groupEvents');
 const { default: GroupEventTimeline } = await import('../GroupEventTimeline.vue');
 
 const NOW = new Date(2026, 11, 26, 20);
@@ -376,6 +376,25 @@ describe('the event timeline page', () => {
         isShown.value = true;
         await flushPromises();
         expect(mocks.loadGroupEvents).toHaveBeenCalledTimes(3);
+    });
+
+    it('shows an event followed in the group dialog at once', async () => {
+        const wrapper = await open();
+        mocks.loadGroupEvents.mockResolvedValue(answer({ followedIds: new Set(['live', 'next']) }));
+        noteFollowing(EVENTS[0], true);
+        await flushPromises();
+        expect(wrapper.find('[data-event-id="live"]').attributes('aria-label')).toContain('Following');
+    });
+
+    it('asks for the events also when the setting for featured ones cannot be read', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        mocks.getBool.mockRejectedValue(new Error('offline'));
+        mocks.loadGroupEvents.mockResolvedValueOnce(answer({ events: [], hasFailed: true }));
+        const wrapper = await open();
+        expect(wrapper.find('[role="alert"]').text()).toContain('Some events could not be loaded');
+        await button(wrapper, 'Try again').trigger('click');
+        await flushPromises();
+        expect(titles(wrapper)).toHaveLength(2);
     });
 
     it('moves the now line with the clock, but not while another page is open', async () => {

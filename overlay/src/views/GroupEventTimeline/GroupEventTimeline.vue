@@ -154,7 +154,7 @@
     import configRepository from '../../services/config';
     import { createOptimisticSetting } from '../../shared/utils/optimisticSetting';
     import { useGroupStore } from '../../stores';
-    import { loadGroupEvents, monthsOf, setFollowing } from './groupEvents';
+    import { followedElsewhere, loadGroupEvents, monthsOf, setFollowing } from './groupEvents';
     import { parseSetTimes } from './setTimes';
     import { eventSpan, isInRange, midnightAfter, rangeAround, ZOOM_LEVELS } from './timelineLayout';
 
@@ -328,7 +328,7 @@
         clearTimeout(loading);
         loading = setTimeout(load, LOAD_AFTER_MS);
     });
-    watch(groupEventRevision, () => load());
+    watch([groupEventRevision, followedElsewhere], () => load());
     // What is looked for may be further on.
     watch([search, onlyFollowed, pickedCategories], () => timeline.value?.scrollToNearest(), { flush: 'post' });
 
@@ -344,7 +344,12 @@
         clock = setInterval(() => {
             nowMs.value = Date.now();
         }, CLOCK_STEP_MS);
-        withFeatured.value = await readWithFeatured();
+        try {
+            withFeatured.value = await readWithFeatured();
+        } catch (err) {
+            // The events are worth asking for all the same; if that fails too, the page says so.
+            console.error('Event timeline: could not read whether featured events are shown', err);
+        }
         await load();
     });
     onDeactivated(() => {

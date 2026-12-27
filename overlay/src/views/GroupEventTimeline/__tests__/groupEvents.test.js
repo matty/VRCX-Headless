@@ -32,7 +32,8 @@ vi.mock('../../../services/request', () => ({
     }
 }));
 
-const { forgetGroupEvents, loadGroupEvents, monthsOf, setFollowing } = await import('../groupEvents');
+const { followedElsewhere, forgetGroupEvents, loadGroupEvents, monthsOf, noteFollowing, setFollowing } =
+    await import('../groupEvents');
 
 const MID_MONTH = { from: new Date(2026, 11, 10), to: new Date(2026, 11, 17) };
 const page = (...ids) => ({ results: ids.map((id) => ({ id, ownerId: 'grp_1' })), hasNext: false });
@@ -196,6 +197,16 @@ describe('following an event', () => {
         expect((await loadGroupEvents(MID_MONTH)).followedIds).toEqual(new Set(['a', 'b']));
         await setFollowing(events[1], false);
         expect([...(await loadGroupEvents(MID_MONTH)).followedIds]).toEqual(['a']);
+        expect(mocks.getFollowingGroupCalendars).toHaveBeenCalledTimes(1);
+    });
+
+    it('from another place in the app is remembered, and told', async () => {
+        const { events } = await loadGroupEvents(MID_MONTH);
+        const before = followedElsewhere.value;
+        noteFollowing(events[0], true);
+        expect(followedElsewhere.value).toBe(before + 1);
+        expect((await loadGroupEvents(MID_MONTH)).followedIds).toEqual(new Set(['a', 'b']));
+        expect(mocks.followGroupEvent).not.toHaveBeenCalled();
         expect(mocks.getFollowingGroupCalendars).toHaveBeenCalledTimes(1);
     });
 

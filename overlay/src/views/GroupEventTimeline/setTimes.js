@@ -30,20 +30,46 @@ const PLACES = {
     UTC: ['UTC', 'GMT']
 };
 const PLACE_OF = new Map(Object.entries(PLACES).flatMap(([place, names]) => names.map((name) => [name, place])));
-const NAMES = [...PLACE_OF.keys()].sort((a, b) => b.length - a.length).join('|');
+/**
+ * Zones that are known to be one, but not which: `IST` alone is three. Their times are left out rather than read in
+ * another zone. Ones that are words too, such as `CAT` and `PET`, are not here, as they may be a name.
+ */
+const UNREAD_ZONES =
+    'IST HST HDT AKST AKDT AST ADT NST NDT AWST ACST ACDT SGT MYT HKT PHT ICT WIB WITA PKT NPT MMT GST TRT IRST SAST CLT CLST UYT'.split(
+        ' '
+    );
+const longestFirst = (names) => names.toSorted((a, b) => b.length - a.length).join('|');
+const NAMES = longestFirst([...PLACE_OF.keys()]);
+const UNREAD = longestFirst(UNREAD_ZONES);
+/** In a text `WEST` is a direction, as in `US WEST`. It is a zone only right after a time. */
+const NAMES_IN_TEXT = longestFirst([...PLACE_OF.keys(), ...UNREAD_ZONES].filter((name) => name !== 'WEST'));
 
-const TIME = /(\d{1,2})(?:[:.h：∶](\d{2}))?(?:\s*([ap])\.?m\b\.?)?(?!\d)/iy;
-const ZONE = new RegExp(String.raw`\s*\(?(?:(?:UTC|GMT)([+-]\d{1,2})(?::?(\d{2}))?|(${NAMES}))(?![\p{L}\d])`, 'uy');
-const SECOND_NAME = new RegExp(String.raw`\s*/\s*(?:${NAMES})(?![\p{L}\d])`, 'uy');
+const TIME = /(\d{1,2})(?:([:.h：∶])(\d{2}))?(?:\s*([ap])\.?m\b\.?)?(?!\d)/iy;
+const ZONE = new RegExp(
+    String.raw`\s*\(?(?:(?:UTC|GMT)([+-]\d{1,2})(?::?(\d{2}))?|(${NAMES})|(${UNREAD}))(?![\p{L}\d])`,
+    'uy'
+);
+const SECOND_NAME = new RegExp(String.raw`\s*/\s*(?:${NAMES}|${UNREAD})(?![\p{L}\d])`, 'uy');
 const RANGE = /\s*(?:[-–—~]|to\b)\s*/iy;
 const NEXT_TIME = /[\s/|,()]*/y;
 const DISCORD_TIME = /<t:(\d{9,11})(?::\w)?>/y;
 const LINE_START = /[^\p{L}\p{N}<]*/uy;
 const BEFORE_NAME = /^[\s\-–—|:>•~)=\]*]+/;
 const BEFORE_NOTE = /\s(?:[-–—|•~]|\/\/)\s/;
+/** What a heading for the next day has, and one for another stage has not. */
+const DAY_NAMES = [
+    /\b(?:day|night)\s*\d/i,
+    /\b(?:next|second|last|mon|tues|wednes|thurs|fri|satur|sun)\s?day\b/i,
+    /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d/i,
+    /\d(?:st|nd|rd|th|\.)?\s*(?:of\s)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i,
+    /\d[./-]\d/
+];
 
-/** @typedef {number | string} Zone Minutes ahead of UTC, or a place's name */
-/** @typedef {{ minutes: number; zone?: Zone } | { ms: number }} Clock */
+/** @typedef {number | string | null} Zone Minutes ahead of UTC, a place's name, or null for one that is not read */
+/**
+ * @typedef {{ minutes: number; hour: number; half?: string; isDotted: boolean; zone?: Zone } | { ms: number }} Clock
+ *   `half` is `a` or `p`; `isDotted` is `20.30`, which may be a date
+ */
 /** @typedef {{ startMs: number; endMs: number; name: string; note: string }} SetTime */
 
 /** Reads a line from its start, one pattern after another. */
@@ -71,12 +97,12 @@ function readZone(reader) {
     if (!match) {
         return undefined;
     }
-    const [, hours, minutes, name] = match;
-    if (name) {
+    const [, hours, minutes, name, unread] = match;
+    if (name || unread) {
         while (reader.take(SECOND_NAME)) {
             // `EST/EDT` is one zone.
         }
-        return PLACE_OF.get(name);
+        return PLACE_OF.get(name) ?? null;
     }
     // By the text's sign, which the number of `-00:30` has lost.
     return Number(hours) * 60 + (hours.startsWith('-') ? -1 : 1) * Number(minutes ?? 0);
@@ -90,29 +116,42 @@ function readClock(reader) {
     }
     const from = reader.at;
     const match = reader.take(TIME);
-    const [hour, minute, half] = [Number(match?.[1]), Number(match?.[2] ?? 0), match?.[3]?.toLowerCase()];
+    const [hour, minute, half] = [Number(match?.[1]), Number(match?.[3] ?? 0), match?.[4]?.toLowerCase()];
     // A bare number is not a time.
-    const isTime = match && (match[2] || half) && minute < 60 && (half ? hour >= 1 && hour <= 12 : hour <= 24);
+    const isTime = match && (match[3] || half) && minute < 60 && (half ? hour >= 1 && hour <= 12 : hour <= 24);
     if (!isTime) {
         reader.at = from;
         return null;
     }
     const hours = half ? (hour % 12) + (half === 'p' ? 12 : 0) : hour;
-    return { minutes: hours * 60 + minute, zone: readZone(reader) };
+    return { minutes: hours * 60 + minute, hour, half, isDotted: match[2] === '.', zone: readZone(reader) };
+}
+
+/** Gives a time without AM or PM the one of the other end of its span, or the opposite where that is out of order. */
+function withHalfOf(clock, other, isInOrder) {
+    if (!other.half || clock.half || !(clock.hour >= 1 && clock.hour <= 12)) {
+        return clock;
+    }
+    const inHalf = (half) => ({ ...clock, half, minutes: (clock.minutes % 720) + (half === 'p' ? 720 : 0) });
+    const same = inHalf(other.half);
+    return isInOrder(same.minutes, other.minutes) ? same : inHalf(other.half === 'p' ? 'a' : 'p');
 }
 
 /** @returns {{ start: Clock; end: Clock | null } | null} */
 function readSpan(reader) {
-    const start = readClock(reader);
-    if (!start) {
+    const saidStart = readClock(reader);
+    if (!saidStart) {
         return null;
     }
     const from = reader.at;
-    const end = reader.take(RANGE) && readClock(reader);
-    if (!end) {
+    const saidEnd = reader.take(RANGE) && readClock(reader);
+    if (!saidEnd) {
         reader.at = from;
-        return { start, end: null };
+        return { start: saidStart, end: null };
     }
+    // In `10:00-11:00PM` the half is of both, in `11:00-12:00AM` it is not.
+    const start = withHalfOf(saidStart, saidEnd, (minutes, endMinutes) => minutes <= endMinutes);
+    const end = withHalfOf(saidEnd, saidStart, (minutes, startMinutes) => minutes > startMinutes);
     // In `20:00 - 21:00 CET` the zone is of both.
     return { start: { zone: end.zone, ...definedOf(start) }, end: { zone: start.zone, ...definedOf(end) } };
 }
@@ -124,7 +163,7 @@ function pickSpan(spans) {
     return (
         spans.find(({ start }) => 'ms' in start) ??
         spans.find(({ start }) => start.zone === 'UTC' || typeof start.zone === 'number') ??
-        spans.find(({ start }) => start.zone !== undefined) ??
+        spans.find(({ start }) => (start.zone ?? null) !== null) ??
         spans[0]
     );
 }
@@ -149,7 +188,13 @@ function readLine(line) {
         .split(BEFORE_NOTE)
         .map((part) => part.trim())
         .filter(Boolean);
-    return spans.length && name ? { ...pickSpan(spans), name, note: notes.join(' - ') } : null;
+    if (!spans.length || !name) {
+        return null;
+    }
+    const span = pickSpan(spans);
+    // `01.12 - Name` is as likely a date.
+    const isDate = span.start.isDotted && !span.start.half && span.start.zone === undefined;
+    return isDate ? null : { ...span, name, note: notes.join(' - ') };
 }
 
 const formats = new Map();
@@ -209,15 +254,48 @@ function momentsOf(clock, fromMs, toMs) {
     return moments;
 }
 
-/** The zone the text is about when its times have none, as under `Set times (EST)`; none when it names several. */
-function zoneOfText(text) {
-    const places = new Set(
-        [...text.matchAll(new RegExp(String.raw`(?<![\p{L}\d])(?:${NAMES})(?![\p{L}\d+-])`, 'gu'))].map(([name]) =>
-            PLACE_OF.get(name)
-        )
-    );
+/**
+ * The zone the text is about when its times have none, as under `Set times (EST)`; none when it names several.
+ *
+ * @param {string} text
+ * @param {{ start: Clock }[]} lines Its lines with a time
+ */
+function zoneOfText(text, lines) {
+    const inText = [...text.matchAll(new RegExp(String.raw`(?<![\p{L}\d])(?:${NAMES_IN_TEXT})(?![\p{L}\d+-])`, 'gu'))];
+    const places = new Set([
+        ...inText.map(([name]) => PLACE_OF.get(name)),
+        ...lines.map(({ start }) => start.zone).filter((zone) => typeof zone === 'string')
+    ]);
     return places.size === 1 ? [...places][0] : undefined;
 }
+
+/** The lines with a time, in the runs that other lines divide them into, each with what stands above it. */
+function readSections(text) {
+    const sections = [];
+    let heading = '';
+    for (const row of text.split(/\r?\n/).filter((line) => line.trim())) {
+        const line = readLine(row);
+        if (!line) {
+            heading += `${row}\n`;
+        } else if (heading || !sections.length) {
+            sections.push({ heading, lines: [line] });
+            heading = '';
+        } else {
+            sections.at(-1).lines.push(line);
+        }
+    }
+    return sections;
+}
+
+/** Whether a section is for another stage rather than the next day, or the rest of a list with a remark in it. */
+const isOtherStage = (section, previous) =>
+    Boolean(previous) &&
+    (section.lines.length > 1 || previous.lines.length > 1) &&
+    !DAY_NAMES.some((pattern) => pattern.test(section.heading));
+
+/** Whether a clock's time is earlier in the day than a moment is. */
+const isEarlierInDay = ({ minutes, zone }, ms) =>
+    minutes * MINUTE < (((ms + offsetAt(zone, ms) * MINUTE) % DAY) + DAY) % DAY;
 
 /**
  * @param {string | undefined} description
@@ -226,18 +304,27 @@ function zoneOfText(text) {
  *   unless its line says when
  */
 export function parseSetTimes(description, { startMs, endMs }) {
-    const lines = (description ?? '').split(/\r?\n/).map(readLine).filter(Boolean);
+    const sections = readSections(description ?? '');
+    const lines = sections.flatMap((section, index) => {
+        const mayStartAgain = isOtherStage(section, sections[index - 1]);
+        return section.lines.map((line) => ({ ...line, index, mayStartAgain }));
+    });
     if (lines.length < MIN_SETS) {
         return [];
     }
-    const commonZone = zoneOfText(description);
+    const commonZone = zoneOfText(description, lines);
     const sets = [];
     let previousMs = startMs;
-    for (const { start, end, name, note } of lines) {
+    let previousIndex = 0;
+    for (const { start, end, name, note, index, mayStartAgain } of lines) {
         const clock = { zone: commonZone, ...definedOf(start) };
-        if (!('ms' in clock) && clock.zone === undefined) {
+        if (!('ms' in clock) && (clock.zone ?? null) === null) {
             continue;
         }
+        if (index !== previousIndex && mayStartAgain && !('ms' in clock) && isEarlierInDay(clock, previousMs)) {
+            previousMs = startMs;
+        }
+        previousIndex = index;
         const during = momentsOf(clock, startMs, endMs);
         // More than one to pick from only in an event longer than a day, or in the hour that comes twice.
         const setMs =

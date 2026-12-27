@@ -3,6 +3,8 @@
  * shown, and again only when it is shown after a few minutes. Until then, and while other months are shown, what it had
  * is kept, so a search finds it.
  */
+import { ref } from 'vue';
+
 import { groupRequest } from '../../api';
 import { processBulk } from '../../services/request';
 import { useGroupStore, useUserStore } from '../../stores';
@@ -165,6 +167,24 @@ export async function loadGroupEvents(range, { withFeatured = false, isForced = 
  */
 export async function setFollowing(event, isFollowing) {
     await groupRequest.followGroupEvent({ groupId: event.ownerId, eventId: event.id, isFollowing });
+    keepFollowing(event, isFollowing);
+}
+
+/** Goes up when an event was followed, or not any more, from another place in the app. */
+export const followedElsewhere = ref(0);
+
+/**
+ * For the event cards of the group dialog and the Group Calendar, which ask VRChat themselves.
+ *
+ * @param {any} event
+ * @param {boolean} isFollowing
+ */
+export function noteFollowing(event, isFollowing) {
+    keepFollowing(event, isFollowing);
+    followedElsewhere.value++;
+}
+
+function keepFollowing(event, isFollowing) {
     for (const entry of months.values()) {
         if (entry.source === 'following') {
             entry.events = entry.events.then((events) => {
