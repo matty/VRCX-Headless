@@ -34,7 +34,7 @@ The updater only adds to upstream's code.
 
 ### It runs before any window
 
-`checkAndInstallForkUpdate()` runs in `app.whenReady()` before `createWindow()`, with a 5 s timeout because it blocks start-up. A splash window (`client-desktop/splash.html`) shows progress. There is no confirmation. A failed check, or no matching release, is skipped silently; Settings has a manual check that says why.
+`checkAndInstallForkUpdate()` runs in `app.whenReady()` before `createWindow()`, with a 5 s timeout because it blocks start-up. A splash window (`client-desktop/splash.html`) shows progress: the mark's outline closes as a download arrives. It closes as soon as the check is done, so nothing in it may need time to be seen. There is no confirmation. A failed check, or no matching release, is skipped silently; Settings has a manual check that says why.
 
 **This is how an old app reaches a new server, so it must not depend on anything a release may change.** Keep `/api/update-info` unauthenticated and its fields stable. An app up to `20261114.18` also sends no `X-Vrcx-Request`, and the server answers its setting reads with the value alone, so its Settings page still opens.
 

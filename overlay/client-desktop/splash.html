@@ -1,47 +1,165 @@
 <!doctype html>
-<html>
+<html lang="en">
     <head>
         <meta charset="utf-8" />
         <title>VRCX Headless Desktop</title>
         <style>
-            /* Only ever shown for the few seconds checkAndInstallForkUpdate()
-               (src-electron/main.js) takes to run, before any real UI (or
-               even client-desktop/setup.html) exists — no theme system to
-               hook into yet, so this is deliberately standalone, matching
-               setup.html's own approach. */
+            /* Shown before the app's stylesheet and the person's settings exist, so it is standalone, like setup.html.
+               The greys are the New UI's dark ones (docs/new-ui.md). It is up for anything from a blink to a whole
+               download: the mark and the words are there from the first frame, and nothing waits for an animation. */
             html,
             body {
                 margin: 0;
                 height: 100%;
+                overflow: hidden;
             }
             body {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 0.75rem;
-                background: #1a1a1e;
-                color: #eee;
-                font-family:
+                position: relative;
+                background: #080808;
+                color: #f2f2f2;
+                font:
+                    13px/20px Inter,
+                    'Segoe UI',
                     system-ui,
                     -apple-system,
                     sans-serif;
                 -webkit-app-region: drag;
                 user-select: none;
+                cursor: default;
             }
-            img {
-                width: 48px;
-                height: 48px;
+            #tunnel,
+            .shade {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+            }
+            /* Keeps the words readable whatever passes behind them. */
+            .shade {
+                background:
+                    linear-gradient(90deg, rgb(8 8 8 / 0.94) 0%, rgb(8 8 8 / 0.8) 30%, transparent 62%),
+                    linear-gradient(0deg, rgb(8 8 8 / 0.96) 0%, rgb(8 8 8 / 0.86) 14%, transparent 38%);
+            }
+            /* splash.js centres the tunnel on the middle of this mark's bubble (CENTRE_X, CENTRE_Y, MARK_SCALE). */
+            #mark {
+                position: absolute;
+                left: 367px;
+                top: 101px;
+                width: 154px;
+                height: 154px;
+                overflow: visible;
+            }
+            .ground {
+                fill: #080808;
+                stroke: #080808;
+                stroke-width: 26;
+                stroke-linejoin: round;
+            }
+            .face {
+                fill: #f2f2f2;
+            }
+            .letter {
+                fill: #080808;
+            }
+            .track,
+            .line {
+                fill: none;
+                stroke-width: 8;
+                stroke-linejoin: round;
+            }
+            .track {
+                stroke: #434343;
+            }
+            /* Work of unknown length: a light runs round the mark. A download: the line closes as it arrives. */
+            .line {
+                stroke: #ffffff;
+                stroke-linecap: round;
+                stroke-dasharray: 20 80;
+                animation: run 1.8s linear infinite;
+            }
+            [data-progress] .line {
+                stroke-dasharray: var(--progress) 100;
+                animation: none;
+                transition: stroke-dasharray 0.3s linear;
+            }
+            [data-progress='0'] .line {
+                visibility: hidden;
+            }
+            @keyframes run {
+                to {
+                    stroke-dashoffset: -100;
+                }
+            }
+            .words {
+                position: absolute;
+                left: 32px;
+                right: 32px;
+                bottom: 26px;
+            }
+            h1 {
+                margin: 0 0 0 -3px;
+                font-size: 60px;
+                font-weight: 700;
+                line-height: 60px;
+                letter-spacing: -0.045em;
+            }
+            .edition {
+                margin: 2px 0 30px;
+                color: #a9a9a9;
+                font-size: 15px;
+            }
+            .foot {
+                display: flex;
+                justify-content: space-between;
+                gap: 24px;
+                font-variant-numeric: tabular-nums;
             }
             #status {
-                font-size: 0.8rem;
-                color: #aaa;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            #detail {
+                flex: none;
+                color: #a9a9a9;
+            }
+            [data-progress] #detail {
+                color: #f2f2f2;
+                font-weight: 600;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .line {
+                    stroke-dasharray: 100 0;
+                    animation: none;
+                }
+                [data-progress] .line {
+                    transition: none;
+                }
             }
         </style>
     </head>
     <body>
-        <img src="../images/VRCX.png" alt="" />
-        <div id="status">Starting…</div>
+        <canvas id="tunnel" aria-hidden="true"></canvas>
+        <div class="shade"></div>
+        <!-- images/VRCX.png, redrawn so its outline can carry the progress. -->
+        <svg id="mark" viewBox="0 0 512 512" aria-hidden="true">
+            <path class="ground" data-outline />
+            <path class="track" data-outline />
+            <path class="line" data-outline pathLength="100" />
+            <path
+                class="face"
+                d="M79 28H434A38 38 0 0 1 472 66V319A38 38 0 0 1 434 357H418V468Q418 483 410 483Q404 483 397 474L303 357H79A38 38 0 0 1 41 319V66A38 38 0 0 1 79 28Z"
+            />
+            <path class="letter" d="M148 81H206L259 152L309 81H369L291 190L370 304H307L257 229L206 304H147L225 191Z" />
+        </svg>
+        <div class="words">
+            <h1>VRCX</h1>
+            <p class="edition">Headless Desktop</p>
+            <div class="foot">
+                <span id="status" role="status">Starting…</span>
+                <span id="detail"></span>
+            </div>
+        </div>
         <script type="module" src="./splash.js"></script>
     </body>
 </html>

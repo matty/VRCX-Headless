@@ -31,6 +31,8 @@ const { relaunchArgsAfterUpdate } = require('./relaunchArgs');
 let host;
 
 let splashWindow = null;
+/** @type {[text: string, percent: number | null] | null} */
+let splashStatus = null;
 
 /**
  * Fork addition: a minimal window shown only while `checkAndInstallForkUpdate()`
@@ -43,27 +45,37 @@ let splashWindow = null;
  */
 function showSplash() {
     splashWindow = new BrowserWindow({
-        width: 320,
-        height: 180,
+        width: 640,
+        height: 360,
         frame: false,
         resizable: false,
         center: true,
         alwaysOnTop: true,
-        backgroundColor: '#1a1a1e',
+        backgroundColor: '#080808',
         icon: path.join(host.rootDir, 'images/VRCX.png'),
         webPreferences: {
             preload: path.join(__dirname, 'splash-preload.js')
         }
     });
-    splashWindow.loadFile(path.join(host.rootDir, 'client-desktop/splash.html'));
+    // A status sent before the page listens is lost, and the first one always is.
+    splashWindow.webContents.once('did-finish-load', () => {
+        if (splashStatus) {
+            updateSplashStatus(...splashStatus);
+        }
+    });
+    splashWindow.loadFile(path.join(host.rootDir, 'client-desktop/splash.html'), {
+        query: { version: app.getVersion() }
+    });
 }
 
 /**
  * @param {string} text
+ * @param {number | null} [percent] How much of a download is in; null for work of unknown length
  */
-function updateSplashStatus(text) {
+function updateSplashStatus(text, percent = null) {
+    splashStatus = [text, percent];
     if (splashWindow && !splashWindow.isDestroyed()) {
-        splashWindow.webContents.send('splash-status', text);
+        splashWindow.webContents.send('splash-status', text, percent);
     }
 }
 
@@ -377,12 +389,12 @@ async function checkAndInstallForkUpdateInner() {
         // again from installVRCX() later is harmless.
         host.interopApi.getDotNetObject('Update').Init(host.getAppImagePath());
     }
-    updateSplashStatus(`Downloading update ${targetVersion}…`);
+    updateSplashStatus(`Downloading update ${targetVersion}…`, 0);
     const appApi = host.interopApi.getDotNetObject('AppApiElectron');
     const progressTimer = setInterval(async () => {
         try {
             const progress = await appApi.CheckUpdateProgress();
-            updateSplashStatus(`Downloading update ${targetVersion}… ${progress}%`);
+            updateSplashStatus(`Downloading update ${targetVersion}…`, progress);
         } catch {
             // Best-effort UI polish only — a failed progress read doesn't
             // affect the actual download awaited below.
@@ -399,7 +411,7 @@ async function checkAndInstallForkUpdateInner() {
         clearInterval(progressTimer);
     }
     logFork('Download + hash check complete');
-    updateSplashStatus(isLinuxAppImage ? 'Restarting…' : 'Starting update installer…');
+    updateSplashStatus(isLinuxAppImage ? 'Restarting…' : 'Starting update installer…', 100);
     if (isLinuxAppImage) {
         // Unlike Windows, there's no separate install step to schedule —
         // Update.DownloadUpdate's Linux branch already renamed the old
