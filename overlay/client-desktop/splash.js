@@ -1,7 +1,8 @@
 /**
  * Renderer half of the update-check splash window (`src-electron/forkUpdater.js`'s
  * `showSplash()`/`updateSplashStatus()`). It shows the status and progress the main process pushes through
- * `window.vrcxSplash` (`src-electron/splash-preload.js`), over a tunnel made of the VRCX mark's own outline.
+ * `window.vrcxSplash` (`src-electron/splash-preload.js`), over a still tunnel made of
+ * the VRCX mark's own outline. Only the line round the mark moves (splash.html).
  * It never sends anything back, and start-up never waits for it.
  */
 
@@ -19,20 +20,16 @@ const CENTRE_Y = 101 + MIDDLE_Y * MARK_SCALE;
 /** Each step of the tunnel is this much larger than the one behind it. */
 const STEP = 1.3;
 const STEPS = 11;
-/** VRChat's statuses: online, join me, ask me, do not disturb. Mostly online, as a friends list is. */
-const SPARK_COLOURS = ['#8fe04a', '#8fe04a', '#8fe04a', '#42caff', '#42caff', '#e88134', '#fd5b5b'];
-const SPARKS = 26;
 
 const outline = new Path2D(OUTLINE);
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('tunnel'));
 const context = canvas.getContext('2d');
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 for (const path of document.querySelectorAll('[data-outline]')) {
     path.setAttribute('d', OUTLINE);
 }
 
-/** The shadow just inside the outline, drawn once: 24 strokes on every step of every frame would be slow. */
+/** The shadow just inside the outline, drawn once: 24 strokes on every step would be slow. */
 const shadow = document.createElement('canvas');
 shadow.width = 1024;
 shadow.height = 1024;
@@ -45,41 +42,12 @@ for (let spread = 4; spread <= 96; spread += 4) {
     shadowContext.stroke(outline);
 }
 
-/** @type {number | null} Percent of the download, or null while there is none. */
-let progress = null;
-
-const sparks = Array.from({ length: SPARKS }, (_, index) => ({
-    // Two unrelated steps, so neighbours in angle are not neighbours in depth and no swirl shows.
-    angle: index * 2.39996,
-    offset: (index * 0.7548777) % 1,
-    pace: 0.75 + ((index * 0.37) % 0.5),
-    colour: SPARK_COLOURS[index % SPARK_COLOURS.length]
-}));
-
-/**
- * Where the tunnel's middle is at a given size: it bends, more so the nearer it comes.
- *
- * @param {number} size
- * @param {number} seconds
- */
-function bend(size, seconds) {
-    const reach = Math.log(size);
-    return {
-        x: CENTRE_X + Math.sin(seconds * 0.5) * 7 * reach * reach,
-        y: CENTRE_Y + Math.cos(seconds * 0.37) * 4 * reach * reach
-    };
-}
-
 /** @param {number} size */
 function lightAt(size) {
     return Math.pow(size, -1.05);
 }
 
-/**
- * @param {number} seconds Time for the slow bend.
- * @param {number} travel How far the tunnel has moved, in steps.
- */
-function draw(seconds, travel) {
+function draw() {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(window.innerWidth * ratio);
     const height = Math.round(window.innerHeight * ratio);
@@ -91,15 +59,15 @@ function draw(seconds, travel) {
     context.fillStyle = '#080808';
     context.fillRect(0, 0, window.innerWidth, window.innerHeight);
 
-    // Nearest first: each step behind it is smaller and covers its middle.
-    const phase = travel % 1;
-    for (let index = STEPS; index >= 0; index--) {
-        const size = Math.pow(STEP, index + phase);
-        const { x, y } = bend(size, seconds);
+    // Nearest first: each step behind it is smaller and covers its middle. The mark stands in for the last.
+    for (let index = STEPS; index >= 1; index--) {
+        const size = Math.pow(STEP, index + 0.17);
+        const reach = Math.log(size);
         const light = lightAt(size);
         context.save();
-        context.translate(x, y);
-        context.rotate(Math.log(size) * (0.1 + Math.sin(seconds * 0.31) * 0.07));
+        // The tunnel bends and turns a little more the nearer it comes.
+        context.translate(CENTRE_X, CENTRE_Y + 4 * reach * reach);
+        context.rotate(reach * 0.1);
         context.scale(size * MARK_SCALE, size * MARK_SCALE);
         context.translate(-MIDDLE_X, -MIDDLE_Y);
 
@@ -121,64 +89,11 @@ function draw(seconds, travel) {
         context.stroke(outline);
         context.restore();
     }
-
-    // People, on their way out of the tunnel.
-    context.lineCap = 'round';
-    for (const spark of sparks) {
-        const life = (spark.offset + (travel * spark.pace) / STEPS) % 1;
-        const size = Math.pow(STEP, life * STEPS);
-        const tail = size / 1.07;
-        const from = bend(tail, seconds);
-        const to = bend(size, seconds);
-        const alongX = Math.cos(spark.angle) * 88;
-        const alongY = Math.sin(spark.angle) * 70;
-        context.globalAlpha = Math.min(1, life * 6) * Math.min(1, (1 - life) * 2);
-        context.strokeStyle = spark.colour;
-        context.lineWidth = 1.2 + life * 2.6;
-        context.beginPath();
-        context.moveTo(from.x + alongX * tail, from.y + alongY * tail);
-        context.lineTo(to.x + alongX * size, to.y + alongY * size);
-        context.stroke();
-    }
-    context.globalAlpha = 1;
 }
 
-let travel = 0;
-let speed = 5;
-let last = performance.now();
-const start = last;
-
-/** @param {number} now */
-function frame(now) {
-    // A stalled frame must not make the tunnel jump.
-    const elapsed = Math.min((now - last) / 1000, 0.05);
-    last = now;
-    // It opens fast and settles; a download speeds it up as it nears the end.
-    const target = 0.7 + ((progress ?? 0) / 100) * 1.8;
-    speed += (target - speed) * Math.min(1, elapsed * 3);
-    travel += speed * elapsed;
-    draw((now - start) / 1000, travel);
-    if (!reducedMotion.matches) {
-        requestAnimationFrame(frame);
-    }
-}
-
-// With reduced motion the tunnel is a still picture, drawn again only when the setting or the window changes.
-function run() {
-    last = performance.now();
-    requestAnimationFrame(frame);
-}
-reducedMotion.addEventListener('change', () => {
-    if (!reducedMotion.matches) {
-        run();
-    }
-});
-window.addEventListener('resize', () => {
-    if (reducedMotion.matches) {
-        run();
-    }
-});
-run();
+draw();
+// Also when the window moves to a screen with another scale.
+window.addEventListener('resize', draw);
 
 const version = new URLSearchParams(window.location.search).get('version') ?? '';
 const status = document.getElementById('status');
@@ -187,7 +102,7 @@ detail.textContent = version;
 
 window.vrcxSplash.onStatus((text, percent) => {
     status.textContent = text;
-    progress = Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : null;
+    const progress = Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : null;
     if (progress === null) {
         delete document.body.dataset.progress;
         detail.textContent = version;
