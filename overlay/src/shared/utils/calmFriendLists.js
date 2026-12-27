@@ -31,6 +31,53 @@ function isSameList(a, b) {
 }
 
 /**
+ * Lists that change together. On timers of their own the page would render between two of them, with a friend who
+ * moved from one list to the other on both: two rows with one key, which Vue then never takes off the page.
+ */
+function calmTogether() {
+    const due = ref(0);
+    const reads = [];
+    let lastRead = 0;
+    let timer = null;
+
+    const scheduler = () => {
+        if (timer !== null) {
+            return;
+        }
+        const wait = lastRead + CALM_MS - performance.now();
+        if (wait <= 0) {
+            due.value++;
+            return;
+        }
+        timer = setTimeout(() => {
+            timer = null;
+            due.value++;
+        }, wait);
+    };
+    // Before the page renders, and once however many changes there were.
+    watch(due, () => {
+        lastRead = performance.now();
+        reads.forEach((read) => read());
+    });
+
+    return (source) => {
+        const list = shallowRef(source.value);
+        reads.push(
+            effect(
+                () => {
+                    const next = source.value;
+                    if (!isSameList(list.value, next)) {
+                        list.value = next;
+                    }
+                },
+                { scheduler }
+            )
+        );
+        return list;
+    };
+}
+
+/**
  * One list, for one the page makes itself.
  *
  * @template T
@@ -38,50 +85,17 @@ function isSameList(a, b) {
  * @returns {import('vue').ShallowRef<T>}
  */
 export function calmFriendList(source) {
-    const list = shallowRef(source.value);
-    const due = ref(0);
-    let lastRead = 0;
-    let timer = null;
-
-    const read = effect(
-        () => {
-            const next = source.value;
-            if (!isSameList(list.value, next)) {
-                list.value = next;
-            }
-        },
-        {
-            scheduler: () => {
-                if (timer !== null) {
-                    return;
-                }
-                const wait = lastRead + CALM_MS - performance.now();
-                if (wait <= 0) {
-                    due.value++;
-                    return;
-                }
-                timer = setTimeout(() => {
-                    timer = null;
-                    due.value++;
-                }, wait);
-            }
-        }
-    );
-    // Before the page renders, and once however many changes there were.
-    watch(due, () => {
-        lastRead = performance.now();
-        read();
-    });
-    return list;
+    return calmTogether()(source);
 }
 
 /**
  * @template {Record<string, import('vue').Ref<any>>} T
  * @param {T} refs `storeToRefs()` of the friend store
- * @returns {T} The same refs, the lists among them calmed as they are taken out
+ * @returns {T} The same refs, the lists among them calmed, together, as they are taken out
  */
 export function calmFriendLists(refs) {
+    const calm = calmTogether();
     return new Proxy(refs, {
-        get: (target, name) => (LISTS.has(String(name)) ? calmFriendList(target[name]) : target[name])
+        get: (target, name) => (LISTS.has(String(name)) ? calm(target[name]) : target[name])
     });
 }

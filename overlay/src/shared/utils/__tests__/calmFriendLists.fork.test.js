@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { computed, effectScope, nextTick, ref, shallowRef } from 'vue';
+import { computed, effectScope, nextTick, ref, shallowRef, watchEffect } from 'vue';
 
 import { CALM_MS, calmFriendLists } from '../calmFriendLists';
 
@@ -49,6 +49,32 @@ describe('calmFriendLists', () => {
         vi.advanceTimersByTime(CALM_MS);
         await nextTick();
         expect(friendsInSameInstance.value).toBe(before);
+    });
+
+    test('a friend who moves between two lists is never on both', async () => {
+        vi.advanceTimersByTime(CALM_MS);
+        const friends = shallowRef([
+            { id: 'a', isVIP: false },
+            { id: 'b', isVIP: false }
+        ]);
+        const { vipFriends, onlineFriends } = calm({
+            vipFriends: computed(() => friends.value.filter((f) => f.isVIP)),
+            onlineFriends: computed(() => friends.value.filter((f) => !f.isVIP))
+        });
+        const shown = [];
+        scope.run(() =>
+            watchEffect(() => shown.push([...vipFriends.value, ...onlineFriends.value].map((f) => f.id).join()))
+        );
+
+        friends.value = [...friends.value, { id: 'c', isVIP: false }];
+        await nextTick();
+        // Within the wait, so it is passed on by a timer. The page renders after each timer there is.
+        friends.value = friends.value.map((f) => ({ ...f, isVIP: true }));
+        await nextTick();
+        await vi.advanceTimersByTimeAsync(CALM_MS);
+
+        expect(vipFriends.value).toHaveLength(3);
+        expect(shown).toEqual(['a,b', 'a,b,c', 'a,b,c']);
     });
 
     test('hands on everything but the lists as it is', () => {
