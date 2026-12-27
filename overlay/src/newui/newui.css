@@ -156,10 +156,33 @@
     border-radius: 4px;
 }
 
-/* Upstream's mask rounds a picture and cuts a notch for its status dot; a ring in the page's colour does the
-   notch's job on a square one. The phone mark keeps its mask, which is the mark's own shape. */
-[data-ui='new'] .status-icon:not(.mobile) img {
+/* A status dot stands in a gap cut out of the picture, so the row shows through the gap and through the ring of someone
+   who is active but not in the game. Upstream's mask, which rounds the picture too, goes. The hole is measured from the
+   picture's corner, 2.5px wider than the dot all round. The phone mark keeps upstream's mask, which is its own shape. */
+[data-ui='new'] .status-icon:not(.mobile) > * {
+    --status-hole: calc(100% - 4.5px);
+    mask-image: radial-gradient(circle at var(--status-hole) var(--status-hole), transparent 7.75px, #000 8.25px);
+}
+
+/* An icon frame is 130% of the picture, so the picture's corner is 115/130 of the way across it. */
+[data-ui='new'] .status-icon:not(.mobile) > img.h-\[130\%\] {
+    --status-hole: calc(100% * 115 / 130 - 4.5px);
+}
+
+[data-ui='new'] .status-icon:not(.mobile) > * img {
     mask-image: none;
+}
+
+[data-ui='new'] .status-icon:not(.mobile)::after {
+    right: -1px;
+    bottom: -1px;
+    width: 11px;
+    height: 11px;
+    box-shadow: none;
+}
+
+[data-ui='new'] .status-icon:is(.active, .active-joinme, .active-askme, .active-busy)::after {
+    border-width: 2.5px;
 }
 
 /* VRChat draws an icon frame (IconFrame.vue) around a round picture, so the picture of someone who has one is round

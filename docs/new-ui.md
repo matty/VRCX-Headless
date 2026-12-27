@@ -79,7 +79,7 @@ Use `tabular-nums` for times and counts, so a running timer does not shift. Writ
 - **Invite buttons of a profile** (`useQuickInvites.js`): for an online friend, one button goes to them (Join, or Request Invite if you cannot get in) and one brings them to you (Send invite, while you are in an instance). The likeliest is filled; it is Send invite when they asked for one in the last hour. They act at once, without a dialog, and then say "Requested" or "Invited" for five minutes. In the browser with the game closed, Join opens upstream's launch dialog instead. The friends panel has no such buttons, so that it stays calm: its right-click menu has the same actions.
 - **Dialogs:** a side column with the picture and the facts, beside a page of panels. What is behind is dimmed. A close button stands at the right, level with the tabs.
 - **Filters:** a `ToggleGroup` with every choice visible, before a dropdown.
-- **People:** square picture with a status dot, name, one line of detail. Someone who has left is faded.
+- **People:** square picture with a status dot, name, one line of detail. The dot stands in a round gap cut out of the picture, so a ring (active, but not in the game) never has the picture behind it. Someone who has left is faded.
 - **Empty states** say what would fill the page or how to undo the filter, in one sentence.
 - **Avoid:** gradients (but for the fade that keeps words readable over a world's picture), glows, blurred glass, emoji as icons, cards inside cards, and a caption that repeats what the control already says. Icons are Lucide, 16 px, with a label or an `aria-label`.
 
