@@ -182,6 +182,17 @@ function offsetAt(zone, ms) {
     return Math.round((local - ms) / MINUTE);
 }
 
+/** The moments at which a zone's clock shows `local`: two when daylight saving ends and the hour comes twice. */
+function momentsAt(zone, local) {
+    const offsets = new Set([offsetAt(zone, local - DAY), offsetAt(zone, local + DAY)]);
+    const moments = [...offsets]
+        .map((offset) => ({ offset, ms: local - offset * MINUTE }))
+        .filter(({ offset, ms }) => offsetAt(zone, ms) === offset)
+        .map(({ ms }) => ms);
+    // A time that daylight saving skips is read as if the clock had not changed yet.
+    return moments.length ? moments : [local - offsetAt(zone, local - DAY) * MINUTE];
+}
+
 /** Every moment from `fromMs` until before `toMs` at which a clock shows this time. */
 function momentsOf(clock, fromMs, toMs) {
     if ('ms' in clock) {
@@ -189,10 +200,10 @@ function momentsOf(clock, fromMs, toMs) {
     }
     const moments = [];
     for (let day = Math.floor(fromMs / DAY) * DAY - DAY; day < toMs + DAY; day += DAY) {
-        const local = day + clock.minutes * MINUTE;
-        const ms = local - offsetAt(clock.zone, local - offsetAt(clock.zone, local) * MINUTE) * MINUTE;
-        if (ms >= fromMs && ms < toMs && !moments.includes(ms)) {
-            moments.push(ms);
+        for (const ms of momentsAt(clock.zone, day + clock.minutes * MINUTE)) {
+            if (ms >= fromMs && ms < toMs && !moments.includes(ms)) {
+                moments.push(ms);
+            }
         }
     }
     return moments;
@@ -228,7 +239,7 @@ export function parseSetTimes(description, { startMs, endMs }) {
             continue;
         }
         const during = momentsOf(clock, startMs, endMs);
-        // Only an event longer than a day has more than one to pick from.
+        // More than one to pick from only in an event longer than a day, or in the hour that comes twice.
         const setMs =
             during.find((ms) => ms >= previousMs) ?? during[0] ?? momentsOf(clock, startMs - EARLY_MS, startMs)[0];
         if (setMs === undefined) {

@@ -81,6 +81,29 @@ describe('reading set times from a description', () => {
         expect(short(sets)[0]).toEqual([first, 'One', '']);
     });
 
+    describe('on the night daylight saving changes', () => {
+        const starts = (text, from, to) => parseSetTimes(text, span(from, to)).map(({ startMs }) => iso(startMs));
+        const iso = (ms) => new Date(ms).toISOString().slice(11, 16);
+
+        it('takes the time that is in the event when the hour comes twice', () => {
+            const text = '1:30 AM ET - One\n2:30 AM ET - Two';
+            expect(starts(text, '2026-11-01T06:00Z', '2026-11-01T09:00Z')).toEqual(['06:30', '07:30']);
+            expect(starts(text, '2026-11-01T05:00Z', '2026-11-01T09:00Z')).toEqual(['05:30', '07:30']);
+        });
+
+        it('goes through the hour twice when the sets do', () => {
+            const text = '1:00 AM ET - One\n1:30 AM ET - Two\n1:00 AM ET - Three\n1:30 AM - 1:45 AM ET - Four';
+            const sets = parseSetTimes(text, span('2026-11-01T05:00Z', '2026-11-01T08:00Z'));
+            expect(sets.map(({ startMs }) => iso(startMs))).toEqual(['05:00', '05:30', '06:00', '06:30']);
+            expect(iso(sets[3].endMs)).toBe('06:45');
+        });
+
+        it('still reads a time that is skipped', () => {
+            const text = '2:30 AM ET - One\n4:00 AM ET - Two';
+            expect(starts(text, '2027-03-14T06:00Z', '2027-03-14T10:00Z')).toEqual(['07:30', '08:00']);
+        });
+    });
+
     it('is quick with any text', () => {
         const start = performance.now();
         for (const text of [' ', '- ', '1:00 ', 'EST/', '1am-', '(']) {
