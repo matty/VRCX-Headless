@@ -106,12 +106,12 @@
                 @view="view = $event"
                 @select="selectedEvent = $event" />
             <div
-                v-if="!shownItems.length"
+                v-if="!shownItems.some(isNear)"
                 class="pointer-events-none absolute inset-x-0 top-12 bottom-0 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm text-muted-foreground">
                 <output v-if="isLoading" :aria-label="t('view.group_event_timeline.loading')">
                     <Spinner class="size-6" />
                 </output>
-                <template v-else-if="items.length">
+                <template v-else-if="items.some(isNear)">
                     <span>{{ t('view.group_event_timeline.no_match') }}</span>
                     <Button variant="outline" size="sm" class="pointer-events-auto" @click="clearFilters">{{
                         t('view.group_event_timeline.clear_filters')
@@ -247,6 +247,15 @@
         );
     });
 
+    /** Whether it is in the months around the view: those further away are there for the search. */
+    function isNear(item) {
+        const { from, to } = view.value.drawn;
+        return isInRange(item, {
+            from: new Date(from.getFullYear(), from.getMonth(), 1),
+            to: new Date(to.getFullYear(), to.getMonth() + 1, 1)
+        });
+    }
+
     function clearFilters() {
         search.value = '';
         onlyFollowed.value = false;
@@ -264,6 +273,9 @@
                 events.value = answer.events;
                 followedIds.value = answer.followedIds;
                 hasFailed.value = answer.hasFailed;
+            } else if (!isLoading.value) {
+                // Scrolled past before it was there; the newest answer came without it.
+                void load();
             }
         } finally {
             if (request === latest) {

@@ -74,7 +74,7 @@ export function isInRange({ startMs, endMs }, { from, to }) {
 
 /**
  * The ruler's marks, by the wall clock: after a change to or from daylight saving they are on the same hours as
- * before.
+ * before. An hour that comes twice has its marks twice, where it is long enough for them.
  *
  * @param {{ from: Date; to: Date }} range
  * @param {number} minutes Between two marks
@@ -85,6 +85,10 @@ export function buildTicks({ from, to }, minutes) {
     for (let day = from; day < to; day = midnightAfter(day, 1)) {
         for (let minute = 0; minute < 24 * 60; minute += minutes) {
             const ms = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minute).getTime();
+            // A clock time that comes twice is read as its first: the marks of the second are missing before this one.
+            while (ticks.length && ms - ticks.at(-1).ms >= 2 * minutes * MINUTE) {
+                ticks.push({ ms: ticks.at(-1).ms + minutes * MINUTE, isMidnight: false });
+            }
             // The hour that daylight saving skips would give two marks at one moment.
             if (!ticks.length || ms > ticks.at(-1).ms) {
                 ticks.push({ ms, isMidnight: minute === 0 });
@@ -158,7 +162,14 @@ export function packLanes(items, position) {
     const lanes = [];
     for (const cluster of clustersOf(items.map((item) => ({ item, ...position(item) })))) {
         for (const block of cluster.toSorted((a, b) => Number(b.item.isFollowing) - Number(a.item.isFollowing))) {
-            const free = lanes.find((lane) => lane.every((other) => areApart(block, other)));
+            const lastFollowed = block.item.isFollowing
+                ? -1
+                : lanes.findLastIndex((lane) =>
+                      lane.some((other) => other.item.isFollowing && !areApart(block, other))
+                  );
+            const free = lanes.find(
+                (lane, index) => index > lastFollowed && lane.every((other) => areApart(block, other))
+            );
             if (free) {
                 free.push(block);
             } else {

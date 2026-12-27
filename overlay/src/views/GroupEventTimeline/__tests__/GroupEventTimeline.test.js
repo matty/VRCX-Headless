@@ -337,7 +337,33 @@ describe('the event timeline page', () => {
         answers[0](answer({ events: [] }));
         await flushPromises();
         expect(titles(wrapper)).toHaveLength(2);
+        // Asked once more, to take in what came late.
+        answers[2](answer());
+        await flushPromises();
         expect(wrapper.find('[aria-busy="true"]').exists()).toBe(false);
+    });
+
+    it('takes in a month that was scrolled past before it had loaded', async () => {
+        const wrapper = await open();
+        const answers = [];
+        mocks.loadGroupEvents.mockImplementationOnce(() => new Promise((resolve) => answers.push(resolve)));
+        await scrollDays(wrapper, 40);
+        await scrollDays(wrapper, -40);
+        expect(mocks.loadGroupEvents).toHaveBeenCalledTimes(3);
+        answers[0](answer({ events: [] }));
+        await flushPromises();
+        expect(mocks.loadGroupEvents).toHaveBeenCalledTimes(4);
+        expect(titles(wrapper)).toHaveLength(2);
+    });
+
+    it('finds events of months further away, and says when those in view have none', async () => {
+        const wrapper = await open();
+        await scrollDays(wrapper, 90);
+        expect(titles(wrapper)).toEqual([]);
+        expect(wrapper.text()).toContain(fork.view.group_event_timeline.empty);
+        await wrapper.find('input').setValue('new year');
+        await flushPromises();
+        expect(titles(wrapper)).toEqual(['later']);
     });
 
     it('loads again after an event was edited, and when it is opened again', async () => {

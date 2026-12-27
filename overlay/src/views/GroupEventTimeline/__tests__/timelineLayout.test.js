@@ -67,6 +67,26 @@ describe('the marks of the ruler', () => {
     });
 });
 
+describe('the marks of an hour that comes twice', () => {
+    const marks = (minutes) => {
+        vi.stubEnv('TZ', 'Europe/Budapest');
+        return buildTicks({ from: new Date(2027, 9, 31), to: new Date(2027, 10, 1) }, minutes).map(({ ms }) => ms);
+    };
+
+    it.each([
+        [15, 100],
+        [60, 25]
+    ])('are there twice, %i minutes apart', (minutes, count) => {
+        const ticks = marks(minutes);
+        expect(ticks).toHaveLength(count);
+        expect(new Set(ticks.slice(1).map((ms, index) => ms - ticks[index]))).toEqual(new Set([minutes * 60_000]));
+    });
+
+    it('stay on the same hours when they are further apart than that', () => {
+        expect(marks(180).map((ms) => new Date(ms).getHours())).toEqual([0, 3, 6, 9, 12, 15, 18, 21]);
+    });
+});
+
 describe('the time of an event', () => {
     it('is read from VRChat, and never ends before it starts', () => {
         const startsAt = '2026-12-26T18:00:00.000Z';
@@ -120,6 +140,11 @@ describe('the lanes', () => {
 
     it('put the events you follow above those they overlap', () => {
         expect(pack([item(1, 0, 3), item(2, 1, 4, true), item(3, 6, 7)])).toEqual([[2, 3], [1]]);
+    });
+
+    it('keep an event below each one you follow that it overlaps, also when a lane above is free again', () => {
+        const items = [item(1, 0, 2, true), item(2, 1, 4, true), item(3, 2.2, 3.2), item(4, 5, 6)];
+        expect(pack(items)).toEqual([[1, 4], [2], [3]]);
     });
 
     it('stay the same while events further away come and go', () => {

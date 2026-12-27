@@ -78,7 +78,8 @@ function readZone(reader) {
         }
         return PLACE_OF.get(name);
     }
-    return Number(hours) * 60 + Math.sign(Number(hours)) * Number(minutes ?? 0);
+    // By the text's sign, which the number of `-00:30` has lost.
+    return Number(hours) * 60 + (hours.startsWith('-') ? -1 : 1) * Number(minutes ?? 0);
 }
 
 /** @returns {Clock | null} */

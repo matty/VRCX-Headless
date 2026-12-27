@@ -71,6 +71,16 @@ describe('reading set times from a description', () => {
         expect(names('23:30 One\n00:30 Two')).toEqual([]);
     });
 
+    it.each([
+        ['UTC+00:30', '2026-12-26T22:30'],
+        ['UTC-00:30', '2026-12-26T23:30'],
+        ['UTC-3:30', '2026-12-27T02:30']
+    ])('reads the minutes of %s', (zone, first) => {
+        const evening = span('2026-12-26T22:00Z', '2026-12-27T05:00Z');
+        const sets = parseSetTimes(`23:00 ${zone} One\n23:30 ${zone} Two`, evening);
+        expect(short(sets)[0]).toEqual([first, 'One', '']);
+    });
+
     it('is quick with any text', () => {
         const start = performance.now();
         for (const text of [' ', '- ', '1:00 ', 'EST/', '1am-', '(']) {

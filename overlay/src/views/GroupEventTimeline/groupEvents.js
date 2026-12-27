@@ -1,13 +1,14 @@
 /**
  * The calendar events of your groups, a month at a time as VRChat gives them. A month is asked for when a day of it is
- * shown and kept for a few minutes, so moving through the timeline does not ask again.
+ * shown, and again only when it is shown after a few minutes. Until then, and while other months are shown, what it had
+ * is kept, so a search finds it.
  */
 import { groupRequest } from '../../api';
 import { processBulk } from '../../services/request';
 import { useGroupStore, useUserStore } from '../../stores';
 import { midnightAfter } from './timelineLayout';
 
-const KEPT_FOR_MS = 5 * 60_000;
+const ASK_AGAIN_AFTER_MS = 5 * 60_000;
 const PAGE_SIZE = 100;
 
 const REQUESTS = {
@@ -62,13 +63,18 @@ async function requestMonth(source, month) {
     return events;
 }
 
-/** @returns {{ events: Promise<any[]>; earlier?: Promise<any[]> }} `earlier` is what to show if `events` fails */
+/** Another account, or an event created or edited here, makes everything kept out of date. */
+const keyStart = () => `${useUserStore().currentUser.id}:${useGroupStore().groupEventRevision}:`;
+
+/**
+ * @returns {{ key: string; events: Promise<any[]>; earlier?: Promise<any[]> }} `earlier` is what to show if `events`
+ *   fails
+ */
 function getMonth(source, month, isForced) {
-    // Another account, or an event created or edited here, makes what is kept out of date.
-    const key = [useUserStore().currentUser.id, useGroupStore().groupEventRevision, source, month].join(':');
+    const key = `${keyStart()}${source}:${month}`;
     const kept = months.get(key);
-    if (kept && !isForced && !kept.isOutdated) {
-        return kept;
+    if (kept && !isForced && !kept.isOutdated && kept.askedAt >= Date.now() - ASK_AGAIN_AFTER_MS) {
+        return { key, events: kept.events };
     }
     const entry = { askedAt: Date.now(), source, events: requestMonth(source, month) };
     months.set(key, entry);
@@ -82,18 +88,23 @@ function getMonth(source, month, isForced) {
             months.delete(key);
         }
     });
-    return { events: entry.events, earlier: kept?.events };
+    return { key, events: entry.events, earlier: kept?.events };
 }
+
+/** What a request has given, or nothing while it is still going on or when it failed. */
+const answerSoFar = (events) => Promise.race([events, Promise.resolve([])]).catch(() => []);
 
 /**
  * @param {{ from: Date; to: Date }} range
  * @param {{ withFeatured?: boolean; isForced?: boolean }} [options] `isForced` asks VRChat again for what is kept
  * @returns {Promise<{ events: any[]; followedIds: Set<string>; hasFailed: boolean }>} Every event of the range's
- *   months, once each. With `hasFailed` some are missing or from an earlier answer.
+ *   months and of those loaded before, once each. With `hasFailed` some of the range's are missing or from an earlier
+ *   answer.
  */
 export async function loadGroupEvents(range, { withFeatured = false, isForced = false } = {}) {
-    for (const [key, { askedAt }] of months) {
-        if (askedAt < Date.now() - KEPT_FOR_MS) {
+    const start = keyStart();
+    for (const key of months.keys()) {
+        if (!key.startsWith(start)) {
             months.delete(key);
         }
     }
@@ -114,16 +125,31 @@ export async function loadGroupEvents(range, { withFeatured = false, isForced = 
     );
     const byId = new Map();
     const followedIds = new Set();
-    answers.forEach((answer, index) => {
-        for (const event of answer) {
+    const add = (source, events) => {
+        for (const event of events) {
             if (!byId.has(event.id)) {
                 byId.set(event.id, event);
             }
-            if (asked[index].source === 'following') {
+            if (source === 'following') {
                 followedIds.add(event.id);
             }
         }
-    });
+    };
+    answers.forEach((answer, index) => add(asked[index].source, answer));
+
+    // An event of two months is as the newer answer has it.
+    const inRange = new Set(byId.keys());
+    const askedKeys = new Set(asked.map(({ key }) => key));
+    const others = [...months].filter(
+        ([key, { source }]) => key.startsWith(start) && !askedKeys.has(key) && sources.includes(source)
+    );
+    const otherAnswers = await Promise.all(others.map(([, { events }]) => answerSoFar(events)));
+    otherAnswers.forEach((answer, index) =>
+        add(
+            others[index][1].source,
+            answer.filter(({ id }) => !inRange.has(id))
+        )
+    );
     return {
         events: [...byId.values()],
         followedIds,

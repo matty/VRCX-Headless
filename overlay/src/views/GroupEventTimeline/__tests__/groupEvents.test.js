@@ -94,6 +94,60 @@ describe('loading the events', () => {
         expect(mocks.getGroupCalendars).toHaveBeenCalledTimes(3);
     });
 
+    describe('of months seen before', () => {
+        const NEXT_MONTH = { from: new Date(2027, 0, 10), to: new Date(2027, 0, 17) };
+        const byMonth =
+            (answers) =>
+            async ({ date }) =>
+                page(...(answers[date.slice(0, 7)] ?? []));
+
+        beforeEach(() => {
+            mocks.getGroupCalendars.mockImplementation(byMonth({ '2026-12': ['a', 'both'], '2027-01': ['c', 'both'] }));
+            mocks.getFollowingGroupCalendars.mockImplementation(byMonth({ '2026-12': ['a', 'both'] }));
+        });
+
+        it('gives them too, however long ago, without asking for them', async () => {
+            await loadGroupEvents(MID_MONTH);
+            vi.setSystemTime(Date.now() + 60 * 60_000);
+            const answer = await loadGroupEvents(NEXT_MONTH);
+            expect(idsOf(answer)).toEqual(['c', 'both', 'a']);
+            // The month shown is newer, and says that one is not followed any more.
+            expect([...answer.followedIds]).toEqual(['a']);
+            expect(mocks.getGroupCalendars).toHaveBeenCalledTimes(2);
+        });
+
+        it('replaces only the months that are refreshed', async () => {
+            await loadGroupEvents(MID_MONTH);
+            await loadGroupEvents(NEXT_MONTH);
+            mocks.getGroupCalendars.mockImplementation(byMonth({ '2027-01': ['d'] }));
+            const answer = await loadGroupEvents(NEXT_MONTH, { isForced: true });
+            expect(idsOf(answer)).toEqual(['d', 'a', 'both']);
+        });
+
+        it('leaves out the featured ones once they are not wanted', async () => {
+            await loadGroupEvents(MID_MONTH, { withFeatured: true });
+            expect(idsOf(await loadGroupEvents(NEXT_MONTH))).not.toContain('f');
+        });
+
+        it('does not wait for one that is still loading', async () => {
+            let finish;
+            mocks.getGroupCalendars.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+            const slow = loadGroupEvents(MID_MONTH);
+            expect(idsOf(await loadGroupEvents(NEXT_MONTH))).toEqual(['c', 'both', 'a']);
+            finish(page('late'));
+            await slow;
+            expect(idsOf(await loadGroupEvents(NEXT_MONTH))).toContain('late');
+        });
+
+        it("forgets another account's and those from before an edit", async () => {
+            await loadGroupEvents(MID_MONTH);
+            mocks.groupStore.groupEventRevision = 1;
+            expect(idsOf(await loadGroupEvents(NEXT_MONTH))).toEqual(['c', 'both']);
+            mocks.userStore.currentUser = { id: 'usr_2' };
+            expect(idsOf(await loadGroupEvents(MID_MONTH))).toEqual(['a', 'both']);
+        });
+    });
+
     it('shares a request that is still going on', async () => {
         await Promise.all([loadGroupEvents(MID_MONTH), loadGroupEvents(MID_MONTH)]);
         expect(mocks.getGroupCalendars).toHaveBeenCalledTimes(1);
