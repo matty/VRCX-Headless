@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/vrcx-team/VRCX/master/images/VRCX.ico" width="96" height="96" alt="">
-
-# VRCX-Headless
+<img src="docs/images/logo.png" width="640" alt="VRCX Headless">
 
 **[VRCX](https://github.com/vrcx-team/VRCX), running 24/7 on your own server and in sync on every device.**
 
