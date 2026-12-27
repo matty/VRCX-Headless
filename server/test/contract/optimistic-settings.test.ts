@@ -75,6 +75,8 @@ const WRITES: Record<string, string> = {
         'createOptimisticSetting: the stored hours are read back and shown after a failed write',
     'stores/settings/trayDot.js#write':
         'createOptimisticSetting: the stored rules are read back and shown after a failed write',
+    'views/GroupEventTimeline/AddToDashboard.vue#addToMenu':
+        'the menu is drawn from the stored layout, so it stays as it was after a failed write, and a toast says so',
     'views/GroupEventTimeline/GroupEventTimeline.vue#write':
         'createOptimisticSetting: the stored switch is read back and shown after a failed write',
     'views/YearRecap/yearRecapState.js#write':

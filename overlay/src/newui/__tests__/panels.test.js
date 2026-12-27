@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 
 import { setNewUi } from '../newUi';
-import { withNewUiPanels } from '../panels';
+import { isToolPanel, withNewUiPanels } from '../panels';
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }));
@@ -26,6 +26,15 @@ describe('withNewUiPanels', () => {
 
     it('leaves a widget as it is', () => {
         expect(withNewUiPanels({ 'widget:feed': Widget })['widget:feed']).toBe(Widget);
+    });
+
+    it("adds the event timeline under its tool's key, for a dashboard to offer and name it", async () => {
+        const { navDefinitions } = await import('../../shared/constants/ui');
+        const key = 'tool-group-event-timeline';
+        expect(withNewUiPanels({})).toHaveProperty(key);
+        expect(isToolPanel(key)).toBe(true);
+        expect(isToolPanel('tool-recap')).toBe(false);
+        expect(navDefinitions.find((definition) => definition.key === key)?.routeName).toBe('group-event-timeline');
     });
 });
 

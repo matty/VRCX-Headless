@@ -54,6 +54,8 @@ vi.mock('../../Tools/components/GroupCalendarEventDetails.vue', () => ({
     default: { props: ['event'], template: '<p>{{ event.description }}</p>' }
 }));
 
+vi.mock('../AddToDashboard.vue', () => ({ default: { template: '<button type="button">Add to dashboard</button>' } }));
+
 const { monthsOf, noteFollowing } = await import('../groupEvents');
 const { default: GroupEventTimeline } = await import('../GroupEventTimeline.vue');
 
@@ -78,13 +80,13 @@ const answer = (over = {}) => ({ events: EVENTS, followedIds: new Set(['next']),
 
 const isShown = ref(true);
 const mounted = [];
-async function open() {
+async function open(props = {}) {
     isShown.value = true;
     const i18n = createI18n({ legacy: false, locale: 'en', missingWarn: false, messages: { en: { ...en, ...fork } } });
     // Fork strings are laid over upstream's; `view` is in both.
     i18n.global.mergeLocaleMessage('en', en);
     i18n.global.mergeLocaleMessage('en', fork);
-    const Host = defineComponent(() => () => h(KeepAlive, () => (isShown.value ? h(GroupEventTimeline) : null)));
+    const Host = defineComponent(() => () => h(KeepAlive, () => (isShown.value ? h(GroupEventTimeline, props) : null)));
     const wrapper = mount(Host, { attachTo: document.body, global: { plugins: [i18n] } });
     mounted.push(wrapper);
     await flushPromises();
@@ -235,7 +237,7 @@ describe('the event timeline page', () => {
         await button(wrapper, 'Music').trigger('click');
         expect(titles(wrapper)).toEqual(['live']);
         await button(wrapper, 'Music').trigger('click');
-        await wrapper.find('#event-timeline-followed').trigger('click');
+        await wrapper.find('[id$="-followed"]').trigger('click');
         expect(titles(wrapper)).toEqual(['next']);
     });
 
@@ -272,7 +274,7 @@ describe('the event timeline page', () => {
     it("shares the Group Calendar's setting for featured events", async () => {
         const wrapper = await open();
         expect(mocks.loadGroupEvents.mock.lastCall[1].withFeatured).toBe(false);
-        await wrapper.find('#event-timeline-featured').trigger('click');
+        await wrapper.find('[id$="-featured"]').trigger('click');
         await flushPromises();
         expect(mocks.setBool).toHaveBeenCalledWith('VRCX_groupCalendarShowFeaturedEvents', true);
         expect(mocks.loadGroupEvents.mock.lastCall[1].withFeatured).toBe(true);
@@ -282,9 +284,9 @@ describe('the event timeline page', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         mocks.setBool.mockRejectedValueOnce(new Error('offline'));
         const wrapper = await open();
-        await wrapper.find('#event-timeline-featured').trigger('click');
+        await wrapper.find('[id$="-featured"]').trigger('click');
         await flushPromises();
-        expect(wrapper.find('#event-timeline-featured').attributes('aria-checked')).toBe('false');
+        expect(wrapper.find('[id$="-featured"]').attributes('aria-checked')).toBe('false');
         expect(mocks.loadGroupEvents.mock.lastCall[1].withFeatured).toBe(false);
     });
 
@@ -467,6 +469,44 @@ describe('the event timeline page', () => {
         await button(wrapper, 'Try again').trigger('click');
         await flushPromises();
         expect(titles(wrapper)).toHaveLength(2);
+    });
+
+    it('loads once in a dashboard, also when its panel comes in after the dashboard is shown', async () => {
+        const isPanelIn = ref(false);
+        const Dashboard = defineComponent(
+            () => () => h('div', isPanelIn.value ? [h(GroupEventTimeline, { isPanel: true })] : [])
+        );
+        const i18n = createI18n({
+            legacy: false,
+            locale: 'en',
+            missingWarn: false,
+            fallbackWarn: false,
+            messages: { en }
+        });
+        const wrapper = mount(
+            defineComponent(() => () => h(KeepAlive, () => (isShown.value ? h(Dashboard) : null))),
+            { attachTo: document.body, global: { plugins: [i18n] } }
+        );
+        mounted.push(wrapper);
+        isShown.value = true;
+        await flushPromises();
+        isPanelIn.value = true;
+        await flushPromises();
+        expect(mocks.loadGroupEvents).toHaveBeenCalledTimes(1);
+        expect(titles(wrapper)).toEqual(['live', 'next']);
+        isShown.value = false;
+        await flushPromises();
+        expect(vi.getTimerCount()).toBe(0);
+        isShown.value = true;
+        await flushPromises();
+        expect(mocks.loadGroupEvents).toHaveBeenCalledTimes(2);
+    });
+
+    it('has no header and no way onto a dashboard while it is on one', async () => {
+        expect((await open()).text()).toContain('Add to dashboard');
+        const panel = await open({ isPanel: true });
+        expect(panel.text()).not.toContain('Add to dashboard');
+        expect(panel.find('.header').exists()).toBe(false);
     });
 
     it('moves the now line with the clock, but not while another page is open', async () => {

@@ -1,7 +1,8 @@
 <template>
-    <div class="group-event-timeline x-container flex flex-col gap-3 overflow-hidden!">
+    <!-- In a low panel the panel scrolls, so the timeline keeps room for some lanes. -->
+    <div class="group-event-timeline x-container flex flex-col gap-3 overflow-hidden!" :class="{ 'min-h-80': isPanel }">
         <!-- The New UI's page header says this instead (newui.css). -->
-        <div class="flex shrink-0 items-center gap-2">
+        <div v-if="!isPanel" class="flex shrink-0 items-center gap-2">
             <Button variant="ghost" size="sm" class="mr-1" @click="router.push({ name: 'tools' })">
                 <ArrowLeft />
                 {{ t('nav_tooltip.tools') }}
@@ -42,6 +43,10 @@
                     @update:model-value="setZoom">
                     <ToggleGroupItem v-for="{ key } in ZOOM_LEVELS" :key="key" :value="key">{{ key }}</ToggleGroupItem>
                 </ToggleGroup>
+                <AddToDashboard
+                    v-if="!isPanel"
+                    panel-key="tool-group-event-timeline"
+                    :name="t('view.group_event_timeline.header')" />
                 <Button
                     variant="ghost"
                     size="icon-sm"
@@ -61,15 +66,12 @@
                 class="w-56 max-md:w-full"
                 :placeholder="t('dialog.group_calendar.search_placeholder')" />
             <div class="flex items-center gap-2 text-sm">
-                <Switch id="event-timeline-followed" v-model="onlyFollowed" />
-                <label for="event-timeline-followed">{{ t('view.group_event_timeline.only_followed') }}</label>
+                <Switch :id="`${id}-followed`" v-model="onlyFollowed" />
+                <label :for="`${id}-followed`">{{ t('view.group_event_timeline.only_followed') }}</label>
             </div>
             <div class="flex items-center gap-2 text-sm">
-                <Switch
-                    id="event-timeline-featured"
-                    :model-value="withFeatured"
-                    @update:model-value="setWithFeatured" />
-                <label for="event-timeline-featured">{{ t('dialog.group_calendar.featured_events') }}</label>
+                <Switch :id="`${id}-featured`" :model-value="withFeatured" @update:model-value="setWithFeatured" />
+                <label :for="`${id}-featured`">{{ t('dialog.group_calendar.featured_events') }}</label>
             </div>
             <ToggleGroup
                 v-if="categories.length > 1"
@@ -139,7 +141,18 @@
      * another.
      */
     import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-vue-next';
-    import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, useTemplateRef, watch } from 'vue';
+    import {
+        computed,
+        onActivated,
+        onBeforeUnmount,
+        onDeactivated,
+        onMounted,
+        ref,
+        shallowRef,
+        useId,
+        useTemplateRef,
+        watch
+    } from 'vue';
     import { storeToRefs } from 'pinia';
     import { useI18n } from 'vue-i18n';
     import { useRouter } from 'vue-router';
@@ -158,6 +171,7 @@
     import { setsOf } from './setTimes';
     import { eventSpan, isInRange, midnightAfter, rangeAround, ZOOM_LEVELS } from './timelineLayout';
 
+    import AddToDashboard from './AddToDashboard.vue';
     import EventSheet from './EventSheet.vue';
     import EventTimeline from './EventTimeline.vue';
 
@@ -167,6 +181,13 @@
     /** Scrolled past quickly, a month is not asked for. */
     const LOAD_AFTER_MS = 250;
 
+    defineProps({
+        /** In a dashboard, which has no room for a header. */
+        isPanel: { type: Boolean, default: false }
+    });
+
+    /** A dashboard may show it twice. */
+    const id = useId();
     const { t, te, locale } = useI18n();
     const router = useRouter();
     const groupStore = useGroupStore();
@@ -347,9 +368,12 @@
         clearInterval(clock);
         clock = null;
     }
-    // The layout keeps pages alive: opened again, the clock has moved on.
-    onActivated(async () => {
-        stopClock();
+    let isOpen = false;
+    async function open() {
+        if (isOpen) {
+            return;
+        }
+        isOpen = true;
         nowMs.value = Date.now();
         clock = setInterval(() => {
             nowMs.value = Date.now();
@@ -361,8 +385,13 @@
             console.error('Event timeline: could not read whether featured events are shown', err);
         }
         await load();
-    });
+    }
+    // Vue does not say "activated" to a panel that comes into a dashboard already on screen.
+    onMounted(open);
+    // The layout keeps pages alive: opened again, the clock has moved on.
+    onActivated(open);
     onDeactivated(() => {
+        isOpen = false;
         stopClock();
         clearTimeout(loading);
         selectedEvent.value = null;

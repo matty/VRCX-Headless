@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Offer the event timeline as a dashboard panel
+
+A dashboard can show any page except the tools, so the event timeline could
+not be put next to a feed or the friends' locations: "Select Panel Content"
+did not list it. It is listed now. The panel itself is added in
+src/newui/panels.js (overlay), and the page's own "Add to dashboard" menu
+needs no edit; but the dialog leaves out every tool by itself and has no slot
+to add one through, so it has to ask there.
+
+Patch-Topic: group-events
+Patch-Name: event-timeline-dashboard-panel
+---
+ src/views/Dashboard/components/PanelSelector.vue | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/views/Dashboard/components/PanelSelector.vue b/src/views/Dashboard/components/PanelSelector.vue
+index 2b17751c9ffc93f2d715e9dff23ba4ba32c64d05..0ca3c582db934a5bb49b154e312ea09db407e01b 100644
+--- a/src/views/Dashboard/components/PanelSelector.vue
++++ b/src/views/Dashboard/components/PanelSelector.vue
+@@ -70,6 +70,7 @@
+     import { DASHBOARD_BLOCKED_PANEL_KEYS } from '@/shared/constants/dashboard';
+     import { isToolNavKey } from '@/shared/constants';
+     import { navDefinitions } from '@/shared/constants/ui';
++    import { isToolPanel } from '@/newui/panels';
+ 
+     const widgetDefinitions = [
+         {
+@@ -116,7 +117,10 @@
+ 
+     const panelOptions = computed(() =>
+         navDefinitions.filter(
+-            (def) => def.routeName && !DASHBOARD_BLOCKED_PANEL_KEYS.has(def.key) && !isToolNavKey(def.key)
++            (def) =>
++                def.routeName &&
++                !DASHBOARD_BLOCKED_PANEL_KEYS.has(def.key) &&
++                (!isToolNavKey(def.key) || isToolPanel(def.key))
+         )
+     );
+ 
