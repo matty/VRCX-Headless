@@ -67,11 +67,18 @@ export function useNotificationDetails() {
         return findUserByDisplayName(userStore.cachedUsers, name, userStore.cachedUserIdsByDisplayName);
     }
 
-    /** @param {string} name */
+    /** @param {string} name Whose newest request to read: the table holds stored rows newest first, then live ones */
     function requestMessageOf(name) {
-        const request = notificationStore.notificationTable.data.find(
-            (notice) => notice.type === 'requestInvite' && notice.senderUsername === name
-        );
+        let request = null;
+        for (const notice of notificationStore.notificationTable.data) {
+            if (
+                notice.type === 'requestInvite' &&
+                notice.senderUsername === name &&
+                (!request || Date.parse(notice.created_at) > Date.parse(request.created_at))
+            ) {
+                request = notice;
+            }
+        }
         return request?.details?.requestMessage ?? '';
     }
 

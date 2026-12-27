@@ -47,6 +47,11 @@ function firstHeader(value: string | string[] | undefined): string | undefined {
     return single?.split(',')[0].trim() || undefined;
 }
 
+/** The scheme the browser used, as the outermost proxy gives it: the first of the list a chain of proxies sends. */
+export function forwardedProto(req: http.IncomingMessage): string | undefined {
+    return firstHeader(req.headers['x-forwarded-proto'])?.toLowerCase();
+}
+
 /** The origin for a scheme and a `Host` value, default port dropped; null for a value that is not just a host. */
 function originOf(scheme: string, host: string): string | null {
     if (/[/\\@?#\s]/.test(host)) {
@@ -69,7 +74,7 @@ export function expectedOrigin(req: http.IncomingMessage, { secure, trustProxy, 
         return publicOrigin;
     }
     if (trustProxy) {
-        const proto = firstHeader(req.headers['x-forwarded-proto'])?.toLowerCase();
+        const proto = forwardedProto(req);
         const host = firstHeader(req.headers['x-forwarded-host']);
         if ((proto === 'http' || proto === 'https') && host) {
             return originOf(proto, host);

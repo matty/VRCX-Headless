@@ -416,6 +416,21 @@ describe('friend log history write deduplication', () => {
         expect(await friendLogRowCount(friendUserId)).toBe(2);
     });
 
+    it.each(['FriendRequest', 'CancelFriendRequest', 'PendingFriendRequestDeclined'])(
+        'stores a %s from each device it was clicked on',
+        async (type) => {
+            const userId = `usr_dedup-${type}`;
+            const click = (caller: string, createdAt: string) =>
+                runAsRpcClient(caller, () =>
+                    handle.database.addFriendLogHistory({ created_at: createdAt, type, userId, displayName: 'Asked' })
+                );
+            await click('clientAAAA1', '2026-09-06T05:30:00.000Z');
+            await click('clientBBBB2', '2026-09-06T05:45:00.000Z');
+
+            expect(await friendLogRowCount(userId)).toBe(2);
+        }
+    );
+
     it('does not dedup the same friend log event far apart in time', async () => {
         const friendUserId = 'usr_dedup-friend-farapart';
         const entry = {

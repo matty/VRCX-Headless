@@ -269,9 +269,9 @@ async function checkAndInstallForkUpdateInner() {
     }
     host.serverConnection.loadServers();
     const defaultServer = host.serverConnection.getDefaultServer();
-    // Local mode has no server to ask: the newest release comes straight from GitHub.
+    // Local mode has no server to ask: the newest release comes straight from GitHub. An install that went back
+    // to local mode keeps its saved servers, so the mode decides, not whether there is a server.
     const isLocalMode =
-        !defaultServer?.url &&
         require('./desktopMode').getDesktopMode(host.interopApi.getDotNetObject('VRCXStorage')) === 'local';
     if (!defaultServer?.url && !isLocalMode) {
         logFork('No default server configured, skipping');

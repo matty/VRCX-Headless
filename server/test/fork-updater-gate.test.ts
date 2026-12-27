@@ -38,7 +38,7 @@ describe('fork updater opt-out', () => {
             getAppImagePath: () => undefined,
             getVRCXPath: () => dir,
             rootDir: dir,
-            interopApi: {},
+            interopApi: { getDotNetObject: () => ({ Get: () => 'headless' }) },
             scheduleForceExitFallback: () => {},
             assertUpdateDownload: () => {},
             serverConnection: {
@@ -71,8 +71,8 @@ describe('fork updater opt-out', () => {
         expect(fetchJson).toHaveBeenCalled();
     });
 
-    describe('with no server', () => {
-        function installWithoutServer(storage: Record<string, string>) {
+    describe('by mode', () => {
+        function installWith(storage: Record<string, string>, server: { url: string } | null = null) {
             return forkUpdaterModule.install({
                 getAppImagePath: () => undefined,
                 getVRCXPath: () => dir,
@@ -80,15 +80,18 @@ describe('fork updater opt-out', () => {
                 interopApi: { getDotNetObject: () => ({ Get: (key) => storage[key] ?? '' }) },
                 scheduleForceExitFallback: () => {},
                 assertUpdateDownload: () => {},
-                serverConnection: { loadServers: () => {}, getDefaultServer: () => null, fetchJson }
+                serverConnection: { loadServers: () => {}, getDefaultServer: () => server, fetchJson }
             });
         }
 
-        it('looks on GitHub in local mode, not at a server', async () => {
+        it.each([
+            ['with no server', {}, null],
+            ['with a server saved from before', { VRCX_DesktopMode: 'local' }, { url: 'http://127.0.0.1:1' }]
+        ])('looks on GitHub in local mode %s, not at a server', async (_name, storage, server) => {
             const fetchMock = vi.fn(async () => ({ ok: true, json: async () => [] }));
             vi.stubGlobal('fetch', fetchMock);
             try {
-                expect(await installWithoutServer({}).checkAndInstallForkUpdate()).toBe(false);
+                expect(await installWith(storage, server).checkAndInstallForkUpdate()).toBe(false);
             } finally {
                 vi.unstubAllGlobals();
             }
@@ -101,7 +104,7 @@ describe('fork updater opt-out', () => {
             const fetchMock = vi.fn();
             vi.stubGlobal('fetch', fetchMock);
             try {
-                await installWithoutServer({ VRCX_DesktopMode: 'headless' }).checkAndInstallForkUpdate();
+                await installWith({ VRCX_DesktopMode: 'headless' }).checkAndInstallForkUpdate();
             } finally {
                 vi.unstubAllGlobals();
             }

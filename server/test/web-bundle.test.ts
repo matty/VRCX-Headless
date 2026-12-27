@@ -293,6 +293,13 @@ describe('resolveWebClientFile', () => {
         });
     });
 
+    test('revalidates a file outside assets/ whose name only looks hashed', () => {
+        const dirs = roots();
+        mkdirSync(path.join(dirs[0], 'web-app'));
+        writeFileSync(path.join(dirs[0], 'web-app', 'apple-touch-icon.png'), 'icon');
+        expect(resolveWebClientFile(dirs, '/web-app/apple-touch-icon.png')?.cacheControl).toBe('no-cache');
+    });
+
     test('serves index.html without caching and falls back to it for a route', () => {
         const dirs = roots();
         for (const pathname of ['/', '/user/usr_1234']) {

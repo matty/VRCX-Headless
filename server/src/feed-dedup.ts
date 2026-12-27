@@ -150,6 +150,9 @@ const DEDUP_CONFIGS: Record<
     },
     addFriendLogHistory: {
         table: 'friend_log_history',
+        // Each of these is one user's click, written only by the client it was
+        // made on: a request sent again from another device is a second event.
+        only: (entry) => !['FriendRequest', 'CancelFriendRequest', 'PendingFriendRequestDeclined'].includes(entry.type),
         fields: (entry) => ({
             type: entry.type,
             display_name: entry.displayName,

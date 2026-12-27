@@ -60,36 +60,44 @@ describe('entity-cache write side', () => {
         const avatar = JSON.stringify({ id: AVATAR, name: 'A' });
         expect(mod.extractEntities(get(`worlds/${WORLD}`), 200, world)).toEqual({
             type: 'world',
-            entities: [{ id: WORLD, name: 'W' }]
+            entities: [{ id: WORLD, name: 'W' }],
+            full: true
         });
         expect(mod.extractEntities(get(`avatars/${AVATAR}`), 200, avatar)).toEqual({
             type: 'avatar',
-            entities: [{ id: AVATAR, name: 'A' }]
+            entities: [{ id: AVATAR, name: 'A' }],
+            full: true
         });
         // a mutation returns the updated entity, which must replace the stored copy
         expect(mod.extractEntities(get(`worlds/${WORLD}`, { method: 'PUT' }), 200, world)).toEqual({
             type: 'world',
-            entities: [{ id: WORLD, name: 'W' }]
+            entities: [{ id: WORLD, name: 'W' }],
+            full: true
         });
         expect(mod.extractEntities(get(`avatars/${AVATAR}`, { method: 'PUT' }), 200, avatar)).toEqual({
             type: 'avatar',
-            entities: [{ id: AVATAR, name: 'A' }]
+            entities: [{ id: AVATAR, name: 'A' }],
+            full: true
         });
         expect(mod.extractEntities(get('worlds?search=x'), 200, JSON.stringify([{ id: WORLD }]))).toEqual({
             type: 'world',
-            entities: [{ id: WORLD }]
+            entities: [{ id: WORLD }],
+            full: false
         });
         expect(mod.extractEntities(get('worlds/favorites?n=300'), 200, JSON.stringify([{ id: WORLD }]))).toEqual({
             type: 'world',
-            entities: [{ id: WORLD }]
+            entities: [{ id: WORLD }],
+            full: false
         });
         expect(mod.extractEntities(get('avatars?n=50'), 200, JSON.stringify([{ id: AVATAR }]))).toEqual({
             type: 'avatar',
-            entities: [{ id: AVATAR }]
+            entities: [{ id: AVATAR }],
+            full: false
         });
         expect(mod.extractEntities(get('avatars/favorites?n=300'), 200, JSON.stringify([{ id: AVATAR }]))).toEqual({
             type: 'avatar',
-            entities: [{ id: AVATAR }]
+            entities: [{ id: AVATAR }],
+            full: false
         });
         // not entities, wrong status/method, an id that doesn't match the path, or unparseable JSON
         expect(mod.extractEntities(get('users/usr_1'), 200, world)).toBeNull();
@@ -105,15 +113,18 @@ describe('entity-cache write side', () => {
         const group = JSON.stringify({ id: GROUP, name: 'G' });
         expect(mod.extractEntities(get(`groups/${GROUP}?includeRoles=true`), 200, group)).toEqual({
             type: 'group',
-            entities: [{ id: GROUP, name: 'G' }]
+            entities: [{ id: GROUP, name: 'G' }],
+            full: true
         });
         expect(mod.extractEntities(get(`groups/${GROUP}`, { method: 'PUT' }), 200, group)).toEqual({
             type: 'group',
-            entities: [{ id: GROUP, name: 'G' }]
+            entities: [{ id: GROUP, name: 'G' }],
+            full: true
         });
         expect(mod.extractEntities(get('groups?query=x'), 200, JSON.stringify([{ id: GROUP }]))).toEqual({
             type: 'group',
-            entities: [{ id: GROUP }]
+            entities: [{ id: GROUP }],
+            full: false
         });
         expect(mod.extractEntities(get(`groups/${GROUP}/posts`), 200, JSON.stringify({ posts: [] }))).toBeNull();
         expect(mod.extractEntities(get('users/usr_1/groups'), 200, JSON.stringify([{ id: 'gmem_1' }]))).toBeNull();
@@ -218,17 +229,65 @@ describe('entity-cache read side', () => {
         expect(await mod.getFreshEntity('world', WORLD)).toBeNull();
         expect((await mod.getStoredEntity('world', WORLD)).entity).toEqual({ id: WORLD, name: 'From log' });
 
-        await mod.writeEntities('world', [{ id: WORLD, name: 'Live' }]);
-        expect(JSON.parse(rows.get(key('world', WORLD))[0] as string)).toEqual({ id: WORLD, name: 'Live' });
+        await mod.writeEntities('world', [{ id: WORLD, name: 'Live' }], { full: true });
+        expect(await mod.getStoredEntity('world', WORLD)).toMatchObject({
+            entity: { id: WORLD, name: 'Live' },
+            backfilled: false
+        });
         expect((await mod.getFreshEntity('world', WORLD)).entity.name).toBe('Live');
     });
 
+    it('never serves a list entry as fresh, alone or over an old whole answer', async () => {
+        const search = (name) =>
+            mod.writeEntities(
+                'world',
+                mod.extractEntities(get('worlds?search=x'), 200, JSON.stringify([{ id: WORLD, name }])).entities
+            );
+        await search('Found');
+        expect(await mod.getFreshEntity('world', WORLD)).toBeNull();
+
+        await mod.writeEntities('world', [{ id: WORLD, name: 'Opened', instances: [['1', 5]] }], { full: true });
+        expect((await mod.getFreshEntity('world', WORLD)).entity).toEqual({
+            id: WORLD,
+            name: 'Opened',
+            instances: [['1', 5]]
+        });
+        const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 60 * 1000);
+        try {
+            await search('Found again');
+            expect(await mod.getFreshEntity('world', WORLD)).toBeNull();
+        } finally {
+            later.mockRestore();
+        }
+        expect((await mod.getStoredEntity('world', WORLD)).entity).toEqual({
+            id: WORLD,
+            name: 'Found again',
+            instances: [['1', 5]]
+        });
+    });
+
+    it('keeps the last good copy of a favourite avatar VRChat now lists as a placeholder', async () => {
+        const response = (path, body) => {
+            mod.recordFromResponse(get(path), { Item1: 200, Item2: JSON.stringify(body) });
+            // Queued behind the recorded write, so this resolves after it.
+            return mod.writeEntities('avatar', []);
+        };
+        await response(`avatars/${AVATAR}`, { id: AVATAR, name: 'Good', releaseStatus: 'public' });
+        await response('avatars/favorites?n=300', [{ id: AVATAR, name: '???', releaseStatus: 'hidden' }]);
+        expect((await mod.getStoredEntity('avatar', AVATAR)).entity.name).toBe('Good');
+        await response('avatars/favorites?n=300', [{ id: AVATAR, name: 'Renamed', releaseStatus: 'public' }]);
+        expect((await mod.getStoredEntity('avatar', AVATAR)).entity.name).toBe('Renamed');
+    });
+
     it('serves only the short fresh window for cache-first reads', async () => {
-        await mod.writeEntities('world', [{ id: WORLD, name: 'W' }]);
+        await mod.writeEntities('world', [{ id: WORLD, name: 'W' }], { full: true });
         expect((await mod.getFreshEntity('world', WORLD)).entity.name).toBe('W');
 
         const justOutside = new Date(Date.now() - 2 * 60 * 1000).toISOString();
-        rows.set(key('world', WORLD), [JSON.stringify({ id: WORLD, name: 'Old' }), justOutside]);
+        rows.set(key('world', WORLD), [
+            JSON.stringify({ id: WORLD, name: 'Old', $fullAt: Date.parse(justOutside) }),
+            justOutside
+        ]);
         expect(await mod.getFreshEntity('world', WORLD)).toBeNull();
         // the fallback has no expiry
         expect((await mod.getStoredEntity('world', WORLD)).entity.name).toBe('Old');

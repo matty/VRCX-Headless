@@ -442,7 +442,17 @@ describe('resync actions on upstream', () => {
         const initFriendLogHistoryTable = vi.fn(async () => {});
         const initNotifications = vi.fn(async () => {});
         Object.assign(upstream.friendStore, { initFriendLogHistoryTable });
-        Object.assign(upstream.notificationStore, { initNotifications });
+        const handleNotificationHide = vi.fn();
+        const data = [
+            { id: 'not_asked', type: 'friendRequest' },
+            { id: 'not_invite', type: 'invite' },
+            { id: 'not_ignored', type: 'ignoredFriendRequest' }
+        ];
+        Object.assign(upstream.notificationStore, {
+            initNotifications,
+            handleNotificationHide,
+            notificationTable: { data }
+        });
         const { actions } = build();
         await actions.reloadCurrentUser();
         await actions.refreshFriends();
@@ -452,5 +462,15 @@ describe('resync actions on upstream', () => {
         expect(upstream.refreshFriends).toHaveBeenCalledOnce();
         expect(initFriendLogHistoryTable).toHaveBeenCalledOnce();
         expect(initNotifications).toHaveBeenCalledOnce();
+        // Answered during the gap, a friend request would otherwise stay unseen with nothing listed.
+        expect(handleNotificationHide.mock.calls).toEqual([['not_asked'], ['not_ignored']]);
+        expect(handleNotificationHide.mock.invocationCallOrder[1]).toBeLessThan(
+            initNotifications.mock.invocationCallOrder[0]
+        );
+
+        // A held notification is applied at once, ahead of the held frame after it that hides it.
+        upstream.notificationStore.handleNotification.mockClear();
+        actions.applyNotification({ id: 'not_held', type: 'requestInvite' });
+        expect(upstream.notificationStore.handleNotification).toHaveBeenCalledOnce();
     });
 });

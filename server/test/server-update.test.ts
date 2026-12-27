@@ -95,6 +95,15 @@ describe('which release a server is told to update to', () => {
         expect(toRegistry()).toEqual([]);
     });
 
+    it("offers clients no draft or prerelease of the server's own MINOR", async () => {
+        releases = [
+            release('20261114.25.9', { draft: true }),
+            release('20261114.25.8', { prerelease: true }),
+            release('20261114.25.7')
+        ];
+        expect((await getUpdateInfo({ force: true })).release?.tag).toBe('v20261114.25.7');
+    });
+
     it('gives the version, and its page, and leaves the other fields as they were', async () => {
         releases = [release('20261114.30.0'), release('20261114.25.1')];
         const { serverUpdate, ...rest } = await getUpdateInfo({ force: true });

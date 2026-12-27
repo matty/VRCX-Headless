@@ -127,6 +127,18 @@ describe('SettingsSearch', () => {
         expect(input.element.value).toBe('');
     });
 
+    it('searches again after a heading, which has nothing to focus, was picked', async () => {
+        mountPage();
+        const input = await type('appearance');
+        await input.trigger('keydown', { key: 'Enter' });
+        await flushPromises();
+        expect(openTab()).toBe('Interface');
+        expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+
+        await type('font');
+        expect(labels()).toEqual(['Font']);
+    });
+
     it('moves through the results with the arrow keys, round the ends', async () => {
         mountPage();
         const input = await type('cache');

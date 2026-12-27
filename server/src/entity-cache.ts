@@ -20,8 +20,9 @@
  *
  * Two different reads, for two different jobs:
  *
- * - **Fresh** (`VRCX_ENTITY_CACHE_FRESH_TTL`, default 60 s): the client may answer straight from this table instead of
- *   asking VRChat, so repeated lookups of the same world/avatar in a short span (dialog reopened, two clients, instance
+ * - **Fresh** (`VRCX_ENTITY_CACHE_FRESH_TTL`, default 60 s, counted from the last single-entity response, since a list
+ *   entry lacks a world's instances and description): the client may answer straight from this table instead of asking
+ *   VRChat, so repeated lookups of the same world/avatar in a short span (dialog reopened, two clients, instance
  *   refreshes) cost nothing. Kept short so it cannot hide a real change for long.
  * - **Stored** (no expiry): used only when VRChat says the entity is gone (`403`/`404`, or the `-1` its own
  *   recent-failure bail produces). A deleted entity will never produce a fresher answer, so the latest copy is kept and
@@ -122,11 +123,18 @@ const writer = createJsonCacheWriter({
  * subset of the full `worlds/{id}`/`avatars/{id}` object, and must not erase
  * fields only the full fetch has. Batched, queued and off the event loop: see
  * `json-cache-writer.ts`.
+ *
+ * @param options `full` says these are whole entities, not list entries: only they start the fresh window
  */
-export function writeEntities(type: 'world' | 'avatar' | 'group', entities: any[]): Promise<void> {
+export function writeEntities(
+    type: 'world' | 'avatar' | 'group',
+    entities: any[],
+    { full = false }: { full?: boolean } = {}
+): Promise<void> {
     if (!isType(type)) {
         return Promise.resolve();
     }
+    const stamp = full ? { $fullAt: Date.now() } : {};
     return writer.write(
         entities
             .filter((entity) => entity && isValidId(type, entity.id))
@@ -135,7 +143,7 @@ export function writeEntities(type: 'world' | 'avatar' | 'group', entities: any[
             // when it is serialized, so this clears the flag. A copy, because
             // the entity objects belong to the response upstream also reads.
             // oxlint-disable-next-line oxc/no-map-spread
-            .map((entity) => ({ ...entity, $backfilled: undefined })),
+            .map((entity) => ({ ...entity, ...stamp, $backfilled: undefined })),
         type
     );
 }
@@ -162,7 +170,7 @@ export function extractEntities(
     options: { url?: unknown; method?: unknown },
     status: number,
     body: string
-): { type: 'world' | 'avatar' | 'group'; entities: any[] } | null {
+): { type: 'world' | 'avatar' | 'group'; entities: any[]; full: boolean } | null {
     const method = asText(options?.method ?? 'GET').toUpperCase();
     if (status !== 200 || (method !== 'GET' && method !== 'PUT')) {
         return null;
@@ -189,9 +197,18 @@ export function extractEntities(
     }
     const segment = match[2];
     if (segment && json?.id === segment) {
-        return { type, entities: [json] };
+        return { type, entities: [json], full: true };
     }
-    return Array.isArray(json) ? { type, entities: json } : null;
+    if (!Array.isArray(json)) {
+        return null;
+    }
+    // VRChat lists a favourite avatar that is gone as a placeholder, which upstream skips too
+    // (`handleFavoriteAvatarList`): stored, it would replace the last good copy.
+    const entities =
+        type === 'avatar' && segment === 'favorites'
+            ? json.filter((entity) => entity?.releaseStatus !== 'hidden')
+            : json;
+    return { type, entities, full: false };
 }
 
 /**
@@ -203,7 +220,7 @@ export function recordFromResponse(options: Record<string, any>, result: { Item1
     try {
         const extracted = extractEntities(options, result.Item1, result.Item2);
         if (extracted) {
-            writeEntities(extracted.type, extracted.entities).catch(() => {});
+            writeEntities(extracted.type, extracted.entities, { full: extracted.full }).catch(() => {});
         }
     } catch {
         // a side channel must never break a request
@@ -214,7 +231,7 @@ export function recordFromResponse(options: Record<string, any>, result: { Item1
  * A stored world/avatar for the clients' cache-first read: recent enough to
  * answer instead of asking VRChat.
  *
- * @returns Null if unknown or older than {@link freshTtlMs}
+ * @returns Null if unknown, or if the last whole answer is older than {@link freshTtlMs}
  */
 export async function getFreshEntity(
     type: 'world' | 'avatar' | 'group',
@@ -224,7 +241,12 @@ export async function getFreshEntity(
         return null;
     }
     const row = await readRow(type, id);
-    return row && !row.entity?.$backfilled && Date.now() - row.fetchedAt < freshTtlMs() ? row : null;
+    const { $backfilled: backfilled, $fullAt: fullAt, ...entity } = row?.entity ?? {};
+    // A row with no `$fullAt` holds only list entries, or was written by an older server.
+    if (backfilled || !(Date.now() - fullAt < freshTtlMs())) {
+        return null;
+    }
+    return { entity, fetchedAt: fullAt };
 }
 
 /**
@@ -247,7 +269,7 @@ export async function getStoredEntity(
     if (!row) {
         return null;
     }
-    const { $backfilled: backfilled, ...entity } = row.entity ?? {};
+    const { $backfilled: backfilled, $fullAt: _fullAt, ...entity } = row.entity ?? {};
     return { entity, fetchedAt: row.fetchedAt, backfilled: Boolean(backfilled) };
 }
 

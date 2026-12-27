@@ -19,7 +19,7 @@ import {
     installDeviceReader
 } from '../../../client-desktop/device/reader.ts';
 import { INSERT_AHEAD_CHUNK, createDeviceSender, type DeviceSender } from '../../../client-desktop/device/sender.ts';
-import { createFakeLogWatcher, type LogItem } from '../harness/fake-logwatcher.ts';
+import { createFakeLogWatcher, type FakeLogWatcher, type LogItem } from '../harness/fake-logwatcher.ts';
 import {
     KEY,
     eventually,
@@ -69,10 +69,12 @@ async function setup(
         files?: OutboxFiles;
         now?: number;
         caps?: { maxEvents?: number };
+        /** The process's own LogWatcher, when a page before this one used it. */
+        process?: { native: FakeLogWatcher; sleep: (ms: number) => Promise<void> };
     } = {}
 ) {
-    const native = createFakeLogWatcher({ items: options.items });
-    const sleep = guardPassRace(native);
+    const native = options.process?.native ?? createFakeLogWatcher({ items: options.items });
+    const sleep = options.process?.sleep ?? guardPassRace(native);
     const game = { running: false };
     const appApi = { IsGameRunning: async () => game.running, IsSteamVRRunning: async () => false };
     const server = fakeServer(options.cursor ?? at(0));
@@ -113,6 +115,7 @@ async function setup(
     return {
         online,
         native,
+        sleep,
         game,
         server,
         storage,
@@ -613,6 +616,7 @@ describe('the device reader', () => {
         it('reads nothing again when the server already has everything older than the outbox', async () => {
             const { native, game, reader, sender, server } = await setup({ down: true, cursor: at(100) });
             await reader.started();
+            const callsAtStart = native.calls.length;
             game.running = true;
             native.write([line(3_700)]);
             native.pass();
@@ -622,8 +626,22 @@ describe('the device reader', () => {
             server.cursor = at(3_700);
             sender.reconnect();
             await eventually(() => expect(summary(server.all())).toEqual(['state:run', 'p3700', 'state:initial']));
-            expect(methods(native.calls)).not.toContain('Reset');
+            expect(methods(native.calls.slice(callsAtStart))).not.toContain('Reset');
         });
+    });
+
+    // Signing in to a server loads the page again in the same process: LogWatcher runs on, its lines already read.
+    it('reads the whole log from the cursor of a server signed in to while the app runs', async () => {
+        const first = await setup({ items: [line(1), line(2), line(60)], cursor: at(50) });
+        await first.online();
+        await first.sender.stop();
+        const second = await setup({ process: first, cursor: at(0), files: memoryFiles('b.example-1111111111111111') });
+        await second.online();
+        await eventually(() => expect(summary(second.server.all())).toEqual(['p1', 'p2', 'p60', 'state:initial']));
+        second.native.write([line(70)]);
+        second.native.pass();
+        await second.reader.tick();
+        await eventually(() => expect(summary(second.server.all()).at(-1)).toBe('p70'));
     });
 
     // A `restart` from the server: a new stream, the log replayed from its cursor, kept events placed after it.

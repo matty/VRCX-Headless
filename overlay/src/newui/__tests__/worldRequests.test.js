@@ -16,7 +16,7 @@ describe('asking for a world', () => {
         expect(claimWorld('wrld_once')).toBe(false);
     });
 
-    it('is tried again a while after it failed, not at once', () => {
+    it('is done again a while after the answer, not at once', () => {
         claimWorld('wrld_failed');
         releaseWorld('wrld_failed');
         expect(claimWorld('wrld_failed')).toBe(false);

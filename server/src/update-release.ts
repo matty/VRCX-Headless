@@ -202,12 +202,13 @@ const RELEASES_PER_PAGE = 100;
 /** Bounds a lookup in a repository whose tags are not this fork's. */
 const MAX_RELEASE_PAGES = 10;
 
+/** The highest PATCH of `prefix`'s MINOR, drafts and prereleases skipped as `newestRelease` skips them. */
 function highestPatch(releases: Record<string, any>[], prefix: string): Record<string, any> | null {
     let best = null;
     let bestPatch = -1;
     for (const release of releases) {
         const tag = String(release.tag_name ?? '');
-        if (!tag.startsWith(prefix)) {
+        if (!tag.startsWith(prefix) || release.draft || release.prerelease) {
             continue;
         }
         const patch = Number.parseInt(tag.slice(prefix.length), 10);
