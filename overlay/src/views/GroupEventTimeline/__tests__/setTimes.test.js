@@ -157,6 +157,23 @@ describe('reading set times from a description', () => {
             }
         });
 
+        it('goes on a day later when the next day starts at a later hour', () => {
+            const one = '20:00 UTC A\n22:00 UTC B';
+            expect(days(`${one}\nDay 2\n23:00 UTC C\n23:30 UTC D`)).toEqual([
+                'A 26T20:00',
+                'B 26T22:00',
+                'C 27T23:00',
+                'D 27T23:30'
+            ]);
+            expect(days(`Day 1\n${one}\n01:00 UTC C\nDay 2\n02:00 UTC D\nDay 3\n03:00 UTC E`)).toEqual([
+                'A 26T20:00',
+                'B 26T22:00',
+                'C 27T01:00',
+                'D 27T02:00',
+                'E 28T03:00'
+            ]);
+        });
+
         it('does not start again after a remark about a set', () => {
             const text = '20:00 UTC A\nlive\n01:00 UTC B\nvinyl only\n20:00 UTC C\nall night\n01:00 UTC D';
             expect(days(text)).toEqual(['A 26T20:00', 'B 27T01:00', 'C 27T20:00', 'D 28T01:00']);
@@ -204,6 +221,13 @@ describe('reading set times from a description', () => {
                 'E 27T22:00'
             ]);
         }
+        // Also when its first set is later in the day than the last one before it.
+        expect(starts(`${days}\nSecond stage\n23:00 UTC F\n23:30 UTC G`).slice(0, 4)).toEqual([
+            'A 26T20:00',
+            'B 26T22:00',
+            'F 26T23:00',
+            'G 26T23:30'
+        ]);
         for (const remark of [
             'live from the main stage',
             'on stage 2',

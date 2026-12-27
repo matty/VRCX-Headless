@@ -311,6 +311,12 @@ const mayBeOtherStage = (section, previous) =>
 const isEarlierInDay = ({ minutes, zone }, ms) =>
     minutes * MINUTE < (((ms + offsetAt(zone, ms) * MINUTE) % DAY) + DAY) % DAY;
 
+/** The midnight after a moment, by a zone's clock. */
+function midnightOf(zone, ms) {
+    const offset = offsetAt(zone, ms) * MINUTE;
+    return (Math.floor((ms + offset) / DAY) + 1) * DAY - offset;
+}
+
 /**
  * @param {string | undefined} description
  * @param {{ startMs: number; endMs: number }} span When the event is, which says what day a set is on
@@ -339,18 +345,26 @@ export function parseSetTimes(description, { startMs, endMs }) {
     let previousIndex = 0;
     /** The first set of the stage or day that is being read. */
     let firstMs;
+    /** A moment in the day that is being read. */
+    let dayMs = startMs;
     for (const { start, end, name, note, index, isStage, mayStartAgain, isNextDay: isDay } of lines) {
         const clock = { zone: commonZone, ...definedOf(start) };
         if (!('ms' in clock) && !hasZone(clock)) {
             continue;
         }
+        /** Where a heading for the next day says that the sets after it start. */
+        let dayFromMs = startMs;
         if (index !== previousIndex) {
             // A list that is past its first day has gone through these hours before: what divides it is a remark, unless
             // it names a stage.
-            const isInFirstDay = isStage || firstMs === undefined || previousMs - firstMs < DAY;
-            const startsAgain = mayStartAgain && isInFirstDay && !('ms' in clock) && isEarlierInDay(clock, previousMs);
+            const isInFirstDay = firstMs === undefined || previousMs - firstMs < DAY;
+            const startsAgain =
+                isStage || (mayStartAgain && isInFirstDay && !('ms' in clock) && isEarlierInDay(clock, previousMs));
             if (startsAgain) {
                 previousMs = startMs;
+                dayMs = startMs;
+            } else if (isDay && !('ms' in clock) && sets.length) {
+                dayFromMs = midnightOf(clock.zone, dayMs);
             }
             if (startsAgain || isDay) {
                 firstMs = undefined;
@@ -360,12 +374,18 @@ export function parseSetTimes(description, { startMs, endMs }) {
         const during = momentsOf(clock, startMs, endMs);
         // More than one to pick from only in an event longer than a day, or in the hour that comes twice.
         const setMs =
-            during.find((ms) => ms >= previousMs) ?? during[0] ?? momentsOf(clock, startMs - EARLY_MS, startMs)[0];
+            during.find((ms) => ms >= Math.max(previousMs, dayFromMs)) ??
+            during.find((ms) => ms >= previousMs) ??
+            during[0] ??
+            momentsOf(clock, startMs - EARLY_MS, startMs)[0];
         if (setMs === undefined) {
             continue;
         }
         previousMs = setMs;
         firstMs ??= setMs;
+        if (dayFromMs > startMs) {
+            dayMs = setMs;
+        }
         const saidEnd =
             end && momentsOf({ zone: clock.zone, ...definedOf(end) }, setMs + 1, setMs + DAY).find((ms) => ms > setMs);
         const same = sets.find((set) => set.startMs === setMs);
