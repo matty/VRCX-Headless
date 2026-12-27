@@ -29,6 +29,7 @@ await fake.close();
 - `startServer({ preloads: [MODULE_RECORDER], env: { VRCX_MODULE_RECORD: file } })` (`one-copy.ts`) records every module the server resolves, one JSON line each; `assertOneCopy` and `assertNoSplitCopies` check the record for a second copy of a package. `node server/test/harness/one-copy.ts <file>` runs the same check in the server image.
 - `startServer({ preloads: [GITHUB_RELEASES], env: releasesEnv([version, …]) })` (`fake-releases.ts`) answers the server's GitHub release lookup with those versions' releases, and GHCR with their container images; `checkoutVersion()` is the server's own version and `versionAt(-1)` one MINOR older.
 - `startFakeVRChat({ friends: [fakeFriend(1), …] })` gives the account friends: the current user lists their ids, the friend list answers them by page and state, and each has `users/{id}` and `friendStatus` routes. `fake.addFriend` and `fake.updateFriend` change them later (send the pipeline frame separately), and `fake.dropSockets()` cuts the pipeline as a dropped connection does.
+- `startServer({ preloads: [CLOCK_CONTROL] })` lets `passTime(server, ms)` move the server's clock and the test's own on by `ms`, running each of the server's intervals that fell due once. It returns the function that puts the test's clock back.
 - `restartServer(server)` kills a server and starts `serve` again on its database, port and TOTP secret, so clients keep their address and sessions.
 - A headless client's `callFunction('coordinators.gameLog.addGameLogEntry', [entry, location])` feeds it a game-log line as the desktop's LogWatcher does.
 - A headless client's page records its RPCs (`rpcCalls()`, with each request id), can hold an RPC method's replies until released (`holdRpc`, `heldRpc`, `releaseRpc`), lose the next reply after the server has answered (`dropRpcReply`), and move its clock on (`advanceClock`).
@@ -58,7 +59,7 @@ await client.stop();
 
 `server/test/scenarios/` holds S1 to S45 (there is no S28), grouped by what they test: `access-control`, `database`, `sync`, `gate` and `device`. Each file calls `scenario(id, title, body)`; `setup.ts`'s `scenarioServer()` starts the file's fake, template and server when a scenario first asks, so a file whose scenarios are all skipped starts nothing.
 
-`status.ts` has a row for each scenario, marking the three that need the large database; those run only with `VRCX_SCENARIO_RUN=nightly` or `all`, the rest on every pull request. `status.test.ts` checks every row is registered once, in one file. Scenarios that need a long wait use the feature's own times (close rule 1's 60 s); anything longer belongs in the soak or the benchmarks, not here.
+`status.ts` has a row for each scenario, marking the three that need the large database; those run only with `VRCX_SCENARIO_RUN=nightly` or `all`, the rest on every pull request. `status.test.ts` checks every row is registered once, in one file. Scenarios that need a long wait move the clock on by the feature's own time (`passTime`: close rule 1's 60 s) or shorten a client's (`setState('rpcTimings.windowMs', …)`); the times themselves are the unit tests'. Anything longer belongs in the soak or the benchmarks, not here.
 
 ## The scripted device
 

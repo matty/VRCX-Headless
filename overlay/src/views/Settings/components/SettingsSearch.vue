@@ -129,6 +129,8 @@
         if (control) {
             control.focus({ preventScroll: true });
         } else {
+            // A group heading. Focused still, the box would not open again for the next search.
+            root.value?.querySelector('input')?.blur();
             isFocused.value = false;
         }
         element.animate?.(

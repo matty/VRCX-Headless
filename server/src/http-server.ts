@@ -43,7 +43,13 @@ import {
 } from './http-auth.ts';
 import { LoginThrottle } from './login-throttle.ts';
 import { log } from './log.ts';
-import { publicOriginFromEnv, refuseCookieRequest, refuseForeignPage, type OriginContext } from './request-origin.ts';
+import {
+    forwardedProto,
+    publicOriginFromEnv,
+    refuseCookieRequest,
+    refuseForeignPage,
+    type OriginContext
+} from './request-origin.ts';
 import {
     finishWebLogin,
     OIDC_STATE_COOKIE_NAME,
@@ -120,13 +126,18 @@ const CONTENT_TYPES = {
 };
 
 /**
- * `Cache-Control` for a served file. Vite puts a content hash in every chunk
- * name, so those can be cached forever; everything else (index.html above
- * all) must be revalidated — otherwise a swapped-in web bundle wouldn't be
- * seen until the browser's heuristic cache happened to expire.
+ * `Cache-Control` for a served file. Vite puts a content hash in the name of
+ * every chunk under `assets/`, so those can be cached forever; everything else
+ * (index.html above all) must be revalidated — otherwise a swapped-in web
+ * bundle wouldn't be seen until the browser's heuristic cache happened to
+ * expire. The folder counts, not only the name: `web-app/apple-touch-icon.png`
+ * looks hashed and is not.
+ *
+ * @param relativePath The file's path within its bundle
  */
-function cacheControlFor(filePath: string): string {
-    return /-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/.test(path.basename(filePath))
+function cacheControlFor(relativePath: string): string {
+    const [folder] = relativePath.split(path.sep);
+    return folder === 'assets' && /-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/.test(path.basename(relativePath))
         ? 'public, max-age=31536000, immutable'
         : 'no-cache';
 }
@@ -160,7 +171,7 @@ export function resolveWebClientFile(
         return {
             filePath: candidate,
             contentType: CONTENT_TYPES[path.extname(candidate)] ?? 'application/octet-stream',
-            cacheControl: cacheControlFor(candidate)
+            cacheControl: cacheControlFor(path.relative(root, candidate))
         };
     }
 
@@ -768,7 +779,7 @@ export async function createHttpServer(
     const useHttps = Boolean(options.tls);
     const trustProxy = Boolean(options.trustProxy);
     const isSecureRequest = (req: http.IncomingMessage): boolean =>
-        useHttps || (trustProxy && req.headers['x-forwarded-proto'] === 'https');
+        useHttps || (trustProxy && forwardedProto(req) === 'https');
     const publicOrigin = options.publicOrigin !== undefined ? options.publicOrigin : publicOriginFromEnv();
     const originContext = (req: http.IncomingMessage): OriginContext => ({
         secure: isSecureRequest(req),

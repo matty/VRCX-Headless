@@ -1,107 +1,133 @@
-## 9. Known limitations
+# Known limitations
 
-> Deliberate scope cuts, and how the fork's updaters work.
+What VRCX-Headless does not do, or does differently, on purpose or because it can't be done exactly. AGENTS.md calls this page §9. How the updaters work, which was here too, is in [Updates](architecture/updates.md).
 
-- **Single account.** `dbVars.userPrefix` names tables per VRChat account and is a global set at login. One server process serves one account.
-- **Two settings stores.** `configRepository` (SQLite) lives on the server; `VRCXStorage` (`VRCX.json`) is machine-local on the desktop. The web client gets a `localStorage` stub (`client-web/shims/vrcx-storage.ts`). A client reads settings from a snapshot it takes from the server at start and after each resync, kept current by the server's change messages.
-- **A few settings still ask for a reload when another device changes them.** A config write from one client is published as a `config` message on `/api/sync` to the others once it commits (`server/src/config-sync.ts`; the writer skips its own by `X-Vrcx-Client`). A setting in `shared/protocol/settings-keys.ts` is applied live to the receiving client's stores, with its config writes muted so nothing echoes (`client-web/shims/settings-live.ts`), and to the server's own stores (`server/src/commit/settings-apply.ts`). The rows marked `clientReload` (theme, language, table density, trust colours, status indicators, fonts) restyle the whole page, which cannot be run from outside, so they keep the "reload to apply" toast. Native effects (start with Windows, start with SteamVR, the app launcher) are not run for a change made on another device: the field changes, and each desktop reconciles its own registration at its next start. `savedCredentials` is published without its value, so each client re-reads the redacted copy. Keys outside the table refresh the cache silently. A whole-value setting (a list edited as one, such as the auto-accept groups) written from a copy another client has since changed is refused, and the client shows the current value instead, so the person can redo their change. Device-local keys never sync.
-- **The web client's `AppApi` is partial** (`client-web/shims/app-api.ts`): anything unimplemented throws and toasts "not available in the web client". The rest is native-only (Discord RPC, registry, screenshots, `CopyImageToClipboard`). What a shared setting or an alert reaches on its own is answered instead: the VR overlay, XSOverlay and OVR Toolkit calls do nothing, no alert is shown as a desktop toast (a desktop client shows them), and random user colours are computed as on the desktop. `StartGame`/`StartGameFromPath` open the `vrchat://launch` deep link, so there is no install detection, launch arguments or forced VR/desktop mode. `AssetBundleManager` is stubbed as "nothing cached", since every world/avatar dialog calls it.
-- **What the server missed while its pipeline was down arrives without alerts.** When the server's VRChat pipeline reconnects, or it signs in again, upstream fetches notifications and friends again. What that finds reaches clients as `observed` messages tagged `catchUp`, which they apply with alerts muted (`server/src/ingest/catch-up-scope.ts`, `shared/link/observed.ts`), so a change made in the gap shows up without its toast or sound. The exception is a friend's bio change, whose alerts are off by default: it is announced from the row the server stores, which may come outside the mute.
-- **Live events during a client's resync raise no alerts.** A client that rebuilds its state after a gap it cannot resume holds the messages that arrive meanwhile and applies them, still muted, when the rebuild ends (`deliverHeld` in `shared/link/resync.ts`): they count as part of what it missed.
-- **A change's follow-up is lost on reload.** When the server cannot confirm a change within the minute its retries last, the client says it may not be saved and, once the server is back, whether it was (`shared/link/rpc.ts`). It keeps the request ids for that in memory, so a reload or restart before the server is back loses the follow-up; only the "may not be saved" toast remains.
-- **A large reply can be lost after a minute.** The server keeps a request's reply for 24 hours, but a reply over 64 KiB only in memory, for a minute (`server/src/http/rpc-reliability.ts`). A retry after that learns the change was made but not its answer; the client then re-reads it with the matching read when there is one (`shared/link/read-twins.ts`, which has one, for a status change) and otherwise says the change was saved, with no reply to show.
-- **A large client read still costs the server's main thread.** Statements run on the writer worker, but the rows of a read are copied back, passed through upstream's per-row callbacks (`src/services/sqlite.js`) and encoded for the reply on the main thread, in proportion to their number. RPC arguments that size a read are capped (`limitDbArguments`, `server/src/http/rpc-db-policy.ts`); there is no separate read worker.
-- **`login` does not take the write lock.** It runs beside a running `serve` on purpose, writing through its own worker (`server/src/cli.ts`); SQLite's own locking keeps the file consistent.
-- **The database must be on a disk local to one machine.** The write lock that keeps a second server out (`server/src/db/lock.ts`) holds between processes and containers on one machine. Two machines sharing the file over a network drive may both get it, and SQLite's write-ahead log does not support that either ([decision 0022](decisions/0022-kernel-lock-on-a-local-disk.md)).
-- **A refreshed session token is reusable for 30 seconds.** A refresh that presents a token replaced in the last 30 seconds gets its replacement, so tabs refreshing together keep one session (`REFRESH_REPLAY_WINDOW_MS`, `server/src/http-auth.ts`); a copy of the old token can do the same within that window.
-- **A client's `Execute` can reach any address.** Its requests must be `http` or `https` and never VRChat's token route, on every hop, and take at most 2 minutes and a 64 MiB answer (`CLIENT_REQUEST_TIMEOUT_MS`, `MAX_CLIENT_RESPONSE_BYTES`, `server/src/shims/webapi.ts`), but there is no address policy: LAN, loopback and cloud-metadata addresses are reachable (`buildExecutePolicy`, `server/src/rpc-access.ts`). Only the account's owner can sign in, so this is defence in depth left out on purpose ([`decisions/0014`](decisions/0014-rpc-route-findings-are-defence-in-depth.md)).
-- **A signed-in client can change which account or endpoint the saved logins use**, and the server's session restore follows; it never sees a stored password, which is sent only to its own login's origin (`mergeSavedCredentials`, `server/src/saved-credentials.ts`).
-- **The custom VRChat endpoint setting needs a restart.** `VRCX_enableCustomEndpoint` changed on one device takes effect on the server and the other clients at their next start (`SETTINGS_NEEDS_RESTART`, `shared/protocol/settings-keys.ts`): the login form reads it once, and the server's endpoint cannot change under a live session.
-- **A feed row derived twice across a server restart can be stored twice.** The server can derive one change twice, from its pipeline and from an answer a client fetched; `server/src/feed-dedup.ts` collapses the second by content from memory, which starts empty at each start.
-- **A friend-log entry can show twice until the table reloads.** A client re-reads the friend log 2 seconds after the server's `changed` message, so its own derivation of the entry is replaced; one it derives later than that stays beside the re-read row (`changedDelayMs`, `shared/link/row-router.ts`).
-- **`speechSynthesis` is a stub on the server.** Spoken alerts come from a client's own speakers.
-- **One game seat at a time.** Several desktops may connect to one server, but the server follows one desktop's game session at a time: while one desktop's session is open, a second desktop's events wait.
-- **A ready place in an instance queue does not survive a reload.** VRChat announces it once, so an app opened or reloaded after that shows no banner for it; the Notification page of a client that was open still lists it. The countdown runs on the device's own clock.
-- **The Recap counts only what was recorded** (`overlay/src/services/recap.js`). Visits come from the desktop's game log, so play without the desktop app running is missing, except the world joins the server takes from VRChat's API; those, and visits cut off by a crash, count as visits without a time, and the page says how many. The game log does not say which account played, so two accounts on one database share their worlds and people. New friends are only those still on the friend list.
-- **The year recap opens by itself in January and February only** (`overlay/src/views/YearRecap/`), from the recap of 2026 on, and once for the whole database: with two accounts on it, the second one's is played from Settings > Interface. It counts what the Recap counts. A server older than the client answers without the time per day, and the recap leaves that chapter out. Its colours are VRChat's; it uses none of VRChat's logo or art, whose guidelines forbid suggesting an affiliation.
-- **The Current Instance view forgets who left when the server restarts mid-play.** The server keeps players who left only in memory, so after a restart the list shows the players still in the instance, and those who leave from then on.
-- **The desktop's outbox can exceed its cap after a large replay.** A replay into a new stream is stored whole, and until the server acknowledges it only later events count towards the 100,000-event cap (the byte cap waits), so the outbox can briefly hold what the log held since the server's cursor plus the cap (`client-desktop/device/outbox.ts`). Refusing there would start another stream and replay the same log again, for ever.
-- **A game start or stop whose fsync failed twice is only as safe as the system's cache.** If an fsync fails, the event is written again, marked as a copy, at the start of a new segment, and a reload keeps the copy only when the record itself is not in the outbox (`overlay/src-electron/deviceOutbox.js`, `client-desktop/device/outbox.ts`). When that second fsync fails too, the event counts as stored as it is, and a power loss can lose it.
-- **A full outbox can lose game-log lines VRChat has already deleted.** A line refused at the outbox's cap (100,000 events or its byte cap, `client-desktop/device/outbox.ts`) is not kept: the sender starts a new stream and the log is read again from the server's cursor (`client-desktop/device/sender.ts`), across every log file written since. A line whose log file VRChat has deleted by then (it keeps a limited number) is lost. Filling the cap takes days of the server being unreachable while the game runs.
-- **A desktop's id is not tied to its session.** The device routes take any signed-in desktop's bearer session, and the `deviceId` in the body is the desktop's word: a signed-in desktop could send events, release the seat or forget a device under another desktop's id. Every desktop signs in to the same account owner's server, so this is not a privilege boundary, only a guard against a faulty client that is missing.
-- **Headless mode on the desktop is opt-in, and moving either way replaces, never merges.** The default is upstream's local app (`src-electron/desktopMode.js`, `VRCX_DesktopMode`). The status bar's "Local" entry moves the local database to a server (`server/src/db/import.ts`, `src-electron/headlessTransfer.js`), and "Go back to local mode" in Settings > Advanced brings a copy back (`server/src/db/export.ts`, `src-electron/returnToLocal.js`). The import replaces the server's data (backed up first), and the server must be restarted by its supervisor to apply it. The move signs in with the server's 6-digit code, or, for a server that has replaced the code with an OpenID Connect provider (`VRCX_OIDC_*`), through the browser: the panel shows a code and a link instead of the code field, like the desktop sign-in screen does. The copy that comes back replaces the local database (kept in `backups/`, the newest three) and has no VRChat login in it ([decision 0021](decisions/0021-export-leaves-credentials-out.md)). The server keeps running and stays signed in to VRChat, so from then on there are two histories, and two VRCX connected to one account, which can disturb each other; stopping the server is left to the user. Game-log events the server had not stored yet stay in that server's outbox on the desktop, are not sent from local mode, and come back only as far as VRChat's own log files still hold them. The desktop checks the downloaded copy in its main process, so its window does not respond for a moment with a very large database. In local mode the fork update check asks GitHub for the newest release instead of a server, and there are no fork server features (seen-avatars, the user and entity caches fall back to upstream's behaviour).
-- **The desktop client never starts a server.** With none reachable it shows `client-desktop/setup.html`. Session tokens survive a `serve` restart and refresh indefinitely (`server/src/http-auth.ts`, `POST /api/session/refresh`).
-- **The .NET footprint is upstream's.** `AppApiElectron`, `Discord`, `LogWatcher`, `AssetBundleManager` and `AppApiVrElectron` are real in-process .NET objects; only `SQLite`/`WebApi` were dropped. The desktop is built by `desktop-release.yaml` (§10).
-- **The single-writer lock only covers the fork's own processes**, not an upstream desktop build opening the same `VRCX.sqlite3`. Don't run both.
-- **Upstream's data-layer tests are thin.** One test covers ~190 repository methods; `server/test/db.test.ts` is the closest thing to a migration regression test.
-- **Node version.** Root `package.json` requires Node ≥24.15; the server also needs the SQLite bundled with Node to be 3.51.3 or later (Node 24.21.0 bundles 3.53.4) and refuses to start otherwise. Whether every Node from 24.15 meets that is not checked, so `engines` stays at 24.15 and the start-up check is the guard.
+- [Accounts and devices](#accounts-and-devices)
+- [Local and headless mode](#local-and-headless-mode)
+- [Settings](#settings)
+- [Staying in sync](#staying-in-sync)
+- [The browser client](#the-browser-client)
+- [The browser client on a phone](#the-browser-client-on-a-phone)
+- [Pages](#pages)
+- [Game log from the desktop](#game-log-from-the-desktop)
+- [The server](#the-server)
+- [Security](#security)
 
-### Game log from the desktop
+## Accounts and devices
 
-The server stores the game log from the lines a desktop sends over the device channel (`server/src/ingest/device-ingest.ts`). What that cannot do exactly:
+- **One VRChat account per server.** Tables are named per account through a global set at sign-in (`dbVars.userPrefix`).
+- **One game at a time.** Several desktops may connect, but the server follows one desktop's game session; the others' events wait until it ends.
+- **No macOS app**, and no upstream CefSharp build.
 
-- **Leave times after an unwatched game exit.** If the game closes while the desktop client is not running, players present at the end get their "left" row at the time VRChat showed the account offline, or at the last line of the log file, not the time the game closed. Joins and leaves replayed later that pair up are exact.
-- **Replay differs from upstream.** Past plays in a replay are closed as sessions are, which upstream's start-up replay does not do: the rows are more complete than a desktop's.
-- **A last line cut off by a crash.** VRChat writes its log a line at a time; a line it leaves unfinished when it crashes has no line ending, and the desktop's reader (`overlay/Dotnet/LogLineReader.cs`) holds back an unfinished last line until it ends, so that line is never read. Upstream would read it cut short.
-- **One game per device.** Lines from two VRChat processes on one PC are assumed not to interleave.
-- **An API world join outside the tolerance stays as a second row.** A world join the server wrote from VRChat's API is replaced by the log's only when it is stamped within the logged visit, widened by `VRCX_API_ROW_TOLERANCE_SECONDS`; one from a device clock that is further off is kept beside it. So is one whose visit the desktop never ends in its lines, such as a play whose context was dropped without a quit, a new file or a stop.
-- **A new desktop's older play.** A desktop the server has never seen replays at most the last 24 hours of its log, and nothing older than the newest game-log row the server has stored from any desktop: play on a second PC that is older than the first PC's latest stored play is not recovered.
-- **Servers for different accounts.** VRChat's log does not say which account played, so a desktop that holds servers for two accounts can replay one account's play to the other's server the first time.
-- **Video title after a server restart.** A `nowplaying` line after a restart that followed its `video-play` line cannot set the title: the entry it updates was in the old process's memory.
-- **Duplicate suppression after a restart.** Upstream keeps the last video and resource URLs in memory, so a replay after a restart can store a row an uninterrupted run would have suppressed.
-- **A player who left twice in one second, in a session seeded from the database.** Upstream's unique key keeps one of two "left" rows of a player in one second, so a leave, a rejoin and a leave in that second read in the rows as a player still there. A session whose instance is rebuilt from the rows (one opened from a start the database already holds, not one restored after a restart, which takes its saved player list) can list that player as present and write a "left" row for them when the instance ends. The rows cannot tell this from a leave and a rejoin, so no reading of them avoids it.
-- **The repeated hour.** When daylight saving time ends, the log's local times repeat for an hour: two different lines can share a second and content, and a line after the change can sort before the cursor. The cursor does not move to a line ahead of the clock, so a restart in that hour can send lines again, which are stored once, but does not skip those after it.
-- **Parse context.** LogWatcher's per-file context (the recent world name, the video errors already reported) starts empty after a reset or restart, so a line can parse differently, and is then stored a second time.
-- **A crashed play, then a new game with no line yet.** If the previous play crashed and the desktop starts after a new game whose log has no parsed line yet, the session opens with the old play's instance, and the first live world change writes "left" rows for it at that line's time.
-- **Start and stop times inside a replayed span.** After an overflow or a stream restart, game started and stopped reports inside the replayed span are dropped, so those plays close at their file's last line.
-- **Time read by the game-running flow.** A few values upstream's game-running flow sets from the clock keep the server's time rather than the desktop's; the now-playing ticker uses the wall clock.
-- **Notifications before the server signs in.** The server's notification source acts only while the server is signed in to VRChat, so a notification line, or one the desktop reads from its logs, waits in the desktop's outbox until then, and the game-log lines after it wait with it. A server that cannot sign in stores no more of that desktop's game log until it can.
-- **A server killed mid-line.** The line the server was running when it was killed runs again when the desktop resends it. Its rows are stored once, but what it does besides (a recovered invite's alert, for one) can happen twice.
-- **A failed write repeats a line's side effects.** A device line whose write fails is run again whole, up to five more times. Its rows are stored once, but what it does besides (a lookup, an alert) can happen on every attempt.
-- **A line that throws keeps what it did.** As on a desktop, a game-log line whose handling throws keeps the rows it wrote and the state it left (a world change that threw after ending the instance has ended it), and is stored as a dead letter. It opens no visit, though: its world join may not have been stored, and ending that visit would delete the API's world join with no row of the log's in its place. A line that ended a log file or the play still ends it. A rebuild, a game start or a stop that throws keeps nothing: its state is put back.
-- **A dead letter stored twice.** A line's dead letter is stored before its place in the stream is saved, so a server killed between the two stores it again when the desktop resends the line.
-- **A row stored after an earlier write of its line failed is not announced.** Clients hear of a line's rows only once every earlier statement of that line has succeeded (`afterCommit` in `server/src/db/gateway.ts`). If one write fails and a later one of the same attempt succeeds, the later row is stored but not pushed, and its retry, ignored by the unique key, pushes nothing: clients see it at their next reload of the table.
-- **An unrecorded API world join.** The server records each world join it writes from VRChat's API so the log's visit can replace it; if that record's write fails, or the server dies between the two, the API row can stay beside the log's (`server/src/device/api-rows.ts`).
-- **A reconcile right after a replay.** The server tells one replay from the next by a break in the event numbers, or a state event between them. If a desktop's stream was acknowledged up to a replayed line and the desktop then starts offline and reconciles a gap, the gap's lines follow on in number, so the lines of the cursor's second are taken for new and run again (a second "left" row, for one).
-- **A replayed video line holds the pipeline.** Upstream looks up a video's title from YouTube as it stores the line. For a replayed line the server holds VRChat's pipeline events meanwhile, for up to the lookup's 30-second timeout; they are processed, late, once it ends.
+## Local and headless mode
 
-### The browser client on a phone
+- **Headless mode is opt-in, and moving either way replaces, never merges** (`server/src/db/import.ts`, `server/src/db/export.ts`).
+- **The desktop app never starts a server.** With none reachable it shows its connection screen.
+- **Going back to local leaves two histories.** The server goes on recording and stays signed in to VRChat, so two VRCX are connected to one account and can disturb each other. Stopping the server is up to you. The copy has no VRChat sign-in in it ([decision 0021](decisions/0021-export-leaves-credentials-out.md)).
+- **Unsent game-log events stay behind** in that server's outbox when you go back. They return only as far as VRChat's own logs still hold them.
+- **The window freezes for a moment** while the app checks a very large downloaded database.
+- **Local mode has no server features**: no seen avatars, and upstream's own caches.
 
-How the phone layout works is in [phone-layout.md](phone-layout.md). These stay desktop-only, or work differently on a phone:
+## Settings
 
-- **Drag and drop.** Reordering the nav menu, favourites and the dashboard, and the screenshot metadata tool's drop zone (its Browse button works), need a mouse.
-- **Hover-only information.** What upstream shows only in a tooltip or hover card is not reachable by tap. Context menus do open on a long press.
-- **Resizing panels.** The main layout's panels, the nav menu's width and the favourites split are not offered on a phone, so a phone never changes the sizes the desktop saved.
-- **Installing needs HTTPS.** A browser offers "Add to Home screen" as an app only over HTTPS or on `localhost`; over plain HTTP on a LAN address the client works as a browser tab. There is no service worker and no offline mode.
-- **The status bar stays.** It takes a row above the tab bar. At phone width it keeps its left part (the server, what is playing) and drops the clocks and uptime; what does not fit is cut off at the screen's edge.
-- **The theme colour is fixed.** The browser's address bar takes the dark theme's colour whatever theme is chosen.
+- **Some settings live on the PC**, in `VRCX.json` (`VRCXStorage`): the window's place and other settings of that machine. The rest are on the server and shared.
+- **Theme, language, table density, trust colours, status indicators and fonts ask for a reload** when another device changes them, because they restyle the whole page (`clientReload` in `shared/protocol/settings-keys.ts`).
+- **Start with Windows, start with SteamVR and the app launcher** changed on another device take effect on a desktop at its next start.
+- **The custom VRChat endpoint needs a restart** of the server and the other clients (`SETTINGS_NEEDS_RESTART`).
+- **Two devices editing one list:** the second change is refused, and that device shows the current list to redo it on.
 
-### Upstream's self-updater is disabled
+## Staying in sync
 
-The `.no-updater` marker (`overlay/.no-updater`, at the app root once applied; bundled via `electron-builder.config.js`'s `files`) sets upstream's own `noUpdater` flag (`src-electron/main.js`). Upstream's updater checks `api0.vrcx.app`, upstream's release channel: left on, "Auto Download" would install a genuine upstream build over the fork. `noUpdater` hides its Settings section, its update checks and the General tab's "Latest Version" row. It is not repointed at this fork, because its response shape and its string version comparison are tied to that API.
+- **What the server missed arrives without alerts.** After its VRChat connection was down, changes it catches up on show without a toast or sound. A friend's bio change can still alert (off by default).
+- **So does what arrives while a client rebuilds** after a long disconnect ([Resync](architecture/sync-channel.md#resync)).
+- **The follow-up of an unconfirmed change is lost on reload.** The app says a change may not be saved, and later whether it was; it remembers which only while it is open (`shared/link/rpc.ts`).
+- **A large reply can be lost after a minute.** Replies over 64 KiB are kept only in memory. A retry after that learns that the change was made, not its answer.
+- **A feed row can be stored twice across a server restart**, when the server derives one change from two sources. The memory that catches this starts empty (`server/src/feed-dedup.ts`).
+- **A friend-log entry can show twice until the table reloads**, when a client derives it more than 2 seconds after the server did (`changedDelayMs`, `shared/link/row-router.ts`).
 
-### The fork updater (desktop client)
+## The browser client
 
-Additive; upstream's updater code is untouched. Code: `src-electron/forkUpdater.js` (main process), `src/stores/vrcxUpdaterFork.js` (Settings), `src/shared/utils/forkUpdateAsset.js` (which file to install), `server/src/update-release.ts` (server side), `src-electron/updateDownloadGuard.js`.
+- **PC features are missing**: Discord, the registry, screenshots, copying an image, desktop notifications. An unsupported button says "not available in the web client" (`client-web/shims/app-api.ts`).
+- **Launching VRChat uses a `vrchat://launch` link**, so there are no launch arguments, forced VR or desktop mode, or check that the game is installed.
+- **Worlds and avatars never show as cached**, since a browser can't see VRChat's cache.
 
-- **Tracks the connected server, not "newest on GitHub".** The server and client are released together, so the client installs the highest PATCH published under the server's own `<major>.<minor>` (`getUpdateInfo()`, GitHub lookup cached 30 minutes). GitHub requests (`server/src/github-api.ts`) give up after 15 s; a lookup that fails or times out keeps the last answer, or offers no release when there is none, and is tried again after a minute. PATCH releases are client-only, so a server can be several PATCHes behind its MINOR's newest client.
-- **Runs before any window.** `checkAndInstallForkUpdate()` runs in `app.whenReady()` before `createWindow()`, against the unauthenticated `GET /api/update-info` (nothing in it is secret), with a 5 s timeout because it blocks startup. A splash window (`client-desktop/splash.html`) shows progress. Only the `--no-updater` flag turns it off: every build ships `.no-updater` for upstream's updater, and this one once honoured it too, leaving `20261114.17` to `.20` unable to update themselves.
-- **It is how an old client reaches a new server**, so it must not depend on anything a release may change: keep `/api/update-info` unauthenticated and its fields stable. A client up to `20261114.18` also sends no `X-Vrcx-Request`, and the server answers its setting reads with the value alone, so its Settings (and manual update) still open. A server switch restarts the process, so it goes through the same path. What it does not catch (a failed download, a copy that cannot update itself, the server being updated while the client stays open) is left to the version-mismatch prompt (`client-desktop/shims/version-mismatch-prompt.ts`), which asks before it installs. It returns `true` once it has called `app.exit()`, and startup then skips the window, tray and `installVRCX()`, since `app.exit()` does not stop the `whenReady` chain.
-- **Fully automatic**, with no confirmation. A failed check or no matching release skips silently; Settings' "Updates" group has a manual check that reports why (the `update` RPC target; in local mode the main process asks GitHub for this build's repository, `localUpdateSource.js`).
-- **Integrity fails closed.** Downloads go through upstream's `Dotnet/Update.cs` (`AppApiElectron.DownloadUpdate`), which skips verification when the hash is empty, so `parseSha256Digest` (in both `forkUpdater.js` and `forkUpdateAsset.js`) requires GitHub's `sha256:<64 hex>` digest and throws otherwise. `updateDownloadGuard.js` checks every `DownloadUpdate` in the main process, whoever asks: the URL must be a GitHub release download of this platform's asset, not older than the installed version, and over plain HTTP to a non-loopback server the repository must be this build's own (`WentTheFox/VRCX-Headless`). A custom update repository comes only from the server operator (`VRCX_UPDATE_REPO`), and needs an https (or loopback) server connection.
-- **Logs**: `fork-update.log` (`logFork`) and, on Windows, `apply-update.log`, both in `getVRCXPath()`. A packaged app has no console, so `console.log` is useless here.
-- **Windows install and relaunch** (`scheduleWindowsInstallAfterUpdate()`, script in `src-electron/windowsUpdateScript.js`): writes `apply-update.vbs` and runs it with `wscript.exe //B`, then exits. The script waits for the old PID to exit (`taskkill /F /PID` after a timeout, never `/T`, which would kill the script itself), runs the installer and waits for it and its uninstaller to finish, then relaunches the app and confirms that the main process (one without `--type=`) stays up, retrying a few times. It is VBScript because a detached console-less `cmd` hangs on `tasklist | find`/`timeout`, and an Electron-as-Node helper can't run while the installer replaces that exe. The NSIS installer's own relaunch and its exit codes are unreliable. VBScript is a deprecated Windows feature; if it is missing, the spawn error lands in `fork-update.log`.
-- **Linux (AppImage)**: `Update.Init(appImagePath)` is called before downloading, so `Update.cs` swaps the AppImage in place; dev/unpackaged runs skip the update. The relaunch is a detached `sh -c 'sleep 5; exec …'` spawned before `app.exit()`: `app.relaunch()` never fires if the force-exit watchdog (3 s) has to `SIGKILL` the process. It passes `--appimage-extract-and-run`, `--ozone-platform-hint=auto` (unless X11) and `--post-update`, so the new process doesn't relaunch itself again and doesn't ask to move the AppImage to `~/Applications`.
+## The browser client on a phone
 
-### The server's web client bundle
+How the layout works is in [Phone layout](phone-layout.md).
 
-`server/src/web-bundle.ts` lets PATCH releases reach browser clients without a redeploy. The server installs the newest compatible release's `VRCX-Headless-Web_<version>.tar.gz` into `<VRCX_DATA_DIR>/web-client/` (`current/`, `previous/`, `current.json`) and serves it in preference to the image's `build/html-web`, which stays the fallback. Covered by `server/test/web-bundle.test.ts`:
+- **No drag and drop**: reordering the menu, favourites and dashboard, and dropping a screenshot on the metadata tool (its Browse button works).
+- **Hover-only information** can't be reached by tap. Context menus open on a long press.
+- **Panels can't be resized**, so a phone never changes the sizes the desktop saved.
+- **Installing needs HTTPS** or `localhost`. There is no service worker and no offline mode.
+- **The status bar stays** above the tab bar, without its clocks. What does not fit is cut off.
+- **The address bar's colour** is the dark theme's, whatever theme is chosen.
 
-- Same rule as the desktop updater: only a PATCH newer than both the server's own and the installed one, under the server's `<major>.<minor>`; a bundle from an earlier MINOR is replaced even with a higher PATCH.
-- An installed bundle is served only while its tag is a newer PATCH of the server's `<major>.<minor>`. After a redeploy to another MINOR, a rollback, with an unreadable `current.json`, or at the server's own version or older, `current/` and `previous/` are skipped and the image's bundle is served until the next check installs a matching one (logged once at `info`). The image's bundle is built with the server, and a server built from unreleased code keeps the last release's version: that release's bundle, left on the volume, misread the newer server's config replies (settings read as "[object Object]").
-- The `sha256:` digest is mandatory and checked before extraction.
-- Strict extraction: no `..`, absolute or drive paths, backslashes, links or device nodes; size and entry caps; end-of-archive marker required; any violation refuses the bundle.
-- No timer: it checks on `GET /api/update-info`, the `update` RPC and `serve` startup, reusing the 30-minute cache; `vrcx-server update-web-bundle [--force]` runs it by hand, and `VRCX_WEB_BUNDLE_UPDATE=0` turns off the automatic checks.
-- A chunk missing from `current/` is served from `previous/`, so a page loaded just before the swap still works; `index.html` revalidates, hashed chunks are immutable.
-- In Docker, `/data` keeps the installed bundle across restarts.
-- `desktop-release.yaml`'s `build-web` job attaches the asset before the release is published (immutable releases can't gain assets later).
+## Pages
+
+- **Instance queue banner:** VRChat announces a ready place once, so an app opened or reloaded after that shows no banner. The countdown uses the device's clock.
+- **Current Instance** forgets who left when the server restarts while you play. It then lists those still there, and those who leave from then on.
+- **Recap** counts only what was recorded (`overlay/src/services/recap.js`):
+  - Play without the desktop app running is missing, except world joins the server saw.
+  - Those, and visits cut off by a crash, count without a time, and the page says how many.
+  - Two accounts in one database share their worlds and people, as the game log does not say who played.
+  - New friends are only those still on the friend list.
+- **Year recap** opens by itself in January and February only, from the recap of 2026 on, and once per database. For a second account, play it from Settings > Interface.
+
+## Game log from the desktop
+
+The server stores the game log from the lines a desktop sends ([Device channel](architecture/device-channel.md)). What it can't do exactly:
+
+### Lines that can be lost
+
+- **Older play on a new PC.** A desktop the server has never seen sends at most the last 24 hours, and nothing older than the newest game-log row the server has from any desktop.
+- **A very long outage.** At 100,000 events or 50 MiB the desktop's outbox is full, and the log is read again later. Lines in files VRChat has deleted by then are lost. This takes days of play without the server.
+- **The last line before a crash**, if VRChat did not finish writing it (`overlay/Dotnet/LogLineReader.cs`).
+- **A game start or stop when the disk fails twice.** If a write can't be forced to disk, a copy is written; if that fails too, a power loss can lose the event (`overlay/src-electron/deviceOutbox.js`).
+- **A video title after a server restart** that fell between its two lines.
+
+### Times that are approximate
+
+- **You closed the game while the desktop app was not running.** Players still there get their "left" time from when VRChat showed you offline, or from the log's last line.
+- **Starts and stops inside a replayed span** are dropped, so those plays end at their log file's last line.
+- **A crashed play followed by a new game without a line yet** opens with the old play's instance. The first world change then writes "left" rows for it.
+- **A few values** upstream sets from the clock keep the server's time.
+
+### Rows that can appear twice
+
+- **A world join seen by the server** is replaced by the log's only when their times are close (`VRCX_API_ROW_TOLERANCE_SECONDS`). One further off stays beside it. So does one whose visit never ends in the log, or whose record was lost when the server died at that moment (`server/src/device/api-rows.ts`).
+- **A repeated video or resource URL** after a restart, since upstream remembers the last one in memory.
+- **A line read again after a reset** can parse differently, because the log reader's context (the recent world name, video errors already reported) starts empty.
+- **A gap read again right after a replay.** If the lines follow the replay in number, those of the last second run again.
+- **A dead letter**, if the server is killed right after storing it.
+
+### Other edge cases
+
+- **Until the server is signed in to VRChat**, a notification line waits, and so does every game-log line after it.
+- **Side effects can repeat.** A line whose write failed, or that was running when the server was killed, runs again. Its rows are stored once; an alert or lookup can happen again.
+- **A line that throws keeps what it did**, as on a desktop, and is stored as a dead letter.
+- **A row stored after an earlier write of its line failed is not announced**: clients see it when they reload the table (`afterCommit`, `server/src/db/gateway.ts`).
+- **A player who left twice within one second** can be listed as still there when the instance is rebuilt from the database. The rows can't tell the two apart.
+- **When daylight saving time ends**, an hour of log times repeats. A restart in that hour can send lines again, which are stored once.
+- **Two VRChat processes on one PC** are assumed not to mix their lines.
+- **Servers for two accounts on one PC:** the log does not say who played, so one account's play can be sent to the other's server the first time.
+- **A replayed video line holds up VRChat's events** while its title is looked up on YouTube, for up to 30 seconds.
+- **Replays store more than upstream's.** Past plays are closed properly, which upstream's start-up replay does not do.
+- **The outbox can briefly exceed its limit** after a large replay, because refusing would start the replay again for ever.
+
+## The server
+
+- **The database must be on a local disk.** The write lock holds between processes and containers on one machine, not over a network share ([decision 0022](decisions/0022-kernel-lock-on-a-local-disk.md)). It does not stop an upstream desktop build either.
+- **`login` takes no write lock.** It runs beside a running server on purpose; SQLite keeps the file consistent.
+- **A very large read still holds up the server**, because its rows are converted on the main thread. Read sizes are capped (`limitDbArguments`, `server/src/http/rpc-db-policy.ts`).
+- **Spoken alerts** come from a client, never the server.
+- **Node.** `package.json` asks for 24.15 or newer, but the server also needs SQLite 3.51.3 or later and checks that at start. Whether every such Node has it is not known.
+- **Upstream's data layer has few tests of its own.** `server/test/db.test.ts` is the closest thing to a migration test.
+
+## Security
+
+Everyone who can sign in is the owner, so these are accepted ([decision 0014](decisions/0014-rpc-route-findings-are-defence-in-depth.md), [Access control](architecture/access-control.md)).
+
+- **A client can make the server fetch any `http` or `https` address**, your local network included, for at most 2 minutes and 64 MiB (`buildExecutePolicy`, `server/src/rpc-access.ts`).
+- **A client can change which account or endpoint the saved logins use.** It never sees a stored password, which is sent only to its own login's address.
+- **A renewed session's old token works for 30 more seconds**, so that tabs opened together stay signed in (`REFRESH_REPLAY_WINDOW_MS`, `server/src/http-auth.ts`).
+- **A desktop's id is not tied to its session.** A signed-in desktop could act under another's id.

@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { generateTotpSecret } from '../../src/totp.ts';
+import { advanceClock, resetClock } from './clock.ts';
 import type { FakeVRChat } from './fake-vrchat.ts';
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -379,6 +380,29 @@ export async function waitForQuietLoop(
             throw new Error(`The server's event loop was not quiet for ${quietMs} ms within ${timeoutMs} ms`);
         }
     }
+}
+
+/** The preload `passTime` needs; pass it in `startServer`'s `preloads`. */
+export const CLOCK_CONTROL = './server/test/harness/clock-control.mts';
+
+/**
+ * Lets `ms` pass at once for a server started with `CLOCK_CONTROL` and for the test's own process, whose times the
+ * server compares with its own.
+ *
+ * @returns Puts the test's clock back; call it when the test ends. The server's stays ahead
+ */
+export async function passTime(server: ServerUnderTest, ms: number): Promise<() => void> {
+    const mark = server.logs().length;
+    server.child.stdin.write(`advance ${ms}\n`);
+    const deadline = performance.now() + 10_000;
+    while (!server.logs().slice(mark).includes(`clock-control advanced-ms=${ms}`)) {
+        if (performance.now() > deadline) {
+            throw new Error('The server did not move its clock; was it started with CLOCK_CONTROL?');
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    advanceClock(ms);
+    return resetClock;
 }
 
 /** The preload that reports event-loop blocks; pass it in `startServer`'s `preloads`. */

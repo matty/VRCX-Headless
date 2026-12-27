@@ -1,5 +1,12 @@
 # Device channel
 
+**In short:**
+
+- A desktop sends VRChat's log lines and the game's state, not database rows. The server runs upstream's code on them and stores the rows.
+- Each event waits in files on the desktop until the server confirms it. After a gap the desktop reads VRChat's log again, and the server skips what it already has.
+- The server follows one desktop's game at a time, the one that holds the game seat.
+- A line that can't be processed is set aside as a dead letter and never blocks the next.
+
 How a desktop client in headless mode sends VRChat's game log and its game state to the server, how the server turns them into game-log rows, and how it follows a game session it cannot see. The server is the only writer of game-log rows; the desktop still runs upstream's game-log flow for its own state, overlay and alerts, and its database writes are answered empty by the client database shim ([commit gate](commit-gate.md)).
 
 ```mermaid
@@ -264,7 +271,7 @@ They are expected differences when comparing schemas (AGENTS.md §6.3).
 
 End-to-end, `server/test/scenarios/device.integration.test.ts` runs the real `serve` against the fake VRChat with a scripted device (`server/test/harness/scripted-device.ts`) for S7 to S10, S17, S18, S23 to S26 and S30 to S33 ([testing](testing.md)).
 
-Settings, all read at start-up and listed in `server/README.md`: `VRCX_SESSION_CLOSE_MINUTES`, `VRCX_API_ROW_TOLERANCE_SECONDS`, `VRCX_INGEST_LOOKUPS_PER_MINUTE`, `VRCX_INGEST_MISSING_USER_HOURS`. The other numbers (60 s detach, 16 devices, 8 waiting places, 1,000 lines a second, 500 per batch, outbox caps, retry delays) are constants beside the code that uses them.
+Settings, all read at start-up and listed in [Configuration](../guide/configuration.md#game-log): `VRCX_SESSION_CLOSE_MINUTES`, `VRCX_API_ROW_TOLERANCE_SECONDS`, `VRCX_INGEST_LOOKUPS_PER_MINUTE`, `VRCX_INGEST_MISSING_USER_HOURS`. The other numbers (60 s detach, 16 devices, 8 waiting places, 1,000 lines a second, 500 per batch, outbox caps, retry delays) are constants beside the code that uses them.
 
 ## Limits
 

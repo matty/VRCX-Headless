@@ -55,7 +55,7 @@ The fork's English strings live in `overlay/src/localization/fork/en.json`, laid
 - `split-seams/`: Add a patch here when it lets upstream's code run as the web client, the desktop client or the headless server: `interopApi.js`, `vite.config.js`, the Electron main/preload bridge, the `HEADLESS`/`WEB` gates, the status bar, the clock and cache hooks.
 - `startup-and-host-os/`: Add a patch here when behaviour depends on the host OS rather than the build flag (`LINUX` means "Electron shell", AGENTS.md §1), or for startup, autostart and start-with-SteamVR.
 - `windows-native-dotnet/`: Add a patch here when it makes the Electron client work natively on Windows: game launch, registry, clipboard, folders, VR overlay, system and process monitor.
-- `updater/`: Add a patch here when it changes the fork's updater or self-update: `vrcxUpdater.js`, the relaunch and apply-update path, the Settings update controls, the Change Log dialog. Design: `docs/known-limitations.md`.
+- `updater/`: Add a patch here when it changes the fork's updater or self-update: `vrcxUpdater.js`, the relaunch and apply-update path, the Settings update controls, the Change Log dialog. Design: [Updates](../docs/architecture/updates.md).
 - `notifications/`: Add a patch here when it changes notifications, tray and in-app dots, persistent invite toasts, game-log notifications or auto-accept.
 - `friends-and-users/`: Add a patch here when it changes friend sync, presence, the friend log, the sidebar, the user dialog or avatar lookups.
 - `current-instance/`: Add a patch here when it changes the Current Instance page or the instance card it shares with the profile tab (drift test: `src/components/__tests__/instanceCardDrift.test.js`).

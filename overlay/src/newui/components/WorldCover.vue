@@ -56,7 +56,16 @@
         ([visible, worldId]) => {
             if (visible && worldId && !cachedWorlds.has(worldId) && claimWorld(worldId)) {
                 // Deleted, private or offline: the placeholder stays, until the picture comes into view again later.
-                queryRequest.fetch('world', { worldId }).catch(() => releaseWorld(worldId));
+                queryRequest.fetch('world', { worldId }).then(
+                    ({ ref: answer }) => {
+                        // An answer upstream still held, from before the world cache was cleared, is not put back there.
+                        if (answer && !cachedWorlds.has(worldId)) {
+                            cachedWorlds.set(worldId, answer);
+                        }
+                        releaseWorld(worldId, true);
+                    },
+                    () => releaseWorld(worldId, false)
+                );
             }
         },
         { immediate: true }

@@ -12,7 +12,7 @@ Thank you for your interest in contributing! This is a fork of [VRCX](https://gi
 
 Upstream is pinned unmodified as the `vrcx/` submodule. The fork's edits to upstream's files are labelled patches in `patches/`, and fork-owned files that have to sit inside upstream's tree live in `overlay/`. So **clone with `--recursive`**, and run `pnpm run vrcx:apply` once; git hooks keep the built copy current after that.
 
-Everything you need is in [`docs/development.md`](../docs/development.md): setup, where a change goes (most changes need no patch), how to write a patch, and the checks CI runs. The design rules behind it are in [`AGENTS.md`](../AGENTS.md).
+Everything you need is in [`docs/development.md`](../docs/development.md): setup, where a change goes (most changes need no patch), how to write a patch, and the checks CI runs. The design rules behind it are in [`AGENTS.md`](../AGENTS.md), and [`docs/`](../docs/README.md) lists every other page.
 
 ## Submitting a pull request
 

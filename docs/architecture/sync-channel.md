@@ -1,5 +1,12 @@
 # Sync channel
 
+**In short:**
+
+- The server sends everything over one WebSocket, `/api/sync`, as numbered messages. A client applies them in order, with no gap.
+- Away for up to a minute: the client **resumes** and is sent what it missed. Longer: it **resyncs**, rebuilding what it shows without old alerts.
+- Clients send requests over HTTP, `POST /api/rpc`. Each has an id, so a retry never runs a change twice.
+- A client and a server with different protocol versions do not talk; the older one is asked to update.
+
 How the server keeps every client's view current: one WebSocket, `/api/sync`, carries everything the server publishes, in order and numbered, and one client module, the link (`shared/link`), connects to it, resumes after a short drop, rebuilds after a long one, and makes every RPC. This file also covers RPC reliability (request ids, the request record, `request.status`), because the link owns the retries. The [overview](README.md) explains the model: the server is the only writer, and clients follow what it publishes.
 
 What the server publishes and why (committed rows, re-read sets, observed REST objects, notices, settings) is in [commit-gate.md](commit-gate.md). Who may call which RPC target is in [access-control.md](access-control.md).

@@ -612,12 +612,13 @@ export function createDeviceReader(options: ReaderOptions) {
 
     const newerThanUpstream = (item: string[]) => !(lineTime(item[1]) <= upstreamSince);
 
-    /** Starts LogWatcher at a time and reads its first pass. */
+    /**
+     * Starts LogWatcher at a time and reads its first pass. It may be running
+     * already, with lines read for another server: it lives in the main
+     * process, and signing in to a server only loads the page again.
+     */
     async function startAt(from: number) {
-        getCopies = copyCounter();
-        await native.SetDateTill(secondBefore(from));
-        await sleep(READ_PASS_WAIT_MS);
-        const items = await drainFresh();
+        const items = await rereadFrom(from);
         takeNew(items, true);
         await storeUnstored();
         forUpstream(items);

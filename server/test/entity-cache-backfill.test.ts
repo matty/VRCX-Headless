@@ -170,7 +170,7 @@ describe('backfillEntityCache', () => {
     });
 
     it('does not overwrite newer live data, and a live write clears the flag', async () => {
-        await writeEntities('world', [{ id: WORLD, name: 'Live Name', authorId: 'usr_live' }]);
+        await writeEntities('world', [{ id: WORLD, name: 'Live Name', authorId: 'usr_live' }], { full: true });
         run(
             `INSERT INTO gamelog_location (created_at, location, world_id, world_name, time, group_name)
             VALUES ('2020-01-01T00:00:00.000Z', @loc, @world, 'Ancient Name', 0, '')`,
@@ -194,7 +194,7 @@ describe('backfillEntityCache', () => {
         run('DELETE FROM entity_cache');
         await backfillEntityCache(PREFIX);
         expect(await getFreshEntity('world', WORLD)).toBeNull();
-        await writeEntities('world', [{ id: WORLD, name: 'Live Again' }]);
+        await writeEntities('world', [{ id: WORLD, name: 'Live Again' }], { full: true });
         expect((await getFreshEntity('world', WORLD))?.entity.name).toBe('Live Again');
     });
 

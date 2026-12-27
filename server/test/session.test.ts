@@ -20,6 +20,7 @@ import {
     loginWithCredentials,
     restoreAsCatchUp,
     restoreNow,
+    restoreSession,
     scheduleSessionRestoreRetries,
     startUpdateLoopOnce,
     superviseSession,
@@ -71,6 +72,23 @@ describe('scheduleSessionRestoreRetries', () => {
         expect(restoreSessionFn).not.toHaveBeenCalled();
         expect(stores.updateLoop.updateLoop).not.toHaveBeenCalled();
         stop();
+    });
+
+    it('restoreSession waits for a login only when there is a saved user', async () => {
+        const stores = { auth: { autoLoginAfterMounted: vi.fn().mockResolvedValue(undefined) }, user: {} } as any;
+        const settled = vi.fn();
+
+        await handle.configRepository.remove('lastUserLoggedIn');
+        // No timer is moved on: it resolves by itself.
+        expect(await restoreSession(stores)).toBeNull();
+
+        await handle.configRepository.setString('lastUserLoggedIn', 'usr_test');
+        const waiting = restoreSession(stores).then(settled);
+        await vi.advanceTimersByTimeAsync(29_000);
+        expect(settled).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(2_000);
+        await waiting;
+        expect(settled).toHaveBeenCalledWith(null);
     });
 
     it('retries on the documented backoff and stops once restoreSession succeeds', async () => {

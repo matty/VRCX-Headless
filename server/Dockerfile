@@ -130,7 +130,7 @@ ARG SERVER_VERSION=0.0.0-unset
 
 LABEL org.opencontainers.image.title="VRCX Headless Server"
 LABEL org.opencontainers.image.description="Headless VRCX server: owns VRCX.sqlite3 and the VRChat API connection"
-LABEL org.opencontainers.image.source="https://github.com/WentTheFox/VRCX-Headless"
+LABEL org.opencontainers.image.source="https://github.com/matty/VRCX-Headless"
 LABEL org.opencontainers.image.licenses="MIT"
 LABEL org.opencontainers.image.version="${SERVER_VERSION}"
 

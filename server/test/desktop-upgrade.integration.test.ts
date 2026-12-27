@@ -115,7 +115,13 @@ async function startApp(
         syncBuiltinESMExports();
     }
     const downloadUpdate = vi.fn(download);
-    const native = { DownloadUpdate: downloadUpdate, CheckUpdateProgress: async () => 0, Init() {}, Get: () => '' };
+    const native = {
+        DownloadUpdate: downloadUpdate,
+        CheckUpdateProgress: async () => 0,
+        Init() {},
+        // VRCXStorage, as every version named above left it: a server, and no mode chosen.
+        Get: (key: string) => (key === 'VRCX_ServerUrl' ? url : '')
+    };
     const updated = await updater
         .install({
             getAppImagePath: () => (platform === 'linux' ? path.join(dir, 'VRCX.AppImage') : undefined),

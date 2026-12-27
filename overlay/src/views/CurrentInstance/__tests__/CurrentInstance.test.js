@@ -25,7 +25,7 @@ vi.mock('../../../composables/useUserDisplay', () => ({
 vi.mock('../../../shared/utils', () => ({
     compareByDisplayName: (a, b) => a.displayName.localeCompare(b.displayName),
     isRealInstance: () => true,
-    timeToText: () => '1m',
+    timeToText: (ms) => `${Math.round(ms / 60_000)}m`,
     parseLocation: (tag) => {
         const [worldId, rest = ''] = String(tag).split(':');
         return { tag, worldId, instanceId: rest, shortName: '', isRealInstance: Boolean(tag), userId: '' };
@@ -159,6 +159,20 @@ describe('CurrentInstance (hidden tab)', () => {
             expect(card.props('players').map((p) => p.userId)).toEqual(['usr_zed', 'usr_amy']);
             expect(card.props('fallbackWorldName')).toBe('Remembered World');
             expect(card.props('observeUsers')).toBe(true);
+        });
+
+        test('"last seen" goes on counting while the page stays open', async () => {
+            vi.useFakeTimers({ now: NOW });
+            try {
+                snapshot.value = { ...snapshotFor(L1), gameRunning: false, updatedAt: NOW };
+                const wrapper = mountHost();
+                await nextTick();
+                expect(wrapper.findComponent(CurrentInstance).vm.lastSeen).toContain('0m');
+                await vi.advanceTimersByTimeAsync(60 * 60_000);
+                expect(wrapper.findComponent(CurrentInstance).vm.lastSeen).toContain('60m');
+            } finally {
+                vi.useRealTimers();
+            }
         });
 
         test('while the game runs nobody present is frozen', async () => {

@@ -164,8 +164,7 @@ test('a starting client writes only the listed init-time config keys', async () 
 test('a setting changed in one web client applies live in the other, with no echo and no reload prompt', async () => {
     const { server } = await world.get();
     // Two web clients: the desktop headless client's RPCs are not recorded.
-    const changer = await startClient(server);
-    const other = await startClient(server);
+    const [changer, other] = await Promise.all([startClient(server), startClient(server)]);
     const field = 'stores.generalSettings.autoAcceptInviteRequests';
     const next = (await other.getState(field)) === 'All' ? 'Off' : 'All';
     const writesBefore = (await configWrites(other)).length;

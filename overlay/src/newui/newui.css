@@ -3173,9 +3173,22 @@ html[data-ui='new'].dark .x-container {
 }
 [data-ui='new'] .data-table thead th .lucide-grip-vertical {
     position: absolute;
-    left: -2px;
+    left: -3px;
     width: 12px;
     margin: 0;
+    translate: 0 -1px;
+}
+/* A heading being dragged is lifted out of the table, and a cell outside one no longer centres what it holds. */
+[data-ui='new'] .data-table thead th[data-dnd-dragging] {
+    display: flex;
+    align-items: center;
+}
+[data-ui='new'] .data-table thead th[data-dnd-dragging] > .flex {
+    flex: 1;
+    min-width: 0;
+}
+[data-ui='new'] .data-table thead th[data-dnd-dragging] .lucide-grip-vertical {
+    display: block;
 }
 
 /* A row with a right-click menu has that menu's `data-slot`, not a row's. */

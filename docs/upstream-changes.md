@@ -1,6 +1,6 @@
 # Upstream changes taken early or skipped
 
-Upstream is [`vrcx-team/VRCX`](https://github.com/vrcx-team/VRCX) and nothing else. A sync (AGENTS.md §6) takes everything on its `master`, so this list is about the rest: open upstream pull requests we looked at, and any merged change a sync leaves out.
+Upstream is [`vrcx-team/VRCX`](https://github.com/vrcx-team/VRCX) and nothing else. A sync ([Syncing with upstream](upstream-sync.md)) takes everything on its `master`, so this list is about the rest: open upstream pull requests we looked at, and any merged change a sync leaves out.
 
 Add a row whenever you look at an upstream change and don't take it, with the reason and what would change the answer. Give the commit you read, so a later look can tell whether the pull request has moved since. When a sync brings a change in, remove its row (and drop its patch, if it was taken early).
 

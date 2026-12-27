@@ -244,6 +244,9 @@ scenario(
         // Signed in and loaded, so the outage below cuts no sign-in short (that would log the app out).
         await app.waitForState('watchState.isFriendsLoaded', (value) => value === true, 120_000);
         await settle(3_000);
+        // The window's own length is `rpc-retry.test.ts`'s; here it need only end while the server is away.
+        await app.setState('rpcTimings.windowMs', 6_000);
+        await app.setState('linkTimings.backoffMaxMs', 1_000);
 
         // (a) No attempt reached the server: the call rejects and "not saved" is raised once.
         await current.kill();

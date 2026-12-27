@@ -30,7 +30,7 @@ Patch-Name: tray-menu
  4 files changed, 26 insertions(+), 27 deletions(-)
 
 diff --git a/electron-builder.config.js b/electron-builder.config.js
-index 2404d282e2a480408fa23dc5a3ca8dc0ba1d5e45..8c0357a9c5c8e34a4f5aac565ef2eff6a5b1ebad 100644
+index 6f9f88bf99444d81cced2bfd24d6c72a782204fb..6df7ac3d810eef79c116b946368ac89c33613aa9 100644
 --- a/electron-builder.config.js
 +++ b/electron-builder.config.js
 @@ -25,6 +25,8 @@ module.exports = {

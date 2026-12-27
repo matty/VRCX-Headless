@@ -589,6 +589,19 @@ describe('Secure cookie flag — trustProxy', () => {
         expect(setCookie).toMatch(/; Secure/);
     });
 
+    it.each(['https, http', 'HTTPS'])(
+        'adds ; Secure for X-Forwarded-Proto: %s, as proxies in a chain send it',
+        async (proto) => {
+            const { setCookie } = await post(
+                origin,
+                '/api/web/login',
+                { code: loginCode(secret) },
+                { 'X-Forwarded-Proto': proto }
+            );
+            expect(setCookie).toMatch(/; Secure/);
+        }
+    );
+
     it('ignores a spoofed X-Forwarded-Proto for any value other than https', async () => {
         const { setCookie } = await post(
             origin,

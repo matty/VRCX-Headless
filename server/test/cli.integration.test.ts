@@ -124,9 +124,9 @@ describe('which database a command runs on', () => {
     });
 });
 
-it("clears a lost TOTP secret with the README's statement", () => {
-    const readme = readFileSync(path.join(repoRoot, 'server', 'README.md'), 'utf8');
-    const statement = /^sqlite3 \S+ "(DELETE FROM configs [^"]+)"$/m.exec(readme)?.[1];
+it('clears a lost TOTP secret with the statement the docs give', () => {
+    const page = readFileSync(path.join(repoRoot, 'docs', 'guide', 'signing-in.md'), 'utf8');
+    const statement = /^sqlite3 \S+ "(DELETE FROM configs [^"]+)"$/m.exec(page)?.[1];
     expect(statement).toBeDefined();
     edit(scratch.databasePath, (db) => {
         db.exec("INSERT INTO configs (key, value) VALUES ('config:vrcx_servertotpsecret', 'SECRET')");

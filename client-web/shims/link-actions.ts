@@ -189,8 +189,16 @@ export function buildResyncActions(): Pick<
             await useFriendStore().initFriendLogHistoryTable();
         },
         initNotifications: async () => {
-            const { useNotificationStore } = await import('../../vrcx-patched/src/stores/notification/index.js');
-            await useNotificationStore().initNotifications();
+            const notificationStore = (await loadNotifications()).useNotificationStore();
+            // Upstream replaces the list with the stored rows, which hold no friend requests, and would leave one
+            // answered meanwhile unseen for good. The ones still open come back with the answer it then fetches.
+            const requests = notificationStore.notificationTable.data.filter(
+                ({ type }) => type === 'friendRequest' || type === 'ignoredFriendRequest'
+            );
+            for (const { id } of requests) {
+                notificationStore.handleNotificationHide(id);
+            }
+            await notificationStore.initNotifications();
         }
     };
 }
@@ -198,6 +206,15 @@ export function buildResyncActions(): Pick<
 export async function setPipelineConnected(connected: boolean) {
     const { wsState } = await import('../../vrcx-patched/src/services/websocket.js');
     wsState.connected = connected;
+}
+
+const importNotifications = () => import('../../vrcx-patched/src/stores/notification/index.js');
+/** The store's module once loaded, so a notification applies before the frame after it, such as the one hiding it. */
+let loadedNotifications: Awaited<ReturnType<typeof importNotifications>> = null;
+
+async function loadNotifications() {
+    loadedNotifications ??= await importNotifications();
+    return loadedNotifications;
 }
 
 let appliers: Promise<ObservedAppliers> | null = null;
@@ -259,7 +276,7 @@ export async function applyServerNotification(json: unknown, { muted = false }: 
     if (json === null || typeof json !== 'object') {
         return;
     }
-    const { useNotificationStore } = await import('../../vrcx-patched/src/stores/notification/index.js');
+    const { useNotificationStore } = loadedNotifications ?? (await loadNotifications());
     const notificationStore = useNotificationStore();
     const id = (json as { id?: unknown }).id;
     // Muted as it was when it was delivered: a resync hands its held notifications on just before it unmutes, and

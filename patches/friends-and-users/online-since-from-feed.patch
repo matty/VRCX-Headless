@@ -12,15 +12,15 @@ friends without upstream's login flow, can run it too.
 Patch-Topic: friends-and-users
 Patch-Name: online-since-from-feed
 ---
- src/coordinators/friendSyncCoordinator.js | 63 ++++++++++++++++++++
+ src/coordinators/friendSyncCoordinator.js | 66 +++++++++++++++++++++
  src/services/database/feed.js             | 70 +++++++++++++++++++++++
- 2 files changed, 133 insertions(+)
+ 2 files changed, 136 insertions(+)
 
 diff --git a/src/coordinators/friendSyncCoordinator.js b/src/coordinators/friendSyncCoordinator.js
-index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..09f2d210f89ca86d93b36562b3b4805cdd081026 100644
+index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..cdf4bb449884f5b0a4a857448ef204a9f8b9630b 100644
 --- a/src/coordinators/friendSyncCoordinator.js
 +++ b/src/coordinators/friendSyncCoordinator.js
-@@ -12,6 +12,68 @@ import { getCurrentUser } from './userCoordinator';
+@@ -12,6 +12,71 @@ import { getCurrentUser } from './userCoordinator';
  import { watchState } from '../services/watchState';
  
  import configRepository from '../services/config';
@@ -39,12 +39,14 @@ index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..09f2d210f89ca86d93b36562b3b4805c
 +        if (!online.length) {
 +            return;
 +        }
++        const before = new Map(online.map((ctx) => [ctx.id, ctx.ref.$online_for]));
 +        const latest = await database.getLatestOnlineOfflineForUsers(online.map((ctx) => ctx.id));
 +        for (const ctx of online) {
 +            const row = latest.get(ctx.id);
 +            const since = row?.type === 'Online' ? Date.parse(row.created_at) : NaN;
-+            // ctx.ref may have transitioned while the query ran; only touch a still-online friend
-+            if (!Number.isNaN(since) && ctx.ref?.state === 'online' && since < ctx.ref.$online_for) {
++            // ctx.ref may have transitioned while the query ran; only touch a friend it left as they were. The row may
++            // be later than the time held: a friend who left and came back while a client was cut off.
++            if (!Number.isNaN(since) && ctx.ref?.state === 'online' && ctx.ref.$online_for === before.get(ctx.id)) {
 +                ctx.ref.$online_for = since;
 +            }
 +        }
@@ -69,6 +71,7 @@ index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..09f2d210f89ca86d93b36562b3b4805c
 +        if (!online.length) {
 +            return;
 +        }
++        const before = new Map(online.map((ctx) => [ctx.id, ctx.ref.$location_at]));
 +        const latest = await database.getLatestLocationForUsers(online.map((ctx) => ctx.id));
 +        for (const ctx of online) {
 +            const row = latest.get(ctx.id);
@@ -77,7 +80,7 @@ index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..09f2d210f89ca86d93b36562b3b4805c
 +                !Number.isNaN(since) &&
 +                row.location === ctx.ref.location &&
 +                ctx.ref.state === 'online' &&
-+                since < ctx.ref.$location_at
++                ctx.ref.$location_at === before.get(ctx.id)
 +            ) {
 +                ctx.ref.$location_at = since;
 +            }
@@ -89,7 +92,7 @@ index 7eaaced77cc42f8bdab91883f67e46397a5b56ed..09f2d210f89ca86d93b36562b3b4805c
  
  /**
   * Runs friend list refresh orchestration.
-@@ -65,6 +127,7 @@ export async function runInitFriendsListFlow(t) {
+@@ -65,6 +130,7 @@ export async function runInitFriendsListFlow(t) {
  
      friendStore.tryApplyFriendOrder(); // once again
      friendStore.getAllUserStats(); // joinCount, lastSeen, timeSpent

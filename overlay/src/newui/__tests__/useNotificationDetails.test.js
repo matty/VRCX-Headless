@@ -21,7 +21,17 @@ vi.mock('../../stores', () => ({
     }),
     useNotificationStore: () => ({
         notificationTable: {
-            data: [{ type: 'requestInvite', senderUsername: 'Mika', details: { requestMessage: 'can I join?' } }]
+            // Stored rows newest first, then the live one.
+            data: [
+                ['2026-12-02T10:00:00.000Z', 'last week'],
+                ['2026-12-01T10:00:00.000Z', 'before that'],
+                ['2026-12-09T10:00:00.000Z', 'can I join?']
+            ].map(([created_at, requestMessage]) => ({
+                type: 'requestInvite',
+                senderUsername: 'Mika',
+                created_at,
+                details: { requestMessage }
+            }))
         }
     }),
     useToolsStore: () => ({ openDialog: mocks.openDialog })

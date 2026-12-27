@@ -1,0 +1,37 @@
+# Update pull requests for what the fork pins itself. npm is left out on
+# purpose: pnpm-lock.yaml also covers vrcx-patched/, which is generated and
+# git-ignored, so a bot's checkout lacks it and writes a lockfile without the
+# client's dependencies. See "Dependency updates" in docs/release.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # "/" covers only .github/workflows, not the composite actions.
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    # As long as minimumReleaseAge in pnpm-workspace.yaml.
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns:
+          - '*'
+
+  - package-ecosystem: nuget
+    directories:
+      - /tests/dotnet/*
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 14
+    # The linked upstream sources are tested against the versions upstream
+    # ships, so these two change with an upstream sync.
+    ignore:
+      - dependency-name: NLog
+      - dependency-name: Newtonsoft.Json
+    groups:
+      dotnet-tests:
+        patterns:
+          - '*'

@@ -1,5 +1,12 @@
 # The database worker
 
+**In short:**
+
+- `serve` and `login` run SQLite on a worker thread, so a slow query never holds up the server.
+- A gateway in front of it orders the statements: interactive work before background work, and nobody inside someone else's transaction.
+- A reply waits until everything its call wrote is stored. Clients are told of a change only after it is.
+- One server holds the write lock. Shutdown writes what is queued before it lets go.
+
 How the server runs SQLite off its event loop, and the rules that keep statements from different pieces of work apart: the writer worker, the gateway in front of it, call scopes and lanes, transaction ownership, one transaction per user write, the write lock, maintenance, shutdown, and the tables the fork adds to `VRCX.sqlite3`. [README.md](README.md) has the overview; AGENTS.md §3.3 has the summary this expands.
 
 ## Why a worker

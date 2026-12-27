@@ -19,9 +19,8 @@
  *
  * Usage: `node scripts/check-upstream-format.mts`
  */
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { availableParallelism } from 'node:os';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,33 +36,24 @@ function git(args: string[]) {
 }
 
 /**
- * Runs oxfmt on `text` as if it were `path`, ignoring `.prettierignore`.
+ * Formats copies of the files, in a scratch tree with upstream's config and none of its ignore files. One oxfmt run
+ * for them all: starting one per file took ten times as long.
  *
- * @param path Relative to vrcx-patched/, picks the parser and config overrides
- * @returns Null for a type oxfmt does not format
+ * @param paths Relative to vrcx-patched/, as in the scratch tree
  */
-function format(path: string, text: string): Promise<string | null> {
-    return new Promise((done, fail) => {
-        const child = spawn(process.execPath, [oxfmtBin, `--stdin-filepath=${path}`, `--ignore-path=${emptyIgnore}`], {
-            cwd: vrcxRoot
-        });
-        const out = [];
-        const err = [];
-        child.stdout.on('data', (chunk) => out.push(chunk));
-        child.stderr.on('data', (chunk) => err.push(chunk));
-        child.on('error', fail);
-        child.on('close', (code) => {
-            const stderr = Buffer.concat(err).toString();
-            if (code === 0) {
-                done(Buffer.concat(out).toString());
-            } else if (stderr.includes('Unsupported file type')) {
-                done(null);
-            } else {
-                fail(new Error(`oxfmt failed on ${path}: ${stderr.trim()}`));
-            }
-        });
-        child.stdin.end(text);
+function formatCopies(paths: string[]) {
+    for (const path of [...paths, 'oxfmt.config.mts', '.editorconfig']) {
+        mkdirSync(dirname(join(formattedRoot, path)), { recursive: true });
+        copyFileSync(join(vrcxRoot, path), join(formattedRoot, path));
+    }
+    // The config imports `oxfmt`.
+    symlinkSync(join(vrcxRoot, 'node_modules'), join(formattedRoot, 'node_modules'), 'junction');
+    const run = spawnSync(process.execPath, [oxfmtBin, '--write', `--ignore-path=${emptyIgnore}`, '.'], {
+        cwd: formattedRoot
     });
+    if (run.status !== 0) {
+        throw new Error(`oxfmt failed: ${run.stderr.toString().trim()}`);
+    }
 }
 
 /**
@@ -112,16 +102,14 @@ const base = execFileSync('git', ['ls-files', '--stage', '--', 'vrcx'], { cwd: r
 const scratch = mkdtempSync(join(tmpdir(), 'vrcx-upstream-format-'));
 const emptyIgnore = join(scratch, 'empty-ignore');
 writeFileSync(emptyIgnore, '');
+const formattedRoot = join(scratch, 'formatted');
 
 const problems = [];
 let checked = 0;
 
-async function check(status: string, path: string) {
+function check(status: string, path: string) {
     const ours = readFileSync(join(vrcxRoot, path), 'utf8');
-    const formatted = await format(path, ours);
-    if (formatted === null) {
-        return;
-    }
+    const formatted = readFileSync(join(formattedRoot, path), 'utf8');
     checked++;
     if (formatted === ours) {
         return;
@@ -131,15 +119,11 @@ async function check(status: string, path: string) {
         return;
     }
     const added = changedLines(git(['diff', '-U0', '--no-color', base, '--', path]), 'new');
-    const dir = mkdtempSync(join(scratch, 'file-'));
-    const oursPath = join(dir, 'ours');
-    const formattedPath = join(dir, 'formatted');
-    writeFileSync(oursPath, ours);
-    writeFileSync(formattedPath, formatted);
-    const run = spawnSync('git', ['diff', '--no-index', '-U0', '--no-color', oursPath, formattedPath], {
-        cwd: vrcxRoot,
-        maxBuffer: 1 << 28
-    });
+    const run = spawnSync(
+        'git',
+        ['diff', '--no-index', '-U0', '--no-color', join(vrcxRoot, path), join(formattedRoot, path)],
+        { cwd: vrcxRoot, maxBuffer: 1 << 28 }
+    );
     const touched = changedLines(run.stdout.toString(), 'old');
     const ourBad = new Set([...touched].filter((line) => added.has(line)));
     if (ourBad.size) {
@@ -165,14 +149,10 @@ try {
             // Modified: an upstream file a patch touches. Added: the fork's, whole.
             return status === 'M' || status === 'A';
         });
-    const workers = Array.from({ length: Math.min(8, availableParallelism()) }, async () => {
-        while (queue.length) {
-            const [status, path] = queue.shift();
-            // oxlint-disable-next-line eslint/no-await-in-loop -- each worker of the pool takes one file at a time
-            await check(status, path);
-        }
-    });
-    await Promise.all(workers);
+    formatCopies(queue.map(([, path]) => path));
+    for (const [status, path] of queue) {
+        check(status, path);
+    }
 } finally {
     rmSync(scratch, { recursive: true, force: true });
 }

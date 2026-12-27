@@ -3,7 +3,7 @@
 </template>
 <script setup>
     import { computed } from 'vue';
-    import { useNow } from '@vueuse/core';
+    import { useIntervalFn, useNow } from '@vueuse/core';
 
     const props = defineProps({
         since: {
@@ -12,7 +12,7 @@
         }
     });
 
-    const now = useNow({ interval: 1000 });
+    const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) });
     const text = computed(() => {
         const total = Math.max(0, Math.floor((now.value.getTime() - props.since) / 1000));
         const minutes = Math.floor(total / 60);
