@@ -22,7 +22,7 @@ Patch-Name: package-json-fork-identity
  1 file changed, 22 insertions(+), 19 deletions(-)
 
 diff --git a/package.json b/package.json
-index b38e79a70b99e9eb894b1f3f14a546146d1be40e..a727ced8793f1cbc31622d3640082f998fdfcfa7 100644
+index b38e79a70b99e9eb894b1f3f14a546146d1be40e..e0fc4f9b7b87cb7b19fd015738aed97473666471 100644
 --- a/package.json
 +++ b/package.json
 @@ -1,24 +1,25 @@
@@ -38,17 +38,17 @@ index b38e79a70b99e9eb894b1f3f14a546146d1be40e..a727ced8793f1cbc31622d3640082f99
          "vrchat"
      ],
 -    "homepage": "https://github.com/vrcx-team/VRCX#readme",
-+    "homepage": "https://github.com/WentTheFox/VRCX-Headless#readme",
++    "homepage": "https://github.com/matty/VRCX-Headless#readme",
      "bugs": {
 -        "url": "https://github.com/vrcx-team/VRCX/issues"
-+        "url": "https://github.com/WentTheFox/VRCX-Headless/issues"
++        "url": "https://github.com/matty/VRCX-Headless/issues"
      },
      "license": "MIT",
      "author": "VRCX Team",
      "repository": {
          "type": "git",
 -        "url": "git+https://github.com/vrcx-team/VRCX.git"
-+        "url": "git+https://github.com/WentTheFox/VRCX-Headless.git"
++        "url": "git+https://github.com/matty/VRCX-Headless.git"
      },
      "main": "src-electron/main.js",
      "scripts": {

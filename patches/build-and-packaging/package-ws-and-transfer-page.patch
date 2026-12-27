@@ -20,7 +20,7 @@ Patch-Name: package-ws-and-transfer-page
  1 file changed, 3 insertions(+)
 
 diff --git a/electron-builder.config.js b/electron-builder.config.js
-index 5968e98482fe6b6fbb6bd5ed8d3f9ff856d99041..2404d282e2a480408fa23dc5a3ca8dc0ba1d5e45 100644
+index dacf7f07187bdcc56ca592c568a39223fd8a5b0c..6f9f88bf99444d81cced2bfd24d6c72a782204fb 100644
 --- a/electron-builder.config.js
 +++ b/electron-builder.config.js
 @@ -21,6 +21,8 @@ module.exports = {

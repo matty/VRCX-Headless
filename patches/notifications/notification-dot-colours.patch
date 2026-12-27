@@ -32,7 +32,7 @@ Patch-Name: notification-dot-colours
  16 files changed, 214 insertions(+), 87 deletions(-)
 
 diff --git a/electron-builder.config.js b/electron-builder.config.js
-index ee56b4216d1cfd1662e76961289ff756909fa721..5968e98482fe6b6fbb6bd5ed8d3f9ff856d99041 100644
+index a8e6da5666efa744012a78ea966d43a08b744761..dacf7f07187bdcc56ca592c568a39223fd8a5b0c 100644
 --- a/electron-builder.config.js
 +++ b/electron-builder.config.js
 @@ -28,6 +28,8 @@ module.exports = {
