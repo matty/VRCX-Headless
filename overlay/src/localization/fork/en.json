@@ -197,6 +197,7 @@
             "jump_to_now": "Now",
             "zoom": "Zoom",
             "refresh": "Refresh",
+            "options": "Widget options",
             "only_followed": "Only events I follow",
             "now": "Now {time}",
             "live": "On now",

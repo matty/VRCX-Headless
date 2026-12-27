@@ -302,6 +302,10 @@
     onBeforeUnmount(() => resizeObserver.disconnect());
     // The page is kept while another is open, but a browser forgets how far it was scrolled.
     let wasHidden = false;
+    onMounted(() => {
+        // A dashboard's widget may only have loaded after another page was opened.
+        wasHidden = !scroller.value.isConnected;
+    });
     onDeactivated(() => {
         wasHidden = true;
     });

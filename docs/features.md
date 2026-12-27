@@ -46,7 +46,7 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 
 - **New UI (preview, off by default)**: a near-black or light redesign with your own accent colour, instances shown as rooms and the game log as a timeline. Turn it on per device in Settings > Interface.
 - **Current Instance** (Tools): everyone in your instance, on any device, with how long each stayed.
-- **Event Timeline** (Tools): your groups' events on one timeline to scroll, zoom, search and filter, with the DJ set times from an event's description in your own time.
+- **Event Timeline** (Tools): your groups' events on one timeline to scroll, zoom, search and filter, with the DJ set times from an event's description in your own time. Also a widget for your dashboards.
 - **Recap** (Tools): your week, month or year: time played, worlds, people met, new friends. **Year recap** opens by itself at the start of a new year.
 - **Instance queue banner**: your place in the queue, then a Join button with a countdown, on every device.
 - **Temporary auto-accept** for chosen friends (Auto Change Status dialog), which switches itself off after the hours you set.

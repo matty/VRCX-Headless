@@ -1,7 +1,20 @@
 <template>
-    <div class="group-event-timeline x-container flex flex-col gap-3 overflow-hidden!">
+    <div
+        class="group-event-timeline flex flex-col"
+        :class="isWidget ? 'h-full min-h-0' : 'x-container gap-3 overflow-hidden!'">
+        <TimelineWidgetHeader
+            v-if="isWidget"
+            :zoom="zoom.key"
+            :only-followed="onlyFollowed"
+            :with-featured="withFeatured"
+            :is-loading="isLoading"
+            :can-choose="Boolean(configUpdater)"
+            @now="goToNow"
+            @refresh="load({ isForced: true })"
+            @choose="keepInPanel" />
+
         <!-- The New UI's page header says this instead (newui.css). -->
-        <div class="flex shrink-0 items-center gap-2">
+        <div v-if="!isWidget" class="flex shrink-0 items-center gap-2">
             <Button variant="ghost" size="sm" class="mr-1" @click="router.push({ name: 'tools' })">
                 <ArrowLeft />
                 {{ t('nav_tooltip.tools') }}
@@ -9,7 +22,7 @@
             <span class="header">{{ t('view.group_event_timeline.header') }}</span>
         </div>
 
-        <div class="flex shrink-0 flex-wrap items-center gap-2">
+        <div v-if="!isWidget" class="flex shrink-0 flex-wrap items-center gap-2">
             <div class="flex items-center gap-1">
                 <Button
                     variant="ghost"
@@ -54,7 +67,7 @@
             </div>
         </div>
 
-        <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <div v-if="!isWidget" class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
             <InputGroupSearch
                 v-model="search"
                 size="sm"
@@ -99,6 +112,7 @@
         <div class="relative flex min-h-0 flex-1 flex-col" :aria-busy="isLoading">
             <EventTimeline
                 ref="timeline"
+                :class="{ 'rounded-none! border-0!': isWidget }"
                 :items="shownItems"
                 :range="range"
                 :zoom="zoom"
@@ -136,10 +150,20 @@
 <script setup>
     /**
      * Your groups' VRChat events on a timeline that scrolls on as far as you like, a lane for each one that overlaps
-     * another.
+     * another. The page of the Tools, and with a `config` the widget of a dashboard.
      */
     import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-vue-next';
-    import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, useTemplateRef, watch } from 'vue';
+    import {
+        computed,
+        onActivated,
+        onBeforeUnmount,
+        onDeactivated,
+        onMounted,
+        ref,
+        shallowRef,
+        useTemplateRef,
+        watch
+    } from 'vue';
     import { storeToRefs } from 'pinia';
     import { useI18n } from 'vue-i18n';
     import { useRouter } from 'vue-router';
@@ -160,12 +184,24 @@
 
     import EventSheet from './EventSheet.vue';
     import EventTimeline from './EventTimeline.vue';
+    import TimelineWidgetHeader from './TimelineWidgetHeader.vue';
 
     /** The Group Calendar dialog's own setting: both show the same events. */
     const FEATURED_KEY = 'VRCX_groupCalendarShowFeaturedEvents';
     const CLOCK_STEP_MS = 30_000;
     /** Scrolled past quickly, a month is not asked for. */
     const LOAD_AFTER_MS = 250;
+
+    const props = defineProps({
+        /** What the panel of a dashboard keeps for its widget. */
+        config: {
+            /** @type {import('vue').PropType<{ zoom?: string; onlyFollowed?: boolean; withFeatured?: boolean }>} */
+            type: Object,
+            default: null
+        },
+        configUpdater: { type: Function, default: null }
+    });
+    const isWidget = computed(() => props.config !== null);
 
     const { t, te, locale } = useI18n();
     const router = useRouter();
@@ -260,10 +296,16 @@
 
     function clearFilters() {
         search.value = '';
-        onlyFollowed.value = false;
         pickedCategories.value = [];
+        if (isWidget.value) {
+            keepInPanel({ onlyFollowed: false });
+        } else {
+            onlyFollowed.value = false;
+        }
     }
 
+    /** Not while another page is. */
+    let isOpen = false;
     let latest = 0;
     /** @param {{ isForced?: boolean }} [options] */
     async function load({ isForced = false } = {}) {
@@ -314,6 +356,28 @@
         readStored: readWithFeatured
     });
 
+    /** A widget's choices are its panel's own, so two of them can differ. They come back as its `config`. */
+    function keepInPanel(change) {
+        props.configUpdater?.({ ...props.config, ...change });
+    }
+    watch(
+        () => props.config,
+        (config) => {
+            if (!config) {
+                return;
+            }
+            setZoom(config.zoom);
+            onlyFollowed.value = Boolean(config.onlyFollowed);
+            if (withFeatured.value !== Boolean(config.withFeatured)) {
+                withFeatured.value = Boolean(config.withFeatured);
+                if (isOpen) {
+                    void load();
+                }
+            }
+        },
+        { immediate: true }
+    );
+
     function openGroup(event) {
         selectedEvent.value = null;
         showGroupDialog(event.ownerId);
@@ -343,32 +407,37 @@
     watch([search, onlyFollowed, pickedCategories], () => timeline.value?.scrollToNearest(), { flush: 'post' });
 
     let clock = null;
-    function stopClock() {
-        clearInterval(clock);
-        clock = null;
-    }
-    // The layout keeps pages alive: opened again, the clock has moved on.
-    onActivated(async () => {
-        stopClock();
+    async function start() {
+        if (isOpen) {
+            return;
+        }
+        isOpen = true;
         nowMs.value = Date.now();
         clock = setInterval(() => {
             nowMs.value = Date.now();
         }, CLOCK_STEP_MS);
-        try {
-            withFeatured.value = await readWithFeatured();
-        } catch (err) {
-            // The events are worth asking for all the same; if that fails too, the page says so.
-            console.error('Event timeline: could not read whether featured events are shown', err);
+        if (!isWidget.value) {
+            try {
+                withFeatured.value = await readWithFeatured();
+            } catch (err) {
+                // The events are worth asking for all the same; if that fails too, the page says so.
+                console.error('Event timeline: could not read whether featured events are shown', err);
+            }
         }
         await load();
-    });
-    onDeactivated(() => {
-        stopClock();
+    }
+    function stop() {
+        isOpen = false;
+        clearInterval(clock);
         clearTimeout(loading);
+    }
+    // The layout keeps pages alive: opened again, the clock has moved on. A widget that is put on a dashboard while that
+    // is open is only mounted.
+    onMounted(start);
+    onActivated(start);
+    onDeactivated(() => {
+        stop();
         selectedEvent.value = null;
     });
-    onBeforeUnmount(() => {
-        stopClock();
-        clearTimeout(loading);
-    });
+    onBeforeUnmount(stop);
 </script>

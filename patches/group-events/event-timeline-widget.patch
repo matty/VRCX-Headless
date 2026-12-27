@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Event timeline as a dashboard widget
+
+A dashboard could show the feed, the game log and the instance as widgets,
+but not your groups' events: the event timeline is a tool, and tools are
+not offered as panels. It is a widget now, which keeps its zoom and what it
+shows with its panel. Upstream lists its widgets in three places without a
+way to add to them, so each takes the fork's from one overlay module.
+
+Patch-Topic: group-events
+Patch-Name: event-timeline-widget
+---
+ src/views/Dashboard/components/DashboardPanel.vue | 5 ++++-
+ src/views/Dashboard/components/PanelSelector.vue  | 5 ++++-
+ src/views/Dashboard/components/panelRegistry.js   | 4 +++-
+ 3 files changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/src/views/Dashboard/components/DashboardPanel.vue b/src/views/Dashboard/components/DashboardPanel.vue
+index afdaf93a88c6b015df1e49377d5ad14d4ee164d9..8a78a8014acb8e3556ba3bbfc48374895fd60505 100644
+--- a/src/views/Dashboard/components/DashboardPanel.vue
++++ b/src/views/Dashboard/components/DashboardPanel.vue
+@@ -58,6 +58,8 @@
+     import { Button } from '@/components/ui/button';
+     import { navDefinitions } from '@/shared/constants/ui';
+ 
++    import { forkWidgetDefs } from '../forkWidgets'; // fork
++
+     import PanelSelector from './PanelSelector.vue';
+     import { panelComponentMap } from './panelRegistry';
+ 
+@@ -112,7 +114,8 @@
+     const widgetDefs = {
+         'widget:feed': { icon: 'ri-rss-line', labelKey: 'dashboard.widget.feed' },
+         'widget:game-log': { icon: 'ri-history-line', labelKey: 'dashboard.widget.game_log' },
+-        'widget:instance': { icon: 'ri-group-3-line', labelKey: 'dashboard.widget.instance' }
++        'widget:instance': { icon: 'ri-group-3-line', labelKey: 'dashboard.widget.instance' },
++        ...forkWidgetDefs
+     };
+ 
+     const panelOption = computed(() => {
+diff --git a/src/views/Dashboard/components/PanelSelector.vue b/src/views/Dashboard/components/PanelSelector.vue
+index 2b17751c9ffc93f2d715e9dff23ba4ba32c64d05..2918930ddb5bee8cb01045b8bfa0f1e82a40d7f3 100644
+--- a/src/views/Dashboard/components/PanelSelector.vue
++++ b/src/views/Dashboard/components/PanelSelector.vue
+@@ -71,6 +71,8 @@
+     import { isToolNavKey } from '@/shared/constants';
+     import { navDefinitions } from '@/shared/constants/ui';
+ 
++    import { forkWidgetDefinitions } from '../forkWidgets'; // fork
++
+     const widgetDefinitions = [
+         {
+             key: 'widget:feed',
+@@ -89,7 +91,8 @@
+             icon: 'ri-group-3-line',
+             labelKey: 'dashboard.widget.instance',
+             defaultConfig: { columns: ['icon', 'displayName', 'rank', 'timer'] }
+-        }
++        },
++        ...forkWidgetDefinitions
+     ];
+ 
+     const props = defineProps({
+diff --git a/src/views/Dashboard/components/panelRegistry.js b/src/views/Dashboard/components/panelRegistry.js
+index 564afcb6c3f194b86b0c70a59894730985b3958b..8a5c374da650428f5587bc21e6de837e2be2a473 100644
+--- a/src/views/Dashboard/components/panelRegistry.js
++++ b/src/views/Dashboard/components/panelRegistry.js
+@@ -1,6 +1,7 @@
+ import { defineAsyncComponent } from 'vue';
+ 
+ import { withNewUiPanels } from '../../../newui/panels'; // fork
++import { forkWidgetComponents } from '../forkWidgets'; // fork
+ 
+ import Feed from '../../Feed/Feed.vue';
+ import FavoritesAvatar from '../../Favorites/FavoritesAvatar.vue';
+@@ -39,5 +40,6 @@ export const panelComponentMap = withNewUiPanels({
+     tools: Tools,
+     'widget:feed': defineAsyncComponent(() => import('../widgets/FeedWidget.vue')),
+     'widget:game-log': defineAsyncComponent(() => import('../widgets/GameLogWidget.vue')),
+-    'widget:instance': defineAsyncComponent(() => import('../widgets/InstanceWidget.vue'))
++    'widget:instance': defineAsyncComponent(() => import('../widgets/InstanceWidget.vue')),
++    ...forkWidgetComponents
+ });

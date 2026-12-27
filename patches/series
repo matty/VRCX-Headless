@@ -128,3 +128,4 @@ startup-and-host-os/second-launch-stops-early.patch
 group-events/group-event-timeline.patch
 group-events/event-card-follow-on-timeline.patch
 friends-and-users/invite-from-any-device.patch
+group-events/event-timeline-widget.patch
