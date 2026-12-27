@@ -2,11 +2,11 @@
     "name": "vrcx-headless-workspace",
     "private": true,
     "description": "VRCX-Headless: upstream VRCX (vrcx-patched/, a submodule) plus the fork's patches, overlay, server and clients",
-    "homepage": "https://github.com/WentTheFox/VRCX-Headless#readme",
+    "homepage": "https://github.com/matty/VRCX-Headless#readme",
     "license": "MIT",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/WentTheFox/VRCX-Headless.git"
+        "url": "git+https://github.com/matty/VRCX-Headless.git"
     },
     "scripts": {
         "vrcx:apply": "node scripts/vrcx-patches.mts apply",

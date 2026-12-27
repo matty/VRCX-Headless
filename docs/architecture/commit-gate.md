@@ -1,5 +1,13 @@
 # Commit gate
 
+**In short:**
+
+- Every process computes, but only the server writes what follows from an event. A client's attempt returns nothing and is not sent.
+- The database manifest classes each database method, and so decides what a client may call.
+- Each row the server stores is pushed to every client. What a row can't express is announced as `changed`, and clients read it again.
+- Automatic replies and clean-ups run on the server only.
+- Settings carry versions, so a change made from an old copy of a list is refused.
+
 How the server is the only process that commits what VRChat's events cause, how the rows it commits reach every client, how it learns what clients fetch, and how automatic actions and settings live on the server. The [overview](README.md) describes the whole model; the messages travel on the [sync channel](sync-channel.md), the writes run on the [database worker](database-worker.md), and the RPC rules are in [access control](access-control.md).
 
 A **commit** here is either a database row derived from an event (a feed row, a friend-log entry, a game-log row, a notification) or a request to VRChat that changes something (anything but a `GET`) that nobody clicked for. The server makes both. Automatic `GET`s still run wherever upstream's code reaches them.

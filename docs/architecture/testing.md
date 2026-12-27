@@ -1,5 +1,7 @@
 # Testing
 
+**In short:** `pnpm test` covers the app, `pnpm run test:server` the server's parts, and `pnpm run test:integration` the real server against a fake VRChat. No test opens a real database or reaches the internet. The usual commands are in [Development](../development.md#test-and-check).
+
 How the server, the clients and the desktop are tested together: the harness that runs the real server against a fake VRChat, the scenarios S1 to S45, the property tests, the contract tests that turn upstream drift into a failing test, the benchmarks and the soak, and what can only be checked by hand. The overview of the design is in [README.md](README.md).
 
 ## The suites and their commands

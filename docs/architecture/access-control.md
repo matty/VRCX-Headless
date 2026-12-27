@@ -1,5 +1,12 @@
 # Access control
 
+**In short:**
+
+- Everyone who can sign in is the owner. These rules limit what a script running in a client could reach; they do not separate users.
+- Credentials never reach a client: not the VRChat session, not saved passwords, not the server's own secrets.
+- A client may call only listed methods, with checked arguments. The lists are in `shared/protocol/access.ts` and the database manifest.
+- A browser's changes must come from the server's own pages. Routes that return a token or act as a desktop take a bearer token only.
+
 What a signed-in client may ask of the server, and how a browser page is kept from asking on its behalf. This covers the RPC targets behind `POST /api/rpc`, the config keys a client may read and write, saved VRChat logins, `webapi.Execute`, the update repository, and the checks on the HTTP routes and sockets themselves. How the sync channel and the commit gate use these rules is in [`sync-channel.md`](sync-channel.md) and [`commit-gate.md`](commit-gate.md); the device routes' own protocol is in [`device-channel.md`](device-channel.md).
 
 Paths are from the repository root; upstream paths (`src/...`) are inside `vrcx-patched/`.
@@ -116,7 +123,7 @@ Clients reach VRChat, and every other host upstream calls (image previews, avata
 
 - **VRChat's pipeline token route is answered locally.** A `GET` to `/api/1/auth` on any host, or to `/auth` under the server's own `AppDebug.endpointDomain` at its origin, gets `{ ok: true, token: 'headless' }` and is never fetched (`isLocalAuthRequest`). The real token is the server's VRChat session, and clients only append it to the address of their stand-in socket, which never uses it ([`sync-channel.md`](sync-channel.md)); a fetch would also rotate the token the server's own pipeline uses. Paths are compared as a server would route them (`normalizeRoutePath`: percent-decoded once, dot segments resolved, case folded, repeated and trailing slashes dropped).
 - **Checked on every hop.** The shim follows redirects by hand. On each hop, a URL that is not `http:` or `https:`, or that reaches the token route by a redirect or another method, is refused with `Item1: -1` and not fetched.
-- **No address policy.** A client's request may reach any host the server can reach, LAN and loopback included. Several hosts upstream calls are user-set and may be on the LAN or `localhost` (a translation model, an avatar provider, a custom endpoint), some before they are saved. There is no address check: it would be likely to break proxies and unusual networks for little gain, since every caller is the owner. An operator who needs outbound limits sets them on the network or a proxy (`server/README.md`).
+- **No address policy.** A client's request may reach any host the server can reach, LAN and loopback included. Several hosts upstream calls are user-set and may be on the LAN or `localhost` (a translation model, an avatar provider, a custom endpoint), some before they are saved. There is no address check: it would be likely to break proxies and unusual networks for little gain, since every caller is the owner. An operator who needs outbound limits sets them on the network or a proxy ([Security](../guide/security.md)).
 - A `Cookie` header the client sends is dropped, in any letter case; the jar is the only source of cookies, and tough-cookie sends it only to hosts it matches. Upload flags are refused.
 - **Shared requests.** Identical `GET`s in flight share one fetch. A client joining one is still held to its own policy: if any hop of the shared request is one its policy refuses, it gets the refusal, not the answer.
 - **The VRChat-host rule.** A response feeds the user and entity caches and REST observation only when every hop went to the VRChat API origin the server uses (`server/src/vrchat-origin.ts`) and the final URL is there (`trusted` in `#execute`). A crafted page on another host cannot be stored as a VRChat user, or be applied to the server's stores.
@@ -171,7 +178,7 @@ With `VRCX_SELF_UPDATE=1`, `requestServerUpdate` asks the container's first proc
 2. Otherwise `Origin` must equal the expected origin: `VRCX_PUBLIC_ORIGIN` when set (`serve` refuses to start on a value that is not an http or https URL); else, under `--trust-proxy`, the origin from `X-Forwarded-Proto` and `X-Forwarded-Host`; else the request's scheme and `Host`.
 3. A request with neither is refused.
 
-A request with a body must also be `Content-Type: application/json`. A refusal is 403 "Cross-origin request refused", logged with its reason. Browsers send `Sec-Fetch-Site` only to HTTPS and `localhost` origins, so only plain-HTTP access through a proxy that rewrites `Host` needs `VRCX_PUBLIC_ORIGIN` or forwarded headers (`server/README.md`, "Behind a reverse proxy").
+A request with a body must also be `Content-Type: application/json`. A refusal is 403 "Cross-origin request refused", logged with its reason. Browsers send `Sec-Fetch-Site` only to HTTPS and `localhost` origins, so only plain-HTTP access through a proxy that rewrites `Host` needs `VRCX_PUBLIC_ORIGIN` or forwarded headers ([HTTPS and reverse proxies](../guide/reverse-proxy.md)).
 
 **Refresh and revocation.**
 
