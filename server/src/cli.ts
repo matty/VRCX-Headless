@@ -207,6 +207,9 @@ Environment:
   VRCX_UPDATE_WEBHOOK_BODY
                        For services that need more than a plain POST: another
                        method, "Name: value" lines, and a body
+  VRCX_UPDATE_WEBHOOK_INSECURE_TLS
+                       1 accepts any certificate from the webhook, for a
+                       self-signed service on your own network
   VRCX_WEB_BUNDLE_UPDATE
                        0 disables the automatic web client bundle update
                        (default: on); \`update-web-bundle\` still works

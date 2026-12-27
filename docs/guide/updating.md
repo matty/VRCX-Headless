@@ -70,6 +70,8 @@ With [Portainer](https://docs.portainer.io/user/docker/stacks/webhooks) (stack w
 
 If Portainer's certificate is self-signed, set `NODE_EXTRA_CA_CERTS` to its CA certificate, or use its address on a shared Docker network, such as `http://portainer:9000/api/stacks/webhooks/<id>`. If the container uses `HTTPS_PROXY`, add Portainer's host to `NO_PROXY`.
 
+If you can't do either, `VRCX_UPDATE_WEBHOOK_INSECURE_TLS: '1'` accepts any certificate, also an expired one or one for another name. It applies to the webhook only. Use it only on a network you trust: someone between the two could read the URL and its token.
+
 #### Other services
 
 Any service that redeploys on a web request works. Set the method, headers and body if it needs more than a plain `POST`. `{version}` in the URL or the body becomes the new version. Any 2xx answer counts as accepted.

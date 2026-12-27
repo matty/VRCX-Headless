@@ -17,7 +17,13 @@ export const WEBHOOK_TIMEOUT_MS = 10_000;
 /** How long an unanswered request is left open: closing it could stop the update it started. */
 const ABANDONED_REQUEST_MS = 5 * 60_000;
 
-export type UpdateWebhook = { url: URL; method: string; headers: Record<string, string>; body: string };
+export type UpdateWebhook = {
+    url: URL;
+    method: string;
+    headers: Record<string, string>;
+    body: string;
+    insecureTls: boolean;
+};
 
 const METHODS = ['POST', 'GET', 'PUT', 'PATCH'];
 
@@ -72,7 +78,9 @@ function readWebhook(env: NodeJS.ProcessEnv, version: string): UpdateWebhook | {
     if (method !== 'GET') {
         headers.set('content-length', String(Buffer.byteLength(body)));
     }
-    return { url, method, headers: Object.fromEntries(headers), body };
+    // Only this request skips the check: NODE_TLS_REJECT_UNAUTHORIZED would skip it for VRChat and GitHub too.
+    const insecureTls = env.VRCX_UPDATE_WEBHOOK_INSECURE_TLS?.trim() === '1';
+    return { url, method, headers: Object.fromEntries(headers), body, insecureTls };
 }
 
 /** The configured webhook, or null when there is none or its settings cannot be used. */
@@ -110,14 +118,17 @@ function failureOf(err: unknown): WebhookFailure {
  * answer counts as asked. An answer that says no, and any failure before the request was sent, does not.
  */
 export function callUpdateWebhook(
-    { url, method, headers, body }: UpdateWebhook,
+    { url, method, headers, body, insecureTls }: UpdateWebhook,
     { timeoutMs = WEBHOOK_TIMEOUT_MS }: { timeoutMs?: number } = {}
 ): Promise<WebhookResult> {
     return new Promise((resolve) => {
         let sent = false;
         let req: http.ClientRequest;
         try {
-            req = (url.protocol === 'https:' ? https : http).request(url, { method, headers });
+            req =
+                url.protocol === 'https:'
+                    ? https.request(url, { method, headers, rejectUnauthorized: !insecureTls })
+                    : http.request(url, { method, headers });
         } catch (err) {
             resolve({ asked: false, ...failureOf(err) });
             return;

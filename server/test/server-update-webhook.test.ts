@@ -16,6 +16,25 @@ import { ASK_INTERVAL_MS, ASKED_AT_KEY, requestServerUpdate } from '../src/serve
 import { callUpdateWebhook, updateWebhook, warnInvalidUpdateWebhook } from '../src/update-webhook.ts';
 
 const SECRET = 'a-secret-token';
+/** Made for this test: self-signed, for another name, and expired soon after it was made. */
+const BAD_CERTIFICATE = {
+    key: `-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBm8Ost0hlSiyHRt/
+tpxvK2YSgTix3XyUf9rsZuefctGhRANCAARR9MAlfYxZl35AdwuVKD5GhuquU+nj
+j3JvOdvauhR01QhyBW2sNxNUWcIYpQV6NM4yGrPF998mwjz14A5cWLJW
+-----END PRIVATE KEY-----`,
+    cert: `-----BEGIN CERTIFICATE-----
+MIIBjDCCATOgAwIBAgIUGw9jTL9XKtziUG8Tli1K9bI5F2UwCgYIKoZIzj0EAwIw
+HDEaMBgGA1UEAwwRYW5vdGhlci1uYW1lLnRlc3QwHhcNMjYxMjI3MTU0MzQxWhcN
+MjYxMjI4MTU0MzQxWjAcMRowGAYDVQQDDBFhbm90aGVyLW5hbWUudGVzdDBZMBMG
+ByqGSM49AgEGCCqGSM49AwEHA0IABFH0wCV9jFmXfkB3C5UoPkaG6q5T6eOPcm85
+29q6FHTVCHIFbaw3E1RZwhilBXo0zjIas8X33ybCPPXgDlxYslajUzBRMB0GA1Ud
+DgQWBBQ6I4lVn0o0q1ufYTFfWOf7RjR+ZTAfBgNVHSMEGDAWgBQ6I4lVn0o0q1uf
+YTFfWOf7RjR+ZTAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIAiO
+r1Z9OEzToWa4DbLjmILuvutoPVB7gPWgwJuTXRVXAiAD1uwCyRc95Q5/HMeNFXyk
+NX1iUZOeOlURrxFMUUCuTQ==
+-----END CERTIFICATE-----`
+};
 type Answer = (req: http.IncomingMessage, res: http.ServerResponse) => void;
 
 let fake: http.Server;
@@ -218,6 +237,30 @@ describe('calling the webhook', () => {
         const url = webhook(webhookUrl().replace('http:', 'https:'));
         expect(await callUpdateWebhook(url)).toMatchObject({ asked: false, reason: 'tls' });
         expect(requests).toEqual([]);
+    });
+
+    it('takes a certificate it cannot verify only when told to', async () => {
+        const received: string[] = [];
+        const secure = https.createServer(BAD_CERTIFICATE, (req, res) => {
+            received.push(req.method);
+            res.writeHead(202).end();
+        });
+        secure.listen(0, '127.0.0.1');
+        await once(secure, 'listening');
+        try {
+            const url = `https://127.0.0.1:${(secure.address() as AddressInfo).port}/hook/${SECRET}`;
+            const call = (env?: Record<string, string>) => callUpdateWebhook(webhook(url, env));
+            expect(await call()).toMatchObject({ asked: false, reason: 'tls' });
+            expect(await call({ VRCX_UPDATE_WEBHOOK_INSECURE_TLS: '0' })).toMatchObject({ reason: 'tls' });
+            expect(received).toEqual([]);
+            expect(await call({ VRCX_UPDATE_WEBHOOK_INSECURE_TLS: '1' })).toEqual({ asked: true });
+            expect(received).toEqual(['POST']);
+            // Not remembered for a later call without it.
+            expect(await call()).toMatchObject({ reason: 'tls' });
+        } finally {
+            secure.closeAllConnections();
+            secure.close();
+        }
     });
 
     it.each([

@@ -139,7 +139,7 @@ Earlier versions let a client store one (`VRCX_forkUpdateRepo`); a value left be
 
 ## The update webhook
 
-`VRCX_UPDATE_WEBHOOK_URL` lets a client start the server's own update ([decision 0020](../decisions/0020-update-the-server-through-a-webhook.md)). `VRCX_UPDATE_WEBHOOK_METHOD`, `_HEADERS` and `_BODY` shape the request for services that need more than a plain POST. Whoever has the URL, or a token in the headers, can redeploy the server, so all of them are treated as secrets:
+`VRCX_UPDATE_WEBHOOK_URL` lets a client start the server's own update ([decision 0020](../decisions/0020-update-the-server-through-a-webhook.md)). `VRCX_UPDATE_WEBHOOK_METHOD`, `_HEADERS` and `_BODY` shape the request for services that need more than a plain POST. `_INSECURE_TLS=1` skips the certificate check for this request alone, never for the server's others; without it a bad certificate fails the press. Whoever has the URL, or a token in the headers, can redeploy the server, so all of them are treated as secrets:
 
 - **What a client learns** is the boolean above. The value never appears in a reply, a log line or an error, and neither does its host: failures are reported as a status or an error code, never as the request error's message (`server/src/update-webhook.ts`). `serve` warns at start about a setting it cannot use, without repeating its value, and carries on as if the webhook were unset.
 - **Who may press.** `update.requestServerUpdate` is an RPC like any other: a session, and for a browser the same-origin check. A call with an argument is refused, so a client cannot choose the address.
