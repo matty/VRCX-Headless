@@ -91,6 +91,17 @@
                 "group_invite": "invites you to join"
             }
         },
+        "invites": {
+            "join": "Join",
+            "joining": "Joining",
+            "launching": "Launching",
+            "requested": "Requested",
+            "send": "Send invite",
+            "invited": "Invited",
+            "here": "With you",
+            "hint": "{action}: {name}",
+            "cannot_invite": "You can't invite people to the instance you are in"
+        },
         "popups": {
             "label": "Pop-up notifications",
             "close": "Close",

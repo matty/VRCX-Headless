@@ -1,33 +1,61 @@
 <template>
+    <Button v-if="isHere" class="profile-main-action" variant="outline" disabled>
+        <Users />
+        <span class="truncate">{{ t('new_ui.invites.here') }}</span>
+    </Button>
+    <template v-else-if="main">
+        <Button
+            class="profile-main-action"
+            :variant="main.isSent ? 'outline' : 'default'"
+            :disabled="main.isSent"
+            :title="labelOf(main)"
+            @click="invite(main)">
+            <component :is="main.isSent ? Check : inviteIcons[main.command]" />
+            <span class="truncate">{{ labelOf(main) }}</span>
+        </Button>
+        <!-- A button that is off has no tooltip of its own, and this one has to say why. -->
+        <span v-if="other" class="flex-none" :title="hintOf(other, userDialog.ref.displayName)">
+            <Button
+                size="icon"
+                variant="outline"
+                class="profile-other-action"
+                :disabled="other.isSent || other.isOff"
+                :aria-label="hintOf(other, userDialog.ref.displayName)"
+                @click="invite(other)">
+                <component :is="other.isSent ? Check : inviteIcons[other.command]" />
+            </Button>
+        </span>
+    </template>
     <Button
-        v-if="action"
+        v-else-if="action"
         class="profile-main-action"
         :variant="action.quiet ? 'outline' : 'default'"
         :title="t(action.label)"
-        @click="run">
+        @click="emit('command', action.command)">
         <component :is="icons[action.command]" />
         <span class="truncate">{{ t(action.label) }}</span>
     </Button>
 </template>
 
 <script setup>
-    /** A profile's main button (`profileAction.js`), before the star and the menu of upstream's row. */
-    import { Check, Hand, LogIn, Mail, Pencil, UserPlus, X } from 'lucide-vue-next';
+    /**
+     * A profile's main button (`profileAction.js`), before the star and the menu of upstream's row. For an online
+     * friend a second, smaller one goes the other way: to you if the first goes to them.
+     */
+    import { Check, Hand, Pencil, UserPlus, Users, X } from 'lucide-vue-next';
     import { computed } from 'vue';
     import { storeToRefs } from 'pinia';
     import { useI18n } from 'vue-i18n';
 
-    import { isRealInstance } from '../../shared/utils';
-    import { useLaunchStore, useUserStore } from '../../stores';
     import { Button } from '../../components/ui/button';
+    import { useUserStore } from '../../stores';
+    import { inviteIcons } from '../inviteIcons';
     import { profileAction } from '../profileAction';
-    import { useInviteChecks } from '../../composables/useInviteChecks';
+    import { useQuickInvites } from '../useQuickInvites';
 
     const emit = defineEmits(['command']);
 
     const icons = {
-        Join: LogIn,
-        'Request Invite': Mail,
         'Send Boop': Hand,
         'Edit Profile': Pencil,
         'Accept Friend Request': Check,
@@ -37,16 +65,28 @@
 
     const { t } = useI18n();
     const { userDialog, currentUser } = storeToRefs(useUserStore());
-    const { showLaunchDialog } = useLaunchStore();
-    const { checkCanInviteSelf } = useInviteChecks();
+    const { actionsFor, run, labelOf, hintOf } = useQuickInvites();
+
+    /**
+     * Null for anyone who is not an online friend, and until the answer is in: until then the fields are the last
+     * profile's.
+     */
+    const invites = computed(() => {
+        const D = userDialog.value;
+        if (D.loading || !D.isFriend || D.id === currentUser.value.id || D.friend?.state !== 'online') {
+            return null;
+        }
+        return actionsFor(D.id, D.$location?.tag ?? '');
+    });
+    const isHere = computed(() => invites.value?.length === 0);
+    const main = computed(() => invites.value?.[0]);
+    const other = computed(() => invites.value?.[1]);
 
     const action = computed(() => {
         const D = userDialog.value;
-        // Until the answer is in, the friend and request fields are the last profile's.
         if (D.loading) {
             return null;
         }
-        const tag = D.$location?.tag;
         return profileAction({
             isSelf: D.id === currentUser.value.id,
             isFriend: D.isFriend,
@@ -54,17 +94,12 @@
             incomingRequest: D.incomingRequest,
             outgoingRequest: D.outgoingRequest,
             isOnline: D.friend?.state === 'online',
-            canJoin: isRealInstance(tag) && checkCanInviteSelf(tag),
             canBoop: currentUser.value.isBoopingEnabled
         });
     });
 
-    function run() {
-        if (action.value.command === 'Join') {
-            const { tag, shortName } = userDialog.value.$location;
-            showLaunchDialog(tag, shortName);
-            return;
-        }
-        emit('command', action.value.command);
+    function invite({ command }) {
+        const { id, $location } = userDialog.value;
+        run(command, id, $location?.tag ?? '', $location?.shortName);
     }
 </script>

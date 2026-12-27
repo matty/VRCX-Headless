@@ -8,10 +8,12 @@ and its facts were spread over small boxes in two columns, while the card at
 the side ended with a second copy of the banner. With the New UI on, the
 card at the side is the person, as on a VRChat profile: the bio is in it,
 and one labelled button does what you would most likely do for them (go to
-their instance, ask for an invite, answer their friend request). The Info
-tab is left with where they are, VRCX's figures, the notes and the account,
-with the time online among the latter. An empty note says that a click adds
-one. With the switch off the dialog is upstream's.
+their instance, ask for an invite, answer their friend request). For an
+online friend a small button beside it goes the other way, and as going to
+them no longer asks first, the launch dialog moves to the menu. The Info tab
+is left with where they are, VRCX's figures, the notes and the account, with
+the time online among the latter. An empty note says that a click adds one.
+With the switch off the dialog is upstream's.
 
 The stylesheet does the look, but cannot move a panel from one component
 into another, nor add a button. The bio and the time online are upstream's
@@ -21,13 +23,13 @@ arrive; an alias would replace the whole tab.
 Patch-Topic: fork-hooks
 Patch-Name: new-ui-profile
 ---
- .../dialogs/UserDialog/UserActionDropdown.vue   |  6 +++++-
+ .../dialogs/UserDialog/UserActionDropdown.vue   |  8 +++++++-
  .../dialogs/UserDialog/UserDialogInfoTab.vue    | 17 +++++++++++++++--
  .../dialogs/UserDialog/UserSummaryHeader.vue    |  3 +++
- 3 files changed, 23 insertions(+), 3 deletions(-)
+ 3 files changed, 25 insertions(+), 3 deletions(-)
 
 diff --git a/src/components/dialogs/UserDialog/UserActionDropdown.vue b/src/components/dialogs/UserDialog/UserActionDropdown.vue
-index 1011a7ce2e60cda4a635cefc163bcac126e28554..7333e12c1680a694bd57b51b04bf1c1b5123fe88 100644
+index 1011a7ce2e60cda4a635cefc163bcac126e28554..7689c54167e3aa52300490c29a8d8cb9e1d979e7 100644
 --- a/src/components/dialogs/UserDialog/UserActionDropdown.vue
 +++ b/src/components/dialogs/UserDialog/UserActionDropdown.vue
 @@ -1,5 +1,6 @@
@@ -37,7 +39,15 @@ index 1011a7ce2e60cda4a635cefc163bcac126e28554..7333e12c1680a694bd57b51b04bf1c1b
          <template v-if="(currentUser.id !== userDialog.ref.id && userDialog.isFriend) || userDialog.isFavorite">
              <TooltipWrapper
                  v-if="userDialog.isFavorite"
-@@ -300,7 +301,7 @@
+@@ -94,6 +95,7 @@
+                 <template v-else>
+                     <template v-if="userDialog.isFriend">
+                         <DropdownMenuSeparator />
++                        <ProfileLaunchItem v-if="isNewUi" />
+                         <DropdownMenuItem @click="onCommand('Request Invite')">
+                             <Mail class="size-4" />
+                             {{ t('dialog.user.actions.request_invite') }}
+@@ -300,7 +302,7 @@
          XCircle
      } from 'lucide-vue-next';
      import { Button } from '@/components/ui/button';
@@ -46,13 +56,14 @@ index 1011a7ce2e60cda4a635cefc163bcac126e28554..7333e12c1680a694bd57b51b04bf1c1b
      import { storeToRefs } from 'pinia';
      import { useI18n } from 'vue-i18n';
  
-@@ -319,6 +320,9 @@
+@@ -319,6 +321,10 @@
      import { useInviteChecks } from '../../../composables/useInviteChecks';
      import { isActionRecent, isAnyActionRecent } from '../../../composables/useRecentActions';
      import { invertHexColor } from '@/shared/utils';
 +    import { isNewUi } from '../../../newui/newUi'; // fork
 +
 +    const ProfileMainAction = defineAsyncComponent(() => import('../../../newui/components/ProfileMainAction.vue')); // fork
++    const ProfileLaunchItem = defineAsyncComponent(() => import('../../../newui/components/ProfileLaunchItem.vue')); // fork
  
      const props = defineProps({
          userDialogCommand: {

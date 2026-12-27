@@ -1,7 +1,58 @@
 /**
- * The labelled button of a profile's card: the one thing you would most likely do for this person, of those the
- * profile's menu has. The rest stay in the menu.
+ * What you would most likely do for a person: the labelled button of a profile's card, and the buttons of a friend's
+ * row in the friends panel. The rest stay in the profile's menu.
  */
+
+/** Someone's request for an invite is about now, so it stops coming first after a while. */
+export const ASK_MS = 3_600_000;
+
+/**
+ * What to do about an online friend: go to them, or bring them here.
+ *
+ * @param {{
+ *     canJoin: boolean;
+ *     isHere?: boolean;
+ *     isGameRunning?: boolean;
+ *     canInvite?: boolean;
+ *     askedForInvite?: boolean;
+ *     sent?: string[];
+ * }} friend
+ *   `isHere`: in your own instance; `sent`: the commands sent to them moments ago
+ * @returns {{ command: string; isSent: boolean; isOff: boolean }[]} The likeliest first, then the other way, if there
+ *   is one
+ */
+export function inviteActions(friend) {
+    if (friend.isHere) {
+        return [];
+    }
+    const action = (command, isOff = false) => ({ command, isSent: Boolean(friend.sent?.includes(command)), isOff });
+    const go = action(friend.canJoin ? 'Join' : 'Request Invite');
+    if (!friend.isGameRunning) {
+        return [go];
+    }
+    const bring = action('Invite', !friend.canInvite);
+    return friend.askedForInvite && !bring.isOff && !bring.isSent ? [bring, go] : [go, bring];
+}
+
+/**
+ * @param {any[]} notifications
+ * @param {number} now
+ * @returns {Map<string, any>} By person, the request for an invite that you have not answered yet
+ */
+export function openInviteRequests(notifications, now) {
+    const requests = new Map();
+    for (const notification of notifications) {
+        if (notification.type !== 'requestInvite' || notification.$isExpired) {
+            continue;
+        }
+        const at = new Date(notification.created_at ?? notification.createdAt).getTime();
+        const other = requests.get(notification.senderUserId);
+        if (now - at < ASK_MS && !(other?.at > at)) {
+            requests.set(notification.senderUserId, { id: notification.id, at });
+        }
+    }
+    return requests;
+}
 
 /**
  * @param {{
@@ -11,11 +62,10 @@
  *     incomingRequest: boolean;
  *     outgoingRequest: boolean;
  *     isOnline: boolean;
- *     canJoin: boolean;
  *     canBoop: boolean;
  * }} person
  * @returns {{ command: string; label: string; quiet?: boolean } | null} `command` is what the profile's menu calls
- *   it, or `Join` for the launch dialog
+ *   it. Null for an online friend, whose buttons are `inviteActions`
  */
 export function profileAction(person) {
     if (person.isSelf) {
@@ -23,9 +73,7 @@ export function profileAction(person) {
     }
     if (person.isFriend) {
         if (person.isOnline) {
-            return person.canJoin
-                ? { command: 'Join', label: 'dialog.user.info.launch_invite_tooltip' }
-                : { command: 'Request Invite', label: 'dialog.user.actions.request_invite' };
+            return null;
         }
         return person.canBoop ? { command: 'Send Boop', label: 'dialog.user.actions.send_boop', quiet: true } : null;
     }

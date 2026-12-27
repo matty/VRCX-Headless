@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Invite from a friend's row in the New UI
+
+Asking a friend for an invite, inviting them or going to them took a right
+click or their profile. With the New UI on, a friend's row in the friends
+panel has these as buttons under the pointer, on the line of the name so the
+instance below keeps its width. The one for a friend who asked for an invite
+shows without pointing. With the switch off the row is upstream's.
+
+The buttons and their rules are the fork's; the row only gets the line that
+puts them in it, which a stylesheet cannot do. An alias would replace the
+whole row.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-quick-invites
+---
+ src/views/Sidebar/components/FriendItem.vue | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/views/Sidebar/components/FriendItem.vue b/src/views/Sidebar/components/FriendItem.vue
+index 8f3be6d90c30bf8293d84bd211ea279186f9d1c3..fc3bedf83f21347d8dfa4c59583d7948b26cb455 100644
+--- a/src/views/Sidebar/components/FriendItem.vue
++++ b/src/views/Sidebar/components/FriendItem.vue
+@@ -61,6 +61,7 @@
+                         :link="false" />
+                 </template>
+             </div>
++            <QuickInvites v-if="isNewUi" :friend="friend" />
+         </template>
+         <template v-else-if="!friend.ref && !isRefreshFriendsLoading">
+             <span>{{ friend.name || friend.id }}</span>
+@@ -81,7 +82,7 @@
+     import { Clock, Trash2, User } from 'lucide-vue-next';
+     import { Button } from '@/components/ui/button';
+     import { Spinner } from '@/components/ui/spinner';
+-    import { computed } from 'vue';
++    import { computed, defineAsyncComponent } from 'vue';
+     import { storeToRefs } from 'pinia';
+     import { useI18n } from 'vue-i18n';
+ 
+@@ -97,6 +98,9 @@
+     import '@/styles/status-icon.css';
+     import { showUserDialog } from '../../../coordinators/userCoordinator';
+     import { confirmDeleteFriend } from '../../../coordinators/friendRelationshipCoordinator';
++    import { isNewUi } from '../../../newui/newUi'; // fork
++
++    const QuickInvites = defineAsyncComponent(() => import('../../../newui/components/QuickInvites.vue')); // fork
+ 
+     const props = defineProps({
+         friend: { type: Object, required: true },
