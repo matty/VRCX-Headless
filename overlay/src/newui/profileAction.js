@@ -1,6 +1,6 @@
 /**
- * What you would most likely do for a person: the labelled button of a profile's card, and the buttons of a friend's
- * row in the friends panel. The rest stay in the profile's menu.
+ * The buttons of a profile's card: the one thing you would most likely do for this person, of those the profile's menu
+ * has, and for an online friend the other way as well. The rest stay in the menu.
  */
 
 /** Someone's request for an invite is about now, so it stops coming first after a while. */
@@ -12,7 +12,7 @@ export const ASK_MS = 3_600_000;
  * @param {{
  *     canJoin: boolean;
  *     isHere?: boolean;
- *     isGameRunning?: boolean;
+ *     isInGame?: boolean;
  *     canInvite?: boolean;
  *     askedForInvite?: boolean;
  *     sent?: string[];
@@ -27,7 +27,7 @@ export function inviteActions(friend) {
     }
     const action = (command, isOff = false) => ({ command, isSent: Boolean(friend.sent?.includes(command)), isOff });
     const go = action(friend.canJoin ? 'Join' : 'Request Invite');
-    if (!friend.isGameRunning) {
+    if (!friend.isInGame) {
         return [go];
     }
     const bring = action('Invite', !friend.canInvite);

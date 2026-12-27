@@ -1,15 +1,16 @@
-/** The invite buttons of the New UI: which ones a friend gets (`profileAction.js`), and what each does at once. */
+/** The invite buttons of a profile: which ones a friend gets (`profileAction.js`), and what each does at once. */
 import { computed, reactive } from 'vue';
-import { createSharedComposable, useIntervalFn, useNow } from '@vueuse/core';
+import { useIntervalFn, useNow } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { toast } from 'vue-sonner';
 import { useI18n } from 'vue-i18n';
 
-import { useGameStore, useInviteStore, useLaunchStore, useLocationStore, useNotificationStore } from '../stores';
+import { useGameStore, useInviteStore, useLaunchStore, useNotificationStore } from '../stores';
 import { instanceRequest, notificationRequest, queryRequest } from '../api';
 import { isRealInstance, parseLocation } from '../shared/utils';
 import { recordRecentAction } from '../composables/useRecentActions';
 import { useInviteChecks } from '../composables/useInviteChecks';
+import { useYourInstance } from '../composables/useYourInstance';
 
 import { inviteActions, openInviteRequests } from './profileAction';
 
@@ -19,34 +20,23 @@ import configRepository from '../services/config';
 const SENT_MS = 5 * 60_000;
 const JOINING_MS = 10_000;
 
-/** What was sent moments ago, for every button about the same friend. */
+/** What was sent moments ago, kept while profiles open and close. */
 const sent = reactive(new Set());
-
-/** One scan of the notifications for all rows of the friends panel. */
-const useInviteRequests = createSharedComposable(() => {
-    const { notificationTable } = storeToRefs(useNotificationStore());
-    const now = useNow({ scheduler: (update) => useIntervalFn(update, 60_000) });
-    return computed(() => openInviteRequests(notificationTable.value.data, now.value.getTime()));
-});
 
 export function useQuickInvites() {
     const { t } = useI18n();
     const { isGameRunning } = storeToRefs(useGameStore());
     const { canOpenInstanceInGame } = storeToRefs(useInviteStore());
-    const { lastLocation, lastLocationDestination } = storeToRefs(useLocationStore());
     const launchStore = useLaunchStore();
     const notificationStore = useNotificationStore();
-    const { checkCanInvite, checkCanInviteSelf } = useInviteChecks();
-    const requests = useInviteRequests();
-
-    /** The instance to invite people to: the one you are on the way to while you travel. */
-    const yourLocation = computed(() =>
-        lastLocation.value.location === 'traveling' ? lastLocationDestination.value : lastLocation.value.location
-    );
+    const { checkCanInviteSelf } = useInviteChecks();
+    const { yourInstance, canInviteToYours } = useYourInstance();
+    const now = useNow({ scheduler: (update) => useIntervalFn(update, 60_000) });
+    const requests = computed(() => openInviteRequests(notificationStore.notificationTable.data, now.value.getTime()));
 
     /** An invite is to one instance and a join of one, so moving on makes the button new again. */
     function sentKey(userId, command, location) {
-        const place = { Invite: yourLocation.value, Join: location }[command] ?? '';
+        const place = { Invite: yourInstance.value, Join: location }[command] ?? '';
         return `${userId} ${command} ${place}`;
     }
 
@@ -57,9 +47,9 @@ export function useQuickInvites() {
     function actionsFor(userId, location) {
         return inviteActions({
             canJoin: isRealInstance(location) && checkCanInviteSelf(location),
-            isHere: isGameRunning.value && isRealInstance(location) && location === lastLocation.value.location,
-            isGameRunning: isGameRunning.value,
-            canInvite: isRealInstance(yourLocation.value) && checkCanInvite(yourLocation.value),
+            isHere: isRealInstance(location) && location === yourInstance.value,
+            isInGame: isGameRunning.value || yourInstance.value !== '',
+            canInvite: canInviteToYours.value,
             askedForInvite: requests.value.has(userId),
             sent: ['Join', 'Request Invite', 'Invite'].filter((command) => sent.has(sentKey(userId, command, location)))
         });
@@ -72,7 +62,7 @@ export function useQuickInvites() {
     }
 
     async function invite(userId) {
-        const { worldId, tag } = parseLocation(yourLocation.value);
+        const { worldId, tag } = parseLocation(yourInstance.value);
         const request = requests.value.get(userId);
         const { ref } = await queryRequest.fetch('world.location', { worldId });
         await notificationRequest.sendInvite(
@@ -113,9 +103,6 @@ export function useQuickInvites() {
      */
     async function run(command, userId, location, shortName) {
         const key = sentKey(userId, command, location);
-        if (sent.has(key)) {
-            return;
-        }
         // The dialog is a question, which can be opened again at once.
         const asks = command === 'Join' && WEB && !isGameRunning.value;
         if (!asks) {
@@ -152,7 +139,7 @@ export function useQuickInvites() {
         return t(isSent ? done : ready);
     }
 
-    /** What an icon's tooltip says, which names the person since many rows have the same icons. */
+    /** What an icon's tooltip says. */
     function hintOf(action, name) {
         if (action.isOff) {
             return t('new_ui.invites.cannot_invite');

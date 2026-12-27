@@ -52,6 +52,9 @@ vi.mock('../../../../services/config', () => ({
 }));
 vi.mock('../../../../coordinators/userCoordinator', () => ({ showUserDialog: vi.fn() }));
 vi.mock('../../../../coordinators/groupCoordinator', () => ({ showGroupDialog: vi.fn() }));
+vi.mock('../../../../composables/useYourInstance', () => ({
+    useYourInstance: () => ({ yourInstance: { value: '' }, canInviteToYours: { value: false } })
+}));
 vi.mock('../../../../composables/useInviteChecks', () => ({
     useInviteChecks: () => ({ checkCanInvite: () => false, checkCanInviteSelf: () => false })
 }));

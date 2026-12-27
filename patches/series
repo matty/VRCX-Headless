@@ -125,4 +125,4 @@ performance/favorite-world-dialog-on-demand.patch
 performance/charts-dates-in-one-pass.patch
 fork-hooks/settings-search.patch
 startup-and-host-os/second-launch-stops-early.patch
-fork-hooks/new-ui-quick-invites.patch
+friends-and-users/invite-from-any-device.patch

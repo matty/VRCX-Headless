@@ -20,7 +20,7 @@ describe("a profile's main button", () => {
 });
 
 describe('the invite buttons of an online friend', () => {
-    const HOSTING = { isGameRunning: true, canInvite: true };
+    const HOSTING = { isInGame: true, canInvite: true };
     it.each([
         ['game closed, joinable', { canJoin: true }, ['Join']],
         ['game closed, private', {}, ['Request Invite']],
@@ -39,7 +39,7 @@ describe('the invite buttons of an online friend', () => {
     });
 
     it('turns the invite off where you cannot invite, even for someone who asked', () => {
-        const [main, other] = inviteActions({ isGameRunning: true, canInvite: false, askedForInvite: true });
+        const [main, other] = inviteActions({ isInGame: true, canInvite: false, askedForInvite: true });
         expect(main).toEqual({ command: 'Request Invite', isSent: false, isOff: false });
         expect(other).toEqual({ command: 'Invite', isSent: false, isOff: true });
     });

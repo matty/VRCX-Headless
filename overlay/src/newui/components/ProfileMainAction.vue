@@ -42,19 +42,19 @@
      * A profile's main button (`profileAction.js`), before the star and the menu of upstream's row. For an online
      * friend a second, smaller one goes the other way: to you if the first goes to them.
      */
-    import { Check, Hand, Pencil, UserPlus, Users, X } from 'lucide-vue-next';
+    import { Check, Hand, LogIn, Mail, Pencil, Send, UserPlus, Users, X } from 'lucide-vue-next';
     import { computed } from 'vue';
     import { storeToRefs } from 'pinia';
     import { useI18n } from 'vue-i18n';
 
     import { Button } from '../../components/ui/button';
     import { useUserStore } from '../../stores';
-    import { inviteIcons } from '../inviteIcons';
     import { profileAction } from '../profileAction';
     import { useQuickInvites } from '../useQuickInvites';
 
     const emit = defineEmits(['command']);
 
+    const inviteIcons = { Join: LogIn, 'Request Invite': Mail, Invite: Send };
     const icons = {
         'Send Boop': Hand,
         'Edit Profile': Pencil,

@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Invite from a friend's right-click menu on any device
+
+Upstream lists Invite in a friend's right-click menu only while the game log
+of the same computer says that VRChat runs. In a browser, or with the game on
+another device, it was missing, so there you could ask a friend for an invite
+but not send one. It is now always in the menu, greyed out while you are in no
+instance you can invite to, and without a game log it invites to where VRChat
+says you are.
+
+Which instance that is comes from the fork's useYourInstance. The two menus
+hide the item themselves and send the invite inline, which an alias of the
+check could not change.
+
+Patch-Topic: friends-and-users
+Patch-Name: invite-from-any-device
+---
+ src/components/UserContextMenu.vue              | 7 ++++---
+ src/views/Sidebar/components/FriendsSidebar.vue | 6 +++---
+ 2 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/src/components/UserContextMenu.vue b/src/components/UserContextMenu.vue
+index c66d91ccb3c158d60aec450fe6868c92d68123ee..7c1c134064708655d09d58a90fa784bba4e0f23a 100644
+--- a/src/components/UserContextMenu.vue
++++ b/src/components/UserContextMenu.vue
+@@ -16,7 +16,7 @@
+                     <Clock class="size-3.5 text-muted-foreground" />
+                 </ContextMenuShortcut>
+             </ContextMenuItem>
+-            <ContextMenuItem v-if="isGameRunning" :disabled="!canInviteToMyLocation" @click="handleInvite">
++            <ContextMenuItem :disabled="!canInviteToMyLocation" @click="handleInvite">
+                 <MessageSquare class="size-4" />
+                 {{ t('dialog.user.actions.invite') }}
+                 <ContextMenuShortcut v-if="showRecentInvite">
+@@ -60,6 +60,7 @@
+     import { useGameStore, useLaunchStore, useLocationStore, useUserStore } from '../stores';
+     import { instanceRequest, notificationRequest, queryRequest } from '../api';
+     import { useInviteChecks } from '../composables/useInviteChecks';
++    import { useYourInstance } from '../composables/useYourInstance'; // fork
+     import { isActionRecent, recordRecentAction } from '../composables/useRecentActions';
+ 
+     import { showUserDialog } from '../coordinators/userCoordinator';
+@@ -89,7 +90,7 @@
+ 
+     const isOnline = computed(() => props.state === 'online');
+     const hasLocation = computed(() => !!props.location && isRealInstance(props.location));
+-    const canInviteToMyLocation = computed(() => checkCanInvite(lastLocation.value.location));
++    const { yourInstance, canInviteToYours: canInviteToMyLocation } = useYourInstance(); // fork
+     const canJoin = computed(() => {
+         if (!props.location || !isRealInstance(props.location)) return false;
+         return checkCanInviteSelf(props.location);
+@@ -110,7 +111,7 @@
+     }
+ 
+     function handleInvite() {
+-        let currentLocation = lastLocation.value.location;
++        let currentLocation = yourInstance.value; // fork
+         if (currentLocation === 'traveling') {
+             currentLocation = lastLocationDestination.value;
+         }
+diff --git a/src/views/Sidebar/components/FriendsSidebar.vue b/src/views/Sidebar/components/FriendsSidebar.vue
+index 6cc7ba07b4f66dcb425516e9a3bf965bfa7a85d2..eb05c2ffb844ab54cbd005e376585b19aabb336d 100644
+--- a/src/views/Sidebar/components/FriendsSidebar.vue
++++ b/src/views/Sidebar/components/FriendsSidebar.vue
+@@ -169,7 +169,6 @@
+                                             </ContextMenuShortcut>
+                                         </ContextMenuItem>
+                                         <ContextMenuItem
+-                                            v-if="isGameRunning"
+                                             :disabled="!canInviteToMyLocation"
+                                             @click="friendInvite(item.row.friend)">
+                                             {{ t('dialog.user.actions.invite') }}
+@@ -251,6 +250,7 @@
+     import { getFriendsSortFunction, isRealInstance } from '../../../shared/utils';
+     import { instanceRequest, notificationRequest, queryRequest, userRequest } from '../../../api';
+     import { useInviteChecks } from '../../../composables/useInviteChecks';
++    import { useYourInstance } from '../../../composables/useYourInstance'; // fork
+     import { isActionRecent, recordRecentAction } from '../../../composables/useRecentActions';
+     import { useUserDisplay } from '../../../composables/useUserDisplay';
+     import { getFriendsLocations } from '../../../shared/utils/location.js';
+@@ -743,7 +743,7 @@
+         showEditProfileDialog();
+     }
+ 
+-    const canInviteToMyLocation = computed(() => checkCanInvite(lastLocation.value.location));
++    const { yourInstance, canInviteToYours: canInviteToMyLocation } = useYourInstance(); // fork
+ 
+     /**
+      * @param {object} friend - Friend item from friend list
+@@ -778,7 +778,7 @@
+      * @param {object} friend - Friend item from friend list
+      */
+     function friendInvite(friend) {
+-        let currentLocation = lastLocation.value.location;
++        let currentLocation = yourInstance.value; // fork
+         if (currentLocation === 'traveling') {
+             currentLocation = lastLocationDestination.value;
+         }

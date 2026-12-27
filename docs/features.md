@@ -50,7 +50,8 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 - **Temporary auto-accept** for chosen friends (Auto Change Status dialog), which switches itself off after the hours you set.
 - **Search in Settings**, in the app's language.
 - **Avatar performance**: a tab that lists every ranked stat per platform and what holds the rating back.
-- **One-click invites** (New UI): join a friend, ask for an invite or send one from their row in the friends list or their profile.
+- **One-click invites** (New UI): join a friend, ask for an invite or send one from the buttons on their profile.
+- **Invite friends from any device**: a friend's right-click menu can invite them to your instance from the browser too, or while you play on another device.
 - **Pop-up notifications that wait for you** (New UI): the countdown stops while you read, and a card opens for details and buttons.
 - **Toast history**: a tab in the Notification Center with every pop-up since the app started.
 - **What the server did for you** shows as a toast on every device, such as an automatic invite.
