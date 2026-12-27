@@ -98,6 +98,8 @@ pnpm run test:browser                    # needs: pnpm exec playwright install c
 ```
 
 - Formatters never touch upstream's code. Lines you add to an upstream file follow upstream's style.
+- `check-upstream-format.mts` checks only the fork's lines: what the patches add, and the overlay copies. `dotnet-format.mts --touched` also checks the upstream C# files a patch touches; a patch that leaves upstream's lines unindented inside a new block goes in that script's `UNFORMATTED_BY_DESIGN`.
+- Typing is deliberately loose (`strict` off), except in `shared/protocol`, which `tsconfig.protocol.json` checks with every strict flag on.
 - `checks.yaml` runs these on every pull request, except the browser, .NET and coverage commands. Start it by hand for the browser and .NET tests. `server-docker.yaml` runs the server suite.
 - `VRCX_SCENARIO_RUN=all` makes `test:integration` run every scenario.
 - What each suite covers is in [Testing](architecture/testing.md).
@@ -142,4 +144,4 @@ It exits non-zero on a failure and writes a JSON report with these checks:
 
 ## Sync with upstream
 
-A maintainer's task: `pnpm run vrcx:bump <tag or origin/master>`, fix the patches that no longer apply, `vrcx:export`, then the checklist in [AGENTS.md](../AGENTS.md) §6.
+A maintainer's task: `pnpm run vrcx:bump <tag or origin/master>`, fix the patches that no longer apply, `vrcx:export`, then the checklist in [Syncing with upstream](upstream-sync.md).

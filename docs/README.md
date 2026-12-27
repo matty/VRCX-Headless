@@ -38,22 +38,27 @@ New here? Start with [Getting started](getting-started.md). An unfamiliar word i
 | [Development](development.md)                           | Setup, where a change goes, tests and checks              |
 | [Building the desktop app](../client-desktop/README.md) | The .NET and Electron build                               |
 | [Patches](../patches/README.md)                         | The fork's edits to upstream files                        |
-| [AGENTS.md](../AGENTS.md)                               | The design rules, the seams with upstream, upstream syncs |
+| [Repository layout](repository-layout.md)               | What each folder is for                                   |
+| [AGENTS.md](../AGENTS.md)                               | The rules for changing the code, for people and AI agents |
+| [Syncing with upstream](upstream-sync.md)               | Moving to a newer VRCX, and the checklist                 |
 | [Releases](release.md)                                  | Versions, cutting a release, the container and CI         |
 | [Upstream changes](upstream-changes.md)                 | Upstream changes skipped or taken early                   |
 
 ### How it works
 
-| Page                                               | What it covers                                         |
-| -------------------------------------------------- | ------------------------------------------------------ |
-| [Overview](architecture/README.md)                 | Who does what, and what is guaranteed. Read this first |
-| [Sync channel](architecture/sync-channel.md)       | How clients stay current                               |
-| [Commit gate](architecture/commit-gate.md)         | How only the server writes                             |
-| [Device channel](architecture/device-channel.md)   | How the game log reaches the server                    |
-| [Database worker](architecture/database-worker.md) | How the server uses SQLite                             |
-| [Access control](architecture/access-control.md)   | What a client may ask for                              |
-| [Updates](architecture/updates.md)                 | How the desktop app and the web client update          |
-| [Testing](architecture/testing.md)                 | The test harness, scenarios and suites                 |
-| [New UI](new-ui.md)                                | The style guide of the redesign                        |
-| [Phone layout](phone-layout.md)                    | How the browser client fits a phone                    |
-| [Decision records](decisions/README.md)            | Why it is built this way                               |
+| Page                                                   | What it covers                                         |
+| ------------------------------------------------------ | ------------------------------------------------------ |
+| [Overview](architecture/README.md)                     | Who does what, and what is guaranteed. Read this first |
+| [Sync channel](architecture/sync-channel.md)           | How clients stay current                               |
+| [Commit gate](architecture/commit-gate.md)             | How only the server writes                             |
+| [Device channel](architecture/device-channel.md)       | How the game log reaches the server                    |
+| [Database worker](architecture/database-worker.md)     | How the server uses SQLite                             |
+| [Access control](architecture/access-control.md)       | What a client may ask for                              |
+| [Ownership and seams](architecture/seams.md)           | Who owns what, and what replaces each upstream module  |
+| [Server runtime](architecture/server-runtime.md)       | How the server runs upstream's code under Node         |
+| [Desktop platforms](architecture/desktop-platforms.md) | What the desktop app does on Linux and Windows         |
+| [Updates](architecture/updates.md)                     | How the desktop app and the web client update          |
+| [Testing](architecture/testing.md)                     | The test harness, scenarios and suites                 |
+| [New UI](new-ui.md)                                    | The style guide of the redesign                        |
+| [Phone layout](phone-layout.md)                        | How the browser client fits a phone                    |
+| [Decision records](decisions/README.md)                | Why it is built this way                               |

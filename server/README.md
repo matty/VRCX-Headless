@@ -6,18 +6,18 @@ A Node process that owns `VRCX.sqlite3` and the VRChat connection, and serves th
 
 ## Where to find what
 
-| Topic                                              | Page                                                                                |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Docker setup                                       | [Getting started](../docs/getting-started.md)                                       |
-| Environment                                        | [Configuration](../docs/guide/configuration.md)                                     |
-| Commands                                           | [Commands](../docs/guide/commands.md)                                               |
-| TOTP setup, signing in with an identity provider   | [Signing in](../docs/guide/signing-in.md)                                           |
-| Image tags, updating, updating from the app        | [Updating](../docs/guide/updating.md)                                               |
-| Startup database backups, restoring                | [Backups](../docs/guide/database.md#backups)                                        |
-| Importing a desktop database, taking the data back | [Database](../docs/guide/database.md)                                               |
-| Behind a reverse proxy                             | [HTTPS and reverse proxies](../docs/guide/reverse-proxy.md)                         |
-| Security notes                                     | [Security](../docs/guide/security.md)                                               |
-| How it works                                       | [Architecture](../docs/architecture/README.md), [AGENTS.md](../AGENTS.md) §3 and §4 |
+| Topic                                              | Page                                                                                                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Docker setup                                       | [Getting started](../docs/getting-started.md)                                                                                                    |
+| Environment                                        | [Configuration](../docs/guide/configuration.md)                                                                                                  |
+| Commands                                           | [Commands](../docs/guide/commands.md)                                                                                                            |
+| TOTP setup, signing in with an identity provider   | [Signing in](../docs/guide/signing-in.md)                                                                                                        |
+| Image tags, updating, updating from the app        | [Updating](../docs/guide/updating.md)                                                                                                            |
+| Startup database backups, restoring                | [Backups](../docs/guide/database.md#backups)                                                                                                     |
+| Importing a desktop database, taking the data back | [Database](../docs/guide/database.md)                                                                                                            |
+| Behind a reverse proxy                             | [HTTPS and reverse proxies](../docs/guide/reverse-proxy.md)                                                                                      |
+| Security notes                                     | [Security](../docs/guide/security.md)                                                                                                            |
+| How it works                                       | [Architecture](../docs/architecture/README.md), [Server runtime](../docs/architecture/server-runtime.md), [Seams](../docs/architecture/seams.md) |
 
 ## Running from a checkout
 

@@ -25,7 +25,7 @@ The output is in `vrcx-patched/build/Electron/<rid>/`.
 pnpm run prod-linux
 ```
 
-`linux` is upstream's name for the Electron build, on every system ([AGENTS.md](../AGENTS.md) §1).
+`linux` is upstream's name for the Electron build, on every system ([Desktop platforms](../docs/architecture/desktop-platforms.md)).
 
 To run it without packaging:
 
@@ -48,7 +48,7 @@ The output is in `vrcx-patched/build/`: an AppImage on Linux, an installer and `
 | Reading VRChat's log, the outbox, the game seat | [Device channel](../docs/architecture/device-channel.md) |
 | Following the server                            | [Sync channel](../docs/architecture/sync-channel.md)     |
 | The updater                                     | [Updates](../docs/architecture/updates.md)               |
-| Local and headless mode                         | [AGENTS.md](../AGENTS.md) §1, "Who owns what"            |
+| Local and headless mode                         | [Ownership and seams](../docs/architecture/seams.md)     |
 
 Kept in `VRCX.json` on the machine: the mode (`VRCX_DesktopMode`, `local` or `headless`), the device's id (`VRCX_DeviceId`), its stream for each server (`VRCX_DeviceStreams`) and how far it has read the log (`VRCX_DeviceReaderCursors`).
 
