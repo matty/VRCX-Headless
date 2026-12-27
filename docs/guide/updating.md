@@ -105,7 +105,7 @@ Cron can call the same URL, without the button:
 
 A new version may migrate the database, and a migration can't be undone. An older server refuses to start on a migrated database and changes nothing. So:
 
-1. Set the older version's tag in `compose.yaml`.
-2. [Restore a backup](database.md#restore-a-backup) from before the update. What was recorded since is lost.
+1. In `compose.yaml`, set the older version's tag, and remove `VRCX_SELF_UPDATE` if it is there. With it, the container goes on running a newer version it has downloaded.
+2. [Restore a backup](database.md#restore-a-backup) from before the update. What was recorded since is lost. Its last command, `docker compose up -d`, replaces the container with the older version; `docker compose start` would not.
 
-If the newer version did not migrate the database, step 1 is enough.
+If the newer version did not migrate the database, skip step 2 and run `docker compose up -d`.

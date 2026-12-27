@@ -89,10 +89,13 @@ git clone --recursive https://github.com/matty/VRCX-Headless.git
 cd VRCX-Headless
 pnpm run vrcx:apply              # builds vrcx-patched/: upstream VRCX plus the fork's changes
 pnpm install --frozen-lockfile
+pnpm run prod-web                # the browser client
+pnpm run server -- migrate       # creates the database
+pnpm run server -- login         # signs in to VRChat
 pnpm run server -- serve
 ```
 
-`--recursive` matters: upstream VRCX is a submodule, which GitHub's ZIP downloads leave out. See [Development](docs/development.md) for the web and desktop clients.
+`--recursive` matters: upstream VRCX is a submodule, which GitHub's ZIP downloads leave out. See [Development](docs/development.md) for the desktop client, dev mode and tests.
 
 ## Contributing
 

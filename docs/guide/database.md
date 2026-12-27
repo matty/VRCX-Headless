@@ -27,13 +27,13 @@ The first of these that is set:
 
 **From the desktop app** (recommended): click **Local** in the status bar, then **Move my data to a server**. Set up the server's [sign-in](signing-in.md) first, by opening it once in a browser.
 
-**From a file:** close VRCX on the PC, copy its `VRCX.sqlite3` into `vrcx-data`, and run:
+**From a file:** close VRCX on the PC and copy its `VRCX.sqlite3` into `vrcx-data` **under another name**, such as `desktop.sqlite3`. Under its own name it would overwrite the server's database, with no backup. Then run:
 
 ```bash
-docker compose run --rm vrcx import /data/<file>
+docker compose run --rm vrcx import /data/desktop.sqlite3
 ```
 
-If the server is running, restart it to apply the import.
+If the server is running, restart it to apply the import. Delete the copy afterwards: it holds your VRChat session.
 
 What to know:
 
@@ -88,7 +88,7 @@ gunzip -c vrcx-data/backups/VRCX-2026-12-04T19-30-00-123Z.sqlite3-wal.gz > vrcx-
 ```
 
 ```bash
-docker compose start
+docker compose up -d
 ```
 
 ## Upgrades
