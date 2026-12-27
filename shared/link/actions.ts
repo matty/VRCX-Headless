@@ -89,6 +89,11 @@ export type LinkActions = {
     onSaving: (progress: SavingProgress) => void;
     /** The server speaks another protocol; the reason says which side is newer, when the server gave one. */
     onProtocolMismatch: (reason: ProtocolCloseReasonType | null) => void;
+    /**
+     * Connected to a server that speaks this protocol: its MAJOR.MINOR, on every connection. It can be of another
+     * release than the client, since not every one changes the protocol.
+     */
+    onServerVersion: (serverVersion: string) => void;
     /** The client's session was signed out or expired. */
     onSessionEnded: () => void;
 };
@@ -126,6 +131,7 @@ export function inertLinkActions(): LinkActions {
         toast: noop,
         onSaving: noop,
         onProtocolMismatch: noop,
+        onServerVersion: noop,
         onSessionEnded: noop
     };
 }

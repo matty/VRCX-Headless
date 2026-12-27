@@ -214,6 +214,23 @@ describe('getUpdateInfo', () => {
     });
 });
 
+it('asks again within minutes for a release that was not out yet', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+        const releases = (minor: number) => ({
+            '/repos/WentTheFox/VRCX-Headless/releases': [{ tag_name: `v20260718.${minor}.0`, assets: [] }]
+        });
+        mockGithubResponses(releases(10));
+        expect((await getUpdateInfo({ force: true })).release).toBeNull();
+        mockGithubResponses(releases(11));
+        expect((await getUpdateInfo()).release).toBeNull();
+        vi.advanceTimersByTime(2 * 60_000);
+        expect((await getUpdateInfo()).release?.tag).toBe('v20260718.11.0');
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
 describe('repo selection', () => {
     it('parses URLs and owner/name, rejects junk', () => {
         expect(parseRepoSlug('https://github.com/a/b')).toBe('a/b');

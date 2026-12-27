@@ -402,6 +402,7 @@ export async function mergeDialogItems(kind: keyof typeof DIALOG_LISTS, items: {
 export function buildWebLinkActions({
     standIn,
     onProtocolMismatch,
+    onServerVersion = () => {},
     onSessionEnded,
     onStateChange = () => {},
     clientId = webClientId,
@@ -415,6 +416,8 @@ export function buildWebLinkActions({
     /** The id this client names itself with, so it can ignore what it fetched itself. */
     clientId?: string;
     onProtocolMismatch: LinkActions['onProtocolMismatch'];
+    /** The desktop's: it asks for an update when its server is of a newer release. */
+    onServerVersion?: LinkActions['onServerVersion'];
     onSessionEnded: () => void;
     onStateChange?: (state: LinkState) => void;
     /** The desktop's: whether its game is running. */
@@ -470,6 +473,7 @@ export function buildWebLinkActions({
         toast: showToast,
         onSaving: showSaving,
         onProtocolMismatch,
+        onServerVersion,
         onSessionEnded
     };
 }

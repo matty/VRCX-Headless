@@ -10,7 +10,7 @@ import { buildWebLinkActions } from '../../client-web/shims/link-actions.ts';
 import { clientId } from './agent-rpc.ts';
 import { rowRouter } from './database.ts';
 import { serverTempAutoAccept } from './temp-auto-accept.ts';
-import { showVersionMismatchPrompt } from './version-mismatch-prompt.ts';
+import { offerAppUpdate, showVersionMismatchPrompt } from './version-mismatch-prompt.ts';
 
 /** As logging out of the server does: the setup page opens on its sign-in form. */
 export async function onDesktopSessionEnded() {
@@ -43,6 +43,9 @@ export function buildDesktopLinkActions({
             void showVersionMismatchPrompt(reason, onDesktopSessionEnded).catch((err) =>
                 console.error('Version mismatch handling failed:', err)
             );
+        },
+        onServerVersion: (serverVersion) => {
+            void offerAppUpdate(serverVersion).catch((err) => console.error('Could not offer the app update:', err));
         },
         onSessionEnded: () => {
             void onDesktopSessionEnded().catch((err) => console.error('Could not return to sign-in:', err));

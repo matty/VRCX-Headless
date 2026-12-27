@@ -31,7 +31,7 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 
 ## Desktop app
 
-- **Updates itself** on Windows and Linux, in step with your server.
+- **Updates itself** on Windows and Linux, in step with your server, and asks to when the server is updated while the app is open.
 - **A start-up screen** that shows how far an update's download is.
 - **Windows**: game launch, settings backup, opening instances in a running VRChat, starting other apps with VRChat, and the SteamVR overlay.
 - **Linux**: start at login, opening instances in a running VRChat under Proton, the VR overlay, and finding Steam by itself.

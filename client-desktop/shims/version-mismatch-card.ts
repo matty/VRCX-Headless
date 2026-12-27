@@ -60,12 +60,20 @@ function versionTile(label: string, version: string, behind: boolean, note: stri
 
 export type StatusTone = 'plain' | 'busy' | 'good' | 'bad';
 
-export function createMismatchCard(heading: string) {
+export function createMismatchCard() {
+    // A modal of the browser's own: above everything, and the rest of the page takes neither clicks nor the keyboard.
+    // The app's dialogs do the same to what is outside them, so an open one would otherwise leave this one dead: they
+    // switch off `pointer-events` on the body, and hide all but `aria-live` elements from screen readers.
     const overlay = element(
-        'div',
+        'dialog',
         `position:fixed;inset:0;z-index:2147483647;display:flex;overflow:auto;padding:24px;background:${COLOURS.page};` +
-            `color:${COLOURS.text};font:14px/1.5 system-ui,sans-serif`
-    );
+            `color:${COLOURS.text};font:14px/1.5 system-ui,sans-serif;pointer-events:auto;box-sizing:border-box;` +
+            'width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0'
+    ) as HTMLDialogElement;
+    overlay.setAttribute('aria-live', 'off');
+    // Escape does not close it.
+    overlay.setAttribute('closedby', 'none');
+    overlay.addEventListener('cancel', (event) => event.preventDefault());
     overlay.id = MISMATCH_PROMPT_ID;
     overlay.setAttribute('role', 'alertdialog');
     overlay.setAttribute('aria-modal', 'true');
@@ -76,7 +84,7 @@ export function createMismatchCard(heading: string) {
         'box-sizing:border-box;width:100%;max-width:460px;margin:auto;padding:28px;display:flex;flex-direction:column;' +
             `gap:18px;border-radius:16px;background:${COLOURS.card};border:1px solid ${COLOURS.line}`
     );
-    const title = element('h1', 'margin:0;font-size:20px;line-height:1.3;font-weight:600', heading);
+    const title = element('h1', 'margin:0;font-size:20px;line-height:1.3;font-weight:600');
     title.id = `${MISMATCH_PROMPT_ID}-title`;
     const text = element('p', `margin:-10px 0 0;color:${COLOURS.quiet}`);
     text.id = `${MISMATCH_PROMPT_ID}-text`;
@@ -98,6 +106,14 @@ export function createMismatchCard(heading: string) {
 
     return {
         overlay,
+        show() {
+            document.body.append(overlay);
+            // Not in jsdom.
+            overlay.showModal?.();
+        },
+        setTitle(value: string) {
+            title.textContent = value;
+        },
         setText(value: string) {
             text.textContent = value;
         },
