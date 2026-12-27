@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 
-const mocks = vi.hoisted(() => ({ cachedWorlds: new Map(), fetch: vi.fn() }));
+const mocks = vi.hoisted(() => ({ cachedWorlds: /** @type {any} */ (null), fetch: vi.fn() }));
 
 vi.mock('@vueuse/core', () => ({
     useIntersectionObserver: (_target, callback) => callback([{ isIntersecting: true }])
@@ -9,31 +9,33 @@ vi.mock('@vueuse/core', () => ({
 vi.mock('../../api', () => ({ queryRequest: { fetch: mocks.fetch } }));
 vi.mock('../../stores', () => ({ useWorldStore: () => ({ cachedWorlds: mocks.cachedWorlds }) }));
 
-import { RETRY_DELAY_MS } from '../worldRequests';
+import { shallowReactive } from 'vue';
+
 import WorldCover from '../components/WorldCover.vue';
 
-beforeEach(() => {
-    vi.useFakeTimers();
-});
-afterEach(() => {
-    vi.useRealTimers();
-});
+mocks.cachedWorlds = shallowReactive(new Map());
 
-it('asks for a world again once the world cache was cleared', async () => {
-    mocks.fetch.mockImplementation(async (_name, { worldId }) => {
-        mocks.cachedWorlds.set(worldId, { thumbnailImageUrl: 'world.png' });
+const show = async () => {
+    const wrapper = mount(WorldCover, { props: { worldId: 'wrld_1' } });
+    await flushPromises();
+    const picture = wrapper.find('img').exists();
+    wrapper.unmount();
+    return picture;
+};
+
+it('shows a world again right after the world cache was cleared', async () => {
+    const world = { thumbnailImageUrl: 'world.png' };
+    // Upstream fills the cache only when it asks VRChat, not when it still holds the answer.
+    mocks.fetch.mockImplementationOnce(async (_name, { worldId }) => {
+        mocks.cachedWorlds.set(worldId, world);
+        return { ref: world };
     });
-    const show = async () => {
-        const wrapper = mount(WorldCover, { props: { worldId: 'wrld_1' } });
-        await flushPromises();
-        wrapper.unmount();
-    };
-    await show();
-    await show();
+    mocks.fetch.mockResolvedValue({ ref: world });
+    expect(await show()).toBe(true);
+    expect(await show()).toBe(true);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
 
     mocks.cachedWorlds.clear();
-    vi.advanceTimersByTime(RETRY_DELAY_MS);
-    await show();
+    expect(await show()).toBe(true);
     expect(mocks.fetch).toHaveBeenCalledTimes(2);
 });

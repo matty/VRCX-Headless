@@ -20,7 +20,7 @@
 <script setup>
     /** Fork: how long VRChat still holds the place, as a time and as a ring that empties. */
     import { computed } from 'vue';
-    import { useNow } from '@vueuse/core';
+    import { useIntervalFn, useNow } from '@vueuse/core';
 
     const props = defineProps({
         /** When the place became ready, and when it is lost, in ms. */
@@ -28,7 +28,7 @@
         until: { type: Number, required: true }
     });
 
-    const now = useNow({ interval: 250 });
+    const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 250) });
     const left = computed(() => Math.max(0, props.until - now.value.getTime()));
     const share = computed(() => Math.min(1, left.value / Math.max(1, props.until - props.from)));
     const text = computed(() => {

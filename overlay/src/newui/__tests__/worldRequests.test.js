@@ -16,12 +16,18 @@ describe('asking for a world', () => {
         expect(claimWorld('wrld_once')).toBe(false);
     });
 
-    it('is done again a while after the answer, not at once', () => {
+    it('is done again a while after a failure, not at once', () => {
         claimWorld('wrld_failed');
-        releaseWorld('wrld_failed');
+        releaseWorld('wrld_failed', false);
         expect(claimWorld('wrld_failed')).toBe(false);
         vi.advanceTimersByTime(RETRY_DELAY_MS);
         expect(claimWorld('wrld_failed')).toBe(true);
         expect(claimWorld('wrld_failed')).toBe(false);
+    });
+
+    it('is done again at once after an answer', () => {
+        claimWorld('wrld_answered');
+        releaseWorld('wrld_answered', true);
+        expect(claimWorld('wrld_answered')).toBe(true);
     });
 });

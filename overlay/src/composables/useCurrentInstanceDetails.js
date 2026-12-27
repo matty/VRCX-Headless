@@ -1,6 +1,6 @@
 import { computed, onActivated, onDeactivated, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useNow } from '@vueuse/core';
+import { useIntervalFn, useNow } from '@vueuse/core';
 
 import { instanceRequest, queryRequest } from '../api';
 import { orderPlayers, useCurrentInstanceStore } from '../stores/currentInstance';
@@ -82,7 +82,7 @@ export function useCurrentInstanceDetails() {
     );
     watch(active, loadInstanceIfNeeded);
 
-    const now = useNow({ interval: 10_000 });
+    const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 10_000) });
     const lastSeen = computed(() =>
         // The snapshot may be newer than the last tick.
         snapshot.value?.updatedAt ? timeToText(Math.max(0, now.value.getTime() - snapshot.value.updatedAt)) : ''

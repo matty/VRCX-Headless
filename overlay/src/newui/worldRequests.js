@@ -17,10 +17,15 @@ export function claimWorld(worldId) {
 }
 
 /**
- * After a success too: the world cache is cleared at a sign-out and by hand, and the world is then asked for again.
+ * After an answer the world may be asked for again at once: its cache is emptied at a sign-out and by hand.
  *
  * @param {string} worldId A world whose request has ended
+ * @param {boolean} answered Whether VRChat gave the world
  */
-export function releaseWorld(worldId) {
-    askAgainAt.set(worldId, Date.now() + RETRY_DELAY_MS);
+export function releaseWorld(worldId, answered) {
+    if (answered) {
+        askAgainAt.delete(worldId);
+    } else {
+        askAgainAt.set(worldId, Date.now() + RETRY_DELAY_MS);
+    }
 }
