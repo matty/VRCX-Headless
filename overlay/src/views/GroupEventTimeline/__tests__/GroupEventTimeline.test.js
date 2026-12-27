@@ -138,6 +138,10 @@ describe('the event timeline page', () => {
         }
         expect(text).toMatch(/Dec 26\s–\s27, 2026/);
         expect(wrapper.find('[data-now-line]').exists()).toBe(true);
+        // The label of now is over this hour's, of which a part would still show; the other is tomorrow's.
+        const ruler = wrapper.find('[data-ruler]').text();
+        expect(ruler.match(/19:00/g)).toHaveLength(2);
+        expect(ruler.match(/(?<!Now )20:00/g)).toHaveLength(1);
         expect(wrapper.find('[data-event-id="live"]').attributes('aria-label')).toContain('On now');
         expect(wrapper.find('[data-event-id="next"]').attributes('aria-label')).toContain('Following');
         expect(wrapper.html()).not.toContain('view.group_event_timeline.');
@@ -295,7 +299,7 @@ describe('the event timeline page', () => {
         sheetButton('Follow').click();
         await flushPromises();
         expect(mocks.setFollowing).toHaveBeenCalledWith(EVENTS[0], true);
-        expect(sheetButton('Following').getAttribute('aria-pressed')).toBe('true');
+        expect(sheetButton('Following')).toBeTruthy();
         sheetButton('Fixture Club').click();
         await flushPromises();
         expect(mocks.showGroupDialog).toHaveBeenCalledWith('grp_1');

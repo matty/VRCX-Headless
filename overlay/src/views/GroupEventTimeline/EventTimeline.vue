@@ -3,13 +3,13 @@
         ref="scroller"
         tabindex="0"
         :aria-label="t('view.group_event_timeline.header')"
-        class="event-timeline relative flex min-h-0 flex-1 cursor-grab flex-col overflow-auto rounded-md border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing"
+        class="event-timeline relative isolate flex min-h-0 flex-1 cursor-grab flex-col overflow-auto rounded-md border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing"
         @scroll.passive="readView"
         @wheel="onWheel"
         @pointerdown="startDrag"
         @click.capture="endDragClick">
         <div class="relative flex shrink-0 grow flex-col" :style="{ width: `${canvasWidth}px` }">
-            <div class="sticky top-0 z-20 h-12 shrink-0 border-b bg-background select-none">
+            <div data-ruler class="sticky top-0 z-20 h-12 shrink-0 border-b bg-background select-none">
                 <div
                     v-for="day in days"
                     :key="day.ms"
@@ -24,13 +24,13 @@
                     :key="tick.ms"
                     class="absolute bottom-0 h-6 border-l pl-1.5 text-xs leading-6 whitespace-nowrap text-muted-foreground tabular-nums"
                     :style="{ left: `${x(tick.ms)}px` }"
-                    >{{ formatDateFilter(tick.ms, 'time') }}</span
+                    ><template v-if="!isUnderNow(tick)">{{ tick.label }}</template></span
                 >
                 <span
                     v-if="isNowShown"
                     class="absolute bottom-0.5 z-10 rounded-sm bg-primary px-1.5 text-xs leading-5 font-semibold whitespace-nowrap text-primary-foreground tabular-nums"
                     :style="{ left: `${x(nowMs)}px` }"
-                    >{{ t('view.group_event_timeline.now', { time: formatDateFilter(nowMs, 'time') }) }}</span
+                    >{{ nowLabel }}</span
                 >
             </div>
 
@@ -42,12 +42,12 @@
                     class="pointer-events-none absolute inset-y-0 border-l"
                     :class="tick.isMidnight ? 'border-border' : 'border-border/40'"
                     :style="{ left: `${x(tick.ms)}px` }" />
-                <!-- Behind the events, so it never crosses out a name; the ones it runs through have its colour. -->
+                <!-- Over the events, so it can be followed through all of them. -->
                 <i
                     v-if="isNowShown"
                     aria-hidden="true"
                     data-now-line
-                    class="pointer-events-none absolute inset-y-0 w-0.5 bg-primary"
+                    class="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-primary"
                     :style="{ left: `${x(nowMs)}px` }" />
                 <ul v-for="(lane, index) in shownLanes" :key="index" class="relative mb-1.5 h-19">
                     <li
@@ -62,7 +62,8 @@
                             :aria-label="describe(item)"
                             :title="describe(item)"
                             class="relative flex size-full cursor-pointer flex-col items-start justify-start overflow-clip rounded-md border bg-card text-left text-card-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                            :class="{ 'border-primary': isLive(item), 'opacity-60': item.endMs <= nowMs }"
+                            :data-live="isLive(item) || undefined"
+                            :class="{ 'border-primary': isLive(item), '*:opacity-60': item.endMs <= nowMs }"
                             @click="emit('select', item.event)">
                             <!-- Stays in view while a long event is scrolled through. -->
                             <span
@@ -149,6 +150,8 @@
     const PICTURE_FROM_PX = 200;
     const SETS_FROM_PX = 220;
     const DRAG_FROM_PX = 4;
+    /** About how wide a label of the ruler is, with the space at its sides. */
+    const labelWidth = (label) => label.length * 7.5 + 12;
 
     const props = defineProps({
         /** @type {import('vue').PropType<(import('./timelineLayout').TimelineItem & { groupName: string })[]>} */
@@ -189,8 +192,18 @@
     );
 
     const ticks = computed(() =>
-        buildTicks({ from: new Date(drawnFromMs.value), to: new Date(drawnToMs.value) }, props.zoom.minutes)
+        buildTicks({ from: new Date(drawnFromMs.value), to: new Date(drawnToMs.value) }, props.zoom.minutes).map(
+            (tick) => ({ ...tick, label: formatDateFilter(tick.ms, 'time') })
+        )
     );
+    const nowLabel = computed(() =>
+        t('view.group_event_timeline.now', { time: formatDateFilter(props.nowMs, 'time') })
+    );
+    /** Whether the label of now would cover a part of this one, which could then be read as another hour. */
+    function isUnderNow({ ms, label }) {
+        const [left, nowLeft] = [x(ms), x(props.nowMs)];
+        return isNowShown.value && left < nowLeft + labelWidth(nowLabel.value) && nowLeft < left + labelWidth(label);
+    }
     const days = computed(() => {
         const format = new Intl.DateTimeFormat(locale.value, { weekday: 'short', day: 'numeric', month: 'short' });
         return ticks.value

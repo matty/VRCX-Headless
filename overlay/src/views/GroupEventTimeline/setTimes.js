@@ -65,6 +65,13 @@ const DAY_NAMES = [
     /\d[./-]\d/
 ];
 
+/**
+ * A line that only names a stage, such as `Second stage`, `ROOM 2` or `Main Stage: Techno`, and no remark with the
+ * word.
+ */
+const STAGE_NAME =
+    /^[^\p{L}\p{N}]*(?!(?:on|at|in|from|back|live)\b)(?:[\p{L}\p{N}'’&-]+\s+){0,2}(?:stage|room|floor)(?:\s+[\p{L}\p{N}]+)?\s*(?:[:\-–—|(].*|[^\p{L}\p{N}]*)$/imu;
+
 /** @typedef {number | string | null} Zone Minutes ahead of UTC, a place's name, or null for one that is not read */
 /**
  * @typedef {{ minutes: number; hour: number; half?: string; isDotted: boolean; zone?: Zone } | { ms: number }} Clock
@@ -294,6 +301,7 @@ function readSections(text) {
 }
 
 const isNextDay = ({ heading }) => DAY_NAMES.some((pattern) => pattern.test(heading));
+const isNamedStage = (section) => STAGE_NAME.test(section.heading) && !isNextDay(section);
 
 /** Whether a section may be for another stage, rather than for the next day or the rest of a list with remarks. */
 const mayBeOtherStage = (section, previous) =>
@@ -313,7 +321,14 @@ export function parseSetTimes(description, { startMs, endMs }) {
     const sections = readSections(description ?? '');
     const lines = sections.flatMap((section, index) => {
         const mayStartAgain = mayBeOtherStage(section, sections[index - 1]);
-        return section.lines.map((line) => ({ ...line, index, mayStartAgain, isNextDay: isNextDay(section) }));
+        const isStage = isNamedStage(section);
+        return section.lines.map((line) => ({
+            ...line,
+            index,
+            isStage,
+            mayStartAgain: mayStartAgain || isStage,
+            isNextDay: isNextDay(section)
+        }));
     });
     if (lines.length < MIN_SETS) {
         return [];
@@ -324,14 +339,15 @@ export function parseSetTimes(description, { startMs, endMs }) {
     let previousIndex = 0;
     /** The first set of the stage or day that is being read. */
     let firstMs;
-    for (const { start, end, name, note, index, mayStartAgain, isNextDay: isDay } of lines) {
+    for (const { start, end, name, note, index, isStage, mayStartAgain, isNextDay: isDay } of lines) {
         const clock = { zone: commonZone, ...definedOf(start) };
         if (!('ms' in clock) && !hasZone(clock)) {
             continue;
         }
         if (index !== previousIndex) {
-            // A list that is past its first day has gone through these hours before: what divides it is a remark.
-            const isInFirstDay = firstMs === undefined || previousMs - firstMs < DAY;
+            // A list that is past its first day has gone through these hours before: what divides it is a remark, unless
+            // it names a stage.
+            const isInFirstDay = isStage || firstMs === undefined || previousMs - firstMs < DAY;
             const startsAgain = mayStartAgain && isInFirstDay && !('ms' in clock) && isEarlierInDay(clock, previousMs);
             if (startsAgain) {
                 previousMs = startMs;

@@ -1,7 +1,9 @@
 <template>
     <Sheet :open="!!event" @update:open="(open) => !open && emit('close')">
-        <SheetContent class="gap-0 overflow-y-auto p-0 max-sm:w-full sm:max-w-md">
-            <template v-if="event">
+        <!-- The close button stays while the rest scrolls, and has a ground to be seen on any picture. -->
+        <SheetContent
+            class="gap-0 overflow-hidden p-0 max-sm:w-full sm:max-w-md [&>button]:top-3 [&>button]:right-3 [&>button]:rounded-md [&>button]:bg-background/85 [&>button]:p-2 [&>button]:opacity-100">
+            <div v-if="event" class="flex min-h-0 flex-1 flex-col overflow-y-auto">
                 <img
                     v-if="picture && !isPictureBroken"
                     :src="picture"
@@ -23,7 +25,6 @@
                         <Button
                             size="sm"
                             variant="outline"
-                            :aria-pressed="isFollowing"
                             :disabled="isSaving"
                             @click="emit('follow', event, !isFollowing)">
                             <Star :fill="isFollowing ? 'currentColor' : 'none'" />
@@ -38,12 +39,13 @@
                         <h3 id="event-timeline-sets" class="mb-1 text-sm font-semibold">
                             {{ t('view.group_event_timeline.set_times') }}
                         </h3>
-                        <ol class="grid grid-cols-[auto_1fr] gap-x-3">
+                        <!-- The ground of the one that is on runs past the text, which starts where the rest does. -->
+                        <ol class="-mx-2 grid grid-cols-[auto_1fr] gap-x-3">
                             <li
                                 v-for="set in sets"
                                 :key="set.startMs"
                                 :aria-current="isOn(set) || undefined"
-                                class="col-span-2 grid grid-cols-subgrid border-b px-1 py-1.5 text-sm last:border-b-0 aria-[current]:bg-accent">
+                                class="col-span-2 grid grid-cols-subgrid border-b px-2 py-1.5 text-sm last:border-b-0 aria-[current]:bg-accent">
                                 <time
                                     :datetime="new Date(set.startMs).toISOString()"
                                     class="whitespace-nowrap text-muted-foreground tabular-nums"
@@ -63,7 +65,7 @@
                         <GroupCalendarEventDetails :event="event" />
                     </div>
                 </div>
-            </template>
+            </div>
         </SheetContent>
     </Sheet>
 </template>

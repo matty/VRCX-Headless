@@ -396,7 +396,12 @@ describe('the New UI against upstream', () => {
         ['components/dialogs/GroupDialog/GroupMemberModerationDialog.vue', 'w-80 shrink-0'],
         ['components/dialogs/GroupDialog/GroupRolesDialog.vue', 'w-80 shrink-0'],
         ['components/dialogs/GroupDialog/GroupDialogMembersTab.vue', 'sticky'],
-        ['components/dialogs/AvatarDialog/AvatarDialog.vue', 'w-[80%] ml-20']
+        ['components/dialogs/AvatarDialog/AvatarDialog.vue', 'w-[80%] ml-20'],
+        ['views/GroupEventTimeline/GroupEventTimeline.vue', 'data-period'],
+        ['views/GroupEventTimeline/EventTimeline.vue', 'event-timeline'],
+        ['views/GroupEventTimeline/EventTimeline.vue', 'data-ruler'],
+        ['views/GroupEventTimeline/EventTimeline.vue', 'data-event-block'],
+        ['views/GroupEventTimeline/EventTimeline.vue', 'data-live']
     ])('%s still has %s', (file, text) => {
         expect(read(file)).toContain(text);
     });

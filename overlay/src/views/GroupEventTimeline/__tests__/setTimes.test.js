@@ -188,6 +188,32 @@ describe('reading set times from a description', () => {
         ]);
     });
 
+    it('starts again after a list of more than a day when a line names a stage', () => {
+        const long = span('2026-12-26T18:00Z', '2026-12-28T23:00Z');
+        const starts = (text) => short(parseSetTimes(text, long)).map(([start, name]) => `${name} ${start.slice(8)}`);
+        const days = 'Main stage\n20:00 UTC A\n22:00 UTC B\n01:00 UTC C\n20:00 UTC D\n22:00 UTC E';
+        const sets = '19:00 UTC F\n21:00 UTC G';
+        for (const heading of ['Second stage', '** ROOM 2 **', 'Techno Floor:', 'Stage 2 - Techno']) {
+            expect(starts(`${days}\n${heading}\n${sets}`)).toEqual([
+                'F 26T19:00',
+                'A 26T20:00',
+                'G 26T21:00',
+                'B 26T22:00',
+                'C 27T01:00',
+                'D 27T20:00',
+                'E 27T22:00'
+            ]);
+        }
+        for (const remark of [
+            'live from the main stage',
+            'on stage 2',
+            'Room for everyone here',
+            'Day 3 - Main stage'
+        ]) {
+            expect(starts(`${days}\n${remark}\n${sets}`).slice(-2)).toEqual(['F 28T19:00', 'G 28T21:00']);
+        }
+    });
+
     describe('on the night daylight saving changes', () => {
         const starts = (text, from, to) => parseSetTimes(text, span(from, to)).map(({ startMs }) => iso(startMs));
         const iso = (ms) => new Date(ms).toISOString().slice(11, 16);

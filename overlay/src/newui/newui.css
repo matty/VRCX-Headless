@@ -1625,6 +1625,25 @@ html[data-ui='new'].dark .x-container {
     background: var(--secondary);
 }
 
+/* Event Timeline: the ruler is a quiet heading and the events stand on the page, so only one that is on has an outline.
+   The arrows stand under the one of the way back. */
+[data-new-ui-page='group-event-timeline'] .event-timeline {
+    border: 0;
+}
+
+[data-new-ui-page='group-event-timeline'] [data-ruler] {
+    border: 0;
+    background: var(--card);
+}
+
+[data-new-ui-page='group-event-timeline'] [data-event-block]:not([data-live]) {
+    border-color: transparent;
+}
+
+[data-new-ui-page='group-event-timeline'] [data-period] {
+    margin-left: -8px;
+}
+
 [data-new-ui-page='settings'] .settings-search > .absolute {
     border-radius: 12px;
 }
