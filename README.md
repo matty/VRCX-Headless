@@ -16,6 +16,10 @@
 
 VRCX-Headless is a fork of VRCX that splits it into a **server**, which stays signed in to VRChat and keeps your history, and **clients**, the VRCX app you know, in a browser or on the desktop. Nothing is missed while your PC is off.
 
+![Friends Locations in the New UI: each instance with its world's picture and the friends in it](docs/images/new-ui.png)
+
+_The New UI, with example data. Turn it on in **Settings > Interface > New UI**._
+
 ## Features
 
 - **Always on.** The server records your feed, friend log and notifications around the clock. It runs in Docker, also on a Raspberry Pi.
