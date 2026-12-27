@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
+
+import { dismissServerUpdate, POLL_MS, serverUpdateProgress } from '@/composables/useServerUpdate';
 
 import ForkUpdateSettings from '../ForkUpdateSettings.vue';
 
@@ -52,7 +54,15 @@ beforeEach(() => {
     };
 });
 
-afterEach(() => wrapper?.unmount());
+afterEach(() => {
+    wrapper?.unmount();
+    serverUpdateProgress.phase = 'idle';
+    dismissServerUpdate();
+    delete window.vrcxDesktopAgent;
+    delete window.serverUpdateService;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
 
 describe('ForkUpdateSettings', () => {
     it('says a check may restart the app, and checks past the server cache', async () => {
@@ -116,5 +126,103 @@ describe('ForkUpdateSettings', () => {
         show();
         await button('changelog_open').trigger('click');
         expect(mocks.store.showChangeLogDialog).toHaveBeenCalled();
+    });
+});
+
+describe("the server's own update", () => {
+    const UPDATE = { version: '20261114.26.0', url: `${REPO}/releases/tag/v20261114.26.0`, canUpdateFromApp: true };
+    const AVAILABLE = 'server_update_available:{"from":"25.0","to":"26.0"}';
+    const UPDATE_NOW = 'server_update_now';
+    let answer;
+    let linkIsBack;
+
+    const server = (version, serverUpdate) => ({
+        ok: true,
+        result: { serverVersion: version, release: null, ...(serverUpdate && { serverUpdate }) }
+    });
+
+    async function showWith(reply, state) {
+        answer = reply;
+        show(state);
+        await flushPromises();
+    }
+
+    async function press() {
+        await button(UPDATE_NOW).trigger('click');
+        await button(UPDATE_NOW).trigger('click');
+        await vi.advanceTimersByTimeAsync(0);
+    }
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+        window.vrcxDesktopAgent = { getServerUpdateInfo: vi.fn(async () => answer) };
+        window.serverUpdateService = { request: vi.fn().mockResolvedValue({ state: 'asked' }) };
+        linkIsBack = vi.fn().mockResolvedValue(true);
+        vi.stubGlobal('updateService', { linkIsBack });
+    });
+
+    it('is offered, and the app is not called up to date meanwhile', async () => {
+        await showWith(server('20261114.25.0', UPDATE), { forkUpdateStatus: 'in-sync' });
+        expect(wrapper.text()).toContain(AVAILABLE);
+        expect(wrapper.find('[role="status"]').text()).toBe('in_sync_with_server');
+        expect(button('server_guide')).toBeUndefined();
+    });
+
+    it('is looked up again after a check, which refreshes what the server knows', async () => {
+        await showWith(server('20261114.25.0'));
+        expect(wrapper.text()).not.toContain('server_update');
+        mocks.store.checkForForkUpdate.mockImplementation(async () => {
+            answer = server('20261114.25.0', UPDATE);
+        });
+        await button('check_now').trigger('click');
+        await flushPromises();
+        expect(wrapper.text()).toContain(AVAILABLE);
+    });
+
+    it('links the guide when the server cannot be updated from the app', async () => {
+        await showWith(server('20261114.25.0', { ...UPDATE, canUpdateFromApp: undefined }));
+        expect(button(UPDATE_NOW)).toBeUndefined();
+        await button('server_guide').trigger('click');
+        expect(mocks.openExternalLink).toHaveBeenCalledWith(expect.stringContaining('docs/guide/updating.md'));
+    });
+
+    it('is started once confirmed, and the app then looks for its own', async () => {
+        await showWith(server('20261114.25.0', UPDATE));
+        await press();
+        expect(window.serverUpdateService.request).toHaveBeenCalledTimes(1);
+        expect(wrapper.text()).toContain('server_update_updating');
+
+        answer = { ok: false, error: 'offline' };
+        await vi.advanceTimersByTimeAsync(POLL_MS);
+        expect(mocks.store.checkForForkUpdate).not.toHaveBeenCalled();
+
+        answer = server('20261114.26.0');
+        await vi.advanceTimersByTimeAsync(POLL_MS);
+        expect(mocks.store.checkForForkUpdate).toHaveBeenCalledExactlyOnceWith({ force: true });
+    });
+
+    it('leaves the app to the version-mismatch screen when the two no longer understand each other', async () => {
+        linkIsBack.mockResolvedValue(false);
+        await showWith(server('20261114.25.0', UPDATE));
+        await press();
+        answer = server('20261114.26.0');
+        await vi.advanceTimersByTimeAsync(POLL_MS);
+        expect(linkIsBack).toHaveBeenCalled();
+        expect(mocks.store.checkForForkUpdate).not.toHaveBeenCalled();
+    });
+
+    it('shows why it failed, and does not touch the app', async () => {
+        window.serverUpdateService.request.mockResolvedValue({ state: 'failed', reason: 'status', detail: '404' });
+        await showWith(server('20261114.25.0', UPDATE));
+        await press();
+        expect(wrapper.text()).toContain('server_update_failed_status:{"code":"404"}');
+        expect(mocks.store.checkForForkUpdate).not.toHaveBeenCalled();
+    });
+
+    it('is not asked for in local mode', async () => {
+        mocks.attached = false;
+        await showWith(server('20261114.25.0', UPDATE));
+        expect(window.vrcxDesktopAgent.getServerUpdateInfo).not.toHaveBeenCalled();
+        expect(wrapper.text()).not.toContain('server_update');
     });
 });

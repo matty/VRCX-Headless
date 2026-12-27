@@ -17,7 +17,31 @@
  */
 import { rpcCall, rpcLinkState } from './agent-rpc.ts';
 
+const LINK_POLL_MS = 500;
+/** How long the link may take to come back; its longest wait between two attempts is shorter. */
+const LINK_DEADLINE_MS = 2 * 60_000;
+
 export const updateService = {
+    /**
+     * After the server has been replaced, whether this app can still talk to it: false once the link has stopped,
+     * for a version mismatch or a sign-out, or does not come back.
+     */
+    async linkIsBack(): Promise<boolean> {
+        const deadline = Date.now() + LINK_DEADLINE_MS;
+        while (Date.now() < deadline) {
+            const state = rpcLinkState();
+            if (state === 'connected') {
+                return true;
+            }
+            if (state === 'versionMismatch' || state === 'stopped') {
+                return false;
+            }
+            // oxlint-disable-next-line eslint/no-await-in-loop -- waits between two looks
+            await new Promise((resolve) => setTimeout(resolve, LINK_POLL_MS));
+        }
+        return false;
+    },
+
     async getUpdateInfo(
         options: { force?: boolean } = {}
     ): Promise<{ serverVersion: string; release: Record<string, any> | null }> {

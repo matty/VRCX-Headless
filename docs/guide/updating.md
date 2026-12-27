@@ -37,7 +37,7 @@ To do it every day at 05:00, add this to the crontab (`crontab -e`) of a user wh
 
 ## Update the server from the app
 
-Set up one of these and the notice gets an **Update server** button. If both are set, the container updates itself.
+Set up one of these and the notice gets an **Update server** button, in the status bar's Headless entry and in the desktop app under **Settings > System > Updates**. Started from Settings, the app then looks for its own update too. Keep that page open meanwhile. If both are set, the container updates itself.
 
 ### Let the container update itself
 

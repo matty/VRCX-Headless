@@ -265,3 +265,33 @@ describe('an app newer than its server', () => {
         expect(text()).toContain(expected);
     });
 });
+
+describe('whether the server is back after its own update', () => {
+    const linkIn = (state: string) => setRpcLink({ state } as any);
+
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it.each([
+        ['connected', true],
+        ['versionMismatch', false],
+        ['stopped', false]
+    ])('waits for the link, which ends up %s', async (state, back) => {
+        linkIn('reconnecting');
+        const settled = vi.fn();
+        void updateService.linkIsBack().then(settled);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(settled).not.toHaveBeenCalled();
+        linkIn(state);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(settled).toHaveBeenCalledWith(back);
+    });
+
+    it('gives up on a link that stays away', async () => {
+        linkIn('reconnecting');
+        const settled = vi.fn();
+        void updateService.linkIsBack().then(settled);
+        await vi.advanceTimersByTimeAsync(3 * 60_000);
+        expect(settled).toHaveBeenCalledWith(false);
+    });
+});
