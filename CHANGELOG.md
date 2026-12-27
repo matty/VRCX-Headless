@@ -2,6 +2,19 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.33.0 (2026-12-27)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Fix friends drawn over each other in the friends panel ([#139](https://github.com/matty/VRCX-Headless/pull/139)) by [@matty](https://github.com/matty)
+
+### Client-only changes
+
+- Event Timeline as a dashboard widget ([#140](https://github.com/matty/VRCX-Headless/pull/140)) by [@GNimrodG](https://github.com/GNimrodG)
+- Make the status dots of active friends readable in the new UI ([#141](https://github.com/matty/VRCX-Headless/pull/141)) by [@matty](https://github.com/matty)
+
 ## v20261114.32.0 (2026-12-27)
 
 The server container must be redeployed for this release.
