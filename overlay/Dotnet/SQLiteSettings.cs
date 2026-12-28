@@ -48,12 +48,31 @@ namespace VRCX
             }
         }
 
-        /// <summary>A write-ahead log does not work on a network drive.</summary>
+        /// <summary>
+        /// The path with every link in it followed, to a file or to a folder above it. .NET follows only a link that
+        /// is the last part of a path.
+        /// </summary>
+        internal static string RealPath(string path)
+        {
+            var folder = Path.GetDirectoryName(path);
+            if (folder == null)
+                return path;
+
+            // The folder first: a relative link starts from where its folder really is.
+            var real = Path.Join(RealPath(folder), Path.GetFileName(path));
+            var target = File.ResolveLinkTarget(real, false);
+            return target == null ? real : RealPath(target.FullName);
+        }
+
+        /// <summary>
+        /// A write-ahead log does not work on a network drive, and can damage the database there. So a drive that
+        /// can't be told counts as one.
+        /// </summary>
         private static bool IsOnNetwork(string file)
         {
             try
             {
-                var path = Path.GetFullPath(file);
+                var path = RealPath(Path.GetFullPath(file));
                 if (OperatingSystem.IsWindows())
                 {
                     if (path.StartsWith(@"\\", StringComparison.Ordinal))
@@ -68,7 +87,7 @@ namespace VRCX
             catch (Exception e)
             {
                 logger.Warn($"Could not tell the database's drive: {e.Message}");
-                return false;
+                return true;
             }
         }
     }
