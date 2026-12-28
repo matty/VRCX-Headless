@@ -34,12 +34,12 @@ die() {
     exit 1
 }
 
-# From the terminal, because with `curl | bash` the script itself is on stdin.
+# Sets `answer`, from the terminal, because with `curl | bash` the script itself is on stdin. Not for `$(ask …)`: sudo
+# stops its command at the first read to hand over the terminal, and may leave a subshell stopped for good.
 ask() {
-    local answer=''
+    answer=''
     printf '%s ' "$1" >/dev/tty
     IFS= read -r answer </dev/tty || true
-    printf '%s' "$answer"
 }
 can_ask() { [ "$assume_yes" = no ] && (: </dev/tty) 2>/dev/null; }
 
@@ -127,7 +127,8 @@ main() {
     if [ "$first" = yes ] && can_ask; then
         say ''
         say 'Moving your data from the VRCX desktop app? Then answer no: it brings the sign-in with it.'
-        case "$(ask 'Sign in to VRChat now? [Y/n]')" in
+        ask 'Sign in to VRChat now? [Y/n]'
+        case "$answer" in
             [nN]*) ;;
             *) "$root/bin/vrcx-headless" login </dev/tty || say 'Not signed in. Try again later with: vrcx-headless login' ;;
         esac
@@ -254,9 +255,8 @@ write_config() {
         say 'Who may connect to this server?'
         say '  1) This computer and other devices on your network'
         say '  2) Only this computer'
-        case "$(ask 'Choose [1]:')" in
-            2) access=local ;;
-        esac
+        ask 'Choose [1]:'
+        [ "$answer" != 2 ] || access=local
     fi
     local host=0.0.0.0
     [ "$access" != local ] || host=127.0.0.1

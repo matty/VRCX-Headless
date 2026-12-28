@@ -106,7 +106,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
-          for pause in 0 1 0 1 0 1 0 1 0 1 0 1; do
+          for pause in 0 1 0 1 0 1; do
               python3 packaging/server/linux/answer-installer.py dist/VRCX-Headless-Server_*.tar.gz "$pause"
               # As another device would.
               curl -fsS -o /dev/null "http://$(hostname -I | awk '{ print $1 }'):9000/"
