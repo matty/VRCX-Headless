@@ -37,8 +37,14 @@
                                     :parts="parts"
                                     :is-under-day="!!day.date"
                                     :class="rowClass?.(row)"
+                                    :can-expand="canExpand(row)"
                                     :has-tap="hasTap(row)"
-                                    @click="tap(row, $event)" />
+                                    @click="tap(row, $event)">
+                                    <template v-if="canExpand(row) && row.getIsExpanded()" #expanded>
+                                        <slot v-if="$slots.expanded" name="expanded" :row="row" />
+                                        <FlexRender v-else :render="expandedRenderer" :props="{ row }" />
+                                    </template>
+                                </PhoneRow>
                             </ContextMenuTrigger>
                             <slot name="row-context-menu" :row="row" />
                         </ContextMenu>
@@ -48,6 +54,7 @@
                             :parts="parts"
                             :is-under-day="!!day.date"
                             :class="rowClass?.(row)"
+                            :can-expand="canExpand(row)"
                             :has-tap="hasTap(row)"
                             @click="tap(row, $event)">
                             <template v-if="canExpand(row) && row.getIsExpanded()" #expanded>
@@ -74,7 +81,7 @@
      * cell draws stay upstream's. In place of pages, more rows are added as the end comes into view. The page size is
      * a setting the desktop shares, so it is neither read nor written here.
      */
-    import { computed, ref, shallowRef, watch, watchEffect } from 'vue';
+    import { computed, ref, shallowRef, useSlots, watch, watchEffect } from 'vue';
     import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-vue-next';
     import { FlexRender } from '@tanstack/vue-table';
     import { useI18n } from 'vue-i18n';
@@ -174,7 +181,8 @@
         () =>
             props.table.getAllColumns().find((column) => column.columnDef.meta?.expandedRow)?.columnDef.meta.expandedRow
     );
-    const canExpand = (row) => Boolean(expandedRenderer.value) && row.getCanExpand();
+    const slots = useSlots();
+    const canExpand = (row) => Boolean(expandedRenderer.value || slots.expanded) && row.getCanExpand();
     const hasTap = (row) => Boolean(props.onRowClick) || canExpand(row);
 
     function tap(row, event) {

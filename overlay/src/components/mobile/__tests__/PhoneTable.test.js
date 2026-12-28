@@ -49,7 +49,7 @@ const rowsOf = (count) =>
 let wrapper;
 let data;
 
-async function mountTable(attrs = {}) {
+async function mountTable(attrs = {}, { slots = {}, options = {} } = {}) {
     const Page = {
         setup() {
             const { table } = useVrcxVueTable({
@@ -58,9 +58,10 @@ async function mountTable(attrs = {}) {
                 },
                 columns: COLUMNS,
                 getRowId: (row) => row.displayName,
-                initialPagination: { pageIndex: 0, pageSize: 5 }
+                initialPagination: { pageIndex: 0, pageSize: 5 },
+                ...options
             });
-            return () => h(PhoneTable, { table, ...attrs }, { toolbar: () => h('div', 'tools') });
+            return () => h(PhoneTable, { table, ...attrs }, { toolbar: () => h('div', 'tools'), ...slots });
         }
     };
     wrapper = mount(Page);
@@ -130,5 +131,27 @@ describe('PhoneTable', () => {
         await mountTable({ onRowClick });
         await wrapper.get('.phone-row').trigger('click');
         expect(onRowClick.mock.calls[0][0].original.displayName).toBe('Friend 0');
+    });
+
+    it.each([
+        ['on its own', {}],
+        ['with a menu on a long press', { 'row-context-menu': () => h('div') }]
+    ])('opens the details of a row from a button, which a keyboard reaches, %s', async (_, slots) => {
+        data.value = rowsOf(1);
+        await mountTable(
+            {},
+            {
+                slots: { ...slots, expanded: ({ row }) => h('em', `About ${row.original.displayName}`) },
+                options: { tableOptions: { getRowCanExpand: () => true } }
+            }
+        );
+        const button = wrapper.get('button.phone-row__expand');
+        expect(button.attributes()).toMatchObject({ 'aria-expanded': 'false', 'aria-label': 'mobile.table.details' });
+
+        await button.trigger('click');
+        expect(button.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.get('.phone-row__more').text()).toBe('About Friend 0');
+        await button.trigger('click');
+        expect(wrapper.find('.phone-row__more').exists()).toBe(false);
     });
 });

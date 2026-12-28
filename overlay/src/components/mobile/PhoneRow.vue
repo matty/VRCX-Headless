@@ -14,9 +14,18 @@
                         <Cell v-else :cell="cells[parts.time]" />
                     </span>
                 </div>
-                <div v-if="cells[parts.kind] || detailCell" class="phone-row__line">
+                <div v-if="cells[parts.kind] || detailCell || canExpand" class="phone-row__line">
                     <span v-if="cells[parts.kind]" class="phone-row__kind"><Cell :cell="cells[parts.kind]" /></span>
                     <span v-if="detailCell" class="phone-row__detail"><Cell :cell="detailCell" /></span>
+                    <button
+                        v-if="canExpand"
+                        type="button"
+                        class="phone-row__expand"
+                        :aria-label="t('mobile.table.details')"
+                        :aria-expanded="row.getIsExpanded()"
+                        @click.stop="row.toggleExpanded()">
+                        <ChevronDown class="size-4" aria-hidden="true" />
+                    </button>
                 </div>
                 <dl v-if="facts.length" class="phone-row__facts">
                     <div v-for="cell in facts" :key="cell.id">
@@ -35,7 +44,9 @@
 <script setup>
     /** One row of a phone's list: a picture, who and when, what happened, then whatever else the table shows. */
     import { computed, h } from 'vue';
+    import { ChevronDown } from 'lucide-vue-next';
     import { FlexRender } from '@tanstack/vue-table';
+    import { useI18n } from 'vue-i18n';
 
     import { formatDateFilter } from '../../shared/utils';
     import { hasFact, rowSubject } from './phoneRows';
@@ -49,9 +60,13 @@
         parts: { type: Object, required: true },
         /** Under a day's heading only the time is left to say. */
         isUnderDay: { type: Boolean, default: false },
+        /** It has details to open. */
+        canExpand: { type: Boolean, default: false },
         /** Tapping the row does something. */
         hasTap: { type: Boolean, default: false }
     });
+
+    const { t } = useI18n();
 
     /** What upstream's column draws for this row. */
     const Cell = ({ cell }) => h(FlexRender, { render: cell.column.columnDef.cell, props: cell.getContext() });

@@ -123,8 +123,11 @@
         padding: 0 8px;
     }
 
-    [data-ui='new'] [data-mobile='true'] [data-slot='sidebar-menu-sub'] {
+    /* A folder's pages stand in the same columns as the ones above. */
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='content'] [data-slot='sidebar-menu-sub'] {
+        margin: 0;
         padding: 8px 0 0;
+        border: 0;
     }
 
     /* A folder's heading runs across, over its own tiles. */
@@ -133,7 +136,7 @@
     }
 
     [data-ui='new'] [data-mobile='true'] .group\/collapsible > [data-sidebar='menu-button'] {
-        height: 40px;
+        height: 44px;
         margin-top: 4px;
         font-size: 13px;
     }
@@ -203,26 +206,23 @@
         color: var(--primary-foreground);
     }
 
-    /* Its foot stays in view while the pages scroll: the same tiles, and the server's beside upstream's own. */
+    /* Its foot stays in view while the pages scroll: what is not a page, as two columns of one-line rows, with the
+       server's beside upstream's own. */
     [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] {
+        display: grid;
         flex: none;
-        flex-direction: row;
-        gap: 6px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px 8px;
         padding: 6px 12px 8px;
         border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
     }
 
     [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] [data-sidebar='menu'] {
-        display: flex;
-        flex: 1 1 0;
-        flex-direction: row;
-        gap: 6px;
-        min-width: 0;
+        display: contents;
     }
 
-    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] li {
-        flex: 1 1 0;
-        min-width: 0;
+    [data-ui='new'] .phone-menu-server {
+        order: -1;
     }
 
     /* Manage, which has the settings, comes last, under the thumb. */
@@ -230,41 +230,49 @@
         order: 1;
     }
 
-    [data-ui='new'] .phone-menu-server {
-        flex: 0 0 calc((100% - 18px) / 4);
-        order: -1;
-        min-width: 0;
-    }
-
-    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] [data-sidebar='menu-button'],
-    [data-ui='new'] .phone-menu-server {
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] :is([data-sidebar='menu-button'], .phone-menu-server) {
         display: flex;
-        flex-direction: column;
         align-items: center;
         justify-content: flex-start;
-        gap: 6px;
+        gap: 10px;
         width: 100%;
-        height: 72px;
-        padding: 10px 2px 4px;
+        height: 48px;
+        margin: 0;
+        padding: 0 12px;
         border-radius: 10px;
-        font-size: 12px;
-        line-height: 1.2;
-        text-align: center;
-        white-space: normal;
+        color: var(--foreground);
+        font-size: 14px;
+        text-align: left;
+    }
+
+    /* Every icon in a box of one size, so the names start at one edge. */
+    [data-ui='new']
+        [data-mobile='true']
+        [data-sidebar='footer']
+        :is([data-sidebar='menu-button'] > :first-child, .phone-menu-server > svg) {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        font-size: 20px;
+    }
+
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] .ri-settings-3-line {
+        font-size: 20px;
+    }
+
+    [data-ui='new'] .phone-menu-server > svg {
+        padding: 1px;
     }
 
     [data-ui='new']
         [data-mobile='true']
         [data-sidebar='footer']
-        :is([data-sidebar='menu-button'] :is(i, svg), .phone-menu-server > svg) {
-        width: 24px;
-        height: 24px;
-        font-size: 22px;
-    }
-
-    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] [data-sidebar='menu-button'] > span:last-child {
-        overflow: visible;
-        white-space: normal;
+        :is([data-sidebar='menu-button'], .phone-menu-server)
+        > span:last-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     /* --- Friends: the list or the locations --- */
@@ -501,6 +509,27 @@
         color: var(--foreground);
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    /* Tapping the row opens its details too; the button says so, and is there for a keyboard. */
+    [data-ui='new'] .phone-row__expand {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: flex-end;
+        width: 40px;
+        height: 28px;
+        margin: -4px 0 -4px auto;
+        border-radius: 6px;
+        color: var(--muted-foreground);
+    }
+
+    [data-ui='new'] .phone-row__expand > svg {
+        transition: transform 150ms ease;
+    }
+
+    [data-ui='new'] .phone-row__expand[aria-expanded='true'] > svg {
+        transform: rotate(180deg);
     }
 
     [data-ui='new'] .phone-row__facts {

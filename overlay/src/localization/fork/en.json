@@ -44,6 +44,7 @@
             "locations": "Locations"
         },
         "table": {
+            "details": "Details",
             "sort": "Sort"
         },
         "server": "Server"
