@@ -29,6 +29,13 @@ function Test-Answer {
     try { (Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $false }
 }
 
+function Test-Access {
+    $others = Get-Item $place, "$place\data", "$place\logs", "$place\server.env", "$place\data\VRCX.sqlite3" |
+        ForEach-Object { (Get-Acl $_.FullName).Access.IdentityReference.Value } |
+        Where-Object { $_ -notin 'NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', "NT SERVICE\$service" }
+    if ($others) { Fail "Others can reach the database: $others" }
+}
+
 # What another user could have left: a folder of theirs, open to everyone, with settings that Setup must not load.
 New-Item -ItemType Directory "$place\data" | Out-Null
 Set-Content "$place\server.env" 'VRCX_SERVER_PORT=9999'
@@ -47,9 +54,7 @@ if ($listening.LocalAddress -ne '127.0.0.1') { Fail "/LOCAL listens on $($listen
 $details = Get-CimInstance Win32_Service -Filter "Name='$service'"
 if ($details.StartName -ne "NT SERVICE\$service") { Fail "The service runs as $($details.StartName)." }
 if ($details.StartMode -ne 'Auto') { Fail "The service's start mode is $($details.StartMode)." }
-$others = (Get-Acl "$place\data").Access.IdentityReference.Value |
-    Where-Object { $_ -notin 'NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', "NT SERVICE\$service" }
-if ($others) { Fail "Others can reach the database: $others" }
+Test-Access
 
 # Only administrators may change what administrators run or load.
 if ((Get-Acl "$place\server.env").Access | Where-Object { $_.IdentityReference -like '*\VRCXHeadlessServer' -and "$($_.FileSystemRights)" -match 'Write|Modify|FullControl' }) {
@@ -101,9 +106,12 @@ if (Get-ChildItem "$place\import") { Fail 'The copy to import was left.' }
 for ($i = 0; $i -lt 60 -and -not (Test-Answer); $i++) { Start-Sleep 1 }
 if (-not (Get-ChildItem "$place\data\backups" -Filter '*before-import*')) { Fail 'The import was not applied.' }
 
+icacls $place /grant '*S-1-1-0:(OI)(CI)F' /Q | Out-Null
+icacls "$place\data" /grant '*S-1-1-0:(OI)(CI)F' /Q | Out-Null
 # Over the running server, with settings that must not replace the ones there are.
 Install @('/NETWORK', '/PORT=9200')
 if (-not (Test-Answer)) { Fail 'The server does not answer after an update.' }
+Test-Access
 if (Test-Path "$place-moved-*") { Fail 'An update moved its own data away.' }
 if (-not (Get-ChildItem "$place\data\backups" -Filter '*before-import*')) { Fail 'An update lost the data.' }
 if ((Get-Service $service).Status -ne 'Running') { Fail 'The service does not run after an update.' }

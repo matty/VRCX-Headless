@@ -65,6 +65,38 @@ Page custom AccessPage AccessPageLeave
     Abort "${text}"
 !macroend
 
+; Every user may make a folder in ProgramData. Only one that belongs to the administrators (S-1-5-32-544) or Windows is
+; from an earlier Setup; in any other, neither the rights nor the settings can be trusted.
+; The commands here do without Get-Acl: Windows PowerShell can't load it when PowerShell 7 started Setup.
+!macro CheckOwner
+    StrCpy $IsForeign 0
+    ${If} ${FileExists} "$Place\*.*"
+        nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$ErrorActionPreference = $\'Stop$\'; $$owner = [IO.Directory]::GetAccessControl($\'$Place$\').GetOwner([Security.Principal.SecurityIdentifier]).Value; if ($$owner -eq $\'S-1-5-32-544$\' -or $$owner -eq $\'S-1-5-18$\') { exit 10 } else { exit 11 }"'
+        Pop $0
+        ${If} $0 == 11
+            StrCpy $IsForeign 1
+        ${ElseIf} $0 != 10
+            ; It may hold the user's data, so it stays as it is.
+            !insertmacro Fail "Setup could not check who owns $Place ($0). Nothing in it was changed."
+        ${EndIf}
+    ${EndIf}
+!macroend
+
+; Lets in administrators, Windows and, with `rights`, the service, and nobody else. It replaces the whole list: icacls
+; would keep what somebody else had been given.
+!macro Protect folder rights
+    CreateDirectory "${folder}"
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "${folder}" /setowner *S-1-5-32-544 /Q'
+    Pop $0
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$ErrorActionPreference = $\'Stop$\'; $$service = (New-Object Security.Principal.NTAccount $\'NT SERVICE\${SERVICE}$\').Translate([Security.Principal.SecurityIdentifier]).Value; $$list = New-Object Security.AccessControl.DirectorySecurity; $$list.SetSecurityDescriptorSddlForm($\'D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;${rights};;;$\' + $$service + $\')$\', $\'Access$\'); [IO.Directory]::SetAccessControl($\'${folder}$\', $$list)"'
+    Pop $0
+    ${If} $0 != 0
+        !insertmacro Fail "The folder ${folder} could not be protected ($0)."
+    ${EndIf}
+!macroend
+!define READ 0x1200a9
+!define MODIFY 0x1301bf
+
 !macro Places
     SetRegView 64
     SetShellVarContext all
@@ -78,20 +110,10 @@ Function .onInit
     ${AndIfNot} ${IsNativeARM64}
         !insertmacro Fail "This needs a 64-bit Windows."
     ${EndIf}
-    ; Every user may make a folder in ProgramData. Only one that belongs to the administrators (S-1-5-32-544) or Windows
-    ; is from an earlier Setup; in any other, neither the rights nor the settings can be trusted.
-    ${If} ${FileExists} "$Place\*.*"
-        ; Not Get-Acl: Windows PowerShell can't load it when PowerShell 7 started Setup.
-        nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$ErrorActionPreference = $\'Stop$\'; $$owner = [IO.Directory]::GetAccessControl($\'$Place$\').GetOwner([Security.Principal.SecurityIdentifier]).Value; if ($$owner -eq $\'S-1-5-32-544$\' -or $$owner -eq $\'S-1-5-18$\') { exit 10 } else { exit 11 }"'
-        Pop $0
-        ${If} $0 == 11
-            StrCpy $IsForeign 1
-        ${ElseIf} $0 != 10
-            ; It may hold the user's data, so it stays as it is.
-            !insertmacro Fail "Setup could not check who owns $Place ($0). Nothing was changed."
-        ${ElseIf} ${FileExists} "$Place\server.env"
-            StrCpy $IsUpdate 1
-        ${EndIf}
+    !insertmacro CheckOwner
+    ${If} $IsForeign != 1
+    ${AndIf} ${FileExists} "$Place\server.env"
+        StrCpy $IsUpdate 1
     ${EndIf}
 
     ; Without being told, a silent install is not reachable from other devices.
@@ -195,6 +217,7 @@ Section
 
     ; The database holds the VRChat session: administrators, Windows (S-1-5-18) and the service only. The service writes
     ; in its two folders but not beside them, where administrators keep the settings and files to import.
+    !insertmacro CheckOwner  ; Again: it may have been made since Setup was opened.
     ${If} $IsForeign == 1
         System::Call 'kernel32::GetTickCount() i .r0'
         DetailPrint "Moving a folder that another user made to $Place-moved-$0"
@@ -208,14 +231,7 @@ Section
     ${IfNot} ${FileExists} "$Place\*.*"
         StrCpy $2 1
     ${EndIf}
-    CreateDirectory "$Place"
-    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place" /setowner *S-1-5-32-544 /Q'
-    Pop $0
-    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F "NT SERVICE\${SERVICE}:(OI)(CI)RX" /Q'
-    Pop $0
-    ${If} $0 != 0
-        !insertmacro Fail "The data folder could not be protected ($0)."
-    ${EndIf}
+    !insertmacro Protect "$Place" ${READ}
     ; Nobody else can add anything from here on. What is in a new folder already was put there while it was open.
     ${If} $2 == 1
         ${If} ${FileExists} "$Place\data"
@@ -224,16 +240,8 @@ Section
             !insertmacro Fail "Another user wrote in $Place during Setup. Delete it and try again."
         ${EndIf}
     ${EndIf}
-    CreateDirectory "$Place\data"
-    CreateDirectory "$Place\logs"
-    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place\data" /grant:r "NT SERVICE\${SERVICE}:(OI)(CI)M" /Q'
-    Pop $0
-    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place\logs" /grant:r "NT SERVICE\${SERVICE}:(OI)(CI)M" /Q'
-    Pop $1
-    ${If} $0 != 0
-    ${OrIf} $1 != 0
-        !insertmacro Fail "The data folder could not be opened to the service."
-    ${EndIf}
+    !insertmacro Protect "$Place\data" ${MODIFY}
+    !insertmacro Protect "$Place\logs" ${MODIFY}
 
     ${IfNot} ${FileExists} "$Place\server.env"
         ; ANSI: Node reads a byte order mark as part of the first name.
