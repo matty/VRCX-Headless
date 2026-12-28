@@ -234,9 +234,8 @@ Section
     !insertmacro Protect "$Place" ${READ}
     ; Nobody else can add anything from here on. What is in a new folder already was put there while it was open.
     ${If} $2 == 1
-        ${If} ${FileExists} "$Place\data"
-        ${OrIf} ${FileExists} "$Place\logs"
-        ${OrIf} ${FileExists} "$Place\server.env"
+        ${DirState} "$Place" $0
+        ${If} $0 != 0
             !insertmacro Fail "Another user wrote in $Place during Setup. Delete it and try again."
         ${EndIf}
     ${EndIf}
