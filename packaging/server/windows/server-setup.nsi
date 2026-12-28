@@ -81,10 +81,14 @@ Function .onInit
     ; Every user may make a folder in ProgramData. Only one that belongs to the administrators (S-1-5-32-544) or Windows
     ; is from an earlier Setup; in any other, neither the rights nor the settings can be trusted.
     ${If} ${FileExists} "$Place\*.*"
-        nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "if ((Get-Acl -LiteralPath $\'$Place$\').GetOwner([Security.Principal.SecurityIdentifier]).Value -in $\'S-1-5-32-544$\', $\'S-1-5-18$\') { exit 10 }"'
+        ; Not Get-Acl: Windows PowerShell can't load it when PowerShell 7 started Setup.
+        nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$ErrorActionPreference = $\'Stop$\'; $$owner = [IO.Directory]::GetAccessControl($\'$Place$\').GetOwner([Security.Principal.SecurityIdentifier]).Value; if ($$owner -eq $\'S-1-5-32-544$\' -or $$owner -eq $\'S-1-5-18$\') { exit 10 } else { exit 11 }"'
         Pop $0
-        ${If} $0 != 10
+        ${If} $0 == 11
             StrCpy $IsForeign 1
+        ${ElseIf} $0 != 10
+            ; It may hold the user's data, so it stays as it is.
+            !insertmacro Fail "Setup could not check who owns $Place ($0). Nothing was changed."
         ${ElseIf} ${FileExists} "$Place\server.env"
             StrCpy $IsUpdate 1
         ${EndIf}

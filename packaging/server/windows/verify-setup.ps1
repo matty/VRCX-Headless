@@ -104,6 +104,8 @@ if (-not (Get-ChildItem "$place\data\backups" -Filter '*before-import*')) { Fail
 # Over the running server, with settings that must not replace the ones there are.
 Install @('/NETWORK', '/PORT=9200')
 if (-not (Test-Answer)) { Fail 'The server does not answer after an update.' }
+if (Test-Path "$place-moved-*") { Fail 'An update moved its own data away.' }
+if (-not (Get-ChildItem "$place\data\backups" -Filter '*before-import*')) { Fail 'An update lost the data.' }
 if ((Get-Service $service).Status -ne 'Running') { Fail 'The service does not run after an update.' }
 
 $entry = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\VRCX-Headless-Server'
