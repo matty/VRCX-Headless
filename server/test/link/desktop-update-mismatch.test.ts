@@ -10,12 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createLink } from '../../../shared/link/link.ts';
 import { createElectronTransport, type SyncEvent } from '../../../shared/link/transport-electron.ts';
-import { CLOSE_CODES } from '../../../shared/protocol/version.ts';
+import { CLOSE_CODES, PROTOCOL } from '../../../shared/protocol/version.ts';
 import { fakeActions, quietLog } from './fakes.ts';
 
 const { setRpcLink } = await import('../../../client-desktop/shims/agent-rpc.ts');
 const { buildDesktopLinkActions } = await import('../../../client-desktop/shims/link-actions.ts');
 const { updateService } = await import('../../../client-desktop/shims/update-service.ts');
+const { offerAppUpdate, RECHECK_MS } = await import('../../../client-desktop/shims/version-mismatch-prompt.ts');
 
 const ASSET = 'https://github.com/WentTheFox/VRCX-Headless/releases/download/v20261114.11.0/VRCX';
 const INFO = {
@@ -53,10 +54,10 @@ function fakeAgent() {
 
 async function linkOn(agent: ReturnType<typeof fakeAgent>) {
     (window as any).vrcxDesktopAgent = agent;
-    const { onProtocolMismatch } = buildDesktopLinkActions({ standIn: {} as any });
+    const { onProtocolMismatch, onServerVersion } = buildDesktopLinkActions({ standIn: {} as any });
     const link = createLink({
         transport: createElectronTransport(agent),
-        actions: fakeActions({ onProtocolMismatch }),
+        actions: fakeActions({ onProtocolMismatch, onServerVersion }),
         clientId: 'client-aaaa',
         log: quietLog
     });
@@ -133,6 +134,115 @@ describe('an app older than its server', () => {
         mismatch(agent, 'older');
         await vi.waitFor(() => expect(prompt()?.textContent).toContain(why));
         expect(prompt()?.textContent).not.toContain('Update and restart');
+    });
+});
+
+describe('a server of a newer release that speaks the same protocol', () => {
+    const text = () => prompt()?.textContent ?? '';
+    const press = (label: string) =>
+        [...document.querySelectorAll('button')].find((node) => node.textContent === label)?.click();
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+    let agent: ReturnType<typeof fakeAgent>;
+    let link: Awaited<ReturnType<typeof linkOn>>;
+
+    /** The server (re)starts on `serverVersion`, and the link connects to it. */
+    async function serverRuns(serverVersion: string) {
+        if (link.state === 'connected') {
+            agent.emit({ type: 'close', query: agent.connects.at(-1), code: CLOSE_CODES.shuttingDown, reason: '' });
+            await vi.advanceTimersByTimeAsync(2000);
+        }
+        agent.emit({ type: 'open', query: agent.connects.at(-1) });
+        const hello = { t: 'hello', protocol: PROTOCOL, epoch: 'e', seq: 0, resumed: false, server: 'test' };
+        agent.emit({ type: 'message', data: JSON.stringify({ ...hello, serverVersion }) });
+        await settle();
+    }
+
+    beforeEach(async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        document.body.innerHTML = '<div id="root"></div>';
+        agent = fakeAgent();
+        link = await linkOn(agent);
+    });
+
+    afterEach(async () => {
+        vi.useRealTimers();
+        // The module outlives the test: no server is connected for the next one.
+        await offerAppUpdate('');
+    });
+
+    it('asks when the server is updated while the app is open, and not before', async () => {
+        await serverRuns('20261114.10');
+        expect(prompt()).toBeNull();
+        await serverRuns('20261114.11');
+        expect(text()).toContain('Update VRCX to match your server');
+        expect(text()).toContain('Version 20261114.11.0 is ready to install.');
+        expect(await updateService.linkIsBack()).toBe(false);
+    });
+
+    it('leaves the app working when put off, and asks again for the next version only', async () => {
+        await serverRuns('20261114.12');
+        press('Not now');
+        expect(prompt()).toBeNull();
+        expect(document.getElementById('root')?.hasAttribute('inert')).toBe(false);
+        expect(link.state).toBe('connected');
+        await serverRuns('20261114.12');
+        expect(prompt()).toBeNull();
+        await serverRuns('20261114.13');
+        expect(prompt()).not.toBeNull();
+    });
+
+    it('finds the update by itself once its release is out', async () => {
+        agent.getServerUpdateInfo.mockResolvedValue({ ok: true, result: { ...INFO, release: null } });
+        await serverRuns('20261114.14');
+        expect(text()).toContain('found no published release');
+        await vi.advanceTimersByTimeAsync(RECHECK_MS);
+        expect(text()).toContain('found no published release');
+        agent.getServerUpdateInfo.mockResolvedValue({ ok: true, result: INFO });
+        await vi.advanceTimersByTimeAsync(RECHECK_MS);
+        expect(text()).toContain('is ready to install.');
+    });
+
+    it('can no longer be put off once the protocols differ', async () => {
+        await serverRuns('20261114.15');
+        expect(text()).toContain('Not now');
+        const reason = JSON.stringify({ client: 'older', serverVersion: '20261114.16' });
+        agent.emit({ type: 'close', query: agent.connects.at(-1), code: CLOSE_CODES.protocol, reason });
+        await settle();
+        expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+        expect(text()).toContain('Update VRCX to continue');
+        expect(text()).toContain('20261114.16');
+        expect(text()).not.toContain('Not now');
+        expect(text()).toContain('Sign out of this server');
+    });
+
+    it.each([
+        ['the same protocol', () => serverRuns('20261114.19')],
+        [
+            'another protocol',
+            async () => {
+                const reason = JSON.stringify({ client: 'older', serverVersion: '20261114.19' });
+                agent.emit({ type: 'close', query: agent.connects.at(-1), code: CLOSE_CODES.protocol, reason });
+                await settle();
+            }
+        ]
+    ])('offers the release of the server as it is now, updated again on %s', async (_name, updateAgain) => {
+        const lookup = Promise.withResolvers<any>();
+        agent.getServerUpdateInfo.mockReturnValueOnce(lookup.promise);
+        await serverRuns('20261114.18');
+        const release = { ...INFO.release, tag: 'v20261114.19.0' };
+        agent.getServerUpdateInfo.mockResolvedValue({ ok: true, result: { ...INFO, release } });
+        await updateAgain();
+        expect(text()).toContain('Version 20261114.19.0 is ready to install.');
+        // The answer for the version before comes too late to count.
+        lookup.resolve({ ok: true, result: INFO });
+        await settle();
+        expect(text()).toContain('Version 20261114.19.0 is ready to install.');
+    });
+
+    it('says nothing in a build without a version', async () => {
+        vi.stubGlobal('AppApi', { GetVersion: async () => 'VRCX Nightly Build' });
+        await serverRuns('20261114.17');
+        expect(prompt()).toBeNull();
     });
 });
 

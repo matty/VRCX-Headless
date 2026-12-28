@@ -46,6 +46,11 @@ import type { ServerUpdate } from '../../shared/protocol/update-info.ts';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 /** How soon a lookup that failed is tried again. */
 const FAILED_RETRY_MS = 60_000;
+/**
+ * How soon GitHub is asked again when it has no release of this server's MINOR. The container image can be out before
+ * the release is, and the apps of a server updated in between are waiting for it to update themselves.
+ */
+const UNPUBLISHED_RETRY_MS = 2 * 60_000;
 
 export const DEFAULT_FORK_REPO = 'WentTheFox/VRCX-Headless';
 const MAX_CACHED_REPOS = 20;
@@ -330,6 +335,9 @@ export async function getUpdateInfo({ force = false }: { force?: boolean } = {})
         try {
             const { release, newest } = await findReleases(repoSlug, prefix);
             found.release = release && normalizeRelease(release);
+            if (!release) {
+                found.retryAt = Date.now() + UNPUBLISHED_RETRY_MS;
+            }
             found.newest = newest && {
                 version: versionOfTag(newest.tag_name),
                 url: newest.html_url,

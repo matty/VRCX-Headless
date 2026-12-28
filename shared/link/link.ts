@@ -270,6 +270,7 @@ export function createLink({
         }
         setState('connected');
         actions.setPipelineConnected(true);
+        actions.onServerVersion(hello.serverVersion);
         // Changes whose outcome was unknown when their retries ran out are settled now the server is back.
         rpcEngine.onConnected();
         // A first connection before sign-in needs nothing: the sign-in loads the state.

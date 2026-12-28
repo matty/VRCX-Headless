@@ -157,10 +157,25 @@ test('a server updated while the app is open asks for the update there and then'
     test.setTimeout(240_000);
     const desktop = await open(page, { version: OLDER.version });
     await expect(page.getByText(FRIEND.displayName).first()).toBeVisible({ timeout: 30_000 });
+    // One of the app's own dialogs is open under it, which must not keep it from being used.
+    await expect(page.getByText('Welcome to VRCX')).toBeVisible();
     desktop.speakProtocol(OLDER.protocol);
     server = await restartServer(server, RELEASED);
     await expect(prompt(page)).toHaveAccessibleName('Update VRCX to continue', { timeout: 60_000 });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Update and restart' }).click();
+    await expect.poll(() => desktop.restarts).toEqual([true]);
+});
+
+test('a server of a newer release with the same protocol asks too, and can be put off', async ({ page }) => {
+    const desktop = await open(page, { version: OLDER.version });
+    await expect(prompt(page)).toHaveAccessibleName('Update VRCX to match your server', { timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Update and restart' })).toBeVisible();
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(prompt(page)).toHaveCount(0);
+    await expect(page.getByText(FRIEND.displayName).first()).toBeVisible({ timeout: 30_000 });
+    expect(downloads(desktop)).toEqual([]);
 });
 
 test('an older app whose release is not published says so', async ({ page }) => {
