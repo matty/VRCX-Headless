@@ -28,9 +28,14 @@ exit /b 0
 
 :server
 rem The service runs the command, with its own rights: its code may have come from an update, which it can change.
-sc query %NAME% | find "RUNNING" >nul || net start %NAME% >nul
+rem One that was stopped is stopped again afterwards.
+set "STARTED="
+sc query %NAME% | find "RUNNING" >nul || set "STARTED=1"
+if defined STARTED net start %NAME% >nul
 "%ROOT%node.exe" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning "%ROOT%app\server\src\bootstrap\command.ts" %*
-exit /b %ERRORLEVEL%
+set "CODE=%ERRORLEVEL%"
+if defined STARTED net stop %NAME% >nul
+exit /b %CODE%
 
 :restart_if_running
 sc query %NAME% | find "RUNNING" >nul || exit /b 0

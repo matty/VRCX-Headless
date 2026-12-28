@@ -62,6 +62,8 @@ let stopping = false;
 /** The version that was downloaded and waits for the old server to stop. */
 let next: string | null = null;
 let installing = false;
+/** Settles when the command that the server was stopped for has ended. */
+let holding: Promise<void> | null = null;
 
 function stop(signal: NodeJS.Signals) {
     stopping = true;
@@ -135,6 +137,50 @@ function createDatabase(): Promise<number> {
         migrate.once('error', () => resolve(1));
         migrate.once('exit', (code) => resolve(code ?? 1));
     });
+}
+
+/** Commands that refuse to run beside a server. */
+const NEEDS_NO_SERVER = new Set(['migrate', 'reset-activity-cache']);
+
+/** Runs a command for `command-channel.ts`, with the server stopped while one that needs that runs. */
+async function runForWindow(argv: string[]): Promise<ChildProcess> {
+    const start = () => spawnCli(commandRoot(), argv, ['ignore', 'pipe', 'pipe', 'ipc'], { [REMOTE_PROMPTS_ENV]: '1' });
+    if (!NEEDS_NO_SERVER.has(commandOf(argv))) {
+        return start();
+    }
+    const server = child;
+    if (
+        holding !== null ||
+        installing ||
+        next !== null ||
+        stopping ||
+        !server ||
+        server.exitCode !== null ||
+        readState().trial
+    ) {
+        throw new Error('The server is starting, stopping or being updated. Try again in a minute.');
+    }
+    let release: () => void;
+    holding = new Promise((resolve) => {
+        release = () => {
+            holding = null;
+            resolve();
+        };
+    });
+    const stopped = new Promise((resolve) => server.once('exit', resolve));
+    const limit = setTimeout(() => server.kill('SIGKILL'), STOP_LIMIT_MS);
+    askToStop(server);
+    await stopped;
+    clearTimeout(limit);
+    try {
+        const command = start();
+        command.once('error', release);
+        command.once('exit', release);
+        return command;
+    } catch (err) {
+        release();
+        throw err;
+    }
 }
 
 function databasePath(): string {
@@ -339,9 +385,7 @@ async function main(): Promise<number> {
         if (created !== 0) {
             return created;
         }
-        openCommandChannel((argv) =>
-            spawnCli(commandRoot(), argv, ['ignore', 'pipe', 'pipe', 'ipc'], { [REMOTE_PROMPTS_ENV]: '1' })
-        );
+        openCommandChannel(runForWindow);
     }
     for (;;) {
         if (stopping) {
@@ -356,7 +400,11 @@ async function main(): Promise<number> {
             // oxlint-disable-next-line eslint/no-await-in-loop -- one server at a time
             code = afterExit((await runServer(chooseRoot(state), { failed: state.failed })).code);
         }
-        if (code !== null) {
+        if (holding !== null) {
+            // Stopped for a command, whatever its exit code; a stop of the service is seen above.
+            // oxlint-disable-next-line eslint/no-await-in-loop -- the server starts again after the command
+            await holding;
+        } else if (code !== null) {
             return code;
         }
     }

@@ -28,6 +28,10 @@ const behaviour = fs.readFileSync(path.join(root, 'behaviour'), 'utf8');
 const version = fs.readFileSync(path.join(root, 'server', 'VERSION'), 'utf8');
 fs.appendFileSync(data + '/runs', version + ' ' + process.argv.slice(2).join(' ') + '\\n');
 if (process.argv[2] === 'migrate') {
+    try {
+        process.kill(Number(fs.readFileSync(data + '/pid', 'utf8')), 0);
+        console.log('a server runs');
+    } catch {}
     fs.writeFileSync(data + '/VRCX.sqlite3', 'created');
     process.exit(0);
 }
@@ -394,6 +398,14 @@ describe.skipIf(process.platform === 'win32')('commands that the service runs fo
 
         await stop();
         expect(existsSync(at('command-channel.json'))).toBe(false);
+    });
+
+    it('stops the server for a command that needs the database for itself, and starts it again', async () => {
+        await startService();
+        await until(() => expect(runs()).toEqual(['28.0 serve']));
+        await until(() => expect(read('pid')).toBeTruthy());
+        expect(await command(['migrate'])).toEqual({ code: 0, shown: '' });
+        await until(() => expect(runs()).toEqual(['28.0 serve', '28.0 migrate', '28.0 serve']));
     });
 
     it('hands over a copy of a file to import, and removes it', async () => {

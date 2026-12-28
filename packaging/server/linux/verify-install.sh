@@ -56,7 +56,7 @@ as_admin cat "$data/VRCX.sqlite3" >"$private/mine.sqlite3"
 "$server" import "$private/mine.sqlite3" || fail 'import does not work'
 rm -rf "$private"
 wait_for_answer
-"$server" logs --no-pager -n 1000 | grep -i 'import' >/dev/null || fail 'the import was not applied'
+[ -n "$(as_admin find "$data/backups" -name '*before-import*')" ] || fail 'the import was not applied'
 as_admin test ! -e "$data/import-copy.sqlite3" || fail 'the copy to import was left'
 [ -z "$(as_admin find "$data" -user root ! -user "$(id -un)")" ] || fail 'root wrote in the data folder'
 

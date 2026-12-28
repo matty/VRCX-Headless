@@ -29,7 +29,16 @@ function Test-Answer {
     try { (Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $false }
 }
 
+# What another user could have left: a folder of theirs, open to everyone, with settings that Setup must not load.
+New-Item -ItemType Directory "$place\data" | Out-Null
+Set-Content "$place\server.env" 'VRCX_SERVER_PORT=9999'
+icacls $place /grant '*S-1-1-0:(OI)(CI)F' /T /Q | Out-Null
+icacls $place /setowner '*S-1-5-32-545' /T /Q | Out-Null
+
 Install @('/LOCAL', "/PORT=$port")
+$moved = @(Get-Item "$place-moved-*")
+if ($moved.Count -ne 1) { Fail 'The folder of another user was not moved away.' }
+Remove-Item -Recurse -Force $moved
 if (-not (Test-Answer)) { Fail 'The server does not answer.' }
 if ((Get-Content "$program\url" -Raw).Trim() -ne "http://127.0.0.1:$port") { Fail 'Setup left the wrong address.' }
 $listening = Get-NetTCPConnection -State Listen -LocalPort $port
@@ -70,8 +79,17 @@ Set-Content "$folder\run.cmd" @(
 $shown = (& "$folder\run.cmd" | Out-String).Trim()
 if ($shown -ne "In $program with import `"C:\a b.sqlite3`"") { Fail "Elevating would run: $shown" }
 
+# Needs the database for itself, so the service stops its server for it and starts it again.
+& "$program\vrcx-headless.cmd" reset-activity-cache
+if ($LASTEXITCODE -ne 0) { Fail "reset-activity-cache exited with $LASTEXITCODE." }
+for ($i = 0; $i -lt 60 -and -not (Test-Answer); $i++) { Start-Sleep 1 }
+if (-not (Test-Answer)) { Fail 'The server does not answer after a maintenance command.' }
+
 & "$program\vrcx-headless.cmd" stop
 if (-not (Select-String -Path $log -SimpleMatch 'Shutting down (' -Quiet)) { Fail 'The server was killed, not stopped.' }
+& "$program\vrcx-headless.cmd" migrate
+if ($LASTEXITCODE -ne 0) { Fail "migrate exited with $LASTEXITCODE." }
+if ((Get-Service $service).Status -ne 'Stopped') { Fail 'A command left a stopped server running.' }
 & "$program\vrcx-headless.cmd" start
 
 # A file in a folder the service can't open.

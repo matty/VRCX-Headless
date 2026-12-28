@@ -67,8 +67,10 @@ export function readLines(socket: Socket, onValue: (value: any) => void, maxLine
 
 export const sendLine = (socket: Socket, value: ToWindow | FromWindow) => socket.write(`${JSON.stringify(value)}\n`);
 
-/** @param run Starts a command with its output piped and an IPC channel */
-export function openCommandChannel(run: (args: string[]) => ChildProcess): void {
+/** Starts a command with its output piped and an IPC channel. */
+type Run = (args: string[]) => Promise<ChildProcess>;
+
+export function openCommandChannel(run: Run): void {
     const secret = newNonce();
     const server = createServer((socket) => serveWindow(socket, secret, run));
     // Commands are not worth the server.
@@ -81,9 +83,10 @@ export function openCommandChannel(run: (args: string[]) => ChildProcess): void 
     server.unref();
 }
 
-function serveWindow(socket: Socket, secret: string, run: (args: string[]) => ChildProcess): void {
+function serveWindow(socket: Socket, secret: string, run: Run): void {
     const nonce = newNonce();
     let command: ChildProcess | null = null;
+    let asked = false;
     const limit = setTimeout(() => socket.destroy(), AUTHENTICATE_LIMIT_MS);
     socket.on('error', () => {});
     socket.on('close', () => {
@@ -93,22 +96,37 @@ function serveWindow(socket: Socket, secret: string, run: (args: string[]) => Ch
     readLines(
         socket,
         (value) => {
-            if (command) {
-                if (command.connected) {
+            if (asked) {
+                if (command?.connected) {
                     command.send({ type: 'answer', answer: typeof value.answer === 'string' ? value.answer : null });
                 }
             } else if (typeof value.nonce === 'string') {
                 sendLine(socket, { nonce, proof: proofOf(secret, 'service', value.nonce) });
             } else if (isProof(value.proof, proofOf(secret, 'window', nonce)) && Array.isArray(value.args)) {
                 clearTimeout(limit);
-                command = run(value.args.map(String));
-                relay(command, socket);
+                asked = true;
+                run(value.args.map(String)).then(
+                    (started) => {
+                        command = started;
+                        relay(started, socket);
+                        if (socket.destroyed) {
+                            started.kill();
+                        }
+                    },
+                    (err) => fail(socket, err)
+                );
             } else {
                 socket.destroy();
             }
         },
         MAX_LINE
     );
+}
+
+function fail(socket: Socket, err: Error): void {
+    sendLine(socket, { type: 'output', to: 'stderr', text: `${err.message}\n` });
+    sendLine(socket, { type: 'exit', code: 1 });
+    socket.end();
 }
 
 function relay(command: ChildProcess, socket: Socket): void {
@@ -121,12 +139,11 @@ function relay(command: ChildProcess, socket: Socket): void {
         }
     });
     const end = (code: number | null) => {
-        sendLine(socket, { type: 'exit', code: code ?? 1 });
-        socket.end();
+        if (socket.writable) {
+            sendLine(socket, { type: 'exit', code: code ?? 1 });
+            socket.end();
+        }
     };
-    command.once('error', (err) => {
-        sendLine(socket, { type: 'output', to: 'stderr', text: `${err.message}\n` });
-        end(1);
-    });
+    command.once('error', (err) => fail(socket, err));
     command.once('close', end);
 }

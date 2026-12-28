@@ -34,6 +34,7 @@ Var Place      ; ProgramData\VRCX-Headless-Server: settings, data and logs
 Var Host
 Var Port
 Var IsUpdate
+Var IsForeign  ; The folder in $Place was made by someone who is no administrator
 Var RadioNetwork
 
 !define MUI_ICON "${ICON}"
@@ -77,8 +78,16 @@ Function .onInit
     ${AndIfNot} ${IsNativeARM64}
         !insertmacro Fail "This needs a 64-bit Windows."
     ${EndIf}
-    ${If} ${FileExists} "$Place\server.env"
-        StrCpy $IsUpdate 1
+    ; Every user may make a folder in ProgramData. Only one that belongs to the administrators (S-1-5-32-544) or Windows
+    ; is from an earlier Setup; in any other, neither the rights nor the settings can be trusted.
+    ${If} ${FileExists} "$Place\*.*"
+        nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "if ((Get-Acl -LiteralPath $\'$Place$\').GetOwner([Security.Principal.SecurityIdentifier]).Value -in $\'S-1-5-32-544$\', $\'S-1-5-18$\') { exit 10 }"'
+        Pop $0
+        ${If} $0 != 10
+            StrCpy $IsForeign 1
+        ${ElseIf} ${FileExists} "$Place\server.env"
+            StrCpy $IsUpdate 1
+        ${EndIf}
     ${EndIf}
 
     ; Without being told, a silent install is not reachable from other devices.
@@ -182,15 +191,37 @@ Section
 
     ; The database holds the VRChat session: administrators, Windows (S-1-5-18) and the service only. The service writes
     ; in its two folders but not beside them, where administrators keep the settings and files to import.
-    CreateDirectory "$Place\data"
-    CreateDirectory "$Place\logs"
-    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place" /setowner *S-1-5-32-544 /T /C /Q'
+    ${If} $IsForeign == 1
+        System::Call 'kernel32::GetTickCount() i .r0'
+        DetailPrint "Moving a folder that another user made to $Place-moved-$0"
+        ClearErrors
+        Rename "$Place" "$Place-moved-$0"
+        ${If} ${Errors}
+            !insertmacro Fail "Another user made the folder $Place, and it could not be moved. Delete it and try again."
+        ${EndIf}
+    ${EndIf}
+    StrCpy $2 0
+    ${IfNot} ${FileExists} "$Place\*.*"
+        StrCpy $2 1
+    ${EndIf}
+    CreateDirectory "$Place"
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place" /setowner *S-1-5-32-544 /Q'
     Pop $0
     nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F "NT SERVICE\${SERVICE}:(OI)(CI)RX" /Q'
     Pop $0
     ${If} $0 != 0
         !insertmacro Fail "The data folder could not be protected ($0)."
     ${EndIf}
+    ; Nobody else can add anything from here on. What is in a new folder already was put there while it was open.
+    ${If} $2 == 1
+        ${If} ${FileExists} "$Place\data"
+        ${OrIf} ${FileExists} "$Place\logs"
+        ${OrIf} ${FileExists} "$Place\server.env"
+            !insertmacro Fail "Another user wrote in $Place during Setup. Delete it and try again."
+        ${EndIf}
+    ${EndIf}
+    CreateDirectory "$Place\data"
+    CreateDirectory "$Place\logs"
     nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place\data" /grant:r "NT SERVICE\${SERVICE}:(OI)(CI)M" /Q'
     Pop $0
     nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place\logs" /grant:r "NT SERVICE\${SERVICE}:(OI)(CI)M" /Q'
