@@ -1,14 +1,13 @@
 /**
  * Interactive stdin prompts for the login CLI.
  *
- * Kept dependency-free. Password input is masked by overriding readline's
- * `_writeToOutput`, which is the conventional way to do this in Node. It needs
- * a TTY, so non-interactive use (piped stdin, `docker run` without `-it`) falls
- * back to an unmasked read rather than hanging. With no input left to read
- * (stdin closed, Ctrl-D or Ctrl-C at the prompt) a prompt rejects, so the
- * command fails instead of waiting for an answer that cannot come.
+ * Kept dependency-free. Password input is hidden by giving readline an output that drops what comes after the prompt.
+ * Hiding needs a TTY, so non-interactive use (piped stdin, `docker run` without `-it`) falls back to an unmasked read
+ * rather than hanging. With no input left to read (stdin closed, Ctrl-D or Ctrl-C at the prompt) a prompt rejects, so
+ * the command fails instead of waiting for an answer that cannot come.
  */
 import readline from 'node:readline/promises';
+import { Writable } from 'node:stream';
 
 function noInput(question: string): Error {
     return new Error(
@@ -46,21 +45,23 @@ export async function askHidden(question: string): Promise<string> {
         return ask(question);
     }
 
-    const rl = readline.createInterface({
-        input: process.stdin,
-        output: process.stdout,
-        terminal: true
-    });
-
-    // Echo the prompt itself, swallow everything typed after it.
-    (rl as any)._writeToOutput = (chunk) => {
-        if (chunk.includes(question)) {
-            (rl as any).output.write(question);
+    // readline echoes what is typed to its output. Overriding its own echo is not enough: it depends on Node's internals.
+    let hidden = false;
+    const output = new Writable({
+        write(chunk, _encoding, done) {
+            if (!hidden) {
+                process.stdout.write(chunk);
+            }
+            done();
         }
-    };
+    });
+    const rl = readline.createInterface({ input: process.stdin, output, terminal: true });
 
     try {
-        return (await answerTo(rl, question)).trim();
+        const answer = answerTo(rl, question);
+        // The prompt itself has been written.
+        hidden = true;
+        return (await answer).trim();
     } finally {
         rl.close();
         process.stdout.write('\n');

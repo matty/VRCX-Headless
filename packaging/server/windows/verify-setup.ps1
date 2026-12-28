@@ -1,0 +1,64 @@
+# CI's check of the server's Setup: installs, updates and removes the server silently, as the desktop app does.
+param(
+    [Parameter(Mandatory = $true)][string]$Setup,
+    [Parameter(Mandatory = $true)][string]$Version
+)
+
+$ErrorActionPreference = 'Stop'
+$service = 'VRCXHeadlessServer'
+$port = 9123
+$program = Join-Path $env:ProgramFiles 'VRCX-Headless-Server'
+$place = Join-Path $env:ProgramData 'VRCX-Headless-Server'
+$log = Join-Path $place 'logs\vrcx-headless-service.out.log'
+
+function Fail([string]$Text) {
+    if (Test-Path "$place\logs") {
+        Get-ChildItem "$place\logs" | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+    }
+    throw $Text
+}
+
+function Install([string[]]$Options) {
+    $process = Start-Process -FilePath $Setup -ArgumentList (@('/S') + $Options) -PassThru
+    if (-not $process.WaitForExit(300000)) { Fail 'Setup did not end.' }
+    if ($process.ExitCode -ne 0) { Fail "Setup exited with $($process.ExitCode)." }
+}
+
+function Test-Answer {
+    try { (Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $false }
+}
+
+Install @('/LOCAL', "/PORT=$port")
+if (-not (Test-Answer)) { Fail 'The server does not answer.' }
+if ((Get-Content "$program\url" -Raw).Trim() -ne "http://127.0.0.1:$port") { Fail 'Setup left the wrong address.' }
+$listening = Get-NetTCPConnection -State Listen -LocalPort $port
+if ($listening.LocalAddress -ne '127.0.0.1') { Fail "/LOCAL listens on $($listening.LocalAddress)." }
+
+$details = Get-CimInstance Win32_Service -Filter "Name='$service'"
+if ($details.StartName -ne "NT SERVICE\$service") { Fail "The service runs as $($details.StartName)." }
+if ($details.StartMode -ne 'Auto') { Fail "The service's start mode is $($details.StartMode)." }
+$others = (Get-Acl "$place\data").Access.IdentityReference.Value |
+    Where-Object { $_ -notin 'NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', "NT SERVICE\$service" }
+if ($others) { Fail "Others can reach the database: $others" }
+
+& "$program\vrcx-headless.cmd" info
+if ($LASTEXITCODE -ne 0) { Fail "info exited with $LASTEXITCODE." }
+
+& "$program\vrcx-headless.cmd" stop
+if (-not (Select-String -Path $log -SimpleMatch 'Shutting down (' -Quiet)) { Fail 'The server was killed, not stopped.' }
+& "$program\vrcx-headless.cmd" start
+
+# Over the running server, with settings that must not replace the ones there are.
+Install @('/NETWORK', '/PORT=9200')
+if (-not (Test-Answer)) { Fail 'The server does not answer after an update.' }
+if ((Get-Service $service).Status -ne 'Running') { Fail 'The service does not run after an update.' }
+
+$entry = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\VRCX-Headless-Server'
+if ($entry.DisplayVersion -ne $Version) { Fail "Windows lists version $($entry.DisplayVersion)." }
+
+# `_?=` keeps the uninstaller in this process, so its end can be waited for.
+Start-Process -FilePath "$program\uninstall.exe" -ArgumentList '/S', "_?=$program" -Wait
+if (Get-Service $service -ErrorAction SilentlyContinue) { Fail 'The service is still there.' }
+if (Test-Path "$program\app") { Fail 'The program is still there.' }
+if (-not (Test-Path "$place\data\VRCX.sqlite3")) { Fail 'Removing the server deleted the data.' }
+Write-Host 'The Windows Setup works.'

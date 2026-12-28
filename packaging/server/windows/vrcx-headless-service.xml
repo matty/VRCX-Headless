@@ -1,0 +1,22 @@
+<!-- The Windows service, run by WinSW (vrcx-headless-service.exe). Replaced by every Setup: settings belong in
+     %ProgramData%\VRCX-Headless-Server\server.env. Setup gives the service an account of its own. -->
+<service>
+    <id>VRCXHeadlessServer</id>
+    <name>VRCX-Headless Server</name>
+    <description>Stays signed in to VRChat, records your history and serves the VRCX clients.</description>
+    <env name="VRCX_DATA_DIR" value="%ProgramData%\VRCX-Headless-Server\data" />
+    <env name="NODE_ENV" value="production" />
+    <env name="NODE_USE_ENV_PROXY" value="1" />
+    <executable>%BASE%\node.exe</executable>
+    <arguments>--env-file-if-exists="%ProgramData%\VRCX-Headless-Server\server.env" --max-semi-space-size=1 --max-old-space-size=64 --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning "%BASE%\app\server\src\bootstrap\main.ts" serve</arguments>
+    <logpath>%ProgramData%\VRCX-Headless-Server\logs</logpath>
+    <log mode="roll-by-size">
+        <sizeThreshold>5120</sizeThreshold>
+        <keepFiles>3</keepFiles>
+    </log>
+    <!-- Ctrl+C first, which the launcher answers by letting the server write what is queued. -->
+    <stopparentprocessfirst>true</stopparentprocessfirst>
+    <stoptimeout>45 sec</stoptimeout>
+    <onfailure action="restart" delay="10 sec" />
+    <resetfailure>1 hour</resetfailure>
+</service>

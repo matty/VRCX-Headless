@@ -29,7 +29,13 @@ fs.appendFileSync(data + '/runs', version + ' ' + process.argv.slice(2).join(' '
 if (!process.argv.includes('serve')) process.exit(3);
 fs.writeFileSync(data + '/pid', String(process.pid));
 fs.writeFileSync(data + '/failure', process.env.VRCX_SELF_UPDATE_CHILD);
-process.on('message', (m) => fs.writeFileSync(data + '/failure', JSON.stringify(m.failure)));
+process.on('message', (m) => {
+    if (m.type === 'stop') {
+        fs.writeFileSync(data + '/asked-to-stop', version);
+        process.exit(0);
+    }
+    fs.writeFileSync(data + '/failure', JSON.stringify(m.failure));
+});
 if (behaviour !== 'starts') {
     fs.writeFileSync(data + '/VRCX.sqlite3', 'migrated');
     fs.writeFileSync(data + '/VRCX.sqlite3-wal', 'migrated');
@@ -154,7 +160,7 @@ afterEach(async () => {
     rmSync(dir, { recursive: true, force: true });
 });
 
-// A child gets no SIGTERM on Windows, and the bootstrap runs only in the container.
+// A child gets no SIGTERM on Windows.
 describe.skipIf(process.platform === 'win32')('a server that updates itself', () => {
     it('installs the version asked for, keeps it across restarts, and gives way to a newer image', async () => {
         publish(NEW, 'starts');
@@ -196,6 +202,19 @@ describe.skipIf(process.platform === 'win32')('a server that updates itself', ()
         await until(() => expect(JSON.parse(read('failure'))).toMatchObject({ version: NEW, reason: 'rolledBack' }));
         expect(installed()).toEqual([]);
         expect(read('VRCX.sqlite3.before-update')).toBeNull();
+    });
+
+    it('asks the server to stop instead of ending it on Windows, for an update and at the end', async () => {
+        const windows = path.join(dir, 'windows.mjs');
+        writeFileSync(windows, "Object.defineProperty(process, 'platform', { value: 'win32' });");
+        publish(NEW, 'starts');
+        start(['serve'], { NODE_OPTIONS: `--import=${GITHUB_RELEASES} --import=${windows}` });
+        await until(() => expect(runs()).toEqual(['28.0 serve']));
+        writeFileSync(at('ask'), NEW);
+        await until(() => expect(state()).toEqual({ current: NEW }));
+        expect(read('asked-to-stop')).toBe('28.0');
+        expect(await stop()).toBe(0);
+        expect(read('asked-to-stop')).toBe('29.0');
     });
 
     it.each([

@@ -1,6 +1,7 @@
 /**
- * The container's first process when `VRCX_SELF_UPDATE=1` (`server/docker-entrypoint.sh`): runs the server as its
- * child and, when the app asks for an update, replaces it with the new version.
+ * The container's first process when `VRCX_SELF_UPDATE=1` (`server/docker-entrypoint.sh`), and what a server installed
+ * without Docker always runs (`packaging/server/`): runs the server as its child and, when the app asks for an update,
+ * replaces it with the new version. "The image" below is then what the installer put on disk.
  *
  * An update: download and check the release's archive while the old server runs; stop it as `docker stop` would; copy
  * the database; start the new version. Once it reports that it started, it is the current version and the copy goes. If
@@ -62,7 +63,16 @@ let installing = false;
 
 function stop(signal: NodeJS.Signals) {
     stopping = true;
-    child?.kill(signal);
+    askToStop(child, signal);
+}
+
+/** Lets `server` write what is queued. `kill` on Windows ends a process at once, whatever the signal. */
+function askToStop(server: ChildProcess | null, signal: NodeJS.Signals = 'SIGTERM') {
+    if (process.platform !== 'win32') {
+        server?.kill(signal);
+    } else if (server?.connected) {
+        server.send({ type: 'stop' }, () => {});
+    }
 }
 
 function forwardSignals() {
@@ -124,7 +134,7 @@ async function prepare(version: string, running: ChildProcess, runningVersion: s
     }
     say(`Version ${version} is ready; stopping ${runningVersion}.`);
     next = version;
-    running.kill('SIGTERM');
+    askToStop(running);
 }
 
 async function install(version: string, runningVersion: string): Promise<FailedUpdate | null> {
@@ -176,7 +186,7 @@ function runServer(
             onStarted &&
             setTimeout(() => {
                 say('It has not started in time; stopping it.');
-                running.kill('SIGTERM');
+                askToStop(running);
                 setTimeout(() => running.kill('SIGKILL'), STOP_LIMIT_MS).unref();
             }, START_LIMIT_MS);
         running.on('message', (message: ToBootstrap) => {

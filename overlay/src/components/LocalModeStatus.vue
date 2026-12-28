@@ -18,9 +18,13 @@
                     <Button size="sm" class="h-7 px-2 text-[11px]" @click="choice = 'transfer'">
                         {{ t('status_bar.local_mode_transfer') }}
                     </Button>
+                    <Button variant="ghost" size="sm" class="h-7 px-2 text-[11px]" @click="runHere">
+                        {{ t('status_bar.local_mode_run_here') }}
+                    </Button>
                     <Button variant="ghost" size="sm" class="h-7 px-2 text-[11px]" @click="choice = 'use-server'">
                         {{ t('status_bar.local_mode_use_server') }}
                     </Button>
+                    <p v-if="error" class="text-[11px] text-destructive m-0">{{ error }}</p>
                 </div>
 
                 <form v-else class="flex flex-col gap-1.5 border-t border-border pt-2" @submit.prevent="submit">
@@ -139,6 +143,14 @@
             (usesProvider.value || /^\d{6}$/.test(code.value.trim())) &&
             (choice.value !== 'transfer' || confirmed.value)
     );
+
+    /** The main process replaces this window with the page that installs a server (`src-electron/localServer.js`). */
+    async function runHere() {
+        const result = await agent.openLocalServer();
+        if (!result?.ok) {
+            error.value = result?.error ?? t('status_bar.local_mode_failed');
+        }
+    }
 
     async function detectMethod() {
         clearTimeout(detectTimer);

@@ -13,7 +13,10 @@ export type ToBootstrap =
     /** The database is open and migrated, and the server's stores run. */
     { type: 'started' } | { type: 'update'; version: string };
 
-export type FromBootstrap = { type: 'updateFailed'; failure: FailedUpdate };
+export type FromBootstrap =
+    | { type: 'updateFailed'; failure: FailedUpdate }
+    /** Stop as at a SIGTERM, on Windows, where a signal from another process ends this one at once. */
+    | { type: 'stop' };
 
 export function parseFailure(text: string | undefined): FailedUpdate | null {
     if (!text) {

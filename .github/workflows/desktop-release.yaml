@@ -274,39 +274,11 @@ jobs:
           # Same reasoning as the desktop legs: only tag runs publish.
           retention-days: ${{ !startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
 
-  # The server itself, for containers that update themselves (VRCX_SELF_UPDATE, server/src/bootstrap/).
+  # The server itself, for servers that update themselves (server/src/bootstrap/), and its installers for machines
+  # without Docker (packaging/server/), each tried on a real machine first.
   build-server:
-    name: Build server archive
-    timeout-minutes: 30
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-
-      # A release updates itself from the repository that published it.
-      - name: Update from this repository
-        run: node scripts/set-update-repo.mts "$GITHUB_REPOSITORY"
-
-      - uses: ./.github/actions/prepare-vrcx
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - id: version
-        uses: ./.github/actions/release-version
-
-      - uses: ./.github/actions/server-archive
-        with:
-          version: ${{ steps.version.outputs.version }}
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: server-archive
-          path: dist/VRCX-Headless-Server_*.tar.gz
-          retention-days: ${{ !startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
+    name: Server
+    uses: ./.github/workflows/server-installers.yaml
 
   publish-release:
     name: Publish release
@@ -455,7 +427,9 @@ jobs:
               echo
               echo "The browser client is also attached as \`VRCX-Headless-Web_*.tar.gz\`. A running server on the same MINOR.PATCH base installs a newer PATCH's bundle automatically -- no restart or redeploy (see \`server/src/web-bundle.ts\`)."
               echo
-              echo "\`VRCX-Headless-Server_*.tar.gz\` is the server for containers that update themselves (\`VRCX_SELF_UPDATE=1\`); there is no need to download it by hand."
+              echo "\`VRCX-Headless-Server-Setup_*.exe\` installs the **server** on Windows, and \`install-server.sh\` on Linux and a Raspberry Pi (see \`docs/getting-started.md\`). To use VRCX on this PC you need the desktop client instead."
+              echo
+              echo "\`VRCX-Headless-Server_*.tar.gz\` is the server for servers that update themselves; there is no need to download it by hand."
           } > release-notes.md
           gh release create "$tag" \
               --title "$tag" \
