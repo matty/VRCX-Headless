@@ -518,8 +518,9 @@
         align-items: center;
         justify-content: flex-end;
         width: 40px;
-        height: 28px;
-        margin: -4px 0 -4px auto;
+        height: 36px;
+        /* Taller than its line, without making the row taller. */
+        margin: -8px 0 -8px auto;
         border-radius: 6px;
         color: var(--muted-foreground);
     }
