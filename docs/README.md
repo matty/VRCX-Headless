@@ -13,22 +13,24 @@ New here? Start with [Getting started](getting-started.md). An unfamiliar word i
 
 ### Running the server
 
-| Page                                                | What it covers                                           |
-| --------------------------------------------------- | -------------------------------------------------------- |
-| [Configuration](guide/configuration.md)             | Every environment variable                               |
-| [Commands](guide/commands.md)                       | The server's command line                                |
-| [Signing in](guide/signing-in.md)                   | The 2FA code, a lost code, single sign-on                |
-| [Updating](guide/updating.md)                       | Image tags, updating by hand or from the app, going back |
-| [Database](guide/database.md)                       | Moving your data in and out, backups, restoring          |
-| [HTTPS and reverse proxies](guide/reverse-proxy.md) | TLS, proxies and the origin check                        |
-| [Security](guide/security.md)                       | What to protect, and what the server protects            |
-| [Troubleshooting](guide/troubleshooting.md)         | Common problems, the logs and the health page            |
+| Page                                                         | What it covers                                           |
+| ------------------------------------------------------------ | -------------------------------------------------------- |
+| [Install on Windows](guide/install-windows.md)               | The server's Setup, its commands and files               |
+| [Install on Linux or a Raspberry Pi](guide/install-linux.md) | The one-line install, its commands and files             |
+| [Configuration](guide/configuration.md)                      | Every environment variable                               |
+| [Commands](guide/commands.md)                                | The server's command line                                |
+| [Signing in](guide/signing-in.md)                            | The 2FA code, a lost code, single sign-on                |
+| [Updating](guide/updating.md)                                | Image tags, updating by hand or from the app, going back |
+| [Database](guide/database.md)                                | Moving your data in and out, backups, restoring          |
+| [HTTPS and reverse proxies](guide/reverse-proxy.md)          | TLS, proxies and the origin check                        |
+| [Security](guide/security.md)                                | What to protect, and what the server protects            |
+| [Troubleshooting](guide/troubleshooting.md)                  | Common problems, the logs and the health page            |
 
 ### Using the clients
 
 | Page                                  | What it covers                                              |
 | ------------------------------------- | ----------------------------------------------------------- |
-| [Desktop app](guide/desktop-app.md)   | Local and headless mode, servers, updates                   |
+| [Desktop app](guide/desktop-app.md)   | Local and headless mode, a server on the same PC, updates   |
 | [Browser and phone](guide/browser.md) | What works in a browser, adding it to a phone's home screen |
 
 ## Working on VRCX-Headless

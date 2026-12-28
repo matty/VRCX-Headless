@@ -80,6 +80,10 @@ export function readState(): State {
 
 /** Puts renames and deletions in `directory` on disk, so that a power cut cannot undo them after a later step. */
 export function flushDirectory(directory: string): void {
+    if (process.platform === 'win32') {
+        // Windows has no such call for a folder, and refuses it.
+        return;
+    }
     const fd = openSync(directory, 'r');
     try {
         fsyncSync(fd);

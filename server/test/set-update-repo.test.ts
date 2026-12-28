@@ -11,6 +11,7 @@ const FILES = [
     'server/src/update-release.ts',
     'overlay/src-electron/updateDownloadGuard.js',
     'overlay/src-electron/localUpdateSource.js',
+    'packaging/server/linux/install-server.sh',
     'patches/branding-and-versioning/nav-menu-fork-links.patch'
 ];
 let dir: string;

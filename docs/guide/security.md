@@ -15,7 +15,7 @@
 - **Other websites can't act for you.** A browser's changes must come from the server's own pages.
 - **A browser can't replace or download the database.** Only the desktop app's sign-in can.
 - **Clients can call only the functions they need**, with checked arguments. Requests for the server's own secrets are answered as if there were none.
-- **The container runs as a normal user** and writes only to `/data`.
+- **The container runs as a normal user** and writes only to `/data`. An installed service has an account of its own, which only writes to its data folder, and on Windows its logs. A server installed for one Linux user runs as that user.
 
 ## What it does not protect against
 

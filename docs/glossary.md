@@ -2,14 +2,14 @@
 
 ## The pieces
 
-| Term                            | Meaning                                                                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **VRCX, upstream**              | The original app, [vrcx-team/VRCX](https://github.com/vrcx-team/VRCX). This project is a fork of it.                           |
-| **Server**                      | The headless half: a Node process, usually in Docker, that is signed in to VRChat and owns the database. Started with `serve`. |
-| **Client**                      | Any app that shows the server's data: the browser client or the desktop app.                                                   |
-| **Browser client, web client**  | VRCX in a browser, served by the server itself.                                                                                |
-| **Desktop app, desktop client** | VRCX as an Electron app for Windows and Linux. It can also read VRChat's log and control the game on that PC.                  |
-| **Web bundle**                  | The files of the browser client. The server can install a newer one without being updated itself.                              |
+| Term                            | Meaning                                                                                                                                                    |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **VRCX, upstream**              | The original app, [vrcx-team/VRCX](https://github.com/vrcx-team/VRCX). This project is a fork of it.                                                       |
+| **Server**                      | The headless half: a Node process, in Docker or as a service of Windows or Linux, that is signed in to VRChat and owns the database. Started with `serve`. |
+| **Client**                      | Any app that shows the server's data: the browser client or the desktop app.                                                                               |
+| **Browser client, web client**  | VRCX in a browser, served by the server itself.                                                                                                            |
+| **Desktop app, desktop client** | VRCX as an Electron app for Windows and Linux. It can also read VRChat's log and control the game on that PC.                                              |
+| **Web bundle**                  | The files of the browser client. The server can install a newer one without being updated itself.                                                          |
 
 ## Modes and settings
 

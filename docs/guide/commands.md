@@ -6,6 +6,12 @@ In Docker, from the folder with `compose.yaml`:
 docker compose run --rm vrcx <command>
 ```
 
+Installed [on Linux](install-linux.md#commands) or [on Windows](install-windows.md#commands), which also have `start`, `stop`, `logs` and more:
+
+```bash
+vrcx-headless <command>
+```
+
 From a checkout:
 
 ```bash

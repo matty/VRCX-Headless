@@ -129,3 +129,4 @@ group-events/group-event-timeline.patch
 group-events/event-card-follow-on-timeline.patch
 friends-and-users/invite-from-any-device.patch
 group-events/event-timeline-widget.patch
+split-seams/server-on-this-computer.patch

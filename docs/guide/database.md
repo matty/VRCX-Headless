@@ -1,6 +1,8 @@
 # Database
 
-Everything VRCX records is in one file, `VRCX.sqlite3`. In Docker that is `/data/VRCX.sqlite3`, so `vrcx-data/VRCX.sqlite3` on the host.
+Everything VRCX records is in one file, `VRCX.sqlite3`. In Docker that is `/data/VRCX.sqlite3`, so `vrcx-data/VRCX.sqlite3` on the host. Without Docker it is in the data folder of the [Linux](install-linux.md#where-things-are) or [Windows](install-windows.md#where-things-are) install.
+
+The commands on this page are for Docker. Without it, use `vrcx-headless stop`, `start` and `import <file>` instead.
 
 > [!CAUTION]
 > The file holds your VRChat session, saved VRChat passwords in plain text and the server's sign-in secrets. Treat it, and every backup of it, as a password.
@@ -38,7 +40,7 @@ If the server is running, restart it to apply the import. Delete the copy afterw
 What to know:
 
 - **It replaces the server's data.** The old database is first saved to `backups/VRCX-<time>-before-import.sqlite3.gz`.
-- **The server stops with exit code 75 to apply it** when the app sent the file. Docker starts it again; without Docker you have to.
+- **The server stops with exit code 75 to apply it** when the app sent the file. Docker and an installed service start it again; from a checkout you have to.
 - **You stay signed in** to the server, and it goes on with the imported VRChat session. VRChat may ask for a 2FA code from a new address: use `login`.
 - **A database from a newer VRCX is refused.** Update the server first.
 - **When you copy a file yourself**, close VRCX first. A `-wal` file beside it is not read.

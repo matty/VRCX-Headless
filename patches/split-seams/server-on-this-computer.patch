@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Offer a server on this computer in the desktop app
+
+Someone with one PC had no easy way to a server: headless mode asked for the
+address of one, and setting one up meant Docker. The Local menu in the status bar
+now has "Run a server on this computer", which installs the server as a service
+of this machine and moves the local database to it, so history is recorded while
+the app is closed.
+
+The work is in fork files (src-electron/localServer.js and the page
+client-desktop/local-server.html). Only two things have to be upstream edits: the
+preload is the sandboxed page's only way to the main process, and the builder's
+file list decides what a packaged app contains, without which the page would be
+missing from every release and work only in `electron .`.
+
+Patch-Topic: split-seams
+Patch-Name: server-on-this-computer
+---
+ electron-builder.config.js | 2 ++
+ src-electron/preload.js    | 5 +++++
+ 2 files changed, 7 insertions(+)
+
+diff --git a/electron-builder.config.js b/electron-builder.config.js
+index 6df7ac3d810eef79c116b946368ac89c33613aa9..89273a700d63329172eed442d97a8d11f4266c96 100644
+--- a/electron-builder.config.js
++++ b/electron-builder.config.js
+@@ -23,6 +23,8 @@ module.exports = {
+         'client-desktop/setup.js',
+         'client-desktop/transfer.html',
+         'client-desktop/transfer.js',
++        'client-desktop/local-server.html',
++        'client-desktop/local-server.js',
+         'client-desktop/splash.html',
+         'client-desktop/splash.js',
+         'client-desktop/tray-menu.html',
+diff --git a/src-electron/preload.js b/src-electron/preload.js
+index f41840a84926e61d02b28f0f7c9d280fe52273de..6865416f9eb70f020bf3558836e88391c08d155d 100644
+--- a/src-electron/preload.js
++++ b/src-electron/preload.js
+@@ -53,6 +53,11 @@ contextBridge.exposeInMainWorld('vrcxDesktopAgent', {
+     modeOidcStart: (url, action) => ipcRenderer.invoke('vrcx-mode-oidc-start', url, action),
+     modeOidcPoll: (url, deviceCode, action) => ipcRenderer.invoke('vrcx-mode-oidc-poll', url, deviceCode, action),
+     getTransferState: () => ipcRenderer.invoke('vrcx-transfer-state'),
++    // Local -> headless on this computer: install a server here first (localServer.js).
++    openLocalServer: () => ipcRenderer.invoke('vrcx-local-server-open'),
++    installLocalServer: (access) => ipcRenderer.invoke('vrcx-local-server-install', access),
++    finishLocalServer: (answer) => ipcRenderer.invoke('vrcx-local-server-finish', answer),
++    cancelLocalServer: () => ipcRenderer.invoke('vrcx-local-server-cancel'),
+     abortTransfer: () => ipcRenderer.invoke('vrcx-transfer-abort'),
+     // Headless -> local (returnToLocal.js): with the server's data, or with the database already here.
+     getReturnInfo: () => ipcRenderer.invoke('vrcx-return-info'),

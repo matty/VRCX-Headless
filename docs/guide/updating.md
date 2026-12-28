@@ -10,6 +10,14 @@
 
 A version is `<VRCX date>.<minor>.<patch>`, such as `20261114.30.0`. Only a new date or MINOR needs the server updated; a PATCH does not.
 
+## Without Docker
+
+A server installed [on Windows](install-windows.md), [on Linux](install-linux.md) or by the desktop app has the **Update server** button from the start. It works [as in a container](#let-the-container-update-itself).
+
+By hand, run a newer Setup on Windows, or `vrcx-headless update` on Linux. That also updates Node, which the button does not, so do it now and then.
+
+The rest of this page is about Docker.
+
 ## Update the server by hand
 
 In the folder with `compose.yaml`:

@@ -1,6 +1,7 @@
 /**
- * The container's first process when `VRCX_SELF_UPDATE=1` (`server/docker-entrypoint.sh`): runs the server as its
- * child and, when the app asks for an update, replaces it with the new version.
+ * The container's first process when `VRCX_SELF_UPDATE=1` (`server/docker-entrypoint.sh`), and what a server installed
+ * without Docker always runs (`packaging/server/`): runs the server as its child and, when the app asks for an update,
+ * replaces it with the new version. "The image" below is then what the installer put on disk.
  *
  * An update: download and check the release's archive while the old server runs; stop it as `docker stop` would; copy
  * the database; start the new version. Once it reports that it started, it is the current version and the copy goes. If
@@ -10,13 +11,15 @@
  * It is the image's own file whichever version runs, and is replaced only with the image. So it does as little as it
  * can, and what it runs must keep to `messages.ts`.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess, type StdioOptions } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { parseArgs } from '../cli-args.ts';
 import { databaseFileFor, resolveDatabasePath } from '../paths.ts';
-import { SELF_UPDATE_ENV, type FailedUpdate, type ToBootstrap } from './messages.ts';
+import { COMMAND_CHANNEL_ENV, openCommandChannel } from './command-channel.ts';
+import { REMOTE_PROMPTS_ENV, SELF_UPDATE_ENV, type FailedUpdate, type ToBootstrap } from './messages.ts';
 import { dropSnapshot, hasRoomForSnapshot, restoreSnapshot, takeSnapshot } from './snapshot.ts';
 import {
     chooseRoot,
@@ -59,10 +62,21 @@ let stopping = false;
 /** The version that was downloaded and waits for the old server to stop. */
 let next: string | null = null;
 let installing = false;
+/** Settles when the command that the server was stopped for has ended. */
+let holding: Promise<void> | null = null;
 
 function stop(signal: NodeJS.Signals) {
     stopping = true;
-    child?.kill(signal);
+    askToStop(child, signal);
+}
+
+/** Lets `server` write what is queued. `kill` on Windows ends a process at once, whatever the signal. */
+function askToStop(server: ChildProcess | null, signal: NodeJS.Signals = 'SIGTERM') {
+    if (process.platform !== 'win32') {
+        server?.kill(signal);
+    } else if (server?.connected) {
+        server.send({ type: 'stop' }, () => {});
+    }
 }
 
 function forwardSignals() {
@@ -78,6 +92,21 @@ function forwardSignals() {
 }
 
 function startServer(root: string, failed?: FailedUpdate): ChildProcess {
+    return spawnCli(
+        root,
+        args,
+        isServe ? ['inherit', 'inherit', 'inherit', 'ipc'] : 'inherit',
+        isServe && { [SELF_UPDATE_ENV]: failed ? JSON.stringify(failed) : '' }
+    );
+}
+
+/** The version a command beside the server runs: the server's own, so it knows the same database. */
+function commandRoot(): string {
+    const state = readState();
+    return state.trial && !state.trial.undo ? versionRoot(state.trial.version) : chooseRoot(state);
+}
+
+function spawnCli(root: string, argv: string[], stdio: StdioOptions, env: NodeJS.ProcessEnv | false): ChildProcess {
     const cache = root === IMAGE_ROOT ? {} : { NODE_COMPILE_CACHE: path.join(root, 'compile-cache') };
     return spawn(
         process.execPath,
@@ -87,18 +116,71 @@ function startServer(root: string, failed?: FailedUpdate): ChildProcess {
             '--import',
             pathToFileURL(path.join(root, 'server', 'register-hooks.mts')).href,
             path.join(root, 'server', 'src', 'cli.ts'),
-            ...args
+            ...argv
         ],
         {
-            stdio: isServe ? ['inherit', 'inherit', 'inherit', 'ipc'] : 'inherit',
+            stdio,
             env: {
                 // The version's own, so it goes with it. An operator's setting wins.
                 ...cache,
                 ...process.env,
-                ...(isServe && { [SELF_UPDATE_ENV]: failed ? JSON.stringify(failed) : '' })
+                ...env
             }
         }
     );
+}
+
+/** On a new install of a service, whose Setup must not do it: the database would not be the service's own. */
+function createDatabase(): Promise<number> {
+    const migrate = spawnCli(commandRoot(), ['migrate'], 'inherit', {});
+    return new Promise((resolve) => {
+        migrate.once('error', () => resolve(1));
+        migrate.once('exit', (code) => resolve(code ?? 1));
+    });
+}
+
+/** Commands that refuse to run beside a server. */
+const NEEDS_NO_SERVER = new Set(['migrate', 'reset-activity-cache']);
+
+/** Runs a command for `command-channel.ts`, with the server stopped while one that needs that runs. */
+async function runForWindow(argv: string[]): Promise<ChildProcess> {
+    const start = () => spawnCli(commandRoot(), argv, ['ignore', 'pipe', 'pipe', 'ipc'], { [REMOTE_PROMPTS_ENV]: '1' });
+    if (!NEEDS_NO_SERVER.has(commandOf(argv))) {
+        return start();
+    }
+    const server = child;
+    if (
+        holding !== null ||
+        installing ||
+        next !== null ||
+        stopping ||
+        !server ||
+        server.exitCode !== null ||
+        readState().trial
+    ) {
+        throw new Error('The server is starting, stopping or being updated. Try again in a minute.');
+    }
+    let release: () => void;
+    holding = new Promise((resolve) => {
+        release = () => {
+            holding = null;
+            resolve();
+        };
+    });
+    const stopped = new Promise((resolve) => server.once('exit', resolve));
+    const limit = setTimeout(() => server.kill('SIGKILL'), STOP_LIMIT_MS);
+    askToStop(server);
+    await stopped;
+    clearTimeout(limit);
+    try {
+        const command = start();
+        command.once('error', release);
+        command.once('exit', release);
+        return command;
+    } catch (err) {
+        release();
+        throw err;
+    }
 }
 
 function databasePath(): string {
@@ -124,7 +206,7 @@ async function prepare(version: string, running: ChildProcess, runningVersion: s
     }
     say(`Version ${version} is ready; stopping ${runningVersion}.`);
     next = version;
-    running.kill('SIGTERM');
+    askToStop(running);
 }
 
 async function install(version: string, runningVersion: string): Promise<FailedUpdate | null> {
@@ -176,7 +258,7 @@ function runServer(
             onStarted &&
             setTimeout(() => {
                 say('It has not started in time; stopping it.');
-                running.kill('SIGTERM');
+                askToStop(running);
                 setTimeout(() => running.kill('SIGKILL'), STOP_LIMIT_MS).unref();
             }, START_LIMIT_MS);
         running.on('message', (message: ToBootstrap) => {
@@ -293,14 +375,18 @@ function settleWithImage() {
 async function main(): Promise<number> {
     forwardSignals();
     if (!isServe) {
-        // A command beside the server: the same version, so it knows the same database.
-        const state = readState();
-        const root = state.trial && !state.trial.undo ? versionRoot(state.trial.version) : chooseRoot(state);
-        const { code } = await runServer(root, {});
+        const { code } = await runServer(commandRoot(), {});
         return code;
     }
     lockVersions();
     settleWithImage();
+    if (process.env[COMMAND_CHANNEL_ENV] === '1') {
+        const created = existsSync(databasePath()) ? 0 : await createDatabase();
+        if (created !== 0) {
+            return created;
+        }
+        openCommandChannel(runForWindow);
+    }
     for (;;) {
         if (stopping) {
             return 0;
@@ -314,7 +400,11 @@ async function main(): Promise<number> {
             // oxlint-disable-next-line eslint/no-await-in-loop -- one server at a time
             code = afterExit((await runServer(chooseRoot(state), { failed: state.failed })).code);
         }
-        if (code !== null) {
+        if (holding !== null) {
+            // Stopped for a command, whatever its exit code; a stop of the service is seen above.
+            // oxlint-disable-next-line eslint/no-await-in-loop -- the server starts again after the command
+            await holding;
+        } else if (code !== null) {
             return code;
         }
     }

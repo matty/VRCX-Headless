@@ -23,4 +23,13 @@ describe('listenForStop', () => {
         expect(ran).toBe(false);
         await stop.requested;
     });
+
+    it('stops when the bootstrap asks, as it does on Windows, and at none of its other messages', async () => {
+        const target = new EventEmitter();
+        const stop = listenForStop(target as any);
+        target.emit('message', { type: 'updateFailed' });
+        expect(await stop.during(() => 1)).toBe(1);
+        target.emit('message', { type: 'stop' });
+        await stop.requested;
+    });
 });

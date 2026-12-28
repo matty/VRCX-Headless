@@ -5,6 +5,7 @@
  * a process with no handler ignores the signal, so `docker stop` would wait
  * out its grace period, kill the server with writes still queued.
  */
+import type { FromBootstrap } from './bootstrap/messages.ts';
 
 /** Start-up was told to stop: not a failure, the command cleans up and exits 0. */
 export class StartupStopped extends Error {
@@ -37,6 +38,8 @@ export function listenForStop(target: Pick<NodeJS.Process, 'on'> = process): Sto
         };
         target.on('SIGINT', stop);
         target.on('SIGTERM', stop);
+        // The bootstrap's way of asking on Windows (`bootstrap/main.ts`).
+        target.on('message', (message: FromBootstrap) => message?.type === 'stop' && stop());
     });
     const refused = requested.then(() => {
         throw new StartupStopped();
