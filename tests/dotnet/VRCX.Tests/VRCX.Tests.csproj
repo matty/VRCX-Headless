@@ -26,6 +26,9 @@
     <Compile Include="..\..\..\vrcx-patched\Dotnet\Overlay\Electron\GLContextWindows.cs" Link="Linked\GLContextWindows.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\Overlay\Electron\GLTextureWriter.cs" Link="Linked\GLTextureWriter.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\Overlay\OpenVR\openvr_api.cs" Link="Linked\openvr_api.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\AppApi\Electron\GameArguments.cs" Link="Linked\GameArguments.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\WinApi.cs" Link="Linked\WinApi.cs" />
+    <Compile Include="..\..\..\vrcx-patched\Dotnet\SQLiteSettings.cs" Link="Linked\SQLiteSettings.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\LogWatcher.cs" Link="Linked\LogWatcher.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\LogLineReader.cs" Link="Linked\LogLineReader.cs" />
     <Compile Include="..\..\..\vrcx-patched\Dotnet\AppImageFile.cs" Link="Linked\AppImageFile.cs" />
@@ -46,5 +49,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="NLog" Version="6.2.2" />
+    <!-- The versions of VRCX-Electron.csproj. -->
+    <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
+    <PackageReference Include="System.Data.SQLite" Version="2.0.4" />
   </ItemGroup>
 </Project>

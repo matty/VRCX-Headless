@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Stay on the page after deleting a moderation
+
+Deleting a row on the Moderation page went back to the first page of the
+table (upstream issue 1722). Upstream's other tables already turn that reset
+off, and the table itself steps back when its last page is gone.
+
+The option is passed where upstream creates the table.
+
+Patch-Topic: friends-and-users
+Patch-Name: moderation-keeps-page
+---
+ src/views/Moderation/Moderation.vue | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/views/Moderation/Moderation.vue b/src/views/Moderation/Moderation.vue
+index 52e2f243b559e19dfee89b8bfac952e673bf76f9..9a7977fe8a129d96157f0e7b38ce6613c6c495c8 100644
+--- a/src/views/Moderation/Moderation.vue
++++ b/src/views/Moderation/Moderation.vue
+@@ -206,6 +206,9 @@
+         initialPagination: {
+             pageIndex: 0,
+             pageSize: appearanceSettingsStore.tablePageSize
++        },
++        tableOptions: {
++            autoResetPageIndex: false
+         }
+     });
+ 

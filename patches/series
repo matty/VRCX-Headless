@@ -129,3 +129,8 @@ group-events/group-event-timeline.patch
 group-events/event-card-follow-on-timeline.patch
 friends-and-users/invite-from-any-device.patch
 group-events/event-timeline-widget.patch
+other-features/relaunch-with-previous-arguments.patch
+other-features/sqlite-settings-applied.patch
+other-features/iso-short-dates.patch
+other-features/launch-dialog-buttons-wrap.patch
+friends-and-users/moderation-keeps-page.patch

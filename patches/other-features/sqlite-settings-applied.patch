@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Apply the database settings the connection string only names
+
+System.Data.SQLite ignores PRAGMA entries in a connection string, so a
+database made since October 2024 had no write-ahead log and no wait for locks
+(upstream issue 1991). Another program reading the local database made the
+app's writes fail with "database is locked". The screenshot database had the
+same.
+
+The overlay's SQLiteSettings.cs applies them after opening, and starts in the
+old mode when the file is on a network drive or in use at that moment. The
+connection is private to upstream's classes, so the call has to be there.
+Offer it upstream, and drop it at the sync after upstream fixes the issue.
+
+Patch-Topic: other-features
+Patch-Name: sqlite-settings-applied
+---
+ Dotnet/SQLite.cs                                        | 1 +
+ Dotnet/ScreenshotMetadata/ScreenshotMetadataDatabase.cs | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/Dotnet/SQLite.cs b/Dotnet/SQLite.cs
+index 7153d19cfc2346e45b95c0f0e5a9579f8c038e7d..78f6cafb18d724966102bad687c3c8039ab2d816 100644
+--- a/Dotnet/SQLite.cs
++++ b/Dotnet/SQLite.cs
+@@ -37,6 +37,7 @@ namespace VRCX
+             m_Connection = new SQLiteConnection($"Data Source=\"{dataSource}\";Version=3;PRAGMA locking_mode=NORMAL;PRAGMA busy_timeout=5000;PRAGMA journal_mode=WAL;PRAGMA optimize=0x10002;", true);
+ 
+             m_Connection.Open();
++            SQLiteSettings.Apply(m_Connection, dataSource); // fork
+         }
+ 
+         public void Exit()
+diff --git a/Dotnet/ScreenshotMetadata/ScreenshotMetadataDatabase.cs b/Dotnet/ScreenshotMetadata/ScreenshotMetadataDatabase.cs
+index a377ec83d3f34fbb1f728b59c008257e0aef1c94..945d9b521582628c8fa3817fae3c46bba283421d 100644
+--- a/Dotnet/ScreenshotMetadata/ScreenshotMetadataDatabase.cs
++++ b/Dotnet/ScreenshotMetadata/ScreenshotMetadataDatabase.cs
+@@ -22,6 +22,7 @@ namespace VRCX
+         {
+             _sqlite = new SQLiteConnection($"Data Source=\"{databaseLocation}\";Version=3;PRAGMA locking_mode=NORMAL;PRAGMA busy_timeout=5000;PRAGMA journal_mode=WAL;PRAGMA optimize=0x10002;", true);
+             _sqlite.Open();
++            SQLiteSettings.Apply(_sqlite, databaseLocation); // fork
+             using var cmd = new SQLiteCommand(_sqlite);
+             cmd.CommandText = @"CREATE TABLE IF NOT EXISTS cache (
+                                     id INTEGER PRIMARY KEY AUTOINCREMENT,
