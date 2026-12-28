@@ -54,6 +54,15 @@ describe('LocalModeStatus.vue', () => {
         expect(wrapper.text()).toContain('status_bar.local_mode_use_server');
     });
 
+    it('opens the page that installs a server here, and says why it could not', async () => {
+        agent.openLocalServer = vi.fn().mockResolvedValue({ ok: false, error: 'Already in headless mode.' });
+        wrapper = mount(LocalModeStatus);
+        await buttonByText('status_bar.local_mode_run_here').trigger('click');
+        await flushPromises();
+        expect(agent.openLocalServer).toHaveBeenCalledOnce();
+        expect(wrapper.text()).toContain('Already in headless mode.');
+    });
+
     it('will not move the data until the replace-the-server confirmation is ticked', async () => {
         wrapper = mount(LocalModeStatus);
         await buttonByText('status_bar.local_mode_transfer').trigger('click');

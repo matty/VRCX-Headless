@@ -1,0 +1,165 @@
+# Fork-only workflow: builds the server's release archive and its installers (packaging/server/), and installs them on
+# real machines. desktop-release.yaml calls it for a release; on a pull request it runs only when they change.
+name: Server Installers
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'packaging/server/**'
+      - 'server/src/bootstrap/**'
+      - 'server/src/prompt.ts'
+      - 'overlay/src-electron/localServer.js'
+      - 'overlay/src-electron/headlessTransfer.js'
+      - 'server/Dockerfile'
+      - '.github/workflows/server-installers.yaml'
+      - '.github/actions/server-archive/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # A release updates itself from the repository that published it.
+      - name: Update from this repository
+        run: node scripts/set-update-repo.mts "$GITHUB_REPOSITORY"
+
+      - uses: ./.github/actions/prepare-vrcx
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - id: version
+        uses: ./.github/actions/release-version
+
+      - uses: ./.github/actions/server-archive
+        with:
+          version: ${{ steps.version.outputs.version }}
+
+      - name: Check the scripts
+        run: shellcheck packaging/server/linux/*.sh packaging/server/windows/*.sh
+
+      - name: Build the installers
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q && sudo apt-get install -yq nsis
+          cp packaging/server/linux/install-server.sh dist/
+          pids=()
+          for arch in x64 arm64; do
+              packaging/server/windows/build-setup.sh "dist/VRCX-Headless-Server_$VERSION.tar.gz" "$VERSION" "$arch" dist &
+              pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: server-archive
+          path: |
+            dist/VRCX-Headless-Server_*.tar.gz
+            dist/VRCX-Headless-Server-Setup_*.exe
+            dist/install-server.sh
+          if-no-files-found: error
+          retention-days: ${{ !startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
+
+  verify:
+    name: Install (${{ matrix.os }})
+    needs: build
+    timeout-minutes: 20
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+          # What a Raspberry Pi runs.
+          - os: ubuntu-24.04-arm
+          - os: windows-latest
+            arch: x64
+          - os: windows-11-arm
+            arch: arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: server-archive
+          path: dist
+
+      - name: Install at a terminal, answering its questions
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          for pause in 0 1; do
+              python3 packaging/server/linux/answer-installer.py dist/VRCX-Headless-Server_*.tar.gz "$pause"
+              # As another device would.
+              curl -fsS -o /dev/null "http://$(hostname -I | awk '{ print $1 }'):9000/"
+              vrcx-headless status
+              vrcx-headless uninstall
+              sudo rm -rf /var/lib/vrcx-headless /etc/vrcx-headless
+          done
+
+      - name: Install as a system service
+        if: runner.os == 'Linux'
+        run: packaging/server/linux/verify-install.sh dist/VRCX-Headless-Server_*.tar.gz
+
+      - name: Install for one user
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          # The runner is no login session, so its user's systemd has to be started.
+          sudo loginctl enable-linger "$(id -un)"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          for _ in $(seq 20); do systemctl --user show-environment >/dev/null 2>&1 && break || sleep 1; done
+          packaging/server/linux/verify-install.sh dist/VRCX-Headless-Server_*.tar.gz --user
+          rm -rf ~/.local/share/vrcx-headless-server ~/.config/vrcx-headless-server
+          echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >>"$GITHUB_ENV"
+
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          packaging\server\windows\verify-setup.ps1 -Version $env:VERSION `
+            -Setup (Resolve-Path "dist\VRCX-Headless-Server-Setup_${env:VERSION}_${{ matrix.arch }}.exe")
+
+      - name: Click through the Windows Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          packaging\server\windows\click-setup.ps1 `
+            -Setup (Resolve-Path "dist\VRCX-Headless-Server-Setup_${env:VERSION}_${{ matrix.arch }}.exe")
+
+      # The desktop app's own code from here on, so it needs the checkout.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: ./.github/actions/install-deps
+        with:
+          cache-name: installers-${{ matrix.os }}
+
+      - name: From the desktop app, with its data
+        run: node packaging/server/verify-app.mts dist

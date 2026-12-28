@@ -20,7 +20,7 @@ _The New UI, with example data. Turn it on in **Settings > Interface > New UI**.
 
 ## Features
 
-- **Always on.** The server records your feed, friend log and notifications around the clock. It runs in Docker, also on a Raspberry Pi.
+- **Always on.** The server records your feed, friend log and notifications around the clock. It runs on Windows, Linux, a Raspberry Pi or in Docker, or beside the app on your own PC.
 - **Any device.** Use it from a browser, with a layout for phones, or from the desktop app for Windows and Linux. Data and settings stay in sync.
 - **Your existing data.** Move your VRCX database to the server, and back again if you change your mind.
 - **Everything VRCX does on a PC.** The desktop app keeps the game log, VR overlay, Discord presence and game launch.
@@ -31,7 +31,17 @@ See [all features](docs/features.md).
 
 ## Quick start
 
-You need Docker with Compose. Save this as `compose.yaml`:
+- **On the PC you use VRCX on:** install the desktop app from the [latest release](https://github.com/matty/VRCX-Headless/releases/latest), then click **Local** in the status bar and **Run a server on this computer**.
+- **On another Windows PC:** run the **Server Setup** from the same release. [Guide](docs/guide/install-windows.md)
+- **On Linux or a Raspberry Pi** (64-bit), run this. [Guide](docs/guide/install-linux.md)
+
+  ```bash
+  curl -fsSL https://github.com/matty/VRCX-Headless/releases/latest/download/install-server.sh | sudo bash
+  ```
+
+### With Docker
+
+Save this as `compose.yaml`:
 
 ```yaml
 services:

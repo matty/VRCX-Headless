@@ -134,3 +134,4 @@ other-features/sqlite-settings-applied.patch
 other-features/iso-short-dates.patch
 other-features/launch-dialog-buttons-wrap.patch
 friends-and-users/moderation-keeps-page.patch
+split-seams/server-on-this-computer.patch

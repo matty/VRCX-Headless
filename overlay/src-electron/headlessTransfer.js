@@ -17,7 +17,7 @@
  * The window is replaced by `client-desktop/transfer.html` for the duration so
  * nothing writes to the database being copied; it follows `transferProgress.js`.
  *
- * The other direction is `returnToLocal.js`.
+ * The other direction is `returnToLocal.js`. `localServer.js` installs a server on this machine and then ends here too.
  */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -28,6 +28,7 @@ const path = require('node:path');
 const { app, ipcMain } = require('electron');
 
 const { getDesktopMode, setDesktopMode } = require('./desktopMode');
+const localServer = require('./localServer');
 const returnToLocal = require('./returnToLocal');
 const progress = require('./transferProgress');
 const { createSnapshotPlace, removeLeftoverSnapshots } = require('./transferSnapshot');
@@ -210,6 +211,7 @@ function install(hostDeps, connection) {
     serverConnection = connection;
     progress.install(host.getMainWindow);
     returnToLocal.install(hostDeps, connection);
+    localServer.install(hostDeps, connection, { refusal, beginTransfer, joinServer });
 
     app.whenReady().then(() => {
         if (app.hasSingleInstanceLock()) {

@@ -6,6 +6,8 @@ Start with the server's log:
 docker compose logs --tail=100 vrcx
 ```
 
+Without Docker, that is `vrcx-headless logs`.
+
 For more detail set `VRCX_LOG_LEVEL: debug`.
 
 ## Server
@@ -14,7 +16,7 @@ For more detail set `VRCX_LOG_LEVEL: debug`.
 
 **It won't start: another process has the database.** Another server uses the same file; the message names it. Stop that one. Don't delete the lock file.
 
-**It won't start: the database is from a newer version.** Pull a newer image, or [go back properly](updating.md#go-back-to-an-older-version).
+**It won't start: the database is from a newer version.** Update the server, or [go back properly](updating.md#go-back-to-an-older-version).
 
 **It can't write to `/data`.** The container runs as user 1000. If Docker created the folder it belongs to root:
 
@@ -24,7 +26,9 @@ sudo chown -R 1000:1000 vrcx-data
 
 **It stopped after an import and did not come back.** That stop is part of the import. Start it, and set `restart: unless-stopped` for next time.
 
-**Outside Docker it refuses to start because of SQLite.** Use a newer Node: 24.21.0 is known to work. `node -p process.versions.sqlite` must print 3.51.3 or later.
+**The installer says the server did not answer.** Another program may use port 9000. Change `VRCX_SERVER_PORT` in the [settings file](configuration.md) and run `vrcx-headless restart`.
+
+**From a checkout it refuses to start because of SQLite.** Use a newer Node: 24.21.0 is known to work. `node -p process.versions.sqlite` must print 3.51.3 or later.
 
 **Avatar database lookups fail.** Set [`AVTRDB_CONTACT`](configuration.md#avatar-database).
 

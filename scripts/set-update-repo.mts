@@ -3,9 +3,10 @@
  * Points a build's updater at the repository that publishes it.
  *
  * The default update repository is a constant in the server, the desktop app and the client. Built unchanged in another
- * repository, a release would replace itself with this one's releases: the desktop app installs its installers, and the
- * server its web bundle. The release workflows run this in their throwaway checkout, before `vrcx:apply`, so the
- * constants stay the same in every repository's source. It does nothing in the repository the source names.
+ * repository, a release would replace itself with this one's releases: the desktop app installs its installers, the
+ * server its web bundle, and the server's own installers this repository's server. The release workflows run this in
+ * their throwaway checkout, before `vrcx:apply`, so the constants stay the same in every repository's source. It does
+ * nothing in the repository the source names.
  *
  * Usage: node scripts/set-update-repo.mts <owner/name>
  */
@@ -19,6 +20,7 @@ const PLACES: [file: string, before: string, after: string][] = [
     ['server/src/update-release.ts', "const DEFAULT_FORK_REPO = '", "'"],
     ['overlay/src-electron/updateDownloadGuard.js', "const DEFAULT_UPDATE_REPO = '", "'"],
     ['overlay/src-electron/localUpdateSource.js', "const UPDATE_REPO = '", "'"],
+    ['packaging/server/linux/install-server.sh', "REPO='", "'"],
     ['patches/branding-and-versioning/nav-menu-fork-links.patch', "+    github: 'https://github.com/", "'"]
 ];
 

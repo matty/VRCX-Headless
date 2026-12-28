@@ -31,8 +31,8 @@ let host;
 // #region | Fork: headless server connection (sync channel + RPC relay)
 //
 // "Always external" (decided with the user): this process never spawns or
-// embeds a server itself, it always connects to a `serve` instance running
-// elsewhere. The renderer never talks to that server directly — a fetch
+// embeds a server itself, it always connects to a `serve` instance, which may
+// be a service on this computer (localServer.js installs one). The renderer never talks to that server directly — a fetch
 // from the renderer to a remote origin hits real browser CORS, which the
 // server has deliberately never had to answer.
 // Routing everything through the main process instead sidesteps that
@@ -851,12 +851,14 @@ async function checkTotpSetupNeeded(url) {
 }
 
 /**
+ * Sets up a new server's sign-in code, which signs this client in, without connecting to it.
+ *
  * @param {string} url
  * @param {string} secret
  * @param {string} code
- * @returns {Promise<{ ok: true } | { ok: false; error: string }>}
+ * @returns {Promise<{ ok: true; url: string; token: string } | { ok: false; error: string }>}
  */
-async function confirmTotpSetup(url, secret, code) {
+async function requestTotpEnrolment(url, secret, code) {
     const normalizedUrl = String(url).replace(/\/+$/, '');
     let response;
     try {
@@ -877,7 +879,21 @@ async function confirmTotpSetup(url, secret, code) {
             error: response.body?.error ?? `Confirm failed (${response.status})`
         };
     }
-    completeSession(normalizedUrl, response.body.token);
+    return { ok: true, url: normalizedUrl, token: response.body.token };
+}
+
+/**
+ * @param {string} url
+ * @param {string} secret
+ * @param {string} code
+ * @returns {Promise<{ ok: true } | { ok: false; error: string }>}
+ */
+async function confirmTotpSetup(url, secret, code) {
+    const login = await requestTotpEnrolment(url, secret, code);
+    if (!login.ok) {
+        return login;
+    }
+    completeSession(login.url, login.token);
     return { ok: true };
 }
 
@@ -1409,6 +1425,8 @@ function install(hostDeps) {
         getServerToken: () => serverToken,
         fetchJson,
         requestLoginToken,
+        checkTotpSetupNeeded,
+        requestTotpEnrolment,
         oidcDeviceStart,
         oidcDevicePoll,
         upsertServer,

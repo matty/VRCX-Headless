@@ -2,14 +2,26 @@
 
 By the end you have a server that records around the clock, and a browser or the desktop app showing it.
 
-You need:
+You need a 2FA app, such as Bitwarden or Google Authenticator.
 
-- a machine that stays on, with [Docker](https://docs.docker.com/get-started/get-docker/) and Compose. 64-bit Intel, AMD and ARM work, a Raspberry Pi 3 or newer with a 64-bit OS included
-- a 2FA app, such as Bitwarden or Google Authenticator
+## Choose where the server runs
 
-Without Docker, see [Development](development.md).
+It records only while its machine is on.
 
-## 1. Create the server
+| Where                         | How                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **The PC you use VRCX on**    | In the desktop app: **Local** > [Run a server on this computer](guide/desktop-app.md#run-a-server-on-this-computer) |
+| **Another Windows PC**        | [Run the Setup](guide/install-windows.md)                                                                           |
+| **Linux or a Raspberry Pi**   | [Run one command](guide/install-linux.md)                                                                           |
+| **Docker**, a NAS for example | [Follow the steps below](#with-docker)                                                                              |
+
+The first needs nothing else on this page. After the others, go on with [moving your data](#move-your-existing-data).
+
+## With Docker
+
+You need a machine that stays on, with [Docker](https://docs.docker.com/get-started/get-docker/) and Compose. 64-bit Intel, AMD and ARM work.
+
+### 1. Create the server
 
 In a new folder, save this as `compose.yaml`:
 
@@ -41,9 +53,9 @@ docker compose run --rm vrcx migrate
 > [!NOTE]
 > Keep `vrcx-data` on a disk of this machine, not on a network share. [Why](guide/database.md#one-server-one-database)
 
-## 2. Sign in to VRChat
+### 2. Sign in to VRChat
 
-**Already use VRCX on a PC?** Skip this step. [Move that database](#5-move-your-existing-data) after step 4; it brings the VRChat sign-in with it.
+**Already use VRCX on a PC?** Skip this step. [Move that database](#move-your-existing-data) after step 4; it brings the VRChat sign-in with it.
 
 Otherwise run this, which asks for your VRChat name, password and 2FA code:
 
@@ -57,13 +69,13 @@ Check that it worked:
 docker compose run --rm vrcx whoami
 ```
 
-## 3. Start it
+### 3. Start it
 
 ```bash
 docker compose up -d
 ```
 
-## 4. Set up the sign-in code
+### 4. Set up the sign-in code
 
 1. Open `http://<server>:9000` in a browser.
 2. Scan the QR code with your 2FA app, or type the secret in.
@@ -71,7 +83,7 @@ docker compose up -d
 
 Every browser and desktop now signs in with that app's current code. The QR code is shown only once, and there are no recovery codes, so keep the entry safe. [Lost it?](guide/signing-in.md#reset-a-lost-code)
 
-## 5. Move your existing data
+## Move your existing data
 
 Optional. This **replaces** what is on the server with your PC's VRCX database.
 
@@ -81,7 +93,7 @@ Optional. This **replaces** what is on the server with your PC's VRCX database.
 
 The server restarts with your data, and the app reopens connected to it. The database on the PC is not changed. More in [Database](guide/database.md#import-a-desktop-database).
 
-## 6. Connect the desktop app
+## Connect the desktop app
 
 The desktop app adds what a browser can't do: the game log, the VR overlay, Discord presence and game launch.
 
