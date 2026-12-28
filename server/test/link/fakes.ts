@@ -99,6 +99,7 @@ export function fakeActions(overrides: Partial<LinkActions> = {}): Record<keyof 
         toast: vi.fn(),
         onSaving: vi.fn(),
         onProtocolMismatch: vi.fn(),
+        onServerVersion: vi.fn(),
         onSessionEnded: vi.fn(),
         ...overrides
     };

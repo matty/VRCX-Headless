@@ -13,7 +13,7 @@ How the desktop app and the browser client update themselves. How to use it: [Up
 The server and the clients are released together, and a PATCH changes clients only ([Releases](../release.md#versions)). `getUpdateInfo()` (`server/src/update-release.ts`) looks the release up on GitHub:
 
 - The answer is cached for 30 minutes.
-- A request (`server/src/github-api.ts`) gives up after 15 s. A failed lookup keeps the last answer, or offers no release when there is none, and is tried again after a minute.
+- A request (`server/src/github-api.ts`) gives up after 15 s. A failed lookup keeps the last answer, or offers no release when there is none, and is tried again after a minute. When GitHub has no release of the server's MINOR yet, it is asked again after 2 minutes.
 - The repository is `VRCX_UPDATE_REPO`, or the fork's own.
 
 `GET /api/update-info` serves it unauthenticated: nothing in it is secret, and a desktop asks before it has a session.
@@ -30,7 +30,7 @@ The updater only adds to upstream's code.
 | `src-electron/localUpdateSource.js`               | In local mode, asks GitHub instead of a server       |
 | `src/stores/vrcxUpdaterFork.js`                   | The Updates group in Settings                        |
 | `src/shared/utils/forkUpdateAsset.js`             | Which file to install                                |
-| `client-desktop/shims/version-mismatch-prompt.ts` | The prompt when app and server do not fit            |
+| `client-desktop/shims/version-mismatch-prompt.ts` | The prompt when app and server do not match          |
 
 ### It runs before any window
 
@@ -38,7 +38,11 @@ The updater only adds to upstream's code.
 
 **This is how an old app reaches a new server, so it must not depend on anything a release may change.** Keep `/api/update-info` unauthenticated and its fields stable. An app up to `20261114.18` also sends no `X-Vrcx-Request`, and the server answers its setting reads with the value alone, so its Settings page still opens.
 
-A server switch restarts the process, so it takes the same path. What this does not catch (a failed download, an app that can't update itself, a server updated while the app is open) is left to the version-mismatch prompt, which asks first.
+A server switch restarts the process, so it takes the same path. What this does not catch (a failed download, an app that can't update itself, a server updated while the app is open) is left to the version-mismatch prompt, which asks first:
+
+- **Another protocol:** nothing works until one side is updated, so the prompt stays.
+- **A newer MINOR with the same protocol:** the app compares its version with the server's on every connection and asks as well, but **Not now** closes the prompt until the app restarts or the server is updated again.
+- **No release yet:** the container image can be out before the release with the app is. The prompt looks again every minute.
 
 - Only the `--no-updater` flag turns it off. Every build ships a `.no-updater` file for upstream's updater, and this one once honoured it too, which left `20261114.17` to `.20` unable to update themselves.
 - It returns `true` once it has called `app.exit()`. Start-up then skips the window, the tray and `installVRCX()`, because `app.exit()` does not stop the `whenReady` chain.

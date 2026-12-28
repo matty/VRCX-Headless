@@ -16,6 +16,7 @@
  * route answers from the server's cache).
  */
 import { rpcCall, rpcLinkState } from './agent-rpc.ts';
+import { isServerNewer } from './version-mismatch-prompt.ts';
 
 const LINK_POLL_MS = 500;
 /** How long the link may take to come back; its longest wait between two attempts is shorter. */
@@ -23,15 +24,17 @@ const LINK_DEADLINE_MS = 2 * 60_000;
 
 export const updateService = {
     /**
-     * After the server has been replaced, whether this app can still talk to it: false once the link has stopped,
-     * for a version mismatch or a sign-out, or does not come back.
+     * After the server has been replaced, whether this app goes on with it as it is: false once the link has stopped,
+     * for a version mismatch or a sign-out, or does not come back, and when the server is of a newer release, since
+     * the update screen then asks (`version-mismatch-prompt.ts`).
      */
     async linkIsBack(): Promise<boolean> {
         const deadline = Date.now() + LINK_DEADLINE_MS;
         while (Date.now() < deadline) {
             const state = rpcLinkState();
             if (state === 'connected') {
-                return true;
+                // oxlint-disable-next-line eslint/no-await-in-loop -- returns: the loop ends here
+                return !(await isServerNewer());
             }
             if (state === 'versionMismatch' || state === 'stopped') {
                 return false;
