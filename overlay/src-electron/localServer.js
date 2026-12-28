@@ -268,7 +268,10 @@ async function installServer(access) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };
     } finally {
         installing = false;
-        fs.rmSync(directory, { recursive: true, force: true });
+        // A virus scanner may still have the Setup open. What is left then is only a file in the temporary folder.
+        await fs.promises
+            .rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+            .catch(() => {});
     }
 }
 

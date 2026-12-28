@@ -160,6 +160,11 @@ describe.runIf(process.platform === 'linux')('installing', () => {
         expect(existsSync(path.join(home, 'ran'))).toBe(false);
     });
 
+    it('works although the download cannot be deleted, as while a virus scanner reads it', async () => {
+        vi.spyOn(require('node:fs').promises, 'rm').mockRejectedValue(new Error('EPERM'));
+        expect(await installHandler()).toMatchObject({ ok: true });
+    });
+
     it("shows the installer's own reason", async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         script = 'echo "noise" >&2; echo "Error: This needs systemd." >&2; exit 1';

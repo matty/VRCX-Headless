@@ -54,7 +54,8 @@ while (-not $process.HasExited) {
     if ($dialog -eq [IntPtr]::Zero) { continue }
     $page = [Win]::Page($dialog) -join ' | '
     if ($page -match 'could not|did not answer') { throw "Setup failed: $page" }
-    if ($page -ne $shown) { $shown = $page; $seen += $page }
+    # Not each file it unpacks.
+    if ($page -ne $shown) { $shown = $page; if ($page -notmatch 'Please wait') { $seen += $page } }
     $null = [Win]::ClickNext($dialog)
 }
 $seen | ForEach-Object { Write-Host "PAGE  $_" }
