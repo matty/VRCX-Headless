@@ -143,10 +143,11 @@ describe('friends list backups', () => {
         );
     });
 
-    it('reads how many to keep from VRCX_FRIENDS_BACKUPS', () => {
-        expect(resolveFriendsBackupCount({})).toBe(30);
+    it('is off unless VRCX_FRIENDS_BACKUPS says how many to keep', () => {
+        expect(resolveFriendsBackupCount({})).toBe(0);
+        expect(resolveFriendsBackupCount({ VRCX_FRIENDS_BACKUPS: '30' })).toBe(30);
         expect(resolveFriendsBackupCount({ VRCX_FRIENDS_BACKUPS: '0' })).toBe(0);
-        expect(resolveFriendsBackupCount({ VRCX_FRIENDS_BACKUPS: 'many' })).toBe(30);
+        expect(resolveFriendsBackupCount({ VRCX_FRIENDS_BACKUPS: 'many' })).toBe(0);
     });
 
     it('waits for the friends list, then looks every hour until stopped', async () => {

@@ -70,13 +70,13 @@ Details in [Updating](updating.md).
 
 ## Data and caches
 
-| Variable                      | Default           | What it does                                                                         |
-| ----------------------------- | ----------------- | ------------------------------------------------------------------------------------ |
-| `VRCX_DB_BACKUPS`             | `5`               | [Backups](database.md#backups) to keep. `0` turns them off                           |
-| `VRCX_FRIENDS_BACKUPS`        | `30`              | [Friends list backups](database.md#friends-list-backups) to keep. `0` turns them off |
-| `VRCX_IMPORT_MAX_BYTES`       | 4 GiB             | Largest database that can be imported                                                |
-| `VRCX_USER_CACHE_TTL`         | `604800` (7 days) | Seconds a stored user is used before asking VRChat again                             |
-| `VRCX_ENTITY_CACHE_FRESH_TTL` | `60`              | Seconds a stored world, avatar or group is used before asking VRChat again           |
+| Variable                      | Default           | What it does                                                                                             |
+| ----------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `VRCX_DB_BACKUPS`             | `5`               | [Backups](database.md#backups) to keep. `0` turns them off                                               |
+| `VRCX_FRIENDS_BACKUPS`        | off               | [Friends list backups](database.md#friends-list-backups) to keep, such as `30`. Setting it turns them on |
+| `VRCX_IMPORT_MAX_BYTES`       | 4 GiB             | Largest database that can be imported                                                                    |
+| `VRCX_USER_CACHE_TTL`         | `604800` (7 days) | Seconds a stored user is used before asking VRChat again                                                 |
+| `VRCX_ENTITY_CACHE_FRESH_TTL` | `60`              | Seconds a stored world, avatar or group is used before asking VRChat again                               |
 
 ## Game log
 

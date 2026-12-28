@@ -22,9 +22,6 @@ import { backupDirectoryFor, parseBackupCount } from '../db/backup.ts';
 import type { DatabaseHandle } from '../db/database.ts';
 import { log } from '../log.ts';
 
-/** Files to keep per account when `VRCX_FRIENDS_BACKUPS` is not set. */
-export const DEFAULT_FRIENDS_BACKUP_COUNT = 30;
-
 const TICK_MS = 60 * 1000;
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 /** An older list is kept past the limit when it is larger by this much: ordinary comings and goings are smaller. */
@@ -38,8 +35,9 @@ const BYTE_ORDER_MARK = '\uFEFF';
 type Row = (string | number | null)[];
 type Named = { name: string; date: string; count: number };
 
+/** Files to keep per account. Off unless `VRCX_FRIENDS_BACKUPS` is set: the files hold memos and notes in plain text. */
 export function resolveFriendsBackupCount(env: Record<string, string | undefined> = process.env): number {
-    return parseBackupCount(env.VRCX_FRIENDS_BACKUPS, DEFAULT_FRIENDS_BACKUP_COUNT, 'VRCX_FRIENDS_BACKUPS');
+    return parseBackupCount(env.VRCX_FRIENDS_BACKUPS, 0, 'VRCX_FRIENDS_BACKUPS');
 }
 
 export function friendsBackupDirectoryFor(databasePath: string): string {

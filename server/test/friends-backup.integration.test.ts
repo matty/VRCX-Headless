@@ -1,5 +1,5 @@
 /**
- * `serve` writes the friends list once it has loaded, as a real start does:
+ * With `VRCX_FRIENDS_BACKUPS` set, `serve` writes the friends list once it has loaded, as a real start does:
  * sign-in restored from the stored session, the list fetched from VRChat.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ let server: ServerUnderTest;
 beforeAll(async () => {
     fake = await startFakeVRChat({ friends: FRIENDS });
     template = await prepareTemplateDatabase(fake);
-    server = await startServer({ template, preloads: [CLOCK_CONTROL] });
+    server = await startServer({ template, preloads: [CLOCK_CONTROL], env: { VRCX_FRIENDS_BACKUPS: '30' } });
 });
 
 afterAll(async () => {

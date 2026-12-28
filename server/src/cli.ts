@@ -188,8 +188,9 @@ Environment:
   VRCX_DB_BACKUPS      Gzip-compressed startup safety copies of the database
                        to keep (default 5; 0 disables) - see \`backups/\` next
                        to it
-  VRCX_FRIENDS_BACKUPS Friends list backups (CSV) to keep per account
-                       (default 30; 0 disables) - see \`backups/friends/\`
+  VRCX_FRIENDS_BACKUPS Turns on daily friends list backups (CSV) and sets how
+                       many to keep per account (default 0, off) - see
+                       \`backups/friends/\`
   VRCX_LOG_LEVEL       debug | info | warn | error   (default: info)
   VRCHAT_PASSWORD      Password for a non-interactive login
   VRCHAT_2FA_CODE      Two-factor code for a non-interactive login
