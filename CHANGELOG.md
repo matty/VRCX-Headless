@@ -2,6 +2,19 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.34.0 (2026-12-28)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Ask for the desktop update whenever the server becomes newer ([#144](https://github.com/matty/VRCX-Headless/pull/144)) by [@matty](https://github.com/matty)
+- Run the server without Docker: on this PC, Windows, Linux or a Raspberry Pi ([#146](https://github.com/matty/VRCX-Headless/pull/146)) by [@matty](https://github.com/matty)
+
+### Client-only changes
+
+- Make the New UI easy to use on a phone ([#150](https://github.com/matty/VRCX-Headless/pull/150)) by [@matty](https://github.com/matty)
+
 ## v20261114.33.0 (2026-12-27)
 
 The server container must be redeployed for this release.
