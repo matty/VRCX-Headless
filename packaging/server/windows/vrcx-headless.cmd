@@ -70,8 +70,8 @@ echo Update or remove the server with its Setup, or in Windows' Settings ^> Apps
 exit /b 0
 
 :elevate
-rem In this folder, so that the next command can be typed as shown.
+rem In this folder, so that the next command can be typed as shown. [char]38 is an ampersand, which would end the line here.
 set "SELF=%~f0"
 set "ARGS=%*"
-powershell -NoProfile -Command "Start-Process -Verb RunAs -FilePath $env:ComSpec -ArgumentList ('/k \"cd /d \"' + $env:ROOT + '\" & \"' + $env:SELF + '\" ' + $env:ARGS + '\"')"
+powershell -NoProfile -Command "Start-Process -Verb RunAs -FilePath $env:ComSpec -ArgumentList ('/k \"cd /d \"' + $env:ROOT + '\" ' + [char]38 + ' \"' + $env:SELF + '\" ' + $env:ARGS + '\"')"
 exit /b %ERRORLEVEL%

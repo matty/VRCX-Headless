@@ -44,6 +44,22 @@ if ($others) { Fail "Others can reach the database: $others" }
 & "$program\vrcx-headless.cmd" info
 if ($LASTEXITCODE -ne 0) { Fail "info exited with $LASTEXITCODE." }
 
+# The line that asks for administrator rights, run without asking: its quotes must survive, and it opens in the program's folder.
+$elevate = @(Get-Content "$program\vrcx-headless.cmd" | Where-Object { $_ -match 'Start-Process -Verb RunAs' })
+if ($elevate.Count -ne 1) { Fail 'The line that asks for administrator rights is not there.' }
+$folder = Join-Path $env:TEMP 'elevate test'
+New-Item -ItemType Directory -Force $folder | Out-Null
+Set-Content "$folder\show.cmd" '@echo In %CD% with %*'
+Set-Content "$folder\run.cmd" @(
+    '@echo off'
+    "set `"ROOT=$program\`""
+    "set `"SELF=$folder\show.cmd`""
+    'set "ARGS=import "C:\a b.sqlite3""'
+    $elevate[0].Replace('Start-Process -Verb RunAs', 'Start-Process -NoNewWindow -Wait').Replace('/k', '/c')
+)
+$shown = (& "$folder\run.cmd" | Out-String).Trim()
+if ($shown -ne "In $program with import `"C:\a b.sqlite3`"") { Fail "Elevating would run: $shown" }
+
 & "$program\vrcx-headless.cmd" stop
 if (-not (Select-String -Path $log -SimpleMatch 'Shutting down (' -Quiet)) { Fail 'The server was killed, not stopped.' }
 & "$program\vrcx-headless.cmd" start

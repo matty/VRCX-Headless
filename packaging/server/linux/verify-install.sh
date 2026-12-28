@@ -25,6 +25,13 @@ fail() {
 }
 answers() { curl -fsS -o /dev/null --max-time 5 "http://127.0.0.1:$port/"; }
 
+wait_for_answer() {
+    for _ in $(seq 60); do
+        if answers 2>/dev/null; then return; fi
+        sleep 1
+    done
+}
+
 as_admin bash "$installer" "${scope[@]}" --yes --local --port=$port --archive="$archive"
 answers || fail 'the server does not answer'
 service is-enabled --quiet vrcx-headless || fail 'it does not start with the computer'
@@ -32,16 +39,14 @@ service is-enabled --quiet vrcx-headless || fail 'it does not start with the com
 "$server" info | grep -F "$data/VRCX.sqlite3" || fail 'info names another database'
 
 "$server" restart
-for _ in $(seq 30); do
-    if answers 2>/dev/null; then break; fi
-    sleep 1
-done
+wait_for_answer
 answers || fail 'it does not come back after a restart'
 "$server" logs --no-pager -n 1000 | grep -q 'Shutting down (' || fail 'the server was killed, not stopped'
 
 # systemd starts it again when it ends by itself.
-as_admin pkill -KILL -f 'server/src/bootstrap/main.ts serve'
-sleep 15
+as_admin systemctl "${scope[@]}" kill --signal=KILL vrcx-headless
+sleep 2
+wait_for_answer
 answers || fail 'it does not come back after it died'
 
 as_admin bash "$installer" "${scope[@]}" --yes --archive="$archive" | grep 'up to date' || fail 'running it again is no update'
