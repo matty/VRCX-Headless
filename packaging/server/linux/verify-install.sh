@@ -38,10 +38,11 @@ service is-enabled --quiet vrcx-headless || fail 'it does not start with the com
 [ -z "$(ss -Hltn "sport = :$port" | grep -v '127\.0\.0\.1' || true)" ] || fail '--local listens on more than 127.0.0.1'
 "$server" info | grep -F "$data/VRCX.sqlite3" || fail 'info names another database'
 
+# Not `grep -q` below: it ends at the first match, and the log then fails to write the rest.
 "$server" restart
 wait_for_answer
 answers || fail 'it does not come back after a restart'
-"$server" logs --no-pager -n 1000 | grep -q 'Shutting down (' || fail 'the server was killed, not stopped'
+"$server" logs --no-pager -n 1000 | grep 'Shutting down (' >/dev/null || fail 'the server was killed, not stopped'
 
 # systemd starts it again when it ends by itself.
 as_admin systemctl "${scope[@]}" kill --signal=KILL vrcx-headless
@@ -55,7 +56,7 @@ as_admin cat "$data/VRCX.sqlite3" >"$private/mine.sqlite3"
 "$server" import "$private/mine.sqlite3" || fail 'import does not work'
 rm -rf "$private"
 wait_for_answer
-"$server" logs --no-pager -n 1000 | grep -qi 'import' || fail 'the import was not applied'
+"$server" logs --no-pager -n 1000 | grep -i 'import' >/dev/null || fail 'the import was not applied'
 as_admin test ! -e "$data/import-copy.sqlite3" || fail 'the copy to import was left'
 [ -z "$(as_admin find "$data" -user root ! -user "$(id -un)")" ] || fail 'root wrote in the data folder'
 
