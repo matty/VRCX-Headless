@@ -25,7 +25,7 @@ import { log } from '../log.ts';
 const TICK_MS = 60 * 1000;
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 /** An older list is kept past the limit when it is larger by this much: ordinary comings and goings are smaller. */
-const LOSS_RATIO = 1.1;
+const LOSS_PERCENT = 10;
 const LOSS_MINIMUM = 5;
 
 const HEADER = ['User ID', 'Display name', 'Trust level', 'Friend number', 'Memo', 'Note', 'Local favorite groups'];
@@ -94,9 +94,16 @@ export function friendsBackupsToDelete(files: Named[], keep: number): string[] {
     const old = files.slice(0, -keep);
     const mostKept = Math.max(0, ...files.slice(-keep).map((file) => file.count));
     const mostOld = Math.max(0, ...old.map((file) => file.count));
-    const isLoss = mostOld >= mostKept * LOSS_RATIO && mostOld - mostKept >= LOSS_MINIMUM;
+    const isLoss = mostOld * 100 >= mostKept * (100 + LOSS_PERCENT) && mostOld - mostKept >= LOSS_MINIMUM;
     const fullest = isLoss ? old.findLast((file) => file.count === mostOld) : undefined;
     return old.filter((file) => file !== fullest).map((file) => file.name);
+}
+
+/** @returns The files that are left */
+async function rotate(directory: string, files: Named[], keep: number): Promise<Named[]> {
+    const outdated = new Set(friendsBackupsToDelete(files, keep));
+    await Promise.all([...outdated].map((name) => rm(path.join(directory, name), { force: true })));
+    return files.filter((file) => !outdated.has(file.name));
 }
 
 /** @returns The file written, or null when there was nothing to write */
@@ -111,7 +118,8 @@ export async function backupFriends(
     }
     const directory = friendsBackupDirectoryFor(handle.databasePath);
     await mkdir(directory, { recursive: true });
-    const files = await listBackups(directory, userId);
+    // Also when nothing is written below: the limit may have been lowered since the last file.
+    const files = await rotate(directory, await listBackups(directory, userId), keep);
     const date = now.toISOString().slice(0, 10);
     if (files.some((file) => file.date === date)) {
         return null;
@@ -137,8 +145,7 @@ export async function backupFriends(
         await rm(partial, { force: true });
         throw err;
     }
-    const outdated = friendsBackupsToDelete([...files, { name, date, count: rows.length }], keep);
-    await Promise.all(outdated.map((file) => rm(path.join(directory, file), { force: true })));
+    await rotate(directory, [...files, { name, date, count: rows.length }], keep);
     log.info(`Friends list backup written to ${destination}`);
     return destination;
 }

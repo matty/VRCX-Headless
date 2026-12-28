@@ -127,11 +127,25 @@ describe('friends list backups', () => {
         ]);
     });
 
+    it('applies a lowered limit though nothing changed', async () => {
+        for (const n of [1, 2, 3]) {
+            addFriend(`usr_${n}`, n);
+            // oxlint-disable-next-line eslint/no-await-in-loop -- one day after the other
+            await backupFriends(handle, { keep: 3, now: day(n) });
+        }
+        expect(files()).toHaveLength(3);
+        expect(await backupFriends(handle, { keep: 1, now: day(4) })).toBeNull();
+        expect(files()).toEqual(['friends_usr_me_2026-01-03_3.csv']);
+    });
+
     it('keeps the last full list after many friends were lost', () => {
         const list = (...counts: number[]) =>
             counts.map((count, i) => ({ name: String(i), date: `2026-01-0${i + 1}`, count }));
         expect(friendsBackupsToDelete(list(300, 300, 40, 41, 42), 2)).toEqual(['0', '2']);
+        // exactly a tenth more
+        expect(friendsBackupsToDelete(list(110, 100, 100), 2)).toEqual([]);
         // a few leaving is not a loss
+        expect(friendsBackupsToDelete(list(109, 100, 100), 2)).toEqual(['0']);
         expect(friendsBackupsToDelete(list(300, 298, 297), 2)).toEqual(['0']);
         expect(friendsBackupsToDelete(list(3, 2, 1), 2)).toEqual(['0']);
         expect(friendsBackupsToDelete(list(1, 2), 30)).toEqual([]);
