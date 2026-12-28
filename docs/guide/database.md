@@ -91,6 +91,16 @@ gunzip -c vrcx-data/backups/VRCX-2026-12-04T19-30-00-123Z.sqlite3-wal.gz > vrcx-
 docker compose up -d
 ```
 
+## Friends list backups
+
+While the server is signed in to VRChat, it saves your friends list to `backups/friends/friends_<your user ID>_<date>_<number of friends>.csv`, next to the database. Any spreadsheet program opens it. Each friend has their user ID, name, trust level, friend number, your memo, your VRChat note and the local favorite groups they are in.
+
+- **At most one a day**, by UTC date, and only when something changed. The first is written a minute or two after sign-in.
+- **It keeps 30 for each account** (`VRCX_FRIENDS_BACKUPS`), and one older file for as long as that lists clearly more friends than all of those.
+- **It can't add friends back.** VRChat has no way to; the file tells you whom to send a request.
+- **Memos and notes are in plain text.** Keep the files as private as the database.
+- **Text that starts like a formula** (`=`, `+`, `-`, `@`) gets a `'` in front, so that a spreadsheet doesn't run it.
+
 ## Upgrades
 
 A new version may migrate the database when it first starts. If that fails, on a full disk for example, the server exits with code 1 and tries again at the next start.
