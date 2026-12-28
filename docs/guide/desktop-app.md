@@ -16,7 +16,9 @@ Get it from the [latest release](https://github.com/matty/VRCX-Headless/releases
 - **Move my data to a server** sends a copy of this database, which replaces the server's.
 - **Use a server that already has my data** only connects.
 
-Neither changes the database on the PC.
+- **Run a server on this computer** installs one here first. See [below](#run-a-server-on-this-computer).
+
+None of them changes the database on the PC.
 
 **Back to local:** Settings > Advanced > **Go back to local mode**.
 
@@ -24,6 +26,19 @@ Neither changes the database on the PC.
 - **Use the database already on this computer** only switches. If the server is gone, the connection screen offers the same as **Use VRCX without a server**.
 
 What is copied, replaced and backed up is in [Database](database.md#import-a-desktop-database).
+
+## Run a server on this computer
+
+The server then runs beside the app and goes on recording while the app is closed, as long as the PC is on.
+
+1. Click **Local** in the status bar, then **Run a server on this computer**.
+2. Choose whether other devices on your network may connect. Windows then asks for permission to install it, and warns that the publisher is unknown.
+3. Scan the QR code with a 2FA app and enter the code.
+4. The app moves a copy of its data to the server and reopens connected to it.
+
+It is a server like any other: [on Windows](install-windows.md) it is a service, with its own Start menu entries, and [on Linux](install-linux.md) one of your user, which needs systemd.
+
+**Going back to local mode does not stop it.** If nothing else uses it, uninstall it: on Windows in **Settings > Apps**, on Linux with `~/.local/bin/vrcx-headless uninstall`.
 
 ## Servers
 

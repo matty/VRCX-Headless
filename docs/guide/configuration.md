@@ -1,10 +1,12 @@
 # Configuration
 
-The server is configured with environment variables, set under `environment` in `compose.yaml`. All are optional. Apply a change with:
+The server is configured with environment variables. All are optional.
 
-```bash
-docker compose up -d
-```
+| Installed with                                         | Set them in                                           | Apply a change with     |
+| ------------------------------------------------------ | ----------------------------------------------------- | ----------------------- |
+| Docker                                                 | `environment` in `compose.yaml`                       | `docker compose up -d`  |
+| [The Linux command](install-linux.md#where-things-are) | `/etc/vrcx-headless/server.env`                       | `vrcx-headless restart` |
+| [The Windows Setup](install-windows.md#settings)       | **Settings** in the Start menu's VRCX-Headless Server | `vrcx-headless restart` |
 
 ## Basics
 
@@ -13,7 +15,7 @@ docker compose up -d
 | `VRCX_SERVER_HOST` | `0.0.0.0`                         | Address to listen on                                                             |
 | `VRCX_SERVER_PORT` | `9000`                            | Port to listen on                                                                |
 | `VRCX_LOG_LEVEL`   | `info`                            | `debug`, `info`, `warn` or `error`                                               |
-| `VRCX_DATA_DIR`    | `/data` in the container          | VRCX's data folder                                                               |
+| `VRCX_DATA_DIR`    | `/data` in the container          | VRCX's data folder. Fixed when installed as a service                            |
 | `VRCX_DATABASE`    | `VRCX.sqlite3` in the data folder | Full path of the database ([how it is found](database.md#where-the-database-is)) |
 
 ## Signing in to the server
@@ -55,7 +57,7 @@ Details in [Updating](updating.md).
 
 | Variable                           | Default               | What it does                                                                                                                                                              |
 | ---------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VRCX_SELF_UPDATE`                 | off                   | `1` lets the app update the server in its container                                                                                                                       |
+| `VRCX_SELF_UPDATE`                 | off                   | `1` lets the app update the server in its container. Always on when installed as a service                                                                                |
 | `VRCX_SELF_UPDATE_START_LIMIT_MS`  | 20 minutes            | How long a new version may take to start before the old one is put back                                                                                                   |
 | `VRCX_UPDATE_WEBHOOK_URL`          |                       | A URL that updates this server. **A secret**                                                                                                                              |
 | `VRCX_UPDATE_WEBHOOK_METHOD`       | `POST`                | `POST`, `GET`, `PUT` or `PATCH`                                                                                                                                           |

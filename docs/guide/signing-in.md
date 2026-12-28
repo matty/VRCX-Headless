@@ -16,6 +16,8 @@ The default: a 6-digit code from any 2FA app.
 docker compose run --rm vrcx setup-totp
 ```
 
+Without Docker, run `vrcx-headless setup-totp`.
+
 **Or in the configuration**, with your own base32 secret in `VRCX_SERVER_TOTP_SECRET`.
 
 Each code signs in one device. To sign in a second one right away, wait for the next code. After 10 wrong codes in 5 minutes, sign-in is refused until the 5 minutes are over.
@@ -30,7 +32,7 @@ To get the browser's QR code back instead, stop the server, delete the secret fr
 sqlite3 vrcx-data/VRCX.sqlite3 "DELETE FROM configs WHERE key = 'config:vrcx_servertotpsecret'"
 ```
 
-Outside Docker the database is usually `~/.config/VRCX/VRCX.sqlite3`.
+Without Docker, [the database is elsewhere](database.md).
 
 ## With an identity provider
 

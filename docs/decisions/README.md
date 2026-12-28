@@ -32,3 +32,4 @@ One record per architectural decision, in the short form of [MADR 4](https://adr
 | [0021](0021-export-leaves-credentials-out.md)            | A desktop going back to local mode gets the server's data without its credentials  | accepted              |
 | [0022](0022-kernel-lock-on-a-local-disk.md)              | The write lock is the operating system's, for a database on a local disk           | accepted              |
 | [0023](0023-the-container-updates-its-own-server.md)     | The container can update its own server, when the operator opts in                 | accepted              |
+| [0024](0024-install-the-server-as-a-system-service.md)   | Without Docker, the server is a system service with its own Node                   | accepted              |

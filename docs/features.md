@@ -5,6 +5,8 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 ## Server and clients
 
 - **Headless server**: signed in to VRChat around the clock, so nothing is missed while your PC is off. Docker images for x64 and arm64.
+- **Easy to install**: a Setup for Windows, and one command for Linux and the Raspberry Pi, without Docker. [Windows](guide/install-windows.md), [Linux](guide/install-linux.md)
+- **A server on your own PC**: the desktop app installs one beside itself and moves your data to it. It goes on recording while the app is closed. [More](guide/desktop-app.md#run-a-server-on-this-computer)
 - **Browser client**: the whole VRCX interface from any device, updated live. It resumes after a short disconnect and catches up quietly after a long one.
 - **Phone layout**: one panel at a time with a tab bar, full-screen dialogs, a working back gesture, and an app icon on the home screen over HTTPS. [More](guide/browser.md)
 - **Desktop app** for Windows and Linux: local by default like upstream, or connected to your server. [More](guide/desktop-app.md)

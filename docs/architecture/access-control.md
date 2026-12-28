@@ -155,7 +155,8 @@ With `VRCX_SELF_UPDATE=1`, `requestServerUpdate` asks the container's first proc
 - **What a client can cause** is the newest release of the update repository being installed, once at a time. It names no version and no address. The bootstrap takes the repository from `VRCX_UPDATE_REPO` or the default, and refuses a version that is not newer than the running one.
 - **What is installed** is the release's `VRCX-Headless-Server_<version>.tar.gz`, by its SHA-256 digest, through the web bundle's strict extractor (no links, no paths outside), in a short-lived process.
 - **A trial.** The old server is stopped, the database and its log copied beside it (`.before-update`), and the new version started. When it reports `started`, after migrations and before the VRChat sign-in, it becomes the current version and the copy goes. If it exits or hangs before that, the copy is put back and the old version runs. `server-versions/state.json` is written before each step, so a power cut is taken up where it was. The process holds a lock of its own (`server-versions/bootstrap-lock`), so a second `serve` on the volume refuses to start instead of undoing the first one's trial.
-- **The rest is Docker's.** Any other exit of the server ends the container with the same code, for the restart policy; only the exit after a database import (75) is restarted in place.
+- **Without Docker** the same process runs as a service of Windows or systemd (`packaging/server/`, [decision 0024](../decisions/0024-install-the-server-as-a-system-service.md)), always with self-update. On Windows a signal would kill the server, so the bootstrap sends it a `stop` message instead.
+- **The rest is Docker's**, or the service manager's. Any other exit of the server ends the container with the same code, for the restart policy; only the exit after a database import (75) is restarted in place.
 
 ## Requests and sessions
 
