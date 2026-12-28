@@ -1,0 +1,777 @@
+/*
+ * Fork, web client only: the New UI on a phone (docs/phone-layout.md). mobile.css lays the phone out with the switch on
+ * or off; what is here is only for the New UI, so every rule starts at [data-ui='new'].
+ *
+ * Selectors into upstream's markup are checked by __tests__/mobileSelectors.test.js, as mobile.css's are.
+ */
+
+@media (max-width: 768px) {
+    [data-ui='new'] {
+        --vrcx-mobile-tab-bar-height: 60px;
+        --vrcx-mobile-status-bar-height: 0px;
+        /* A pull down on a sheet or a list must not also reload the page. */
+        overscroll-behavior-y: none;
+    }
+
+    /* --- The tab bar --- */
+
+    [data-ui='new'] .vrcx-mobile-tab-bar {
+        border-top-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+    }
+
+    [data-ui='new'] .vrcx-mobile-tab {
+        gap: 3px;
+        font-size: 11px;
+        font-weight: 500;
+    }
+
+    [data-ui='new'] .vrcx-mobile-tab-icon {
+        width: 56px;
+        height: 28px;
+        transition:
+            background-color 150ms ease,
+            transform 100ms ease;
+    }
+
+    [data-ui='new'] .vrcx-mobile-tab-icon > svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    [data-ui='new'] .vrcx-mobile-tab:active .vrcx-mobile-tab-icon {
+        transform: scale(0.92);
+    }
+
+    [data-ui='new'] .vrcx-mobile-tab[aria-current='page'] .vrcx-mobile-tab-icon > svg {
+        color: var(--primary);
+    }
+
+    [data-ui='new'] .vrcx-mobile-tab-icon .nav-count {
+        position: absolute;
+        top: -3px;
+        left: 50%;
+        min-width: 18px;
+        margin: 0 0 0 4px;
+        padding: 0 5px;
+        border-radius: 9px;
+        font-size: 11px;
+        line-height: 18px;
+        text-align: center;
+        box-shadow: 0 0 0 2px var(--sidebar);
+    }
+
+    [data-ui='new'] .vrcx-mobile-tab-icon .nav-count ~ .vrcx-mobile-tab-dot {
+        display: none;
+    }
+
+    /* The status bar shows while something is wrong (the server, VRChat or the live connection) or the server has an
+       update. Otherwise it has no height, but stays there for the server switcher to open from. */
+    [data-ui='new']
+        .vrcx-mobile-shell
+        [data-slot='sidebar-wrapper']
+        + div:not(
+            :has(.bg-status-offline-alt, .bg-status-askme, .bg-destructive, [data-testid='server-update-marker'])
+        ) {
+        height: 0 !important;
+        border: 0;
+        visibility: hidden;
+    }
+
+    /* --- The menu: a sheet from the bottom, where the thumb that opened it is --- */
+
+    [data-ui='new'] [data-slot='sidebar'][data-mobile='true'] {
+        --tw-enter-translate-x: 0 !important;
+        --tw-enter-translate-y: 100% !important;
+        --tw-exit-translate-x: 0 !important;
+        --tw-exit-translate-y: 100% !important;
+
+        inset: auto 0 0;
+        width: 100%;
+        max-width: none;
+        height: auto;
+        max-height: calc(100dvh - 3rem - env(safe-area-inset-top));
+        padding: 20px 0 env(safe-area-inset-bottom);
+        border: 0;
+        border-radius: 16px 16px 0 0;
+        background: var(--popover);
+        animation-duration: 260ms;
+    }
+
+    [data-ui='new'] [data-slot='sidebar'][data-mobile='true']::before {
+        content: '';
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        width: 36px;
+        height: 4px;
+        margin-left: -18px;
+        border-radius: 2px;
+        background: var(--muted-foreground);
+        opacity: 0.5;
+    }
+
+    [data-ui='new'] [data-slot='sidebar'][data-mobile='true'] > div:last-of-type {
+        min-height: 0;
+    }
+
+    [data-ui='new']
+        [data-mobile='true']
+        :is([data-sidebar='content'] [data-sidebar='menu'], [data-slot='sidebar-menu-sub']) {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        padding: 0 8px;
+    }
+
+    /* A folder's pages stand in the same columns as the ones above. */
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='content'] [data-slot='sidebar-menu-sub'] {
+        margin: 0;
+        padding: 8px 0 0;
+        border: 0;
+    }
+
+    /* A folder's heading runs across, over its own tiles. */
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='menu'] > li:has(.group\/collapsible) {
+        grid-column: 1 / -1;
+    }
+
+    [data-ui='new'] [data-mobile='true'] .group\/collapsible > [data-sidebar='menu-button'] {
+        height: 44px;
+        margin-top: 4px;
+        font-size: 13px;
+    }
+
+    [data-ui='new']
+        [data-mobile='true']
+        [data-sidebar='content']
+        :is(li:not(:has(.group\/collapsible)) > [data-sidebar='menu-button'], [data-sidebar='menu-sub-button']) {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 6px;
+        width: 100%;
+        height: 78px;
+        padding: 12px 4px 6px;
+        border-radius: 10px;
+        color: var(--foreground);
+        font-size: 12px;
+        line-height: 1.2;
+        text-align: center;
+    }
+
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='content'] li [data-active='true']:not(.group\/collapsible > *) {
+        background: var(--secondary);
+    }
+
+    [data-ui='new']
+        [data-mobile='true']
+        [data-sidebar='content']
+        :is(li:not(:has(.group\/collapsible)) > [data-sidebar='menu-button'], [data-sidebar='menu-sub-button'])
+        > i {
+        width: 28px;
+        height: 26px;
+        font-size: 24px;
+    }
+
+    [data-ui='new']
+        [data-mobile='true']
+        [data-sidebar='content']
+        :is(li:not(:has(.group\/collapsible)) > [data-sidebar='menu-button'], [data-sidebar='menu-sub-button'])
+        > span:not([class]) {
+        display: -webkit-box;
+        width: 100%;
+        overflow: hidden;
+        text-overflow: clip;
+        white-space: normal;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='content'] .nav-count {
+        position: absolute;
+        top: 6px;
+        left: 50%;
+        margin-left: 8px;
+        padding: 0 5px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--foreground);
+        font-size: 11px;
+        line-height: 16px;
+    }
+
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='content'] .nav-count--new {
+        background: var(--primary);
+        color: var(--primary-foreground);
+    }
+
+    /* Its foot stays in view while the pages scroll: what is not a page, as two columns of one-line rows, with the
+       server's beside upstream's own. */
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] {
+        display: grid;
+        flex: none;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px 8px;
+        padding: 6px 12px 8px;
+        border-top: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+    }
+
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] [data-sidebar='menu'] {
+        display: contents;
+    }
+
+    [data-ui='new'] .phone-menu-server {
+        order: -1;
+    }
+
+    /* Manage, which has the settings, comes last, under the thumb. */
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] li:has(.ri-settings-3-line) {
+        order: 1;
+    }
+
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] :is([data-sidebar='menu-button'], .phone-menu-server) {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 10px;
+        width: 100%;
+        height: 48px;
+        margin: 0;
+        padding: 0 12px;
+        border-radius: 10px;
+        color: var(--foreground);
+        font-size: 14px;
+        text-align: left;
+    }
+
+    /* Every icon in a box of one size, so the names start at one edge. */
+    [data-ui='new']
+        [data-mobile='true']
+        [data-sidebar='footer']
+        :is([data-sidebar='menu-button'] > :first-child, .phone-menu-server > svg) {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        font-size: 20px;
+    }
+
+    [data-ui='new'] [data-mobile='true'] [data-sidebar='footer'] .ri-settings-3-line {
+        font-size: 20px;
+    }
+
+    [data-ui='new'] .phone-menu-server > svg {
+        padding: 1px;
+    }
+
+    [data-ui='new']
+        [data-mobile='true']
+        [data-sidebar='footer']
+        :is([data-sidebar='menu-button'], .phone-menu-server)
+        > span:last-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* --- Friends: the list or the locations --- */
+
+    [data-ui='new'] .phone-friends-switch {
+        display: grid;
+        flex: none;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        margin: 8px 12px 4px;
+        padding: 4px;
+        border-radius: 10px;
+        background: var(--secondary);
+    }
+
+    [data-ui='new'] .phone-friends-switch > button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
+        border-radius: 7px;
+        color: var(--muted-foreground);
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    [data-ui='new'] .phone-friends-switch > button[aria-pressed='true'] {
+        background: var(--foreground);
+        color: var(--background);
+    }
+
+    [data-ui='new'] [data-new-ui-page='friends-locations'] .friend-view.x-container {
+        padding: 8px 0 0;
+    }
+
+    [data-ui='new']
+        [data-new-ui-page='friends-locations']
+        .friend-view
+        :is(.friend-view__toolbar, .friend-view__scroll) {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    /* --- Tables as lists (PhoneRows.vue) --- */
+
+    [data-ui='new'] .phone-table {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    [data-ui='new'] .phone-table--fills {
+        flex: 1 1 0;
+        min-height: 0;
+    }
+
+    /* The list runs to the edges of the screen; its panels keep the page's inset. */
+    [data-ui='new'] .phone-table__scroll {
+        position: relative;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    [data-ui='new'] .phone-table--fills > .phone-table__scroll {
+        flex: 1 1 0;
+        margin: 0 -12px;
+        padding: 0 12px 12px;
+    }
+
+    [data-ui='new'] .phone-table__day {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        margin: 0;
+        padding: 8px 4px 6px;
+        background: var(--background);
+        color: var(--muted-foreground);
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    [data-ui='new'] .phone-table__rows {
+        margin: 0 0 8px;
+        padding: 4px 0;
+        border-radius: 10px;
+        background: var(--card);
+        list-style: none;
+    }
+
+    [data-ui='new'] .phone-table__bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 4px 6px;
+        color: var(--muted-foreground);
+        font-size: 13px;
+    }
+
+    [data-ui='new'] .phone-table__sort {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 32px;
+        color: var(--foreground);
+        font-weight: 500;
+    }
+
+    [data-ui='new'] .phone-table__loading {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: color-mix(in srgb, var(--background) 60%, transparent);
+    }
+
+    [data-ui='new'] .phone-row {
+        border-radius: 8px;
+        font-size: 14px;
+    }
+
+    [data-ui='new'] .phone-row[data-tap] {
+        cursor: pointer;
+    }
+
+    [data-ui='new'] .phone-row[data-tap]:active {
+        background: var(--secondary);
+    }
+
+    [data-ui='new'] .phone-row__main {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 12px;
+        min-height: 60px;
+        padding: 9px 12px;
+    }
+
+    [data-ui='new'] .phone-row__picture {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        overflow: hidden;
+        border-radius: 6px;
+        background: var(--muted);
+    }
+
+    [data-ui='new'] .phone-row__picture :is(img, [data-slot='avatar'], div, span:has(img)) {
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 0;
+        object-fit: cover;
+    }
+
+    [data-ui='new'] .phone-row__picture:has(> svg) {
+        color: var(--muted-foreground);
+    }
+
+    [data-ui='new'] .phone-row__text {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    [data-ui='new'] .phone-row__top,
+    [data-ui='new'] .phone-row__line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    [data-ui='new'] .phone-row__title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* A status beside the name: the name keeps its width, the status ends in an ellipsis. */
+    [data-ui='new'] .phone-row__title:has(+ .phone-row__mark) {
+        flex: 0 1 auto;
+    }
+
+    [data-ui='new'] .phone-row__mark {
+        flex: 1 1 0;
+        min-width: 24px;
+        overflow: hidden;
+        color: var(--muted-foreground);
+        font-size: 13px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    [data-ui='new'] .phone-row__time {
+        flex: none;
+        margin-left: auto;
+        color: var(--muted-foreground);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    [data-ui='new'] .phone-row__line {
+        margin-top: 2px;
+        color: var(--muted-foreground);
+        font-size: 13px;
+    }
+
+    [data-ui='new'] .phone-row__kind {
+        flex: none;
+    }
+
+    [data-ui='new'] .phone-row__kind [data-slot='badge'] {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--muted-foreground);
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    [data-ui='new'] .phone-row__detail {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--foreground);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* Tapping the row opens its details too; the button says so, and is there for a keyboard. */
+    [data-ui='new'] .phone-row__expand {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: flex-end;
+        width: 40px;
+        height: 36px;
+        /* Taller than its line, without making the row taller. */
+        margin: -8px 0 -8px auto;
+        border-radius: 6px;
+        color: var(--muted-foreground);
+    }
+
+    [data-ui='new'] .phone-row__expand > svg {
+        transition: transform 150ms ease;
+    }
+
+    [data-ui='new'] .phone-row__expand[aria-expanded='true'] > svg {
+        transform: rotate(180deg);
+    }
+
+    [data-ui='new'] .phone-row__facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        margin: 2px 0 0;
+        font-size: 12px;
+    }
+
+    [data-ui='new'] .phone-row__facts > div {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    [data-ui='new'] .phone-row__facts > div:has(> dd:empty) {
+        display: none;
+    }
+
+    [data-ui='new'] .phone-row__facts dt {
+        color: var(--muted-foreground);
+        font-weight: 400;
+    }
+
+    [data-ui='new'] .phone-row__facts dd {
+        min-width: 0;
+        margin: 0;
+    }
+
+    /* What can be done with a row: icons at its right, big enough for a finger. */
+    [data-ui='new'] .phone-row__actions:empty {
+        display: none;
+    }
+
+    [data-ui='new'] .phone-row__actions button {
+        min-width: 40px;
+        height: 40px;
+        margin: 0;
+        border-radius: 8px;
+    }
+
+    /* What waits for an answer has its buttons under it, each with its name in words: upstream names every one for a
+       screen reader. Deleting stays an icon. */
+    [data-ui='new'] .phone-row__actions:has(span.inline-flex button) {
+        flex: 1 0 100%;
+        padding: 8px 0 3px;
+    }
+
+    [data-ui='new'] .phone-row__actions:has(span.inline-flex button) > div,
+    [data-ui='new'] .phone-row__actions span.inline-flex {
+        justify-content: flex-start;
+        gap: 8px;
+    }
+
+    [data-ui='new'] .phone-row__actions:has(span.inline-flex button) > div {
+        flex-wrap: wrap;
+    }
+
+    [data-ui='new'] .phone-row__actions span.inline-flex {
+        flex-wrap: wrap;
+    }
+
+    [data-ui='new'] .phone-row__actions span.inline-flex button {
+        height: 36px;
+        gap: 6px;
+        padding: 0 12px;
+        background: var(--secondary);
+        color: var(--foreground);
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    [data-ui='new'] .phone-row__actions span.inline-flex button::after {
+        content: attr(aria-label) / '';
+    }
+
+    [data-ui='new'] .phone-row__actions span.inline-flex button:has(.lucide-check) {
+        background: var(--primary);
+        color: var(--primary-foreground);
+    }
+
+    [data-ui='new'] .phone-row__more {
+        padding: 2px 12px 12px 66px;
+        font-size: 13px;
+        cursor: auto;
+    }
+
+    [data-ui='new'] .phone-row__more > div {
+        padding-left: 0;
+    }
+
+    /* --- Toolbars: a search first, with the page's switches beside it, then its filters in one row to swipe --- */
+
+    [data-ui='new'] .phone-table > .mb-2:first-child {
+        margin-bottom: 4px;
+    }
+
+    [data-ui='new'] .phone-table > .mb-2:first-child > div {
+        margin-bottom: 4px;
+    }
+
+    [data-ui='new'] .phone-table--fills > .mb-2:first-child > div:has(> [data-slot='toggle-group'], > div > button) {
+        gap: 8px 4px;
+    }
+
+    [data-ui='new']
+        :is([data-new-ui-page='feed'], .feed, [data-new-ui-page='game-log'])
+        .phone-table
+        > .mb-2:first-child
+        > div
+        > [data-slot='input-group'] {
+        flex: 1 1 0 !important;
+        order: -1;
+    }
+
+    [data-ui='new'] .phone-table > .mb-2:first-child > div > [data-slot='toggle-group'] {
+        flex: 1 0 calc(100% + 24px) !important;
+        max-width: none;
+        margin: 0 -12px;
+        padding: 0 12px;
+        scrollbar-width: none;
+    }
+
+    /* The Friend List's tools, and the Notifications' filter with their search: one row each. */
+    [data-ui='new'] [data-new-ui-page='friend-list'] .phone-table > .mb-2:first-child > div > div:last-child {
+        flex: 1 1 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    [data-ui='new'] [data-new-ui-page='friend-list'] .phone-table > .mb-2:first-child > div > div:last-child > div {
+        flex: none;
+    }
+
+    [data-ui='new'] [data-new-ui-page='notification'] .phone-table > .mb-2:first-child > div,
+    [data-ui='new'] [data-new-ui-page='moderation'] .x-container > .flex:first-child {
+        flex-wrap: nowrap;
+    }
+
+    [data-ui='new']
+        [data-new-ui-page='notification']
+        .phone-table
+        > .mb-2:first-child
+        > div
+        > [data-slot='select-trigger'] {
+        flex: 0 1 112px;
+        min-width: 0;
+    }
+
+    /* --- Pages end at the tab bar, not short of it --- */
+
+    [data-ui='new'] .x-container.new-ui-fill {
+        padding: 8px 12px 0;
+    }
+
+    /* --- Favourites: the groups are one row of chips to swipe, above what is in the one picked --- */
+
+    [data-ui='new'] [data-new-ui-page^='favorite-'] .favorites-splitter > [data-slot='resizable-panel']:first-of-type {
+        flex: none !important;
+        max-height: none;
+        margin: 0 -12px;
+        padding-bottom: 0;
+        border-bottom: 0;
+        overflow-x: auto !important;
+        scrollbar-width: none;
+    }
+
+    [data-ui='new']
+        [data-new-ui-page^='favorite-']
+        .favorites-splitter
+        > [data-slot='resizable-panel']:first-of-type
+        > div {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        width: max-content;
+        height: auto;
+        padding: 0 12px;
+        overflow: visible;
+    }
+
+    [data-ui='new']
+        [data-new-ui-page^='favorite-']
+        .favorites-splitter
+        > [data-slot='resizable-panel']:first-of-type
+        > div
+        > .flex-col,
+    [data-ui='new']
+        [data-new-ui-page^='favorite-']
+        .favorites-splitter
+        > [data-slot='resizable-panel']:first-of-type
+        > div
+        > .flex-col
+        > .flex-col {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+    }
+
+    /* The name of a set of groups (VRChat's, local) is a quiet label in the row, with its refresh button. */
+    [data-ui='new'] [data-new-ui-page^='favorite-'] .favorites-splitter .flex-col > .font-semibold.text-sm {
+        flex: none;
+        margin: 0;
+        color: var(--muted-foreground);
+        font-size: 12px;
+        font-weight: 500;
+    }
+
+    [data-ui='new'] [data-new-ui-page^='favorite-'] .group-item {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 2px;
+        height: 40px;
+        min-height: 0;
+        margin: 0;
+        padding: 0 2px 0 12px;
+        border-radius: 10px;
+        background: var(--card);
+    }
+
+    [data-ui='new'] [data-new-ui-page^='favorite-'] .group-item.is-active {
+        background: var(--foreground);
+        color: var(--background);
+    }
+
+    [data-ui='new'] [data-new-ui-page^='favorite-'] .group-item.is-active :is(span, button) {
+        color: inherit;
+    }
+
+    [data-ui='new'] [data-new-ui-page^='favorite-'] .group-item > div {
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    [data-ui='new'] [data-new-ui-page^='favorite-'] .group-item .text-\[11px\] {
+        display: none;
+    }
+}

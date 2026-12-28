@@ -40,5 +40,8 @@ export const clientWebAliases = {
 
     // The phone layout: a wrapper that renders upstream's layout unchanged and adds a tab bar at phone width.
     // An overlay file, so Tailwind and `@/` imports reach it; only this alias loads it.
-    'vrcx-patched/src/views/Layout/MainLayout.vue': 'vrcx-patched/src/components/mobile/MobileLayout.vue'
+    'vrcx-patched/src/views/Layout/MainLayout.vue': 'vrcx-patched/src/components/mobile/MobileLayout.vue',
+
+    // Tables as lists of rows, on a phone with the New UI on. Anywhere else it renders upstream's table.
+    'vrcx-patched/src/components/ui/data-table/DataTableLayout.vue': 'vrcx-patched/src/components/mobile/PhoneTable.vue'
 };

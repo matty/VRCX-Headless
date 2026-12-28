@@ -10,12 +10,14 @@ import { describe, expect, it } from 'vitest';
 
 import { SIDEBAR_KEYBOARD_SHORTCUT } from '../../ui/sidebar/utils';
 import { MOBILE_MAX_WIDTH_PX } from '../constants';
-import { OPEN_NAV_SHEET_SELECTOR } from '../navSheet';
+import { NAV_SHEET_FOOTER_SELECTOR, OPEN_NAV_SHEET_SELECTOR } from '../navSheet';
 
 const SRC = path.resolve(import.meta.dirname, '../../..');
 const read = (relative) => readFileSync(path.join(SRC, relative), 'utf8');
 
-const css = read('components/mobile/mobile.css');
+/** With the New UI off and on. */
+const newUiCss = read('components/mobile/newUiPhone.css');
+const css = read('components/mobile/mobile.css') + newUiCss;
 
 /** Every upstream `.vue`, `.js` and `.css` file outside the phone layout and the tests. */
 function upstreamSource() {
@@ -41,8 +43,9 @@ describe('the phone layout against upstream', () => {
 
     // data-mobile-view is the shell's own (MobileLayout.vue); the toaster's are vue-sonner's, checked below.
     const attributes = [...css.matchAll(/\[(data-[a-z-]+)='([^']+)'\]/g)]
-        .filter(([, name]) => name !== 'data-mobile-view' && name !== 'data-y-position')
-        .map(([, name, value]) => `${name}="${value}"`);
+        .filter(([, name]) => !['data-mobile-view', 'data-y-position', 'data-ui', 'data-new-ui-page'].includes(name))
+        // The menu says which page is open with a binding.
+        .map(([, name, value]) => (name === 'data-active' ? ':data-active="isActive"' : `${name}="${value}"`));
 
     it("places bottom toasts by vue-sonner's own attributes", () => {
         // mobile.css lifts '[data-sonner-toaster][data-y-position='bottom']' above the tab bar.
@@ -196,5 +199,68 @@ describe('the phone layout against upstream', () => {
         // The group is a direct child of SidebarInset, and the friends-panel button follows it there.
         expect(layout).toMatch(/<SidebarInset[^>]*>\s*<ResizablePanelGroup/);
         expect(read('components/ui/resizable/ResizablePanel.vue')).toContain('data-slot="resizable-panel"');
+    });
+
+    describe('with the New UI on', () => {
+        it('starts every rule at the switch, so nothing changes with it off', () => {
+            const rules = newUiCss.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|[{}])\s*([^{}@;]+)\{/g);
+            const selectors = [...rules].map(([, selector]) => selector.trim());
+            expect(selectors.length).toBeGreaterThan(50);
+            for (const selector of selectors) {
+                expect(selector).toMatch(/^\[data-ui='new'\]/);
+            }
+        });
+
+        it('names pages that have the New UI', () => {
+            const routes = read('plugins/router.js');
+            const pages = new Set([...newUiCss.matchAll(/\[data-new-ui-page='([^']+)'\]/g)].map(([, page]) => page));
+            for (const page of pages) {
+                expect(routes, page).toContain(`'${page}'`);
+            }
+        });
+
+        it("finds the menu's foot, its folders and Manage", () => {
+            const footer = NAV_SHEET_FOOTER_SELECTOR.match(/data-slot="[^"]+"\]$/)[0].slice(0, -1);
+            expect(read('components/ui/sidebar/SidebarFooter.vue')).toContain(footer);
+            expect(read('components/nav-menu/NavMenuFooter.vue')).toContain('ri-settings-3-line');
+            expect(source).toContain('group/collapsible');
+        });
+
+        it('knows when the status bar has something wrong to show', () => {
+            const bar = read('components/StatusBar.vue') + read('components/HeadlessServerStatus.vue');
+            for (const mark of ['bg-status-offline-alt', 'bg-status-askme', 'bg-destructive', 'server-update-marker']) {
+                expect(bar, mark).toContain(mark);
+            }
+            // The menu's Server tile clicks what the server's name stands in.
+            expect(read('components/HeadlessServerStatus.vue')).toMatch(
+                /<PopoverTrigger[\s\S]*vrcx-headless-status-label/
+            );
+        });
+
+        it("finds the favourites' groups, and the buttons of a notification", () => {
+            for (const page of ['FavoritesFriend.vue', 'FavoritesWorld.vue', 'FavoritesAvatar.vue']) {
+                expect(read(`views/Favorites/${page}`), page).toContain('group-item');
+            }
+            expect(read('views/Notifications/columns.jsx')).toMatch(/inline-flex[\s\S]*aria-label/);
+        });
+
+        it("still draws upstream's table from the methods the list uses", () => {
+            const table = read('components/ui/data-table/DataTableLayout.vue');
+            for (const prop of [
+                'tableStyle',
+                'loading',
+                'totalItems',
+                'onSortChange',
+                'onRowClick',
+                'rowClass',
+                'autoHeight'
+            ]) {
+                expect(table, prop).toContain(`${prop}: {`);
+            }
+            for (const slot of ['toolbar', 'row-context-menu', 'expanded', 'empty']) {
+                expect(table, slot).toContain(slot);
+            }
+            expect(read('stores/ui.js')).toMatch(/return \{[\s\S]*\bcloseMainDialog\b/);
+        });
     });
 });

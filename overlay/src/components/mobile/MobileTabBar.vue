@@ -10,6 +10,7 @@
             @click="emit('select', tab)">
             <span class="vrcx-mobile-tab-icon">
                 <component :is="tab.icon" class="size-5" aria-hidden="true" />
+                <NavCount v-if="tab.key === 'notification'" page="notification" />
                 <span
                     v-if="dotColor(tab)"
                     class="vrcx-mobile-tab-dot"
@@ -30,13 +31,16 @@
      *
      * A tab shows upstream's own unread dot (the one its nav menu shows, in the colour the user's rules give it):
      * Notification for new notifications, More for the other menus that have something new (the Friend Log).
-     * Upstream clears a menu's dot when its page opens.
+     * Upstream clears a menu's dot when its page opens. The New UI shows how many notifications are unread instead.
      */
     import { Bell, Menu, Rss, Search, Users } from 'lucide-vue-next';
     import { useI18n } from 'vue-i18n';
     import { useRoute } from 'vue-router';
 
+    import { isNewUi } from '../../newui/newUi';
     import { useUiStore } from '../../stores';
+
+    import NavCount from '../../newui/components/NavCount.vue';
 
     const props = defineProps({
         view: { type: String, required: true }
@@ -71,7 +75,7 @@
 
     function isActive(tab) {
         if (tab.view === 'friends') {
-            return props.view === 'friends';
+            return props.view === 'friends' || (isNewUi.value && route.name === 'friends-locations');
         }
         return props.view === 'page' && tab.route !== undefined && route.name === tab.route;
     }

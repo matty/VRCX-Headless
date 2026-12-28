@@ -38,7 +38,16 @@
             "friends": "Friends",
             "more": "More",
             "unread": "New"
-        }
+        },
+        "friends": {
+            "list": "List",
+            "locations": "Locations"
+        },
+        "table": {
+            "details": "Details",
+            "sort": "Sort"
+        },
+        "server": "Server"
     },
     "new_ui": {
         "toggle": "New UI",

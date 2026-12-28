@@ -17,6 +17,13 @@ These need the [desktop app](desktop-app.md) on the PC you play on:
 
 Below 768 pixels wide the app shows one page at a time, with tabs at the bottom for the Feed, friends, notifications, search and everything else (**More**). Dialogs fill the screen, and the back gesture closes them one level at a time.
 
+It is easiest to use with the **New UI**: turn it on in **More > Manage > Settings > Interface**. It is off by default and kept on the device, so the desktop does not change. Then:
+
+- Feed, logs and lists are rows with a picture instead of wide tables. Scroll down for more.
+- **Friends** switches between the friends list and where everyone is.
+- **More** opens a menu from the bottom with every page. **Server** in it switches or signs out of a server.
+- Pull a profile, a world or the menu down to close it.
+
 Dragging to reorder, resizing panels and what shows only under a mouse pointer are not available. Right-click menus open with a long press.
 
 ### Add it to your home screen
