@@ -173,15 +173,31 @@ Section
         !insertmacro Fail "The service's account could not be set ($0)."
     ${EndIf}
 
-    ; The database holds the VRChat session: administrators, Windows (S-1-5-18) and the service only.
+    ; None of the rights Windows gives services, of which one is enough to become an administrator.
+    nsExec::ExecToLog '"$SYSDIR\sc.exe" privs ${SERVICE} SeChangeNotifyPrivilege'
+    Pop $0
+    ${If} $0 != 0
+        !insertmacro Fail "The service's rights could not be set ($0)."
+    ${EndIf}
+
+    ; The database holds the VRChat session: administrators, Windows (S-1-5-18) and the service only. The service writes
+    ; in its two folders but not beside them, where administrators keep the settings and files to import.
     CreateDirectory "$Place\data"
     CreateDirectory "$Place\logs"
     nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place" /setowner *S-1-5-32-544 /T /C /Q'
     Pop $0
-    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F "NT SERVICE\${SERVICE}:(OI)(CI)M" /Q'
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F "NT SERVICE\${SERVICE}:(OI)(CI)RX" /Q'
     Pop $0
     ${If} $0 != 0
         !insertmacro Fail "The data folder could not be protected ($0)."
+    ${EndIf}
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place\data" /grant:r "NT SERVICE\${SERVICE}:(OI)(CI)M" /Q'
+    Pop $0
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$Place\logs" /grant:r "NT SERVICE\${SERVICE}:(OI)(CI)M" /Q'
+    Pop $1
+    ${If} $0 != 0
+    ${OrIf} $1 != 0
+        !insertmacro Fail "The data folder could not be opened to the service."
     ${EndIf}
 
     ${IfNot} ${FileExists} "$Place\server.env"
@@ -201,15 +217,6 @@ Section
     Pop $0
     nsExec::ExecToLog '"$SYSDIR\netsh.exe" advfirewall firewall add rule name="${NAME}" dir=in action=allow program="$INSTDIR\node.exe" protocol=TCP remoteip=localsubnet'
     Pop $0
-
-    ${IfNot} ${FileExists} "$Place\data\VRCX.sqlite3"
-        DetailPrint "Creating the database"
-        nsExec::ExecToLog '"$SYSDIR\cmd.exe" /c ""$INSTDIR\vrcx-headless.cmd" migrate"'
-        Pop $0
-        ${If} $0 != 0
-            !insertmacro Fail "The database could not be created ($0)."
-        ${EndIf}
-    ${EndIf}
 
     CreateDirectory "$SMPROGRAMS\${NAME}"
     CreateShortcut "$SMPROGRAMS\${NAME}\Open the server.lnk" "$SYSDIR\cmd.exe" '/c for /f %u in (url) do start "" %u' "$INSTDIR\VRCX.ico" 0 SW_SHOWMINIMIZED

@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $service = 'VRCXHeadlessServer'
+if (Get-Service $service -ErrorAction SilentlyContinue) { throw 'The server is installed here already.' }
 $port = 9123
 $program = Join-Path $env:ProgramFiles 'VRCX-Headless-Server'
 $place = Join-Path $env:ProgramData 'VRCX-Headless-Server'
@@ -41,6 +42,15 @@ $others = (Get-Acl "$place\data").Access.IdentityReference.Value |
     Where-Object { $_ -notin 'NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', "NT SERVICE\$service" }
 if ($others) { Fail "Others can reach the database: $others" }
 
+# Only administrators may change what administrators run or load.
+if ((Get-Acl "$place\server.env").Access | Where-Object { $_.IdentityReference -like '*\VRCXHeadlessServer' -and "$($_.FileSystemRights)" -match 'Write|Modify|FullControl' }) {
+    Fail 'The service can change its settings file.'
+}
+$privileges = & sc.exe qprivs $service | Out-String
+if ($privileges -match 'SeImpersonatePrivilege' -or $privileges -notmatch 'SeChangeNotifyPrivilege') { Fail "The service's rights: $privileges" }
+$owner = (Get-Acl "$place\data\VRCX.sqlite3").Owner
+if ($owner -ne "NT SERVICE\$service") { Fail "The database belongs to $owner." }
+
 & "$program\vrcx-headless.cmd" info
 if ($LASTEXITCODE -ne 0) { Fail "info exited with $LASTEXITCODE." }
 
@@ -64,6 +74,15 @@ if ($shown -ne "In $program with import `"C:\a b.sqlite3`"") { Fail "Elevating w
 if (-not (Select-String -Path $log -SimpleMatch 'Shutting down (' -Quiet)) { Fail 'The server was killed, not stopped.' }
 & "$program\vrcx-headless.cmd" start
 
+# A file in a folder the service can't open.
+$mine = Join-Path $folder 'mine.sqlite3'
+Copy-Item "$place\data\VRCX.sqlite3" $mine
+& "$program\vrcx-headless.cmd" import $mine
+if ($LASTEXITCODE -ne 0) { Fail "import exited with $LASTEXITCODE." }
+if (Get-ChildItem "$place\import") { Fail 'The copy to import was left.' }
+for ($i = 0; $i -lt 60 -and -not (Test-Answer); $i++) { Start-Sleep 1 }
+if (-not (Get-ChildItem "$place\data\backups" -Filter '*before-import*')) { Fail 'The import was not applied.' }
+
 # Over the running server, with settings that must not replace the ones there are.
 Install @('/NETWORK', '/PORT=9200')
 if (-not (Test-Answer)) { Fail 'The server does not answer after an update.' }
@@ -77,4 +96,5 @@ Start-Process -FilePath "$program\uninstall.exe" -ArgumentList '/S', "_?=$progra
 if (Get-Service $service -ErrorAction SilentlyContinue) { Fail 'The service is still there.' }
 if (Test-Path "$program\app") { Fail 'The program is still there.' }
 if (-not (Test-Path "$place\data\VRCX.sqlite3")) { Fail 'Removing the server deleted the data.' }
+Remove-Item -Recurse -Force $place
 Write-Host 'The Windows Setup works.'

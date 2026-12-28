@@ -9,6 +9,8 @@
 import readline from 'node:readline/promises';
 import { Writable } from 'node:stream';
 
+import { REMOTE_PROMPTS_ENV, type FromBootstrap } from './bootstrap/messages.ts';
+
 function noInput(question: string): Error {
     return new Error(
         `No input to answer "${question.trim()}". Run it in a terminal (\`docker run -it\`), ` +
@@ -28,7 +30,29 @@ function answerTo(rl: readline.Interface, question: string): Promise<string> {
     });
 }
 
+/** Has the process that started this one ask, when that is where the terminal is. */
+function askRemotely(question: string, hidden: boolean): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const onDisconnect = () => reject(noInput(question));
+        process.once('disconnect', onDisconnect);
+        process.once('message', (message: FromBootstrap) => {
+            process.off('disconnect', onDisconnect);
+            if (message?.type === 'answer' && message.answer !== null) {
+                resolve(message.answer.trim());
+            } else {
+                reject(noInput(question));
+            }
+        });
+        process.send({ type: 'prompt', question, hidden });
+    });
+}
+
+const isRemote = () => process.env[REMOTE_PROMPTS_ENV] === '1' && process.connected;
+
 export async function ask(question: string): Promise<string> {
+    if (isRemote()) {
+        return askRemotely(question, false);
+    }
     const rl = readline.createInterface({
         input: process.stdin,
         output: process.stdout
@@ -41,6 +65,9 @@ export async function ask(question: string): Promise<string> {
 }
 
 export async function askHidden(question: string): Promise<string> {
+    if (isRemote()) {
+        return askRemotely(question, true);
+    }
     if (!process.stdin.isTTY) {
         return ask(question);
     }

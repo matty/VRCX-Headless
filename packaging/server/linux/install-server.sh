@@ -355,13 +355,15 @@ server=(
     "$root/app/server/src/bootstrap/main.ts"
 )
 
-run() {
+# Never as root: an update from the app puts the server's code in the data folder, which the service can change.
+as_service() {
     if [ "$scope" = system ] && [ "$(id -u)" = 0 ]; then
-        (cd / && runuser -u vrcx-headless -- "${server[@]}" "$@")
+        (cd / && runuser -u vrcx-headless -- "$@")
     else
-        "${server[@]}" "$@"
+        "$@"
     fi
 }
+run() { as_service "${server[@]}" "$@"; }
 
 # A running server reads the sign-in, the code's secret and an import only when it starts.
 restart_if_running() {
@@ -372,7 +374,13 @@ restart_if_running() {
 }
 
 case "${1:-help}" in
-    serve) exec "${server[@]}" "$@" ;;
+    serve)
+        [ "$(id -u)" != 0 ] || {
+            echo 'The service runs the server. Start it with: vrcx-headless start' >&2
+            exit 2
+        }
+        exec "${server[@]}" "$@"
+        ;;
     start | stop | restart) ctl "$1" "$service" ;;
     status) ctl status --no-pager "$service" ;;
     logs)
@@ -388,12 +396,12 @@ case "${1:-help}" in
             echo 'Usage: vrcx-headless import <file>' >&2
             exit 2
         }
-        # The service's user can't read a home folder, so it gets a copy.
+        # The service's user can't read a home folder, so it gets a copy. It writes the copy itself: root must not write
+        # in a folder of that user, who could put a link to another file there.
         copy="$data/import-copy.sqlite3"
-        trap 'rm -f "$copy"' EXIT
-        rm -f "$copy"
-        (umask 077 && cat -- "$2" >"$copy")
-        [ "$scope" = user ] || chown vrcx-headless: "$copy"
+        trap 'as_service rm -f "$copy"' EXIT
+        as_service rm -f "$copy"
+        as_service sh -c 'umask 077; cat >"$1"' sh "$copy" <"$2"
         run import "$copy"
         restart_if_running
         ;;

@@ -5,6 +5,8 @@
     <name>VRCX-Headless Server</name>
     <description>Stays signed in to VRChat, records your history and serves the VRCX clients.</description>
     <env name="VRCX_DATA_DIR" value="%ProgramData%\VRCX-Headless-Server\data" />
+    <!-- Runs vrcx-headless.cmd's commands (server/src/bootstrap/command-channel.ts). -->
+    <env name="VRCX_COMMAND_CHANNEL" value="1" />
     <env name="NODE_ENV" value="production" />
     <env name="NODE_USE_ENV_PROXY" value="1" />
     <executable>%BASE%\node.exe</executable>

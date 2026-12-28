@@ -5,8 +5,7 @@ set "ROOT=%~dp0"
 set "PLACE=%ProgramData%\VRCX-Headless-Server"
 set "NAME=VRCXHeadlessServer"
 set "VRCX_DATA_DIR=%PLACE%\data"
-set "NODE_ENV=production"
-set "NODE_USE_ENV_PROXY=1"
+set "VRCX_IMPORT_FOLDER=%PLACE%\import"
 
 rem Only administrators and the service can read the database.
 fltmc >nul 2>&1 || goto elevate
@@ -28,7 +27,9 @@ for %%c in (login logout setup-totp import) do if /i "%~1"=="%%c" call :restart_
 exit /b 0
 
 :server
-"%ROOT%node.exe" --env-file-if-exists="%PLACE%\server.env" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning "%ROOT%app\server\src\bootstrap\main.ts" %*
+rem The service runs the command, with its own rights: its code may have come from an update, which it can change.
+sc query %NAME% | find "RUNNING" >nul || net start %NAME% >nul
+"%ROOT%node.exe" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning "%ROOT%app\server\src\bootstrap\command.ts" %*
 exit /b %ERRORLEVEL%
 
 :restart_if_running

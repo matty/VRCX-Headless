@@ -49,8 +49,20 @@ sleep 2
 wait_for_answer
 answers || fail 'it does not come back after it died'
 
+# A file only its owner can read, in a folder the service can't open.
+private="$(mktemp -d)"
+as_admin cat "$data/VRCX.sqlite3" >"$private/mine.sqlite3"
+"$server" import "$private/mine.sqlite3" || fail 'import does not work'
+rm -rf "$private"
+wait_for_answer
+"$server" logs --no-pager -n 1000 | grep -qi 'import' || fail 'the import was not applied'
+as_admin test ! -e "$data/import-copy.sqlite3" || fail 'the copy to import was left'
+[ -z "$(as_admin find "$data" -user root ! -user "$(id -un)")" ] || fail 'root wrote in the data folder'
+
 as_admin bash "$installer" "${scope[@]}" --yes --archive="$archive" | grep 'up to date' || fail 'running it again is no update'
 answers || fail 'it does not answer after an update'
+
+if [ "${#scope[@]}" = 0 ] && sudo "$server" serve; then fail 'the server ran as root'; fi
 
 "$server" uninstall
 ! answers 2>/dev/null || fail 'it still runs after it was removed'

@@ -29,3 +29,26 @@ it('shows the prompt and not what is typed', async () => {
     expect(afterPrompt).toBeDefined();
     expect(afterPrompt).not.toMatch(/[hunter]/);
 });
+
+it('has the process that started it ask, when that one has the terminal', async () => {
+    vi.stubEnv('VRCX_REMOTE_PROMPTS', '1');
+    const sent = vi.fn();
+    const own = ['send', 'connected'].map((name) => [name, Object.getOwnPropertyDescriptor(process, name)] as const);
+    for (const [name, value] of Object.entries({ send: sent, connected: true })) {
+        Object.defineProperty(process, name, { value, configurable: true, writable: true });
+    }
+    try {
+        const answer = askHidden('Password: ');
+        expect(sent).toHaveBeenCalledWith({ type: 'prompt', question: 'Password: ', hidden: true });
+        process.emit('message', { type: 'answer', answer: 'hunter2' }, undefined);
+        expect(await answer).toBe('hunter2');
+    } finally {
+        for (const [name, was] of own) {
+            Reflect.deleteProperty(process, name);
+            if (was) {
+                Object.defineProperty(process, name, was);
+            }
+        }
+        vi.unstubAllEnvs();
+    }
+});

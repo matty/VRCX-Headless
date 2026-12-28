@@ -47,7 +47,7 @@ vrcx-headless status
 | `setup-totp`               | Sets a new [sign-in code](signing-in.md)                                   |
 | `import <file>`            | [Replaces the database](database.md#import-a-desktop-database) with a PC's |
 
-[Every other server command](commands.md) works the same way.
+[Every other server command](commands.md) works the same way. The service runs them, so a command starts it if it is stopped.
 
 ## Settings
 
