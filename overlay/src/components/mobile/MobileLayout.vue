@@ -1,8 +1,19 @@
 <template>
     <!-- On a desktop the wrapper takes no box (display: contents), so upstream's layout is laid out as before. -->
     <div class="vrcx-mobile-shell" :data-mobile-view="isPhone ? view : undefined">
+        <FriendsSwitch
+            v-if="isFriendsTab && isNewUi"
+            :is-locations="view === 'page'"
+            @show-list="view = 'friends'"
+            @show-locations="showLocations" />
         <MainLayout />
         <MobileTabBar v-if="isPhone && watchState.isLoggedIn" :view="view" @select="selectTab" />
+        <Teleport v-if="isPhone && isNewUi && isMenuOpen" :to="NAV_SHEET_FOOTER_SELECTOR">
+            <button type="button" class="phone-menu-server" @click="openServers">
+                <Server class="size-5" aria-hidden="true" />
+                <span>{{ t('mobile.server') }}</span>
+            </button>
+        </Teleport>
     </div>
 </template>
 
@@ -18,28 +29,61 @@
      * "friends" view). Nothing here saves a setting: the panel sizes and the nav state are shared with the
      * owner's other devices, and a phone must not change their layout.
      *
-     * Also at phone width, the back gesture closes the entity dialog a level at a time (`backNavigation.js`).
+     * Also at phone width, the back gesture closes the menu sheet, or the entity dialog a level at a time
+     * (`backNavigation.js`).
+     *
+     * With the New UI on, tables are lists (`PhoneTable.vue`), sheets close with a pull down (`sheetSwipe.js`), the
+     * Friends tab has Friends Locations too, and `newUiPhone.css` lays the rest out.
      */
-    import { onUnmounted, ref, watch } from 'vue';
+    import { computed, onUnmounted, ref, watch } from 'vue';
+    import { Server } from 'lucide-vue-next';
+    import { useI18n } from 'vue-i18n';
     import { useMediaQuery } from '@vueuse/core';
     import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router';
 
     import { useUiStore } from '../../stores';
     import { watchState } from '../../services/watchState';
     import { installDialogBackNavigation } from './backNavigation';
-    import { closeNavSheet, openNavSheet } from './navSheet';
+    import { closeNavSheet, NAV_SHEET_FOOTER_SELECTOR, navSheetAt, openNavSheet, watchNavSheet } from './navSheet';
+    import { installSheetSwipe } from './sheetSwipe';
+    import { isNewUi } from '../../newui/newUi';
     import { MOBILE_QUERY } from './constants';
 
     import MainLayout from '../../views/Layout/MainLayout.vue';
+    import FriendsSwitch from './FriendsSwitch.vue';
     import MobileTabBar from './MobileTabBar.vue';
 
     import './mobile.css';
+    import './newUiPhone.css';
 
+    /** The entity dialogs, by the column of facts only they have. */
+    const ENTITY_DIALOG_SELECTOR = "[data-slot='dialog-content'].x-dialog:has(.flex-none.w-77)";
+
+    /** The server's name in the status bar; what it stands in opens the switcher (HeadlessServerStatus.vue). */
+    const SERVER_STATUS_SELECTOR = '.vrcx-headless-status-label';
+
+    const { t } = useI18n();
     const router = useRouter();
     const isPhone = useMediaQuery(MOBILE_QUERY);
 
     /** 'page': the routed page fills the screen. 'friends': the friends panel does. */
     const view = ref('page');
+
+    const isMenuOpen = ref(false);
+
+    const isFriendsTab = computed(
+        () =>
+            isPhone.value &&
+            watchState.isLoggedIn &&
+            (view.value === 'friends' || router.currentRoute.value.name === 'friends-locations')
+    );
+
+    function showLocations() {
+        view.value = 'page';
+        if (router.currentRoute.value.name !== 'friends-locations') {
+            router.push({ name: 'friends-locations' });
+        }
+    }
 
     /** @param {{ view: 'page' | 'friends' | 'more'; route?: string }} tab */
     function selectTab(tab) {
@@ -84,25 +128,67 @@
         afterNavigationAttempt(() => {
             view.value = 'page';
             closeNavSheet();
+            isMenuOpen.value = false;
         })
     );
 
     const uiStore = useUiStore();
-    let removeBackNavigation = null;
+
+    /**
+     * The status bar's server switcher, from the menu: the New UI hides that bar on a phone while all is well. The
+     * switcher opens once the menu has let go of the focus.
+     */
+    function openServers() {
+        closeNavSheet();
+        setTimeout(() => document.querySelector(SERVER_STATUS_SELECTOR)?.parentElement.click(), 350);
+    }
+
+    /** What a back closes before it leaves the page: the menu sheet, over the levels of the open dialog. */
+    const openLevels = () => uiStore.dialogCrumbs.length + (isMenuOpen.value ? 1 : 0);
+
+    function stepBack() {
+        if (isMenuOpen.value) {
+            closeNavSheet();
+        } else {
+            uiStore.jumpBackDialogCrumb();
+        }
+    }
+
+    /** The sheet a pull down closes: the menu, or the entity dialog as a whole. Editors keep what was typed. */
+    function sheetAt(target) {
+        if (!isNewUi.value) {
+            return null;
+        }
+        const menu = navSheetAt(target);
+        if (menu) {
+            return { element: menu, close: () => closeNavSheet() };
+        }
+        const dialog = uiStore.dialogCrumbs.length > 0 && target.closest(ENTITY_DIALOG_SELECTOR);
+        return dialog ? { element: dialog, close: () => uiStore.closeMainDialog() } : null;
+    }
+
+    let removeListeners = null;
     watch(
         isPhone,
         (phone) => {
-            removeBackNavigation?.();
-            removeBackNavigation = phone
-                ? installDialogBackNavigation({
-                      depth: () => uiStore.dialogCrumbs.length,
-                      stepBack: () => uiStore.jumpBackDialogCrumb(),
-                      watchDepth: (onChange) => watch(() => uiStore.dialogCrumbs.length, onChange),
-                      onRouteChange: afterAddressChange
-                  })
-                : null;
+            removeListeners?.();
+            removeListeners = null;
+            if (!phone) {
+                return;
+            }
+            const removers = [
+                watchNavSheet((open) => (isMenuOpen.value = open)),
+                installDialogBackNavigation({
+                    depth: openLevels,
+                    stepBack,
+                    watchDepth: (onChange) => watch(openLevels, onChange),
+                    onRouteChange: afterAddressChange
+                }),
+                installSheetSwipe({ sheetAt })
+            ];
+            removeListeners = () => removers.forEach((remove) => remove());
         },
         { immediate: true }
     );
-    onUnmounted(() => removeBackNavigation?.());
+    onUnmounted(() => removeListeners?.());
 </script>

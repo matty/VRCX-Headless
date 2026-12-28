@@ -59,7 +59,8 @@ How the layout works is in [Phone layout](phone-layout.md).
 - **Hover-only information** can't be reached by tap. Context menus open on a long press.
 - **Panels can't be resized**, so a phone never changes the sizes the desktop saved.
 - **Installing needs HTTPS** or `localhost`. There is no service worker and no offline mode.
-- **The status bar stays** above the tab bar, without its clocks. What does not fit is cut off.
+- **The status bar stays** above the tab bar, without its clocks. What does not fit is cut off. With the New UI on it shows only when something is wrong, so what is playing is not shown.
+- **With the New UI on, the Friend List leaves some columns out**: join count, languages, mutual friends and the account's dates show once the list is sorted by them. Unfriend is in the profile's menu.
 - **The address bar's colour** is the dark theme's, whatever theme is chosen.
 
 ## Pages

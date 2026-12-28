@@ -1,14 +1,22 @@
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 
 import MobileTabBar from '../MobileTabBar.vue';
 
-const state = vi.hoisted(() => ({ route: { name: 'feed' }, ui: null }));
+const state = vi.hoisted(() => ({ route: { name: 'feed' }, ui: null, newUi: null }));
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }));
 vi.mock('vue-router', () => ({ useRoute: () => state.route }));
 vi.mock('../../../stores', () => ({ useUiStore: () => state.ui }));
+vi.mock('../../../newui/newUi', () => ({
+    get isNewUi() {
+        return state.newUi;
+    }
+}));
+vi.mock('../../../newui/components/NavCount.vue', () => ({
+    default: { props: ['page'], template: '<b data-testid="nav-count" :data-page="page" />' }
+}));
 
 let wrapper;
 
@@ -20,6 +28,7 @@ function mountBar(view = 'page') {
 const tab = (key) => wrapper.get(`[data-tab="${key}"]`);
 
 beforeEach(() => {
+    state.newUi = ref(false);
     state.route = reactive({ name: 'feed' });
     state.ui = reactive({
         notifiedMenus: [],
@@ -66,6 +75,21 @@ describe('MobileTabBar', () => {
         await wrapper.setProps({ view: 'friends' });
         expect(tab('friends').attributes('aria-current')).toBe('page');
         expect(tab('search').attributes('aria-current')).toBeUndefined();
+    });
+
+    it('counts the unread notifications on their tab only', () => {
+        mountBar();
+        expect(wrapper.findAll('[data-testid="nav-count"]')).toHaveLength(1);
+        expect(tab('notification').get('[data-testid="nav-count"]').attributes('data-page')).toBe('notification');
+    });
+
+    it('keeps Friends current on Friends Locations with the New UI on, where the tab holds both', async () => {
+        state.route.name = 'friends-locations';
+        mountBar();
+        expect(tab('friends').attributes('aria-current')).toBeUndefined();
+        state.newUi.value = true;
+        await wrapper.vm.$nextTick();
+        expect(tab('friends').attributes('aria-current')).toBe('page');
     });
 
     describe('unread dots', () => {

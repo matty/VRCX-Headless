@@ -12,8 +12,35 @@ import { SIDEBAR_KEYBOARD_SHORTCUT } from '../ui/sidebar/utils';
 /** The open sheet: upstream's `Sidebar.vue` marks its phone sheet `data-mobile="true"`. */
 export const OPEN_NAV_SHEET_SELECTOR = '[data-slot="sidebar"][data-mobile="true"][data-state="open"]';
 
+/** Its foot, with Help and Manage. */
+export const NAV_SHEET_FOOTER_SELECTOR = `${OPEN_NAV_SHEET_SELECTOR} [data-slot="sidebar-footer"]`;
+
 export function isNavSheetOpen(root = document) {
     return root.querySelector(OPEN_NAV_SHEET_SELECTOR) !== null;
+}
+
+/** The menu sheet a touch is on, if any. */
+export function navSheetAt(target) {
+    return target.closest(OPEN_NAV_SHEET_SELECTOR);
+}
+
+/**
+ * Calls back when the sheet opens or closes, however that happened. It is put in the body and taken out again.
+ *
+ * @param {(open: boolean) => void} onChange
+ * @returns {() => void} Stops watching
+ */
+export function watchNavSheet(onChange, root = document) {
+    let wasOpen = isNavSheetOpen(root);
+    const observer = new MutationObserver(() => {
+        const open = isNavSheetOpen(root);
+        if (open !== wasOpen) {
+            wasOpen = open;
+            onChange(open);
+        }
+    });
+    observer.observe(root.body, { childList: true, subtree: false, attributes: false });
+    return () => observer.disconnect();
 }
 
 function toggleNavSheet(target = window) {

@@ -6,7 +6,7 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 
 - **Headless server**: signed in to VRChat around the clock, so nothing is missed while your PC is off. Docker images for x64 and arm64.
 - **Browser client**: the whole VRCX interface from any device, updated live. It resumes after a short disconnect and catches up quietly after a long one.
-- **Phone layout**: one panel at a time with a tab bar, full-screen dialogs, a working back gesture, and an app icon on the home screen over HTTPS. [More](guide/browser.md)
+- **Phone layout**: one panel at a time with a tab bar, full-screen dialogs, a working back gesture, and an app icon on the home screen over HTTPS. With the New UI on, tables become easy-to-read lists, the menu opens from the bottom, and sheets close with a pull down. [More](guide/browser.md)
 - **Desktop app** for Windows and Linux: local by default like upstream, or connected to your server. [More](guide/desktop-app.md)
 - **Move your data in and out**: send a local database to a server, or take a copy back. [More](guide/database.md)
 - **Shared settings**: a change on one device applies on the others, and two devices cannot silently overwrite each other's lists.
