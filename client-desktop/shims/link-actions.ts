@@ -8,6 +8,7 @@ import type { LinkActions, LinkState } from '../../shared/link/actions.ts';
 import type { PipelineStandIn } from '../../shared/link/stand-in.ts';
 import { buildWebLinkActions } from '../../client-web/shims/link-actions.ts';
 import { clientId } from './agent-rpc.ts';
+import { serverAwaySummary } from './away-summary.ts';
 import { rowRouter } from './database.ts';
 import { serverTempAutoAccept } from './temp-auto-accept.ts';
 import { offerAppUpdate, showVersionMismatchPrompt } from './version-mismatch-prompt.ts';
@@ -34,6 +35,7 @@ export function buildDesktopLinkActions({
         clientId,
         rowRouter,
         tempAutoAccept: serverTempAutoAccept,
+        awaySummary: serverAwaySummary,
         // The resync's desktop form keeps the instance state a running game's log built.
         isGameRunning: async () => {
             const { useGameStore } = await import('../../vrcx-patched/src/stores/game.js');

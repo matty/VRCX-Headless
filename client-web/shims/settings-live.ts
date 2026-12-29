@@ -122,17 +122,20 @@ async function pageStores(): Promise<LiveStores> {
         { createGlobalStores },
         { useTrayDotSettingsStore },
         { useTempAutoAcceptSettingsStore },
+        { useAwaySummarySettingsStore },
         { useScheduledBackupSettingsStore }
     ] = await Promise.all([
         import('../../vrcx-patched/src/stores/index.js'),
         import('../../vrcx-patched/src/stores/settings/trayDot.js'),
         import('../../vrcx-patched/src/stores/settings/tempAutoAccept.js'),
+        import('../../vrcx-patched/src/stores/settings/awaySummary.js'),
         import('../../vrcx-patched/src/stores/settings/scheduledBackups.js')
     ]);
     return {
         ...createGlobalStores(),
         trayDotSettings: useTrayDotSettingsStore(),
         tempAutoAcceptSettings: useTempAutoAcceptSettingsStore(),
+        awaySummarySettings: useAwaySummarySettingsStore(),
         scheduledBackupSettings: useScheduledBackupSettingsStore()
     } as LiveStores;
 }

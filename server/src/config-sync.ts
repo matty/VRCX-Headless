@@ -28,7 +28,7 @@ const SAVED_CREDENTIALS_KEY = normalizeConfigKey('savedCredentials');
 
 /**
  * Keys that are not settings but that clients read, which the server writes
- * in its own flows (the game state, the friend numbering, its checks). A key
+ * in its own flows (the game state, the friend numbering, its checks, the away summary's revision). A key
  * ending in `*` covers every key with that prefix.
  */
 export const PUBLISHED_SERVER_KEYS: readonly string[] = [
@@ -40,7 +40,8 @@ export const PUBLISHED_SERVER_KEYS: readonly string[] = [
     'VRCX_failedFreeListingIds_*',
     'VRCX_lastAvatarCleanupDate_*',
     'VRCX_hideYoutubeBotErrorPrompt',
-    'VRCX_databaseVersion'
+    'VRCX_databaseVersion',
+    'VRCXHeadless_AwayRevision'
 ];
 
 /** The keys whose server-made writes are published: the settings table and {@link PUBLISHED_SERVER_KEYS}. */

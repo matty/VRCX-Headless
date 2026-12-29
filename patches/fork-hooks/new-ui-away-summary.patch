@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: "While you were away" in the friends panel and Settings
+
+After hours away nothing said that a friend was made or lost, changed their
+name or sent an invite, short of reading two logs. With the New UI on and a
+server attached, the friends panel now starts with a folded line that does,
+and Settings > Notifications can turn it off.
+
+The panel draws its rows from one virtual list, so the card has to be a row
+of it: above the list it would shift every row's measured place. The
+Notifications tab has no slot for a setting. Both are one-line hooks; the
+card, its rules and the settings are in src/newui/ (overlay), and the
+summary itself is the server's.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-away-summary
+---
+ src/views/Settings/components/Tabs/NotificationsTab.vue | 3 +++
+ src/views/Sidebar/components/FriendsSidebar.vue         | 5 ++++-
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/src/views/Settings/components/Tabs/NotificationsTab.vue b/src/views/Settings/components/Tabs/NotificationsTab.vue
+index c709df6044b5a16036898f603d179d6d2fce7fd6..92095a47ee09aefc4a484762a0d339947a044f9a 100644
+--- a/src/views/Settings/components/Tabs/NotificationsTab.vue
++++ b/src/views/Settings/components/Tabs/NotificationsTab.vue
+@@ -21,6 +21,8 @@
+             </SettingsItem>
+         </SettingsGroup>
+ 
++        <AwaySummarySettings /><!-- fork -->
++
+         <SettingsGroup :title="t('view.settings.notifications.notifications.desktop_notifications.header')">
+             <SettingsItem :label="t('view.settings.notifications.notifications.desktop_notifications.when_to_display')">
+                 <Select :model-value="desktopToast" @update:model-value="setDesktopToast">
+@@ -276,6 +278,7 @@
+ 
+     import { useNotificationStore, useNotificationsSettingsStore, useUserStore } from '@/stores';
+ 
++    import AwaySummarySettings from '../../../../newui/components/AwaySummarySettings.vue'; // fork
+     import FeedFiltersDialog from '../../dialogs/FeedFiltersDialog.vue';
+     import SettingsGroup from '../SettingsGroup.vue';
+     import SettingsItem from '../SettingsItem.vue';
+diff --git a/src/views/Sidebar/components/FriendsSidebar.vue b/src/views/Sidebar/components/FriendsSidebar.vue
+index eb05c2ffb844ab54cbd005e376585b19aabb336d..fc0908c7ea0b4b96769bb439345c6f99f4e120b1 100644
+--- a/src/views/Sidebar/components/FriendsSidebar.vue
++++ b/src/views/Sidebar/components/FriendsSidebar.vue
+@@ -10,6 +10,7 @@
+                             :data-index="item.virtualItem.index"
+                             :ref="virtualizer.measureElement"
+                             :style="rowStyle(item)">
++                            <AwayCard v-if="item.row.type === 'away-card'" />
+                             <PanelHeading
+                                 v-if="isNewUi && item.row.type === 'toggle-header'"
+                                 :row="item.row"
+@@ -263,8 +264,10 @@
+     import configRepository from '../../../services/config';
+     import { useStatusPresets } from '../../../components/dialogs/UserDialog/composables/useStatusPresets';
+ 
++    import AwayCard from '../../../newui/components/AwayCard.vue'; // fork
+     import PanelHeading from '../../../newui/components/PanelHeading.vue'; // fork
+     import { isNewUi } from '../../../newui/newUi'; // fork
++    import { AWAY_ROW, isShown as isAwayShown } from '../../../newui/useAwayCard'; // fork
+     import { calmFriendList, calmFriendLists } from '../../../shared/utils/calmFriendLists'; // fork
+ 
+     import '@/styles/status-icon.css';
+@@ -500,7 +503,7 @@
+     }
+ 
+     const virtualRows = computed(() => {
+-        const rows = [];
++        const rows = isAwayShown.value ? [AWAY_ROW] : []; // fork
+ 
+         rows.push(
+             buildToggleRow({

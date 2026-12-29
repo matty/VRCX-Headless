@@ -18,7 +18,9 @@
                     :style="{ background: dotColor(tab) }" />
             </span>
             <span class="vrcx-mobile-tab-label">{{ t(tab.label) }}</span>
-            <span v-if="dotColor(tab)" class="sr-only">{{ t('mobile.tab_bar.unread') }}</span>
+            <span v-if="dotColor(tab)" class="sr-only">{{
+                t(hasAway(tab) ? 'new_ui.away.tab' : 'mobile.tab_bar.unread')
+            }}</span>
         </button>
     </nav>
 </template>
@@ -31,13 +33,15 @@
      *
      * A tab shows upstream's own unread dot (the one its nav menu shows, in the colour the user's rules give it):
      * Notification for new notifications, More for the other menus that have something new (the Friend Log).
-     * Upstream clears a menu's dot when its page opens. The New UI shows how many notifications are unread instead.
+     * Upstream clears a menu's dot when its page opens. Friends has one while "While you were away" waits there and the
+     * tab is not open. The New UI shows how many notifications are unread instead.
      */
     import { Bell, Menu, Rss, Search, Users } from 'lucide-vue-next';
     import { useI18n } from 'vue-i18n';
     import { useRoute } from 'vue-router';
 
     import { isNewUi } from '../../newui/newUi';
+    import { isShown as isAwayShown } from '../../newui/useAwayCard';
     import { useUiStore } from '../../stores';
 
     import NavCount from '../../newui/components/NavCount.vue';
@@ -61,8 +65,14 @@
 
     const TAB_ROUTES = new Set(TABS.map((tab) => tab.route).filter(Boolean));
 
+    /** @param {{ key: string }} tab */
+    const hasAway = (tab) => tab.key === 'friends' && isAwayShown.value && props.view !== 'friends';
+
     /** The colour of the tab's unread dot, or null for none. */
     function dotColor(tab) {
+        if (hasAway(tab)) {
+            return 'var(--primary)';
+        }
         if (tab.key === 'more') {
             const elsewhere = uiStore.notifiedMenus.filter((menu) => !TAB_ROUTES.has(menu));
             return elsewhere.length > 0 ? uiStore.getMenuDotColor(elsewhere) : null;

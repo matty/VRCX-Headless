@@ -39,6 +39,7 @@ const INITIALISERS: Record<SettingsStoreName, { file: string; fn?: string }[]> =
     wristOverlaySettings: [{ file: 'stores/settings/wristOverlay.js' }],
     trayDotSettings: [{ file: 'stores/settings/trayDot.js' }],
     tempAutoAcceptSettings: [{ file: 'stores/settings/tempAutoAccept.js' }],
+    awaySummarySettings: [{ file: 'stores/settings/awaySummary.js' }],
     scheduledBackupSettings: [{ file: 'stores/settings/scheduledBackups.js' }],
     vrcx: [{ file: 'stores/vrcx.js', fn: 'init' }],
     vrcxUpdater: [{ file: 'stores/vrcxUpdater.js' }],

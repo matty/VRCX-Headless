@@ -25,6 +25,7 @@ export type SettingsStoreName =
     | 'wristOverlaySettings'
     | 'trayDotSettings'
     | 'tempAutoAcceptSettings'
+    | 'awaySummarySettings'
     | 'scheduledBackupSettings'
     | 'vrcx'
     | 'vrcxUpdater'
@@ -428,6 +429,9 @@ export const SETTINGS_KEYS: readonly SettingsKeyRow[] = [
         int(12, 'clamped to TEMP_AUTO_ACCEPT_HOURS_MIN..TEMP_AUTO_ACCEPT_HOURS_MAX')
     ),
 
+    // initAwaySummarySettings: the server keeps the "While you were away" summary by these
+    row('awaySummarySettings', 'VRCXHeadless_awaySummary', 'enabled', bool(true)),
+    row('awaySummarySettings', 'VRCXHeadless_awaySummaryHours', 'hours', int(1, 'one of AWAY_SUMMARY_HOURS')),
     // initScheduledBackupSettings: the server's scheduled backups of its database. Only the server writes the last one
     row('scheduledBackupSettings', 'VRCXHeadless_scheduledBackups', 'enabled', bool(false)),
     row('scheduledBackupSettings', 'VRCXHeadless_scheduledBackupHours', 'hours', int(24, 'normalizeBackupHours')),

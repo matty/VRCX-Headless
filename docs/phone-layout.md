@@ -6,7 +6,7 @@ How the browser client is laid out below 768 px, upstream's own phone width, and
 
 ## What a phone gets
 
-- **One panel and a tab bar**: Feed, friends, Notifications, Search and More. More opens upstream's own menu as a sheet. A tab shows upstream's unread dot, in the colour the user's rules give it.
+- **One panel and a tab bar**: Feed, friends, Notifications, Search and More. More opens upstream's own menu as a sheet. A tab shows upstream's unread dot, in the colour the user's rules give it. With the New UI on, Friends has a small dot while "While you were away" waits there.
 - **Full-screen dialogs.** Upstream's large dialogs (its `x-dialog` class) become a sheet from the bottom, with a strip of the page above to tap closed.
 - **Back closes the dialog**, one breadcrumb at a time, instead of leaving the page.
 - **Every control in reach.** Toolbars wrap, rows of tabs scroll sideways, tables scroll in their own box, and the Favourites pages stack groups above favourites. Toasts sit above the tab bar.

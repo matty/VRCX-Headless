@@ -54,6 +54,7 @@ New here? Start with [Getting started](getting-started.md). An unfamiliar word i
 | [Sync channel](architecture/sync-channel.md)           | How clients stay current                               |
 | [Commit gate](architecture/commit-gate.md)             | How only the server writes                             |
 | [Device channel](architecture/device-channel.md)       | How the game log reaches the server                    |
+| [While you were away](architecture/away-summary.md)    | How the server knows what you missed                   |
 | [Database worker](architecture/database-worker.md)     | How the server uses SQLite                             |
 | [Access control](architecture/access-control.md)       | What a client may ask for                              |
 | [Ownership and seams](architecture/seams.md)           | Who owns what, and what replaces each upstream module  |

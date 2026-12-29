@@ -19,6 +19,7 @@ import {
     setPipelineConnected
 } from './link-actions.ts';
 import { clientId, setRpcLink } from './rpc-client.ts';
+import { serverAwaySummary } from './away-summary.ts';
 import { serverTempAutoAccept } from './temp-auto-accept.ts';
 
 /** A reload at most this often on a protocol mismatch, so a server serving a stale bundle cannot loop the page. */
@@ -83,6 +84,7 @@ export function installLink({
             standIn,
             rowRouter,
             tempAutoAccept: serverTempAutoAccept,
+            awaySummary: serverAwaySummary,
             // The server serves the bundle of its own version, so a reload loads a matching client.
             onProtocolMismatch: reloadForNewBundle,
             // As a refused session does at start-up: the page asks for a code again.
@@ -97,6 +99,7 @@ export function installLink({
         debugState: () => rowRouter.debugState()
     });
     loadGroupInstancesOnSignIn(() => actions.loadGroupInstances());
+    serverAwaySummary.start();
     setRpcLink(link);
     globalThis.WebSocket = standIn.WebSocket as unknown as typeof WebSocket;
     pinPipelineAddress(AppDebug);

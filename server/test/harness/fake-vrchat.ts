@@ -33,6 +33,8 @@ export type FakeAccount = {
     displayName: string;
     username: string;
     password: string;
+    /** `online`, in a world, unless told otherwise; `active` is signed in without VRChat running */
+    state?: 'online' | 'active';
 };
 
 /** A friend of the fake's account, as VRChat's `LimitedUser` with the fields upstream reads. */
@@ -186,7 +188,7 @@ export function currentUserBody(account: FakeAccount, friends: FakeFriend[] = []
             world: 'offline'
         },
         profilePicOverride: '',
-        state: 'online',
+        state: account.state ?? 'online',
         status: 'active',
         statusDescription: '',
         statusHistory: [],

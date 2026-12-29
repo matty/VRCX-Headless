@@ -1996,6 +1996,99 @@ html[data-ui='new'].dark .x-container {
     margin-inline: 8px 12px;
 }
 
+/* "While you were away" (AwayCard.vue), a card over the friends. */
+[data-ui='new'] .new-ui-away {
+    margin: 0 2px 6px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--card-foreground);
+}
+
+[data-ui='new'] .new-ui-away button {
+    text-align: start;
+    cursor: pointer;
+}
+
+/* A finger leaves no pointer behind to say what it is over. */
+@media (hover: hover) {
+    [data-ui='new'] .new-ui-away button:hover {
+        background: var(--secondary);
+    }
+}
+
+[data-ui='new'] .new-ui-away button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+}
+
+[data-ui='new'] .new-ui-away__head {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 4px 9px 10px;
+    border-radius: 6px;
+}
+
+[data-ui='new'] .new-ui-away__dismiss {
+    display: flex;
+    width: 36px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    color: var(--muted-foreground);
+}
+
+[data-ui='new'] .new-ui-away__chevron {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--muted-foreground);
+    transition: transform 150ms ease;
+}
+
+[data-ui='new'] .new-ui-away button[aria-expanded='true'] > .new-ui-away__chevron {
+    transform: rotate(90deg);
+}
+
+[data-ui='new'] .new-ui-away__row {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 12px 5px 10px;
+}
+
+[data-ui='new'] .new-ui-away__group {
+    display: flex;
+    width: 100%;
+    height: 32px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+[data-ui='new'] .new-ui-away__all {
+    width: 100%;
+    height: 30px;
+    padding: 0 10px 0 52px;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-ui='new'] .new-ui-away__chevron {
+        transition: none;
+    }
+}
+
 /* --- Notification Center: a card for what needs an answer, a plain row for the rest (`notificationWords.js`). --- */
 
 [data-ui='new'] [data-slot='sheet-content'] > [data-slot='sheet-header']:has(.notice-actions) {
@@ -2511,6 +2604,19 @@ html[data-ui='new'].dark .x-container {
     /* The label of a group of favourites is a thin row on a desktop; a finger needs more. */
     [data-ui='new'] .new-ui-panel-heading {
         min-height: 32px;
+    }
+
+    [data-ui='new'] .new-ui-away__dismiss {
+        width: 48px;
+    }
+
+    [data-ui='new'] .new-ui-away__row {
+        padding-top: 7px;
+    }
+
+    [data-ui='new'] .new-ui-away__group,
+    [data-ui='new'] .new-ui-away__all {
+        height: 44px;
     }
 
     /* A dialog on a phone is a sheet; its corners are square too. */

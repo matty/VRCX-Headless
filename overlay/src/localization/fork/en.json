@@ -80,6 +80,62 @@
             "raised": "Raised",
             "flush": "Flush"
         },
+        "away": {
+            "title": "While you were away",
+            "dismiss": "Dismiss on all your devices",
+            "favorite": "Favorite",
+            "line_more": "{what}, {count} more",
+            "line": {
+                "invite": "{name} invited you",
+                "join": "{name} wanted to join you",
+                "name": "{name} has a new name",
+                "friend": "{name} is a new friend",
+                "request": "{name} sent a friend request"
+            },
+            "counted": {
+                "request": "{count} friend request | {count} friend requests",
+                "friend": "{count} new friend | {count} new friends",
+                "unfriend": "{count} no longer a friend | {count} no longer friends",
+                "name": "{count} name change | {count} name changes",
+                "invite": "{count} invite | {count} invites"
+            },
+            "group": {
+                "request": "Friend requests",
+                "friend": "New friends",
+                "unfriend": "No longer friends",
+                "name": "Name changes",
+                "invite": "Invites"
+            },
+            "text": {
+                "request": "Friend request, not answered",
+                "friend": "New friend",
+                "unfriend": "No longer your friend",
+                "name": "Was {name}",
+                "invite": "Invited you",
+                "invite_to": "Invited you to {world}",
+                "invite_times": "Invited you {count} times",
+                "join": "Wanted to join you",
+                "join_times": "Wanted to join you {count} times"
+            },
+            "see_all": "See all {count} in {page}",
+            "since": "Since {time}, {length}",
+            "hours": "{count} hour | {count} hours",
+            "days": "{count} day | {count} days",
+            "outage": {
+                "server": "The server was offline from {from} to {to}.",
+                "vrchat": "The server had no connection to VRChat from {from} to {to}.",
+                "both": "The server was offline or without VRChat from {from} to {to}.",
+                "now": "The server has had no connection to VRChat since {from}.",
+                "several": "The server was offline or without VRChat {count} times from {from} to {to}.",
+                "missing": "Invites from then may be missing. What it found afterwards shows the time it was found."
+            },
+            "tab": "Something new",
+            "settings": {
+                "show": "Show what friends did while you were away",
+                "show_description": "New and lost friends, name changes, invites and friend requests, in the friends panel.",
+                "after": "After being away for"
+            }
+        },
         "accent": {
             "label": "Accent color",
             "description": "Marks the open page, unread counts and the main button. A custom color stays on this device.",

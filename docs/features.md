@@ -53,6 +53,7 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 - **Event Timeline** (Tools): your groups' events on one timeline to scroll, zoom, search and filter, with the DJ set times from an event's description in your own time. Also a widget for your dashboards.
 - **Recap** (Tools): your week, month or year: time played, worlds, people met, new friends. **Year recap** opens by itself at the start of a new year.
 - **Instance queue banner**: your place in the queue, then a Join button with a countdown, on every device.
+- **While you were away** (New UI): one line on top of the friends panel that opens to new and lost friends, new names, invites and friend requests. Dismiss it once for all devices; switch it off or set the time in Settings > Notifications.
 - **Temporary auto-accept** for chosen friends (Auto Change Status dialog), which switches itself off after the hours you set.
 - **Search in Settings**, in the app's language.
 - **Avatar performance**: a tab that lists every ranked stat per platform and what holds the rating back.

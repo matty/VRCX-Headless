@@ -26,6 +26,7 @@ export type RpcTarget =
     | 'usercache'
     | 'entitycache'
     | 'tempAutoAccept'
+    | 'awaySummary'
     | 'recap';
 
 /** The code of the error for a call that only reads and whose reply was lost: it may have run. */

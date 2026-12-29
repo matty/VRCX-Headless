@@ -39,6 +39,7 @@ function fakeStores() {
         wristOverlaySettings: {} as Record<string, any>,
         trayDotSettings: {} as Record<string, any>,
         tempAutoAcceptSettings: { hours: 12 } as Record<string, any>,
+        awaySummarySettings: { enabled: true, hours: 1 } as Record<string, any>,
         scheduledBackupSettings: { enabled: false, hours: 24, keep: 7 } as Record<string, any>,
         vrcx: { clearVRCXCacheFrequency: 172800, maxTableSize: 500, searchLimit: 50000 } as Record<string, any>,
         vrcxUpdater: { autoUpdateVRCX: 'Off', noUpdater: true } as Record<string, any>,
@@ -136,6 +137,18 @@ describe('applySetting', () => {
         await apply('VRCXHeadless_tempAutoAcceptHours', '6');
         await apply('VRCXHeadless_tempAutoAcceptHours', 'soon');
         expect(stores.tempAutoAcceptSettings.hours).toBe(12);
+        // The away summary's: one of four choices, 1 for anything else.
+        for (const [raw, hours] of [
+            ['12', 12],
+            ['24', 24],
+            ['5', 1],
+            ['soon', 1],
+            ['4', 4],
+            [null, 1]
+        ] as const) {
+            await apply('VRCXHeadless_awaySummaryHours', raw);
+            expect(stores.awaySummarySettings.hours).toBe(hours);
+        }
     });
 
     it('holds the scheduled backups to their allowed values', async () => {

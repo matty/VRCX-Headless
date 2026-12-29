@@ -16,6 +16,7 @@ import {
     setPipelineConnected
 } from '../../client-web/shims/link-actions.ts';
 import { clientId, setRpcLink } from './agent-rpc.ts';
+import { serverAwaySummary } from './away-summary.ts';
 import { rowRouter } from './database.ts';
 import { buildDesktopLinkActions } from './link-actions.ts';
 
@@ -46,6 +47,7 @@ export function installDesktopLink({
         debugState: () => rowRouter.debugState()
     });
     loadGroupInstancesOnSignIn(() => actions.loadGroupInstances());
+    serverAwaySummary.start();
     setRpcLink(link);
     globalThis.WebSocket = standIn.WebSocket as unknown as typeof WebSocket;
     pinPipelineAddress(AppDebug);

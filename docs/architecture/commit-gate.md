@@ -242,6 +242,7 @@ Some keys mark one-shot set-up or hold a derivation's baseline. A client that si
 | `VRCX_friendNumber_<userId>`                                     | The friend-order counter; a stale client's increment could give two friends one number |
 | `VRCX_currentUserGroups_<userId>`                                | The saved group list the server's `groupChange` derivation starts from at sign-in      |
 | `isGameNoVR`, `VRCX_lastGameSessionMs`, `VRCX_lastGameOfflineAt` | Written by the server from the desktop's device channel, at the desktop's times        |
+| `VRCXHeadless_AwayRevision`                                      | Tells clients that the [away summary](away-summary.md) changed                         |
 | `VRCXHeadless_scheduledBackupStatus`                             | How the scheduled backups went, for Settings to show; it is not the user's to set      |
 | `VRCX_databaseVersion`, `enablePrimaryPassword`                  | A client-side migration, and a primary password the server cannot prompt for           |
 

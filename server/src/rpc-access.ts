@@ -33,6 +33,7 @@ export const USERCACHE_METHODS: readonly string[] = access.USERCACHE_METHODS;
 export const ENTITYCACHE_METHODS: readonly string[] = access.ENTITYCACHE_METHODS;
 export const REQUEST_METHODS: readonly string[] = access.REQUEST_METHODS;
 export const TEMP_AUTO_ACCEPT_METHODS: readonly string[] = access.TEMP_AUTO_ACCEPT_METHODS;
+export const AWAY_SUMMARY_METHODS: readonly string[] = access.AWAY_SUMMARY_METHODS;
 export const RECAP_METHODS: readonly string[] = access.RECAP_METHODS;
 
 /**
@@ -48,6 +49,7 @@ export const CLIENT_TARGET_METHODS: Readonly<Record<string, readonly string[]>> 
     entitycache: ENTITYCACHE_METHODS,
     request: REQUEST_METHODS,
     tempAutoAccept: TEMP_AUTO_ACCEPT_METHODS,
+    awaySummary: AWAY_SUMMARY_METHODS,
     recap: RECAP_METHODS
 };
 
@@ -119,8 +121,9 @@ export const SERVER_SECRET_CONFIG_KEYS: readonly string[] = ['VRCX_ServerTotpSec
 
 /**
  * Keys only the server reads and writes: its secrets, the activity cache's
- * rule version, the seen-avatar backfill cursor and the temporary
- * auto-accept list (whose only way in is the `tempAutoAccept` target). A
+ * rule version, the seen-avatar backfill cursor, the temporary
+ * auto-accept list (whose only way in is the `tempAutoAccept` target) and
+ * when the person was last there (likewise, the `awaySummary` target). A
  * client reads its own default for them and cannot write them.
  */
 export const SERVER_ONLY_CONFIG_KEYS: readonly string[] = [
@@ -128,6 +131,7 @@ export const SERVER_ONLY_CONFIG_KEYS: readonly string[] = [
     'VRCXHeadless_ActivitySessionRules',
     'seen_avatars_backfill_cursor',
     'VRCXHeadless_TempAutoAccept',
+    'VRCXHeadless_AwayState',
     'VRCXHeadless_ServerUpdateAskedAt',
     // Key hashes an earlier version's external API may have left; nothing reads them.
     'VRCX_ServerApiKeys'
