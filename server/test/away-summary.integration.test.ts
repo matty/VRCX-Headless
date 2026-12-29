@@ -14,7 +14,11 @@ const HOUR = 60 * MINUTE;
 const [INVITER, LEAVER, RENAMED] = [1, 2, 3].map((n) => fakeFriend(n));
 const STRANGER = fakeFriend(9);
 
-const world = scenarioServer({ fake: { friends: [INVITER, LEAVER, RENAMED] }, preloads: [CLOCK_CONTROL] });
+// Not in VRChat, which would have shown the invites itself.
+const world = scenarioServer({
+    fake: { account: { state: 'active' }, friends: [INVITER, LEAVER, RENAMED] },
+    preloads: [CLOCK_CONTROL]
+});
 
 /** Hours of a server left alone, in steps short enough not to look like a host that slept. */
 async function leaveAlone(server: ServerUnderTest, ms: number) {

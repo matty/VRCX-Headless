@@ -126,6 +126,17 @@ describe('the summary', () => {
         expect(summary.awayCard.value).toEqual(card(200));
     });
 
+    it('is read again when the page comes back on a screen, with no new revision', async () => {
+        const { page, server, summary } = setUp();
+        await summary.connected();
+        expect(summary.awayCard.value).toBeNull();
+        page.show('hidden');
+        server.card = card(5);
+        page.show('visible');
+        await settle();
+        expect(summary.awayCard.value).toEqual(card(5));
+    });
+
     it('goes at once when dismissed, and is not brought back by an answer from before', async () => {
         const { server, summary, call } = setUp();
         Object.assign(server, { revision: 2, card: card(100) });

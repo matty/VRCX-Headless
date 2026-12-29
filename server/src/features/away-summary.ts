@@ -97,6 +97,8 @@ export function createAwaySummary(deps: AwaySummaryDeps) {
     let account: string | null = null;
     /** Signed in, friends loaded and events arriving */
     let connected = false;
+    /** Whether the person is in VRChat, which may be known before the account is */
+    let isPlaying = false;
     let startedAt = now();
     let lastTick = now();
     let savedAt = 0;
@@ -235,6 +237,7 @@ export function createAwaySummary(deps: AwaySummaryDeps) {
                 return;
             }
             state = newState(userId, now());
+            notePlaying(state, isPlaying, now());
             settlesAt = null;
             inBackground(saveAndPublish());
         },
@@ -265,6 +268,7 @@ export function createAwaySummary(deps: AwaySummaryDeps) {
 
         /** Whether the person is in VRChat, which shows invites itself. */
         setPlaying(playing: boolean): void {
+            isPlaying = playing;
             if (state !== null && playing !== (state.playingFrom !== null)) {
                 notePlaying(state, playing, now());
                 inBackground(save());

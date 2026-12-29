@@ -490,6 +490,21 @@ describe('dismissing', () => {
         expect((await server.dismiss(card.asOf)).card.items).toMatchObject([{ name: 'Oskarvind' }]);
     });
 
+    it('leaves what came after an old summary on a page nobody touched', async () => {
+        const server = await startServer();
+        friendLog('Friend', 'usr_lumi', 'Lumipaw', START + HOUR);
+        await server.pass(2 * HOUR);
+        await server.seen();
+        const old = await server.card();
+        friendLog('DisplayName', 'usr_fern', 'Dj Fernwave', clock.now + MINUTE, 'Fernwave');
+        await server.pass(10 * MINUTE);
+        await server.dismiss(old.asOf);
+        await server.used();
+        expect((await server.card()).items.map((item) => item.name)).toEqual(['Dj Fernwave']);
+        await server.dismiss(clock.now);
+        expect(await server.card()).toBeNull();
+    });
+
     it('works on a page nobody touched yet, whichever arrives first', async () => {
         const server = await startServer();
         friendLog('Friend', 'usr_lumi', 'Lumipaw', START + HOUR);
@@ -605,6 +620,20 @@ describe('who and what', () => {
         await server.pass(HOUR);
         await server.used();
         expect((await server.card()).items).toMatchObject([{ kind: 'join', name: 'Mochi Wisp' }]);
+    });
+
+    it('leaves out invites from a game that ran before the account was known', async () => {
+        const server = await startServer({ account: null, connected: false });
+        server.setPlaying(true);
+        server.setAccount(ME);
+        server.setConnected(true);
+        notification('invite', 'usr_kael', clock.now + HOUR);
+        await server.pass(2 * HOUR);
+        server.setPlaying(false);
+        notification('invite', 'usr_mochi', clock.now + HOUR);
+        await server.pass(2 * HOUR);
+        await server.used();
+        expect((await server.card()).items.map((item) => item.name)).toEqual(['Mochi Wisp']);
     });
 
     it('has friend requests only while they wait', async () => {

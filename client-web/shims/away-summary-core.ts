@@ -82,10 +82,16 @@ export function createServerAwaySummary(
         }
     }
 
-    async function report(method: 'used' | 'seen', args?: unknown[]): Promise<void> {
-        if ((await tell(method, args)) > revision) {
+    async function reportUsed(ago: number): Promise<void> {
+        if ((await tell('used', [ago])) > revision) {
             await load();
         }
+    }
+
+    /** On a screen: says so and reads again, as what happens meanwhile makes no new revision. */
+    async function look(): Promise<void> {
+        await tell('seen');
+        await load();
     }
 
     function reportUse() {
@@ -97,7 +103,7 @@ export function createServerAwaySummary(
             const ago = Math.max(0, now() - lastInput);
             lastInput = null;
             reportedAt = now();
-            void report('used', [ago]);
+            void reportUsed(ago);
         }
     }
 
@@ -122,7 +128,7 @@ export function createServerAwaySummary(
 
     function onVisibility() {
         if (page.visibilityState === 'visible') {
-            void report('seen');
+            void look();
         } else {
             // The last minute counts too, and a hidden page may be stopped at any moment.
             reportUse();
@@ -143,10 +149,7 @@ export function createServerAwaySummary(
         /** The page reached the server: says it is here, and reads what it missed. */
         async connected(): Promise<void> {
             isKept = true;
-            if (page?.visibilityState === 'visible') {
-                await tell('seen');
-            }
-            await load();
+            await (page?.visibilityState === 'visible' ? look() : load());
         },
 
         /** The server says the summary changed. */

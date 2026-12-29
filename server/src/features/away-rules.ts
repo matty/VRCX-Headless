@@ -241,8 +241,9 @@ export function dismiss(state: AwayState, asOf: number, now: number): void {
     const told = new Set(quietOf(state, liveSpans(state, now)));
     const rest = (span: Span): Span => ({ from: Math.max(span.from, asOf), to: span.to });
     state.quiet = state.quiet.map((span) => (told.has(span) ? rest(span) : span)).filter(isLeft);
-    state.spans = state.spans.map(rest).filter(isLeft);
-    state.lastUse = Math.max(state.lastUse, asOf);
+    // One still running ends here: dismissing it is a use.
+    state.spans = liveSpans(state, now).map(rest).filter(isLeft);
+    state.lastUse = Math.max(state.lastUse, state.shown ? now : asOf);
     state.shown = false;
 }
 
