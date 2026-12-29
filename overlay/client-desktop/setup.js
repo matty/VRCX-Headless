@@ -318,22 +318,7 @@ function renderUrlForm(url, error) {
             return;
         }
         button.disabled = true;
-        window.vrcxDesktopAgent
-            .checkTotpSetupNeeded(urlInput.value)
-            .then((result) => {
-                if (!result.ok) {
-                    renderUrlForm(urlInput.value, result.error ?? 'Could not connect.');
-                    return;
-                }
-                if (result.needed) {
-                    renderSetupForm(urlInput.value, result.secret, result.uri);
-                } else {
-                    renderLoginForm(urlInput.value);
-                }
-            })
-            .catch((err) => {
-                renderUrlForm(urlInput.value, err.message ?? 'Could not connect.');
-            });
+        attemptServer(urlInput.value, (message) => renderUrlForm(urlInput.value, message));
     });
 
     showScreen(
@@ -515,30 +500,27 @@ function renderSetupForm(url, secret, uri, error) {
 }
 
 /**
- * Attempts an already-known server the same way `renderUrlForm`'s submit
- * handler does — reused so picking a saved entry and typing a brand-new URL
- * both land on the same TOTP-setup-or-login branch.
+ * Asks a server whether it has a code yet, and shows the screen that sets one up or the one that asks for it.
  *
  * @param {string} url
  * @param {(error: string) => void} onError
  */
 function attemptServer(url, onError) {
-    window.vrcxDesktopAgent
-        .checkTotpSetupNeeded(url)
-        .then((result) => {
+    const asking = root.firstChild;
+    /** Drops the answer when the person has gone to another screen meanwhile. */
+    const ifStillAsking = (show) => (answer) => root.firstChild === asking && show(answer);
+    window.vrcxDesktopAgent.checkTotpSetupNeeded(url).then(
+        ifStillAsking((result) => {
             if (!result.ok) {
                 onError(result.error ?? 'Could not connect.');
-                return;
-            }
-            if (result.needed) {
+            } else if (result.needed) {
                 renderSetupForm(url, result.secret, result.uri);
             } else {
                 renderLoginForm(url);
             }
-        })
-        .catch((err) => {
-            onError(err.message ?? 'Could not connect.');
-        });
+        }),
+        ifStillAsking((err) => onError(err.message ?? 'Could not connect.'))
+    );
 }
 
 /**

@@ -191,6 +191,26 @@ describe('the first question of a new install', () => {
         await vi.waitFor(() => expect(document.querySelector('.error:not([hidden])')?.textContent).toBe('No answer.'));
     });
 
+    it.each([
+        ['Use another address', 'Connect', 'Connect to a server'],
+        ['Back', 'Continue', 'Welcome to VRCX']
+    ])('stays on the screen "%s" leads to when a server answers late', async (leave, connect, title) => {
+        let answer;
+        const checkTotpSetupNeeded = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+        await openPage({ ...noServers, getFirstRun: vi.fn().mockResolvedValue(found), checkTotpSetupNeeded });
+        if (connect === 'Continue') {
+            button('Use another address').click();
+            document.querySelector('input').value = 'http://10.0.0.9:9000';
+        }
+        button(connect).click();
+        expect(checkTotpSetupNeeded).toHaveBeenCalledOnce();
+        button(leave).click();
+        await vi.waitFor(() => expect(document.querySelector('h1').textContent).toBe(title));
+        answer({ ok: true, needed: false });
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(document.querySelector('h1').textContent).toBe(title);
+    });
+
     it('leaves the look alone once it was chosen, and on an install that is not new', async () => {
         localStorage.setItem('VRCXHeadless_newUi', 'false');
         await openPage(noServers);
