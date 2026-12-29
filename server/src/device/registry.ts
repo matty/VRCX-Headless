@@ -17,6 +17,9 @@ import { forgetDevice, listDevices, putDevice, type DeviceRecord } from './store
 /** The most desktops one server keeps; a new one beyond it must wait for another to be forgotten. */
 export const MAX_DEVICES = 16;
 
+/** A desktop heard from again after this long is logged as connected. */
+const QUIET_BEFORE_NEWS_MS = 5 * 60_000;
+
 /** A device row with what the server knows only while it runs. */
 export type DeviceEntry = DeviceRecord & {
     /** The game state the device last reported, from a hello, a batch or a state event. */
@@ -179,6 +182,10 @@ export class DeviceRegistry {
                 sessionStartedAt: null
             });
             this.#devices.set(device.id, device);
+        }
+        // The reader says hello after every reconnect; only one it was not in touch before is news.
+        if (device.lastContact === null || now - device.lastContact >= QUIET_BEFORE_NEWS_MS) {
+            log.info('Desktop connected', { deviceId: device.id, name: body.name, platform: body.platform });
         }
         if (device.stream !== body.stream) {
             device.stream = body.stream;

@@ -19,6 +19,16 @@ import { relayPolicy } from '../../../shared/protocol/relay-policy.ts';
 import { log } from '../log.ts';
 import type { SyncHub } from './hub.ts';
 
+/** How the last tapped socket ended, for the log line that says the stream was lost. */
+let lastClose: { code: number; reason?: string } | null = null;
+
+/** @returns How the pipeline last closed, once; null when nothing said so */
+export function takePipelineClose(): { code: number; reason?: string } | null {
+    const close = lastClose;
+    lastClose = null;
+    return close;
+}
+
 const reportedUnknownTypes = new Set<string>();
 
 /** A frame's `type`, or null for one that is not a JSON object with a string type. */
@@ -82,6 +92,9 @@ export function installPipelineTap(
             if (!isPipeline(url)) {
                 return;
             }
+            this.addEventListener('close', ({ code, reason }: { code: number; reason?: string }) => {
+                lastClose = { code, reason: reason || undefined };
+            });
             this.addEventListener('message', (event: { data: string }) => {
                 hub.notePipelineFrame?.();
                 const raw = String(event.data);

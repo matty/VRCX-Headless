@@ -82,7 +82,7 @@ async function record(
             // oxlint-disable-next-line eslint/no-await-in-loop -- a handful of rows, in the write's own transaction
             await recordApiRow(sql, { ...row, kind, userId });
         } catch (err) {
-            log.warn(failure, { message: err instanceof Error ? err.message : String(err) });
+            log.warn(failure, { err });
             throw err;
         }
     }

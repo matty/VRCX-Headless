@@ -285,16 +285,16 @@ export async function scheduleSessionRestoreRetries(
             });
             await waitForPipelineConnectedFn().catch((err) => {
                 log.warn('Pipeline did not connect after a session-restore retry', {
-                    message: err.message
+                    err
                 });
             });
             startUpdateLoopOnce(stores);
             return;
         }
         const delay = retryDelaysMs[attempt] ?? steadyStateMs;
-        log.debug('VRChat session restore attempt failed, retrying', {
+        log.warn('Still not signed in to VRChat; trying again', {
             attempt,
-            nextAttemptInMs: delay
+            nextInSeconds: Math.round(delay / 1000)
         });
         schedule(delay);
     }
@@ -305,7 +305,7 @@ export async function scheduleSessionRestoreRetries(
         timer = null;
         running = tick()
             .catch((err) => {
-                log.error('VRChat session restore retry failed', { attempt, message: err.message });
+                log.error('VRChat session restore retry failed', { attempt, err });
                 if (!stopped) {
                     schedule(retryDelaysMs[attempt] ?? steadyStateMs);
                 }
@@ -408,7 +408,7 @@ export function superviseSession(
                 });
             } catch (err) {
                 log.error('Failed to schedule session recovery', {
-                    message: err.message
+                    err
                 });
             } finally {
                 arming = false;

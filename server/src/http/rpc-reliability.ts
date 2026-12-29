@@ -46,7 +46,6 @@ import { isDbRead, isWrappedUserWrite } from '../db/user-writes.ts';
 import { log } from '../log.ts';
 import { isDoNotStore } from '../rpc-access.ts';
 import { dispatchRpc, type DispatchOptions } from '../rpc.ts';
-import { asText } from '../../../shared/protocol/text.ts';
 
 /** A reply body larger than this is kept in memory only, for {@link LARGE_REPLY_KEPT_MS}. */
 export const LARGE_REPLY_BYTES = 64 * 1024;
@@ -198,7 +197,7 @@ export class RpcReliability {
         try {
             await prune(this.#sql, this.#now());
         } catch (err) {
-            log.warn('Could not prune the request record', { message: errorText(err) });
+            log.warn('Could not prune the request record', { err });
         }
     }
 
@@ -321,7 +320,7 @@ export class RpcReliability {
                 }
             } catch (err) {
                 // The row stays pending: a repeat is told the outcome is unknown, never run again.
-                log.warn('Could not record a finished request', { message: errorText(err) });
+                log.warn('Could not record a finished request', { err });
             }
             return result;
         }
@@ -351,7 +350,7 @@ export class RpcReliability {
                 const stored = this.#toStored(id, request, result, endpointDomain);
                 await recordFailed(this.#sql, id, digest, stored, this.#now());
             } catch (err) {
-                log.warn('Could not record a finished request', { message: errorText(err) });
+                log.warn('Could not record a finished request', { err });
             }
         }
         return result;
@@ -460,8 +459,4 @@ async function endpointDomainFor(request: Request): Promise<string> {
 
 function reply(httpStatus: number, body: Reply, ran = false): RpcHttpReply {
     return { httpStatus, body, ran };
-}
-
-function errorText(err: unknown): string {
-    return err instanceof Error ? err.message : asText(err);
 }

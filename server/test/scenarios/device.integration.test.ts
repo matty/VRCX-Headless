@@ -454,8 +454,8 @@ scenario('S33', 'A device sends a video line with a malformed URL', async () => 
     expect(device.lastN).toBeGreaterThanOrEqual(after.n);
     // The line is logged with its file and time and counted in health, and the next line's row is stored.
     const logs = server.logs();
-    expect(logs).toContain(`file: '${file}'`);
-    expect(logs).toContain(`at: '${at}'`);
+    expect(logs).toContain(`file=${file}`);
+    expect(logs).toContain(`at=${at}`);
     expect(countRows(server, `SELECT 1 FROM gamelog_event WHERE data = 'After the malformed line (fixture S33)'`)).toBe(
         1
     );

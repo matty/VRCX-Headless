@@ -52,6 +52,12 @@ export function forwardedProto(req: http.IncomingMessage): string | undefined {
     return firstHeader(req.headers['x-forwarded-proto'])?.toLowerCase();
 }
 
+/** Who sent a request, for the log only: a client can write what it likes in the forwarded header. */
+export function clientAddress(req: http.IncomingMessage, trustProxy: boolean): string {
+    const forwarded = trustProxy ? firstHeader(req.headers['x-forwarded-for']) : undefined;
+    return (forwarded ?? req.socket?.remoteAddress ?? 'unknown').slice(0, 64);
+}
+
 /** The origin for a scheme and a `Host` value, default port dropped; null for a value that is not just a host. */
 function originOf(scheme: string, host: string): string | null {
     if (/[/\\@?#\s]/.test(host)) {

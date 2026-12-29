@@ -122,7 +122,7 @@ export async function loadRevokedSessions(_handle: import('./db/database.ts').Da
         }, 'SELECT jti FROM revoked_session');
     } catch (err) {
         log.error('Could not load revoked sessions; tokens revoked before this start are accepted again', {
-            message: err instanceof Error ? err.message : String(err)
+            err
         });
     }
 }
@@ -424,7 +424,7 @@ async function storeRevocation(payload: SessionClaims) {
         });
     } catch (err) {
         // Still refused until the next restart.
-        log.warn('Could not store a revoked session', { message: err instanceof Error ? err.message : String(err) });
+        log.warn('Could not store a revoked session', { err });
     }
 }
 

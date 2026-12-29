@@ -10,13 +10,13 @@ The server is configured with environment variables. All are optional.
 
 ## Basics
 
-| Variable           | Default                           | What it does                                                                     |
-| ------------------ | --------------------------------- | -------------------------------------------------------------------------------- |
-| `VRCX_SERVER_HOST` | `0.0.0.0`                         | Address to listen on                                                             |
-| `VRCX_SERVER_PORT` | `9000`                            | Port to listen on                                                                |
-| `VRCX_LOG_LEVEL`   | `info`                            | `debug`, `info`, `warn` or `error`                                               |
-| `VRCX_DATA_DIR`    | `/data` in the container          | VRCX's data folder. Fixed when installed as a service                            |
-| `VRCX_DATABASE`    | `VRCX.sqlite3` in the data folder | Full path of the database ([how it is found](database.md#where-the-database-is)) |
+| Variable           | Default                           | What it does                                                                                                   |
+| ------------------ | --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `VRCX_SERVER_HOST` | `0.0.0.0`                         | Address to listen on                                                                                           |
+| `VRCX_SERVER_PORT` | `9000`                            | Port to listen on                                                                                              |
+| `VRCX_LOG_LEVEL`   | `info`                            | How much the server logs: `debug`, `info`, `warn` or `error`. [Reading it](troubleshooting.md#reading-the-log) |
+| `VRCX_DATA_DIR`    | `/data` in the container          | VRCX's data folder. Fixed when installed as a service                                                          |
+| `VRCX_DATABASE`    | `VRCX.sqlite3` in the data folder | Full path of the database ([how it is found](database.md#where-the-database-is))                               |
 
 ## Signing in to the server
 

@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 
 import { CLOSE_CODES, PROTOCOL } from '../../../shared/protocol/version.ts';
+import { log } from '../log.ts';
 import { ClientSession, type SessionLimits, type SyncSocket } from './client-session.ts';
 import { ReplayBuffer, type ReplayEntry, type ReplayLimits } from './replay-buffer.ts';
 
@@ -115,6 +116,7 @@ export function createSyncHub({
                 existing.close(CLOSE_CODES.replaced, 'Replaced by a newer connection');
             }
         }
+        const connectedAt = now();
         const plan = resumePlan(query.epoch, query.after);
         const hello = JSON.stringify({
             t: 'hello',
@@ -133,10 +135,23 @@ export function createSyncHub({
             replay: plan.kind === 'resume' ? plan.entries : [],
             lastSeq: () => lastSeq,
             limits: limits.session,
-            onClose: (closed) => sessions.delete(closed)
+            onClose: (closed) => {
+                if (sessions.delete(closed)) {
+                    log.info('Client disconnected', {
+                        client: closed.clientId,
+                        afterSeconds: Math.round((now() - connectedAt) / 1000),
+                        clients: sessions.size
+                    });
+                }
+            }
         });
         if (!clientSession.closed) {
             sessions.add(clientSession);
+            log.info('Client connected', {
+                client: query.client,
+                resumed: plan.kind === 'resume',
+                clients: sessions.size
+            });
         }
         return clientSession;
     }

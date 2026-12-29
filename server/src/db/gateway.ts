@@ -165,7 +165,7 @@ function runCommitted(fn: () => void) {
         fn();
     } catch (err) {
         log.error('A callback run after a commit failed', {
-            message: err instanceof Error ? err.message : String(err)
+            err
         });
     }
 }

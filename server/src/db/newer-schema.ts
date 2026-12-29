@@ -26,7 +26,7 @@ export function assertDatabaseNotNewer(
     } catch (err) {
         // A damaged file still gets its raw safety copy, and opening it reports what is wrong.
         log.debug('Could not read the schema version before opening the database', {
-            message: err instanceof Error ? err.message : String(err)
+            err
         });
         return;
     }

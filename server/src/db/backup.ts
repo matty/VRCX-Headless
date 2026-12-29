@@ -233,7 +233,7 @@ function writeSqliteSnapshot(databasePath: string, destination: string): 'writte
         sqlite.ExecuteNonQuery(`VACUUM INTO '${destination.replaceAll("'", "''")}'`);
     } catch (err) {
         log.warn('Could not snapshot the database with SQLite', {
-            message: err instanceof Error ? err.message : String(err)
+            err
         });
         // `VACUUM INTO` either writes the whole file or fails; a partial file
         // is not something `VACUUM` should leave, but make sure a failed
@@ -247,7 +247,7 @@ function writeSqliteSnapshot(databasePath: string, destination: string): 'writte
         emptyRequestRecord(destination);
     } catch (err) {
         log.warn('Could not empty the request record in the startup backup', {
-            message: err instanceof Error ? err.message : String(err)
+            err
         });
         return 'notEmptied';
     }
@@ -290,7 +290,7 @@ function stashWal(databasePath: string, stashPath: string): boolean {
         return true;
     } catch (err) {
         log.warn('Could not stash the database WAL before backing up', {
-            message: err instanceof Error ? err.message : String(err)
+            err
         });
         return false;
     }

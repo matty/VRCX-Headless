@@ -165,7 +165,7 @@ export function installConfigVersions(
                     .catch((err) =>
                         log.warn('A setting was stored but not applied on the server', {
                             key,
-                            message: err instanceof Error ? err.message : String(err)
+                            err
                         })
                     );
                 pending?.push(applied);

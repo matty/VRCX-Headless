@@ -57,10 +57,11 @@ import { loadRestApplyFunctions } from './ingest/rest-apply.ts';
 import { saveCompileCache } from './compile-cache.ts';
 import { startDeviceIngest } from './ingest/serve-ingest.ts';
 import { installRestObserver } from './ingest/rest-observer.ts';
+import { logConnectionChanges } from './connection-log.ts';
 import { setServerTotp } from './http-auth.ts';
 import { createHttpServer } from './http-server.ts';
 import { loadOidcConfig } from './oidc.ts';
-import { log } from './log.ts';
+import { describeError, installConsoleLog, isBug, log } from './log.ts';
 import { databaseFileFor, resolveDatabasePath } from './paths.ts';
 import { ask, askHidden } from './prompt.ts';
 import { warnPrimaryPasswordStored } from './rpc-access.ts';
@@ -365,7 +366,7 @@ function writerExitSignal(): { exited: Promise<void>; report: (err: Error) => vo
     let report: (err: Error) => void = noop;
     const exited = new Promise<void>((resolve) => {
         report = (err) => {
-            log.error('The database writer stopped unexpectedly; shutting down', { message: err.message });
+            log.error('The database writer stopped unexpectedly; shutting down', { err });
             resolve(undefined);
         };
     });
@@ -408,7 +409,7 @@ function saveCookies(): Promise<void> {
  * but for what never started. The lock goes last.
  */
 async function endStoppedStart(handle: import('./db/database.ts').DatabaseHandle, databasePath: string) {
-    console.log('\nTold to stop during start-up; shutting down.');
+    log.always('Told to stop during start-up; shutting down.');
     closeWebSocket();
     quietShutdownErrors();
     await saveCookies();
@@ -683,12 +684,19 @@ async function main() {
     }
 
     if (command === 'serve') {
+        installConsoleLog();
         const stop = listenForStop();
         const tls = resolveTlsOptions(flags);
         const trustProxy = resolveTrustProxy(flags);
         const oidc = loadOidcConfig(); // throws on a half-configured setup
         const publicOrigin = publicOriginFromEnv(); // throws on a value that is not a URL
         const databasePath = targetDatabasePath(openOptions.databasePath);
+
+        log.always('Starting the VRCX-Headless server', {
+            version: buildServerVersion(readForkVersion(), readVersion()),
+            node: process.versions.node,
+            database: databasePath
+        });
 
         // `serve` never creates a database, and the lockfile can't be written
         // into a directory that does not exist either. Let `openDatabase()`
@@ -724,6 +732,7 @@ async function main() {
         let stores: Awaited<ReturnType<typeof bootstrapSession>>['stores'] = null;
         // What keeps writing on its own, stopped before the database closes.
         let stopSupervisor: () => void = noop;
+        let stopConnectionLog: () => void = noop;
         let stopDevicePruning: () => void = noop;
         let stoppingRetries: Promise<() => void> = Promise.resolve(noop);
         // `PUT /api/import` (db/import.ts) stages a database and stops the
@@ -822,7 +831,7 @@ async function main() {
             });
             const address = server.address();
             const port = typeof address === 'object' && address !== null ? address.port : requestedPort;
-            console.log(
+            log.always(
                 `Listening on ${useHttps ? 'https' : 'http'}://${host}:${port}; requests wait for the database.`
             );
 
@@ -848,7 +857,7 @@ async function main() {
                 // A failed safety copy must not stop the server from running;
                 // the operator still gets a clear warning.
                 log.warn('Startup database backup failed', {
-                    message: err instanceof Error ? err.message : String(err)
+                    err
                 });
             }
 
@@ -870,7 +879,18 @@ async function main() {
             await resetActivityCacheIfRulesChanged(handle);
             // Before the stores load, so none reads a value a misreading client stored.
             await removeObjectStrings(handle);
+            // Mounting upgrades the schema, which can take minutes and which upstream only notes on the console.
+            const fromVersion = await handle.configRepository.getInt('VRCX_databaseVersion', 0);
+            const upgrades = fromVersion < readTargetDatabaseVersion();
+            if (upgrades) {
+                log.info(
+                    `Updating database from ${fromVersion} to ${readTargetDatabaseVersion()}; this can take minutes`
+                );
+            }
             const bootstrapped = await stop.during(() => bootstrapSession(handle));
+            if (upgrades) {
+                log.info('Database update complete.');
+            }
             stores = bootstrapped.stores;
             await installRestObservation(stores, (message) => syncHub.publish(message));
             // The close rules read the account's presence from here on.
@@ -899,6 +919,7 @@ async function main() {
             // itself succeeded, so nothing ever retried. Watching from the start
             // sees the false -> true -> false transitions.
             stopSupervisor = superviseSession(stores, handle);
+            stopConnectionLog = logConnectionChanges(stores);
 
             // The database is migrated and the stores run. What is left waits on VRChat, whose being down says nothing
             // about this version, so an update counts as done here.
@@ -913,7 +934,7 @@ async function main() {
             if (user?.id) {
                 await stop.during(() =>
                     waitForPipelineConnected().catch((err) => {
-                        log.warn('Pipeline did not connect', { message: err.message });
+                        log.warn('Pipeline did not connect', { err });
                     })
                 );
                 startUpdateLoopOnce(stores);
@@ -927,7 +948,7 @@ async function main() {
                 // never a saved session to restore.
                 stoppingRetries = scheduleSessionRestoreRetries(stores, handle).catch((err) => {
                     log.error('Failed to schedule session-restore retries', {
-                        message: err.message
+                        err
                     });
                     return () => {};
                 });
@@ -942,12 +963,12 @@ async function main() {
                 const atInfo = ++healthTicks % HEALTH_INFO_EVERY_TICKS === 0;
                 logHealthFields().then(
                     (fields) => (atInfo ? log.info('Health', fields) : log.debug('Health', fields)),
-                    (err) => log.warn('Health figures not collected', { message: err.message })
+                    (err) => log.warn('Health figures not collected', { err })
                 );
             }, 60_000);
             healthLog.unref();
             server.once('close', () => clearInterval(healthLog));
-            console.log(`Serving on ${useHttps ? 'https' : 'http'}://${host}:${port}. Press Ctrl-C to stop.`);
+            log.always(`Serving on ${useHttps ? 'https' : 'http'}://${host}:${port}. Press Ctrl-C to stop.`);
             // After the line above, so it never delays a client waiting for the server.
             setTimeout(saveCompileCache, 1000).unref();
 
@@ -955,11 +976,12 @@ async function main() {
             // checks drive this (see web-bundle.ts — deliberately no timer).
             void checkForWebBundleUpdate().catch((err) => {
                 log.warn('Web client bundle update failed', {
-                    message: err instanceof Error ? err.message : String(err)
+                    err
                 });
             });
         } catch (err) {
             markFailed(err);
+            stopConnectionLog();
             if (err instanceof StartupStopped) {
                 stopSupervisor();
                 await endStoppedStart(handle, databasePath);
@@ -971,10 +993,10 @@ async function main() {
 
         const writerDied = await waitForShutdown(stop.requested, writerExit.exited, importStaged);
 
-        console.log(
+        log.always(
             importWasStaged
-                ? '\nA database import is staged; stopping to apply it (a supervisor must restart this process).'
-                : `\nShutting down (${syncClientCount()} sync client(s) connected).`
+                ? 'A database import is staged; stopping to apply it (a supervisor must restart this process).'
+                : `Shutting down (${syncClientCount()} sync client(s) connected).`
         );
         // `close()` only resolves once every connection has ended, and browser
         // tabs hold WebSocket and keep-alive connections open indefinitely, so
@@ -995,6 +1017,7 @@ async function main() {
         // Then whatever writes on its own: the pipeline, the session watchers
         // (the checkpoints stop with the database). Upstream's update loop has
         // no stop; from here its statements are refused, quietly.
+        stopConnectionLog();
         closeWebSocket();
         stopSupervisor();
         stopDevicePruning();
@@ -1011,6 +1034,7 @@ async function main() {
         // only after the writer has closed or been terminated.
         await handle.close();
         releaseLock(handle.databasePath);
+        log.always('Stopped');
         if (importWasStaged && !writerDied) {
             return IMPORT_EXIT_CODE;
         }
@@ -1031,8 +1055,14 @@ main()
         }
         // The stack is noise for expected conditions like "no database here";
         // VRCX_LOG_LEVEL=debug brings it back.
-        log.error(err.message);
-        log.debug('stack', err.stack);
+        if (isBug(err)) {
+            log.error('Stopped by an unexpected error', err);
+        } else {
+            // A cause the message leaves out, such as why a file could not be read.
+            const cause = err.cause instanceof Error && !err.message.includes(err.cause.message);
+            log.error(cause ? describeError(err) : err.message);
+            log.debug('stack', err.stack);
+        }
         if (err instanceof UsageError) {
             console.error('Run with --help for the commands and their options.');
         }

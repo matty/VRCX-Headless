@@ -256,7 +256,7 @@ async function lookUpImage(image: string, version: string, force: boolean): Prom
     if (lookup === undefined) {
         lookup = isImagePublished(image, version)
             .catch((err) => {
-                log.debug('Could not check the container image', { image: key, message: err.message });
+                log.debug('Could not check the container image', { image: key, err });
                 return null;
             })
             .then((published) => {

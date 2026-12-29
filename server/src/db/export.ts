@@ -203,7 +203,7 @@ export function startExport(databasePath: string): ExportRun {
                 } catch (err) {
                     log.warn('Could not remove a finished database copy; the next start removes it', {
                         folder,
-                        message: err instanceof Error ? err.message : String(err)
+                        err
                     });
                 } finally {
                     exportInProgress = false;
@@ -227,7 +227,7 @@ export function removeLeftoverExports(databasePath: string): void {
         }
     } catch (err) {
         log.warn('Could not remove a database copy left by an interrupted export', {
-            message: err instanceof Error ? err.message : String(err)
+            err
         });
     }
 }

@@ -256,7 +256,7 @@ describe('scheduleSessionRestoreRetries', () => {
         await vi.advanceTimersByTimeAsync(1_000);
         expect(errorLog).toHaveBeenCalledWith(
             'VRChat session restore retry failed',
-            expect.objectContaining({ message: 'disk I/O error' })
+            expect.objectContaining({ err: expect.objectContaining({ message: 'disk I/O error' }) })
         );
         expect(restoreSessionFn).not.toHaveBeenCalled();
 

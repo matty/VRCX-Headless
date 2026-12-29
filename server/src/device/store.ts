@@ -255,7 +255,7 @@ export function startDevicePruning(
             runAsSeparateCaller(() =>
                 pruneDeviceTables(sql, now()).catch((err) =>
                     log.warn('Could not prune the device tables', {
-                        message: err instanceof Error ? err.message : String(err)
+                        err
                     })
                 )
             )

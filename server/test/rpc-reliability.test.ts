@@ -466,7 +466,7 @@ describe('when the record and the run could disagree', () => {
         const id = newId();
         const reply = await send(reliability, memo('a'), id);
         expect(warn).toHaveBeenCalledWith('A statement a stored write left running failed after it committed', {
-            message: 'no such table: no_such_table'
+            err: expect.objectContaining({ message: 'no such table: no_such_table' })
         });
         expect(reply.body).toEqual({ ok: true, result: null });
         expect(await lookup(gateway, id)).toMatchObject({ state: 'done', ok: true });
@@ -480,7 +480,7 @@ describe('when the record and the run could disagree', () => {
         const id = newId();
         const reply = await send(reliability, db('addFriendLogHistory', [{ type: 'FriendRequest' }]), id);
         expect(reply.body).toEqual({ ok: true, result: 1n });
-        expect(warn).toHaveBeenCalledWith('Could not record a finished request', { message: expect.any(String) });
+        expect(warn).toHaveBeenCalledWith('Could not record a finished request', { err: expect.any(Error) });
         expect(await lookup(gateway, id)).toMatchObject({ state: 'pending' });
         // Never run twice: a repeat after a restart is told the outcome is unknown.
         const restarted = new RpcReliability(handle, { now: () => clock });
