@@ -99,7 +99,7 @@ let putOff = '';
  * The screen while it can be put off. `follow` moves it to the version the server runs now, and with `leave` makes it
  * one that stays.
  */
-let optional: { overlay: HTMLElement; follow: (serverVersion: string, leave: Leave | null) => void } | null = null;
+let optional: { close: () => void; follow: (serverVersion: string, leave: Leave | null) => void } | null = null;
 
 type Leave = () => Promise<void>;
 
@@ -137,7 +137,7 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
         return;
     }
     if (document.getElementById(MISMATCH_PROMPT_ID)) {
-        if (!optional?.overlay.isConnected) {
+        if (!optional) {
             return;
         }
         if (reason?.client === 'older') {
@@ -145,7 +145,7 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
             return;
         }
         // The server went back to an older version meanwhile: another screen altogether.
-        optional.overlay.remove();
+        optional.close();
     }
     optional = null;
     const older = reason?.client === 'older';
@@ -184,21 +184,21 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
     // The app behind it cannot do anything, and must not take the keyboard.
     document.getElementById('root')?.setAttribute('inert', '');
 
-    const useAnotherServer = button('Sign out of this server', 'link', () => {
+    const useAnotherServer = button('Sign out of this server', 'secondary', () => {
         leaveServer?.().catch((err) => {
             card.setStatus(`Could not sign out: ${messageOf(err)}`, 'bad');
         });
     });
-    const later = button('Not now', 'link', () => {
+    const later = button('Not now', 'secondary', () => {
         putOff = serverVersion;
         optional = null;
-        card.overlay.remove();
+        card.close();
         document.getElementById('root')?.removeAttribute('inert');
     });
     const wayOut = () => (leaveServer ? useAnotherServer : later);
     if (!leaveServer) {
         optional = {
-            overlay: card.overlay,
+            close: () => card.close(),
             follow: (version, leave) => {
                 const moved = version !== serverVersion;
                 serverVersion = version;
@@ -239,10 +239,10 @@ async function showPrompt(reason: ProtocolCloseReasonType | null, leaveServer: L
         const install = button('Update and restart', 'primary', () => {
             installing = true;
             card.setActions();
-            card.setStatus(`Downloading version ${update.version}…`, 'busy');
-            installUpdate(update, (percent) => {
-                card.setStatus(`Downloading version ${update.version}… ${percent}%`, 'busy');
-            }).catch((err) => {
+            const showProgress = (percent: number) =>
+                card.setStatus(`Downloading version ${update.version}…`, 'busy', percent);
+            showProgress(0);
+            installUpdate(update, showProgress).catch((err) => {
                 installing = false;
                 offerByHand(`The update failed: ${messageOf(err)}`);
             });

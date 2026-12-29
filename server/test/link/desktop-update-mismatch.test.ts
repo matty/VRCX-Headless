@@ -191,6 +191,44 @@ describe('a server of a newer release that speaks the same protocol', () => {
         expect(prompt()).not.toBeNull();
     });
 
+    it('shows how far the download is, and why it failed', async () => {
+        const download = Promise.withResolvers<void>();
+        vi.stubGlobal('AppApi', {
+            GetVersion: async () => 'VRCX 20261114.10.0',
+            CheckUpdateProgress: async () => 78,
+            DownloadUpdate: () => download.promise
+        });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+        await serverRuns('20261114.20');
+        const bar = prompt()?.querySelector('progress');
+        expect(bar?.hidden).toBe(true);
+        press('Update and restart');
+        await vi.advanceTimersByTimeAsync(500);
+        expect(bar?.hidden).toBe(false);
+        expect(bar?.value).toBe(78);
+        expect(text()).toContain('78%');
+        download.reject(new Error('Disk full'));
+        await settle();
+        expect(text()).toContain('The update failed: Disk full');
+        expect(bar?.hidden).toBe(true);
+    });
+
+    it("keeps the window's own title bar usable, and gives it back", async () => {
+        const bar = document.createElement('div');
+        bar.className = 'window-title-bar';
+        const buttons = document.createElement('div');
+        buttons.className = 'window-buttons';
+        document.body.prepend(bar);
+        await serverRuns('20261114.21');
+        expect(prompt()?.contains(bar)).toBe(true);
+        // Drawn while the screen is already up.
+        document.body.prepend(buttons);
+        await settle();
+        expect(prompt()?.contains(buttons)).toBe(true);
+        press('Not now');
+        expect([bar.parentElement, buttons.parentElement]).toEqual([document.body, document.body]);
+    });
+
     it('finds the update by itself once its release is out', async () => {
         agent.getServerUpdateInfo.mockResolvedValue({ ok: true, result: { ...INFO, release: null } });
         await serverRuns('20261114.14');
