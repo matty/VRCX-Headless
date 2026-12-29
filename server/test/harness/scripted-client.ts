@@ -29,6 +29,7 @@ export type RpcTarget =
     | 'update'
     | 'request'
     | 'tempAutoAccept'
+    | 'awaySummary'
     | 'recap';
 
 /** The sync channel's protocol number a scripted client asks for. */

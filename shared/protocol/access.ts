@@ -43,7 +43,8 @@ export const IGNORED_CONFIG_WRITE_KEYS: readonly string[] = ['VRCX_databaseVersi
 /**
  * Keys only the server writes, matched by lowercased prefix: the friend-log
  * set-up marker, the friend-order marker, the friend-number counter and the
- * saved group list the `groupChange` rows are derived against. A client that
+ * saved group list the `groupChange` rows are derived against, and the number
+ * that tells clients the away summary changed. A client that
  * signed in first could otherwise mark set-up done that the server never did,
  * or move a baseline; a stale client's own increment of the counter could give
  * two friends the same number. Clients still read them; their writes are
@@ -53,7 +54,8 @@ export const SERVER_WRITTEN_CONFIG_PREFIXES: readonly string[] = [
     'friendloginit_',
     'vrcx_laststoretime_',
     'vrcx_currentusergroups_',
-    'vrcx_friendnumber_'
+    'vrcx_friendnumber_',
+    'vrcxheadless_awayrevision'
 ];
 
 /**
@@ -95,6 +97,8 @@ export const USERCACHE_METHODS = ['get'] as const;
 export const ENTITYCACHE_METHODS = ['get', 'getFresh'] as const;
 /** The temporary auto-accept list the server holds. */
 export const TEMP_AUTO_ACCEPT_METHODS = ['get', 'setEnabled', 'setUserIds'] as const;
+/** What friends did while nobody used VRCX, and the reports of somebody using it. */
+export const AWAY_SUMMARY_METHODS = ['get', 'used', 'seen', 'dismiss'] as const;
 /** The Recap page's numbers for one period; only reads. */
 export const RECAP_METHODS = ['get'] as const;
 

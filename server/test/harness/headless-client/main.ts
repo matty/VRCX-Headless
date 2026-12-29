@@ -232,6 +232,8 @@ const userCoordinator = await import('../../../../vrcx-patched/src/coordinators/
 // The client's settings repository and database, as the stores call them: a write returns the RPC's promise.
 const { default: configRepository } = await import('../../../../vrcx-patched/src/services/config.js');
 const { database } = await import('../../../../vrcx-patched/src/services/database/index.js');
+// What friends did while nobody used VRCX, which the client's shim asks the server for.
+const awaySummary = await import('../../../../vrcx-patched/src/services/awaySummary.js');
 // The desktop's settings-backup gate, as its update loop calls it.
 const backupGate = desktop ? await import('../../../../client-desktop/device/backup-gate.ts') : null;
 const gameRunning = backupGate?.createGameRunningRecorder();
@@ -244,6 +246,7 @@ const roots: Record<string, unknown> = {
     },
     configRepository,
     database,
+    awaySummary,
     watchState,
     wsState,
     coordinators: { gameLog: gameLogCoordinator, user: userCoordinator },

@@ -21,6 +21,7 @@ import { mountHeadlessApp } from './app.ts';
 import { checkArguments, parseArgs, UsageError } from './cli-args.ts';
 import { attachSettingsStores } from './commit/settings-apply.ts';
 import { useTrayDotSettingsStore } from '../../vrcx-patched/src/stores/settings/trayDot.js';
+import { useAwaySummarySettingsStore } from '../../vrcx-patched/src/stores/settings/awaySummary.js';
 import {
     clampTempAutoAcceptHours,
     useTempAutoAcceptSettingsStore
@@ -30,6 +31,7 @@ import {
     setTempAutoAcceptUserIds
 } from '../../vrcx-patched/src/shared/utils/tempAutoAccept.js';
 import { setNoticePublisher, watchDialogNotices } from './commit/notices.ts';
+import { startAwaySummary, stopAwaySummary } from './features/away-serve.ts';
 import { createTempAutoAccept, installTempAutoAccept } from './features/temp-auto-accept.ts';
 import { installNotificationRelay } from './sync/notification-relay.ts';
 import { backupDatabaseBeforeStartup, resolveBackupCount } from './db/backup.ts';
@@ -903,12 +905,14 @@ async function main() {
                 {
                     ...bootstrapped.stores,
                     trayDotSettings: useTrayDotSettingsStore(),
-                    tempAutoAcceptSettings: useTempAutoAcceptSettingsStore()
+                    tempAutoAcceptSettings: useTempAutoAcceptSettingsStore(),
+                    awaySummarySettings: useAwaySummarySettingsStore()
                 },
                 handle.configRepository
             );
             // Before the session is restored, so the first pipeline notification already meets them.
             await installAutomaticActions(stores, handle, (message) => syncHub.publish(message));
+            await startAwaySummary(stores, handle);
 
             // Must be attached *before* restoreSession(): the login can succeed
             // and the app then log itself out while we wait for the pipeline
@@ -1018,6 +1022,7 @@ async function main() {
         // (the checkpoints stop with the database). Upstream's update loop has
         // no stop; from here its statements are refused, quietly.
         stopConnectionLog();
+        await stopAwaySummary();
         closeWebSocket();
         stopSupervisor();
         stopDevicePruning();

@@ -69,10 +69,12 @@ vi.mock('../../../../components/dialogs/UserDialog/EditProfileDialog.vue', () =>
 vi.mock('../../../../components/BackToTop.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('../../../../components/Location.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('../../../../components/IconFrame.vue', () => ({ default: { template: '<i />' } }));
+vi.mock('../../../../newui/components/AwayCard.vue', () => ({ default: { template: '<section class="away" />' } }));
 vi.mock('../FriendItem.vue', () => ({
     default: { props: ['friend'], template: '<p class="friend">{{ friend.id }}</p>' }
 }));
 
+import { awayCard } from '../../../../services/awaySummary';
 import { setNewUi } from '../../../../newui/newUi';
 
 import FriendsSidebar from '../FriendsSidebar.vue';
@@ -95,6 +97,7 @@ const shown = (wrapper) =>
 
 beforeEach(() => {
     setNewUi(true);
+    awayCard.value = null;
     mocks.appearance = {
         isSidebarGroupByInstance: ref(false),
         isHideFriendsInSameInstance: ref(false),
@@ -171,6 +174,18 @@ describe('with the New UI on', () => {
         ]);
     });
 
+    it('puts "While you were away" over the friends, as a row of its own', async () => {
+        const wrapper = await mountPanel();
+        expect(wrapper.find('.away').exists()).toBe(false);
+        awayCard.value = { items: [] };
+        await nextTick();
+        const rows = wrapper.findAll('[data-index]');
+        expect(rows[0].find('.away').exists()).toBe(true);
+        expect(rows[0].findAll('*')).toHaveLength(1);
+        expect(wrapper.findAll('.away')).toHaveLength(1);
+        expect(shown(wrapper)[0]).toBe('section | side_panel.me');
+    });
+
     it('makes every heading a button, so the keyboard reaches it', async () => {
         for (const heading of headings(await mountPanel())) {
             expect(heading.element.tagName).toBe('BUTTON');
@@ -187,6 +202,11 @@ describe('with the New UI on', () => {
 
 describe('with the New UI off', () => {
     beforeEach(() => setNewUi(false));
+
+    it('never shows "While you were away"', async () => {
+        awayCard.value = { items: [] };
+        expect((await mountPanel()).find('.away').exists()).toBe(false);
+    });
 
     it("keeps upstream's headings", async () => {
         const wrapper = await mountPanel();

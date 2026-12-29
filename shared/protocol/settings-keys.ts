@@ -25,6 +25,7 @@ export type SettingsStoreName =
     | 'wristOverlaySettings'
     | 'trayDotSettings'
     | 'tempAutoAcceptSettings'
+    | 'awaySummarySettings'
     | 'vrcx'
     | 'vrcxUpdater'
     | 'photon'
@@ -423,6 +424,10 @@ export const SETTINGS_KEYS: readonly SettingsKeyRow[] = [
         'hours',
         int(12, 'clamped to TEMP_AUTO_ACCEPT_HOURS_MIN..TEMP_AUTO_ACCEPT_HOURS_MAX')
     ),
+
+    // initAwaySummarySettings: the server keeps the "While you were away" summary by these
+    row('awaySummarySettings', 'VRCXHeadless_awaySummary', 'enabled', bool(true)),
+    row('awaySummarySettings', 'VRCXHeadless_awaySummaryHours', 'hours', int(1, 'one of AWAY_SUMMARY_HOURS')),
 
     // Fields outside the settings stores that drive the server's own work
     row('vrcx', 'VRCX_clearVRCXCacheFrequency', 'clearVRCXCacheFrequency', int(172800), {

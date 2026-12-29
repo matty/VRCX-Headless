@@ -19,7 +19,8 @@ import { OLD_PRINT_DELETED_TOAST } from '../../shared/protocol/relayed-toasts.ts
 import { AppDebug } from '../../vrcx-patched/src/services/appConfig.js';
 import { watchState } from '../../vrcx-patched/src/services/watchState.js';
 import { isResyncing, setResyncing } from '../../vrcx-patched/src/shared/utils/resyncState.js';
-import { handleConfigFrame, revalidateConfigCache } from './config-sync.ts';
+import { handleConfigFrame, registerLiveSetting, revalidateConfigCache } from './config-sync.ts';
+import { REVISION_KEY, type ServerAwaySummary } from './away-summary-core.ts';
 import { runLoginLoaders } from './resync-loaders.ts';
 import { clientId as webClientId } from './rpc-client.ts';
 import type { ServerTempAutoAccept } from './temp-auto-accept-core.ts';
@@ -408,7 +409,8 @@ export function buildWebLinkActions({
     clientId = webClientId,
     rowRouter,
     isGameRunning,
-    tempAutoAccept
+    tempAutoAccept,
+    awaySummary
 }: {
     standIn: PipelineStandIn;
     /** The database shim's row router, which shows pushed rows and re-reads changed sets. */
@@ -424,9 +426,14 @@ export function buildWebLinkActions({
     isGameRunning?: () => Promise<boolean>;
     /** The server's temporary auto-accept list as this client mirrors it, reloaded on connect and on `changed`. */
     tempAutoAccept?: Pick<ServerTempAutoAccept, 'restoreTempAutoAccept'>;
+    /** What friends did while nobody used VRCX, read on connect and when its revision changes. */
+    awaySummary?: Pick<ServerAwaySummary, 'connected' | 'revisionChanged'>;
 }): LinkActions {
     const observed = buildObservedActions(clientId);
     const resync = buildResyncActions();
+    if (awaySummary) {
+        registerLiveSetting(REVISION_KEY, (_key, value) => awaySummary.revisionChanged(value));
+    }
     return {
         ...resync,
         ...(isGameRunning ? { isGameRunning } : {}),
@@ -467,6 +474,7 @@ export function buildWebLinkActions({
             // A change made while this client was away arrives as no `changed` message.
             if (state === 'connected') {
                 void tempAutoAccept?.restoreTempAutoAccept();
+                void awaySummary?.connected();
             }
             onStateChange(state);
         },

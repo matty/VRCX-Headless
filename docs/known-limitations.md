@@ -73,6 +73,13 @@ How the layout works is in [Phone layout](phone-layout.md).
   - Two accounts in one database share their worlds and people, as the game log does not say who played.
   - New friends are only those still on the friend list.
 - **Year recap** opens by itself in January and February only, from the recap of 2026 on, and once per database. For a second account, play it from Settings > Interface.
+- **While you were away** ([how it works](architecture/away-summary.md)):
+  - Invites sent while the server was off or without VRChat may be missing. New and lost friends and new names from then show the time they were found.
+  - Answered or withdrawn friend requests are not listed: VRChat only tells which ones wait.
+  - Use on a client from before this feature is not noticed, so it counts as being away.
+  - Someone the app has not loaded, such as a lost friend, shows an icon instead of a picture.
+  - Lost friends have no star, because VRChat drops the favourite with the friendship.
+  - It follows the account last signed in on the server. Switching accounts starts it over.
 
 ## Game log from the desktop
 

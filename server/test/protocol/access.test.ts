@@ -16,6 +16,7 @@ const TARGETS: [string, readonly string[], string][] = [
     ['entitycache', access.ENTITYCACHE_METHODS, 'ENTITYCACHE_METHODS'],
     ['request', access.REQUEST_METHODS, 'REQUEST_METHODS'],
     ['tempAutoAccept', access.TEMP_AUTO_ACCEPT_METHODS, 'TEMP_AUTO_ACCEPT_METHODS'],
+    ['awaySummary', access.AWAY_SUMMARY_METHODS, 'AWAY_SUMMARY_METHODS'],
     ['recap', access.RECAP_METHODS, 'RECAP_METHODS']
 ];
 
@@ -27,6 +28,7 @@ const SERVER_LISTS: Record<string, readonly string[]> = {
     ENTITYCACHE_METHODS: serverAccess.ENTITYCACHE_METHODS,
     REQUEST_METHODS: serverAccess.REQUEST_METHODS,
     TEMP_AUTO_ACCEPT_METHODS: serverAccess.TEMP_AUTO_ACCEPT_METHODS,
+    AWAY_SUMMARY_METHODS: serverAccess.AWAY_SUMMARY_METHODS,
     RECAP_METHODS: serverAccess.RECAP_METHODS
 };
 

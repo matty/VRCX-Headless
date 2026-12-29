@@ -6,6 +6,7 @@
 import { z } from 'zod/v4';
 
 import {
+    AWAY_SUMMARY_METHODS,
     CONFIG_METHODS,
     ENTITYCACHE_METHODS,
     RECAP_METHODS,
@@ -35,6 +36,7 @@ export const RpcRequest = z.discriminatedUnion('target', [
     call('usercache', USERCACHE_METHODS),
     call('entitycache', ENTITYCACHE_METHODS),
     call('tempAutoAccept', TEMP_AUTO_ACCEPT_METHODS),
+    call('awaySummary', AWAY_SUMMARY_METHODS),
     call('recap', RECAP_METHODS),
     call('request', REQUEST_METHODS)
 ]);

@@ -35,6 +35,9 @@ export const clientWebAliases = {
     // answers invite requests, so a browser reads and changes its list.
     'vrcx-patched/src/shared/utils/tempAutoAccept.js': 'client-web/shims/temp-auto-accept.ts',
 
+    // What friends did while nobody used VRCX, which only the server can keep.
+    'vrcx-patched/src/services/awaySummary.js': 'client-web/shims/away-summary.ts',
+
     // The Recap page's numbers come from the database, which the server has.
     'vrcx-patched/src/services/recap.js': 'client-web/shims/recap.ts',
 

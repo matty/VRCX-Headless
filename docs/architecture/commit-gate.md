@@ -242,6 +242,7 @@ Some keys mark one-shot set-up or hold a derivation's baseline. A client that si
 | `VRCX_friendNumber_<userId>`                                     | The friend-order counter; a stale client's increment could give two friends one number |
 | `VRCX_currentUserGroups_<userId>`                                | The saved group list the server's `groupChange` derivation starts from at sign-in      |
 | `isGameNoVR`, `VRCX_lastGameSessionMs`, `VRCX_lastGameOfflineAt` | Written by the server from the desktop's device channel, at the desktop's times        |
+| `VRCXHeadless_AwayRevision`                                      | Tells clients that the [away summary](away-summary.md) changed                         |
 | `VRCX_databaseVersion`, `enablePrimaryPassword`                  | A client-side migration, and a primary password the server cannot prompt for           |
 
 For the server to have done this set-up first, the sync hub accepts a client's connection only once the server has signed in with the friends list loaded at least once, and while it still is (`accountReady`, `server/src/session.ts`); until then the upgrade is answered 503 with `Retry-After`.

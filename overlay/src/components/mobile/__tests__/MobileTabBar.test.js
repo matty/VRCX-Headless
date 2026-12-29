@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils';
 
 import MobileTabBar from '../MobileTabBar.vue';
 
-const state = vi.hoisted(() => ({ route: { name: 'feed' }, ui: null, newUi: null }));
+const state = vi.hoisted(() => ({ route: { name: 'feed' }, ui: null, newUi: null, isAwayShown: null }));
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }));
 vi.mock('vue-router', () => ({ useRoute: () => state.route }));
@@ -12,6 +12,11 @@ vi.mock('../../../stores', () => ({ useUiStore: () => state.ui }));
 vi.mock('../../../newui/newUi', () => ({
     get isNewUi() {
         return state.newUi;
+    }
+}));
+vi.mock('../../../newui/useAwayCard', () => ({
+    get isShown() {
+        return state.isAwayShown;
     }
 }));
 vi.mock('../../../newui/components/NavCount.vue', () => ({
@@ -29,6 +34,7 @@ const tab = (key) => wrapper.get(`[data-tab="${key}"]`);
 
 beforeEach(() => {
     state.newUi = ref(false);
+    state.isAwayShown = ref(false);
     state.route = reactive({ name: 'feed' });
     state.ui = reactive({
         notifiedMenus: [],
@@ -75,6 +81,18 @@ describe('MobileTabBar', () => {
         await wrapper.setProps({ view: 'friends' });
         expect(tab('friends').attributes('aria-current')).toBe('page');
         expect(tab('search').attributes('aria-current')).toBeUndefined();
+    });
+
+    it('marks Friends while "While you were away" waits there and the tab is not open', async () => {
+        mountBar('page');
+        expect(tab('friends').find('[data-testid="tab-dot"]').exists()).toBe(false);
+        state.isAwayShown.value = true;
+        await wrapper.vm.$nextTick();
+        expect(tab('friends').find('[data-testid="tab-dot"]').exists()).toBe(true);
+        expect(tab('friends').text()).toContain('new_ui.away.tab');
+        expect(wrapper.findAll('[data-testid="tab-dot"]')).toHaveLength(1);
+        await wrapper.setProps({ view: 'friends' });
+        expect(tab('friends').find('[data-testid="tab-dot"]').exists()).toBe(false);
     });
 
     it('counts the unread notifications on their tab only', () => {

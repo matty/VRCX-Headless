@@ -186,7 +186,10 @@ const RULES: Record<string, Rule> = {
     vrcx_traydotrules: (_value, raw, { helpers }) => helpers.normalizeTrayDotRules(raw),
     // As the store's clampTempAutoAcceptHours: anything that is not a number reads as the default.
     vrcxheadless_tempautoaccepthours: (value) =>
-        Number.isNaN(parseInt(String(value), 10)) ? 12 : clampInt(value, 1, 72)
+        Number.isNaN(parseInt(String(value), 10)) ? 12 : clampInt(value, 1, 72),
+    // As the store's awaySummaryHours.
+    vrcxheadless_awaysummaryhours: (value) =>
+        [1, 4, 12, 24].includes(parseInt(String(value), 10)) ? parseInt(String(value), 10) : 1
 };
 
 type FieldSet = (store: Record<string, any>, value: any) => void;
@@ -400,6 +403,13 @@ export const INITIALISER_LINES: Record<string, { file: string; lines: readonly s
             "hours.value = clampTempAutoAcceptHours(await configRepository.getInt('VRCXHeadless_tempAutoAcceptHours', 12));",
             'export const TEMP_AUTO_ACCEPT_HOURS_MIN = 1;',
             'export const TEMP_AUTO_ACCEPT_HOURS_MAX = 72;'
+        ]
+    },
+    awaySummaryHours: {
+        file: 'stores/settings/awaySummary.js',
+        lines: [
+            "hours.value = awaySummaryHours(await configRepository.getInt('VRCXHeadless_awaySummaryHours', 1));",
+            'export const AWAY_SUMMARY_HOURS = [1, 4, 12, 24];'
         ]
     },
     searchLimit: {
