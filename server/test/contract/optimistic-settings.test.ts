@@ -73,6 +73,8 @@ function patchWrites(): string[] {
 const WRITES: Record<string, string> = {
     'stores/settings/awaySummary.js#write':
         'createOptimisticSetting: the stored value is read back and shown after a failed write',
+    'stores/settings/scheduledBackups.js#write':
+        'createOptimisticSetting: the stored value is read back and shown after a failed write',
     'stores/settings/tempAutoAccept.js#write':
         'createOptimisticSetting: the stored hours are read back and shown after a failed write',
     'stores/settings/trayDot.js#write':

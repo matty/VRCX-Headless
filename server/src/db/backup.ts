@@ -47,6 +47,10 @@
  * `VRCX-<ISO timestamp>-before-import.sqlite3.gz` and rotates only with others
  * like it: the startup copies of the imported database must not push out the
  * one copy of what it replaced.
+ *
+ * The scheduled copies of a running server (`-scheduled.sqlite3.gz`) are made
+ * and rotated by `scheduled-backup.ts`, which shares the names and the emptying
+ * of the request record with this module.
  */
 
 import {
@@ -81,7 +85,7 @@ export function backupDirectoryFor(databasePath: string): string {
 }
 
 /** Why a copy is taken; each kind is rotated on its own. */
-export type BackupKind = 'startup' | 'before-import';
+export type BackupKind = 'startup' | 'before-import' | 'scheduled';
 
 /**
  * Matches only the completed snapshots this module writes, by kind. Anything
@@ -89,10 +93,11 @@ export type BackupKind = 'startup' | 'before-import';
  */
 const BACKUP_MAIN: Record<BackupKind, RegExp> = {
     startup: /^VRCX-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.sqlite3\.gz$/,
-    'before-import': /^VRCX-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-before-import\.sqlite3\.gz$/
+    'before-import': /^VRCX-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-before-import\.sqlite3\.gz$/,
+    scheduled: /^VRCX-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-scheduled\.sqlite3\.gz$/
 };
 /** Interrupted `VACUUM INTO` target, stashed WAL, or gzip output, cleaned on the next run. */
-const BACKUP_INTERMEDIATE = /^VRCX-.*\.(work|work-wal|work-shm|stash-wal|part)$/;
+export const BACKUP_INTERMEDIATE = /^VRCX-.*\.(work|work-journal|work-wal|work-shm|stash-wal|part)$/;
 
 /**
  * `--db-backups=N` on `serve`, else `VRCX_DB_BACKUPS`, else
@@ -192,7 +197,7 @@ export async function backupDatabaseBeforeStartup(
     return destination;
 }
 
-function backupFileName(date: Date, kind: BackupKind): string {
+export function backupFileName(date: Date, kind: BackupKind): string {
     // `2026-12-04T19:30:00.123Z` -> `VRCX-2026-12-04T19-30-00-123Z.sqlite3.gz`.
     // Colons are not portable in filenames (Windows), and the fixed-width
     // format sorts lexically exactly like it sorts chronologically.
@@ -259,7 +264,7 @@ function writeSqliteSnapshot(databasePath: string, destination: string): 'writte
  * a client's repeat with a reply from before the restore, and the replies
  * should not sit in a file kept for days. Overwritten, not just freed.
  */
-function emptyRequestRecord(snapshotPath: string): void {
+export function emptyRequestRecord(snapshotPath: string): void {
     // A plain connection: the shim would turn the snapshot's journal to WAL.
     const db = new DatabaseSync(snapshotPath);
     try {
@@ -325,6 +330,13 @@ function removeIntermediates(directory: string) {
     }
 }
 
+/** The finished copies of one kind, oldest first. */
+export function listBackups(directory: string, kind: BackupKind): string[] {
+    return readdirSync(directory)
+        .filter((name) => BACKUP_MAIN[kind].test(name))
+        .toSorted();
+}
+
 /** How long before the latest start the anchor copy must have been taken. */
 export const BACKUP_ANCHOR_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -348,9 +360,7 @@ export const BACKUP_ANCHOR_AGE_MS = 24 * 60 * 60 * 1000;
  * @param now The time of the snapshot just taken
  */
 function rotateBackups(directory: string, keep: number, now: Date, kind: BackupKind) {
-    const names = readdirSync(directory)
-        .filter((name) => BACKUP_MAIN[kind].test(name))
-        .toSorted();
+    const names = listBackups(directory, kind);
     const kept: Set<string> = new Set();
     if (keep >= 2 && names.length > keep) {
         const cutoff = now.getTime() - BACKUP_ANCHOR_AGE_MS;
@@ -376,7 +386,7 @@ function rotateBackups(directory: string, keep: number, now: Date, kind: BackupK
  * @param name A name matching `BACKUP_MAIN`
  * @returns Epoch milliseconds
  */
-function backupTime(name: string): number {
+export function backupTime(name: string): number {
     const match = /^VRCX-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/.exec(name);
     if (!match) {
         return Number.NaN;
@@ -385,7 +395,7 @@ function backupTime(name: string): number {
     return Date.parse(`${date}T${hours}:${minutes}:${seconds}.${millis}Z`);
 }
 
-function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number): string {
     if (bytes < 1024) {
         return `${bytes} B`;
     }

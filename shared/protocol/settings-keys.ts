@@ -26,6 +26,7 @@ export type SettingsStoreName =
     | 'trayDotSettings'
     | 'tempAutoAcceptSettings'
     | 'awaySummarySettings'
+    | 'scheduledBackupSettings'
     | 'vrcx'
     | 'vrcxUpdater'
     | 'photon'
@@ -123,6 +124,9 @@ const discord = (key: string, parse: SettingsParse) =>
     row('discordPresenceSettings', key, key, parse, { effect: 'saveDiscordOption' });
 const wrist = (key: string, fields: string | readonly string[], parse: SettingsParse, extra?: Extra) =>
     row('wristOverlaySettings', key, fields, parse, extra);
+
+/** What the server's scheduled backups last did; `access.ts` keeps clients from writing it. */
+export const SCHEDULED_BACKUP_STATUS_KEY = 'VRCXHeadless_scheduledBackupStatus';
 
 const APP_LAUNCHER = 'handleSetAppLauncherSettings (native, on the desktop)';
 
@@ -428,6 +432,11 @@ export const SETTINGS_KEYS: readonly SettingsKeyRow[] = [
     // initAwaySummarySettings: the server keeps the "While you were away" summary by these
     row('awaySummarySettings', 'VRCXHeadless_awaySummary', 'enabled', bool(true)),
     row('awaySummarySettings', 'VRCXHeadless_awaySummaryHours', 'hours', int(1, 'one of AWAY_SUMMARY_HOURS')),
+    // initScheduledBackupSettings: the server's scheduled backups of its database. Only the server writes the last one
+    row('scheduledBackupSettings', 'VRCXHeadless_scheduledBackups', 'enabled', bool(false)),
+    row('scheduledBackupSettings', 'VRCXHeadless_scheduledBackupHours', 'hours', int(24, 'normalizeBackupHours')),
+    row('scheduledBackupSettings', 'VRCXHeadless_scheduledBackupKeep', 'keep', int(7, 'clampBackupKeep')),
+    row('scheduledBackupSettings', SCHEDULED_BACKUP_STATUS_KEY, 'status', json('null', 'parseBackupStatus')),
 
     // Fields outside the settings stores that drive the server's own work
     row('vrcx', 'VRCX_clearVRCXCacheFrequency', 'clearVRCXCacheFrequency', int(172800), {
@@ -469,7 +478,7 @@ const ARRAY: SettingsShape = { kind: 'array' };
  * client writing `{}` where an array belongs would make the server's
  * `getFriendsSortFunction` throw, and `[]` for the feed filters would make
  * `playFilteredNoty` throw for every notification. `VRCX_trayDotRules` has
- * none: `normalizeTrayDotRules` takes anything.
+ * none: `normalizeTrayDotRules` takes anything. Nor has the scheduled backups' status, which only the server writes.
  */
 const SHAPES: Readonly<Record<string, SettingsShape>> = {
     VRCX_localFavoriteFriendsGroups: ARRAY,
@@ -498,7 +507,7 @@ for (const entry of SETTINGS_KEYS) {
 }
 
 /** JSON rows with no shape, because upstream normalises whatever it reads. */
-export const SETTINGS_SHAPELESS_JSON: readonly string[] = ['VRCX_trayDotRules'];
+export const SETTINGS_SHAPELESS_JSON: readonly string[] = ['VRCX_trayDotRules', SCHEDULED_BACKUP_STATUS_KEY];
 
 /**
  * Stored config keys that are not settings to apply from outside, and why. A

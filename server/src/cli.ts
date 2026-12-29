@@ -30,6 +30,12 @@ import {
     setTempAutoAcceptEnabled,
     setTempAutoAcceptUserIds
 } from '../../vrcx-patched/src/shared/utils/tempAutoAccept.js';
+import { useScheduledBackupSettingsStore } from '../../vrcx-patched/src/stores/settings/scheduledBackups.js';
+import {
+    clampBackupKeep,
+    normalizeBackupHours,
+    parseBackupStatus
+} from '../../vrcx-patched/src/shared/utils/scheduledBackups.js';
 import { setNoticePublisher, watchDialogNotices } from './commit/notices.ts';
 import { startAwaySummary, stopAwaySummary } from './features/away-serve.ts';
 import { createTempAutoAccept, installTempAutoAccept } from './features/temp-auto-accept.ts';
@@ -46,6 +52,7 @@ import {
     readTargetDatabaseVersion,
     settleWrites
 } from './db/database.ts';
+import { startScheduledBackups, type ScheduledBackups } from './db/scheduled-backup.ts';
 import { assertDatabaseNotNewer } from './db/newer-schema.ts';
 import { assertSqliteVersion } from './db/sqlite-version.ts';
 import { startDevicePruning } from './device/store.ts';
@@ -308,6 +315,22 @@ async function installAutomaticActions(
     installTempAutoAccept(list);
     // An automatic reply never reads a list whose time is up, even if its timer is late.
     installNotificationRelay(stores.notification, publish, () => list.settleNow());
+}
+
+/** The backups of the database a client can schedule in Settings. */
+function scheduleBackups(handle: import('./db/database.ts').DatabaseHandle): ScheduledBackups {
+    const store = useScheduledBackupSettingsStore();
+    return startScheduledBackups(handle.databasePath, {
+        settings: () => ({
+            enabled: store.enabled === true,
+            hours: normalizeBackupHours(store.hours),
+            keep: clampBackupKeep(store.keep)
+        }),
+        readStatus: async () =>
+            parseBackupStatus(await handle.configRepository.getString('VRCXHeadless_scheduledBackupStatus', null)),
+        writeStatus: (status) =>
+            handle.configRepository.setString('VRCXHeadless_scheduledBackupStatus', JSON.stringify(status))
+    });
 }
 
 /**
@@ -736,6 +759,7 @@ async function main() {
         let stopSupervisor: () => void = noop;
         let stopConnectionLog: () => void = noop;
         let stopDevicePruning: () => void = noop;
+        let scheduledBackups: ScheduledBackups | null = null;
         let stoppingRetries: Promise<() => void> = Promise.resolve(noop);
         // `PUT /api/import` (db/import.ts) stages a database and stops the
         // server so the next start swaps it in.
@@ -906,7 +930,8 @@ async function main() {
                     ...bootstrapped.stores,
                     trayDotSettings: useTrayDotSettingsStore(),
                     tempAutoAcceptSettings: useTempAutoAcceptSettingsStore(),
-                    awaySummarySettings: useAwaySummarySettingsStore()
+                    awaySummarySettings: useAwaySummarySettingsStore(),
+                    scheduledBackupSettings: useScheduledBackupSettingsStore()
                 },
                 handle.configRepository
             );
@@ -959,6 +984,7 @@ async function main() {
             }
 
             markReady();
+            scheduledBackups = scheduleBackups(handle);
             // The figures `/api/health` answers, for an operator reading the log rather than the endpoint:
             // every minute at debug (`VRCX_LOG_LEVEL=debug`), and once an hour at info, so a default
             // log is not one line a minute.
@@ -1026,6 +1052,8 @@ async function main() {
         closeWebSocket();
         stopSupervisor();
         stopDevicePruning();
+        // Not waited for yet: a backup under way only reads, and the database can close beside it.
+        const backupsStopped = scheduledBackups?.stop();
         deviceIngest.stop();
         installTempAutoAccept(null);
         setNoticePublisher(null);
@@ -1038,6 +1066,7 @@ async function main() {
         // Writes what is still queued, for at most a few seconds. The lock goes
         // only after the writer has closed or been terminated.
         await handle.close();
+        await backupsStopped;
         releaseLock(handle.databasePath);
         log.always('Stopped');
         if (importWasStaged && !writerDied) {

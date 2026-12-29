@@ -131,3 +131,4 @@ friends-and-users/invite-from-any-device.patch
 group-events/event-timeline-widget.patch
 split-seams/server-on-this-computer.patch
 fork-hooks/new-ui-away-summary.patch
+fork-hooks/scheduled-backups-setting.patch

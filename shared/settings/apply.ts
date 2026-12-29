@@ -34,6 +34,9 @@ export type SettingsHelpers = {
     defaultMaxTableSize: number;
     sharedFeedFiltersDefaults: unknown;
     normalizeTrayDotRules: (raw: unknown) => unknown;
+    normalizeBackupHours: (value: unknown) => number;
+    clampBackupKeep: (value: unknown) => number;
+    parseBackupStatus: (raw: unknown) => unknown;
     /** Where the process can tell; the server cannot, and keeps the field it has. */
     systemIsDarkMode?: () => boolean;
 };
@@ -189,7 +192,10 @@ const RULES: Record<string, Rule> = {
         Number.isNaN(parseInt(String(value), 10)) ? 12 : clampInt(value, 1, 72),
     // As the store's awaySummaryHours.
     vrcxheadless_awaysummaryhours: (value) =>
-        [1, 4, 12, 24].includes(parseInt(String(value), 10)) ? parseInt(String(value), 10) : 1
+        [1, 4, 12, 24].includes(parseInt(String(value), 10)) ? parseInt(String(value), 10) : 1,
+    vrcxheadless_scheduledbackuphours: (value, _raw, { helpers }) => helpers.normalizeBackupHours(value),
+    vrcxheadless_scheduledbackupkeep: (value, _raw, { helpers }) => helpers.clampBackupKeep(value),
+    vrcxheadless_scheduledbackupstatus: (_value, raw, { helpers }) => helpers.parseBackupStatus(raw)
 };
 
 type FieldSet = (store: Record<string, any>, value: any) => void;
@@ -410,6 +416,14 @@ export const INITIALISER_LINES: Record<string, { file: string; lines: readonly s
         lines: [
             "hours.value = awaySummaryHours(await configRepository.getInt('VRCXHeadless_awaySummaryHours', 1));",
             'export const AWAY_SUMMARY_HOURS = [1, 4, 12, 24];'
+        ]
+    },
+    scheduledBackups: {
+        file: 'stores/settings/scheduledBackups.js',
+        lines: [
+            "normalizeBackupHours(await configRepository.getInt('VRCXHeadless_scheduledBackupHours', 24));",
+            "clampBackupKeep(await configRepository.getInt('VRCXHeadless_scheduledBackupKeep', 7));",
+            "parseBackupStatus( await configRepository.getString('VRCXHeadless_scheduledBackupStatus', 'null') );"
         ]
     },
     searchLimit: {

@@ -74,7 +74,7 @@ Details in [Updating](updating.md).
 
 | Variable                      | Default           | What it does                                                               |
 | ----------------------------- | ----------------- | -------------------------------------------------------------------------- |
-| `VRCX_DB_BACKUPS`             | `5`               | [Backups](database.md#backups) to keep. `0` turns them off                 |
+| `VRCX_DB_BACKUPS`             | `5`               | Start-up [backups](database.md#backups) to keep. `0` turns them off.       |
 | `VRCX_IMPORT_MAX_BYTES`       | 4 GiB             | Largest database that can be imported                                      |
 | `VRCX_USER_CACHE_TTL`         | `604800` (7 days) | Seconds a stored user is used before asking VRChat again                   |
 | `VRCX_ENTITY_CACHE_FRESH_TTL` | `60`              | Seconds a stored world, avatar or group is used before asking VRChat again |

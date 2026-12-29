@@ -72,14 +72,18 @@ export const SERVER_WRITTEN_GAME_STATE_KEYS: readonly string[] = [
     'VRCX_lastGameOfflineAt'
 ];
 
+/** What the server's scheduled backups last did, which only the server knows. */
+export const SERVER_WRITTEN_STATUS_KEYS: readonly string[] = ['VRCXHeadless_scheduledBackupStatus'];
+
 const IGNORED_WRITES = new Set(IGNORED_CONFIG_WRITE_KEYS.map((key) => key.toLowerCase()));
-const SERVER_WRITTEN_GAME_STATE = new Set(SERVER_WRITTEN_GAME_STATE_KEYS.map((key) => key.toLowerCase()));
+const SERVER_WRITTEN = new Set(
+    [...SERVER_WRITTEN_GAME_STATE_KEYS, ...SERVER_WRITTEN_STATUS_KEYS].map((key) => key.toLowerCase())
+);
 
 export function isServerWrittenKey(key: unknown): boolean {
     const normalized = asText(key).toLowerCase();
     return (
-        SERVER_WRITTEN_GAME_STATE.has(normalized) ||
-        SERVER_WRITTEN_CONFIG_PREFIXES.some((prefix) => normalized.startsWith(prefix))
+        SERVER_WRITTEN.has(normalized) || SERVER_WRITTEN_CONFIG_PREFIXES.some((prefix) => normalized.startsWith(prefix))
     );
 }
 

@@ -40,6 +40,7 @@ function fakeStores() {
         trayDotSettings: {} as Record<string, any>,
         tempAutoAcceptSettings: { hours: 12 } as Record<string, any>,
         awaySummarySettings: { enabled: true, hours: 1 } as Record<string, any>,
+        scheduledBackupSettings: { enabled: false, hours: 24, keep: 7 } as Record<string, any>,
         vrcx: { clearVRCXCacheFrequency: 172800, maxTableSize: 500, searchLimit: 50000 } as Record<string, any>,
         vrcxUpdater: { autoUpdateVRCX: 'Off', noUpdater: true } as Record<string, any>,
         photon: {
@@ -148,6 +149,35 @@ describe('applySetting', () => {
             await apply('VRCXHeadless_awaySummaryHours', raw);
             expect(stores.awaySummarySettings.hours).toBe(hours);
         }
+    });
+
+    it('holds the scheduled backups to their allowed values', async () => {
+        const settings = stores.scheduledBackupSettings;
+        await apply('VRCXHeadless_scheduledBackups', 'true');
+        expect(settings.enabled).toBe(true);
+        for (const [text, hours] of [
+            ['6', 6],
+            ['0', 24],
+            ['-1', 24],
+            ['7', 24],
+            ['999999', 24],
+            ['often', 24]
+        ] as const) {
+            await apply('VRCXHeadless_scheduledBackupHours', text);
+            expect(settings.hours).toBe(hours);
+        }
+        for (const [text, keep] of [
+            ['3', 3],
+            ['0', 1],
+            ['-5', 1],
+            ['100000', 100],
+            ['all', 7]
+        ] as const) {
+            await apply('VRCXHeadless_scheduledBackupKeep', text);
+            expect(settings.keep).toBe(keep);
+        }
+        await apply('VRCXHeadless_scheduledBackupStatus', '{"lastAt":5,"failedAt":"x","noSpace":true}');
+        expect(settings.status).toEqual({ lastAt: 5, failedAt: null, noSpace: true });
     });
 
     it('sets every field of a field set: VRCX_sidebarSortMethods sets four refs', async () => {

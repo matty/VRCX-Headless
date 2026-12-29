@@ -40,6 +40,7 @@ const INITIALISERS: Record<SettingsStoreName, { file: string; fn?: string }[]> =
     trayDotSettings: [{ file: 'stores/settings/trayDot.js' }],
     tempAutoAcceptSettings: [{ file: 'stores/settings/tempAutoAccept.js' }],
     awaySummarySettings: [{ file: 'stores/settings/awaySummary.js' }],
+    scheduledBackupSettings: [{ file: 'stores/settings/scheduledBackups.js' }],
     vrcx: [{ file: 'stores/vrcx.js', fn: 'init' }],
     vrcxUpdater: [{ file: 'stores/vrcxUpdater.js' }],
     photon: [{ file: 'stores/photon.js', fn: 'initPhotonStates' }],
