@@ -110,6 +110,13 @@ describe('the connection screens of the desktop client', () => {
         expectColours(variables(light, selector), newUi(''));
     });
 
+    it("the version-mismatch screen has the New UI's colours, dark and light", () => {
+        const styles = read('../client-desktop/shims/version-mismatch-card.ts');
+        const pairs = [...styles.matchAll(/(--[\w-]+): light-dark\((#\w+), (#\w+)\);/g)];
+        expectColours(Object.fromEntries(pairs.map(([, name, , dark]) => [name, dark])), newUi('.dark'));
+        expectColours(Object.fromEntries(pairs.map(([, name, light]) => [name, light])), newUi(''));
+    });
+
     it('reuses the stored session of a picked server', async () => {
         const agent = await openPage();
         button('Home').click();
