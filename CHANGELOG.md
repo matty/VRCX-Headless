@@ -2,6 +2,19 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.36.0 (2026-12-29)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Back up the server's database on a schedule set in Settings ([#156](https://github.com/matty/VRCX-Headless/pull/156)) by [@matty](https://github.com/matty)
+- Show what friends did while you were away ([#157](https://github.com/matty/VRCX-Headless/pull/157)) by [@matty](https://github.com/matty)
+
+### Client-only changes
+
+- Give the version-mismatch screen the New UI's look ([#154](https://github.com/matty/VRCX-Headless/pull/154)) by [@matty](https://github.com/matty)
+
 ## v20261114.35.0 (2026-12-29)
 
 The server container must be redeployed for this release.
