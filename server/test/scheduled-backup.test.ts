@@ -11,6 +11,7 @@ import {
     readdirSync,
     readFileSync,
     rmSync,
+    statfsSync,
     truncateSync,
     writeFileSync
 } from 'node:fs';
@@ -23,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BackupWorkerReply } from '../src/db/backup-worker.ts';
 import { backupDatabaseBeforeStartup, backupDirectoryFor, backupFileName } from '../src/db/backup.ts';
+import { reserveCopySpace } from '../src/db/copy-space.ts';
 import {
     BACKUP_RETRY_MS,
     backupsToDelete,
@@ -231,6 +233,31 @@ describe('the backup itself', () => {
         expect(run).not.toHaveBeenCalled();
         expect(status).toEqual({ lastAt: null, failedAt: NOW, noSpace: true });
     });
+
+    it.skipIf(process.platform === 'win32')(
+        'counts the space an export has reserved, until it is given back',
+        async () => {
+            // Two copies take two thirds of what is free: room for one job, not for two.
+            const { bavail, bsize } = statfsSync(dir);
+            writeFileSync(databasePath, '');
+            truncateSync(databasePath, Math.floor((bavail * bsize) / 3));
+            const release = reserveCopySpace(databasePath, dir);
+            const run = quickRun();
+            const backups = start({ run });
+            await backups.check();
+            expect(run).not.toHaveBeenCalled();
+            expect(status.noSpace).toBe(true);
+            release?.();
+            clock += BACKUP_RETRY_MS;
+            await backups.check();
+            expect(run).toHaveBeenCalledOnce();
+            expect(status).toEqual({ lastAt: clock, failedAt: null, noSpace: false });
+            // The backup gave its own back too.
+            const again = reserveCopySpace(databasePath, dir);
+            expect(again).not.toBeNull();
+            again?.();
+        }
+    );
 });
 
 describe('the schedule', () => {
@@ -365,6 +392,22 @@ describe('the schedule', () => {
             expect.stringMatching(/The scheduled database backup failed.*ENOTDIR/)
         );
         rmSync(folder);
+    });
+
+    it('waits a full hour from the failure, however long the attempt took', async () => {
+        const run = vi.fn(async (): Promise<BackupWorkerReply> => {
+            clock += 2 * HOUR;
+            return { ok: false, error: 'stopped', noSpace: false };
+        });
+        const backups = start({ run });
+        await backups.check();
+        expect(status.failedAt).toBe(NOW + 2 * HOUR);
+        clock += BACKUP_RETRY_MS - 1;
+        await backups.check();
+        expect(run).toHaveBeenCalledOnce();
+        clock += 1;
+        await backups.check();
+        expect(run).toHaveBeenCalledTimes(2);
     });
 
     // On a full disk the server cannot store that the backup failed either.

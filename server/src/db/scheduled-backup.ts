@@ -15,7 +15,7 @@
  *
  * The work happens in `backup-worker.ts`.
  */
-import { existsSync, readdirSync, statfsSync, statSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -30,6 +30,7 @@ import {
     formatBytes,
     listBackups
 } from './backup.ts';
+import { reserveCopySpace } from './copy-space.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 /** How often the schedule is looked at. */
@@ -69,18 +70,6 @@ export function isBackupDue(now: number, times: readonly number[], failedAt: num
 export function backupsToDelete(names: readonly string[], latest: string, keep: number): string[] {
     const others = names.filter((name) => name !== latest);
     return others.slice(0, Math.max(0, others.length - Math.max(0, keep - 1)));
-}
-
-/**
- * The snapshot and its compressed copy are both on the disk for a while, each
- * at most the database's size. A backup that filled the disk would stop the
- * live database from being written.
- */
-function hasRoom(databasePath: string, directory: string): boolean {
-    const wal = `${databasePath}-wal`;
-    const needed = 2 * (statSync(databasePath).size + (existsSync(wal) ? statSync(wal).size : 0));
-    const { bavail, bsize } = statfsSync(directory);
-    return bavail * bsize >= needed;
 }
 
 /** Settles at the worker's exit only, so nothing still writes when its files are cleared. */
@@ -189,20 +178,25 @@ export function startScheduledBackups(
         const destination = path.join(directory, name);
         const startedAt = performance.now();
         let reply: BackupWorkerReply;
+        let releaseSpace: (() => void) | null = null;
         try {
             await mkdir(directory, { recursive: true });
-            reply = hasRoom(databasePath, directory)
+            // For the snapshot and its compressed copy, on the disk together for a while.
+            releaseSpace = reserveCopySpace(databasePath, directory);
+            reply = releaseSpace
                 ? await run({ source: databasePath, destination }, signal)
                 : { ok: false, error: 'there is not enough free space on the disk', noSpace: true };
         } catch (err) {
             reply = { ok: false, error: describeError(err), noSpace: false };
         }
         await removeLeftovers(directory);
+        releaseSpace?.();
         if (signal.aborted) {
             return;
         }
         if (reply.ok === false) {
-            await fail(at, { message: reply.error }, reply.noSpace);
+            // The wait before the next try counts from the failure, however long the attempt took.
+            await fail(now(), { message: reply.error }, reply.noSpace);
             return;
         }
         log.info(
