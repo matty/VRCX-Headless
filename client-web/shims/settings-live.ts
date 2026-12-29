@@ -118,17 +118,22 @@ export function createSettingsLive(deps: {
 
 /** This page's stores, as `createGlobalStores()` names them, with the fork's own settings stores. */
 async function pageStores(): Promise<LiveStores> {
-    const [{ createGlobalStores }, { useTrayDotSettingsStore }, { useTempAutoAcceptSettingsStore }] = await Promise.all(
-        [
-            import('../../vrcx-patched/src/stores/index.js'),
-            import('../../vrcx-patched/src/stores/settings/trayDot.js'),
-            import('../../vrcx-patched/src/stores/settings/tempAutoAccept.js')
-        ]
-    );
+    const [
+        { createGlobalStores },
+        { useTrayDotSettingsStore },
+        { useTempAutoAcceptSettingsStore },
+        { useScheduledBackupSettingsStore }
+    ] = await Promise.all([
+        import('../../vrcx-patched/src/stores/index.js'),
+        import('../../vrcx-patched/src/stores/settings/trayDot.js'),
+        import('../../vrcx-patched/src/stores/settings/tempAutoAccept.js'),
+        import('../../vrcx-patched/src/stores/settings/scheduledBackups.js')
+    ]);
     return {
         ...createGlobalStores(),
         trayDotSettings: useTrayDotSettingsStore(),
-        tempAutoAcceptSettings: useTempAutoAcceptSettingsStore()
+        tempAutoAcceptSettings: useTempAutoAcceptSettingsStore(),
+        scheduledBackupSettings: useScheduledBackupSettingsStore()
     } as LiveStores;
 }
 

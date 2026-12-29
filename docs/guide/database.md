@@ -67,6 +67,16 @@ Each time `serve` starts, and before it touches the database, it saves a compres
 - **They are on the same disk.** Copy them elsewhere to survive a broken disk.
 - **A damaged database** is copied as it is, with its `-wal` file, and the log says so.
 
+### Back up on a schedule
+
+The server can also make backups while it runs. This is off until you turn it on in **Settings → Advanced → Database backups**, from any client connected to the server. No restart is needed.
+
+- **How often**: every hour, 6 hours, 12 hours, day (the default) or week. A restart does not reset the wait. If the server was off when one was due, it makes it within a minute or so of starting.
+- **Backups to keep**: 7 by default, up to 100. Each new backup deletes the oldest above this number. A lower number takes effect at the next backup.
+- **They are named** `backups/VRCX-<time>-scheduled.sqlite3.gz` and counted apart from the ones above. Turning the schedule off deletes none of them.
+- **Room needed**: while it makes one, about twice the size of the database. With less free, it makes none.
+- **If one fails**, the same page says so, the server's log says why, and it tries again after an hour.
+
 ### Restore a backup
 
 Replace the file name with yours. The `-wal` and `-shm` files must go, or SQLite replays the old changes over the restored file.

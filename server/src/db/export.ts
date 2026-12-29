@@ -21,6 +21,7 @@ import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { Worker } from 'node:worker_threads';
 
+import { SCHEDULED_BACKUP_STATUS_KEY } from '../../../shared/protocol/settings-keys.ts';
 import { log } from '../log.ts';
 import { PRIMARY_PASSWORD_KEY, SAVED_CREDENTIALS_KEY, SERVER_ONLY_CONFIG_KEYS } from '../rpc-access.ts';
 import { configRowKey } from './import.ts';
@@ -33,7 +34,9 @@ import { configRowKey } from './import.ts';
 export const EXPORT_DROPPED_CONFIG_KEYS: readonly string[] = [
     ...SERVER_ONLY_CONFIG_KEYS,
     SAVED_CREDENTIALS_KEY,
-    PRIMARY_PASSWORD_KEY
+    PRIMARY_PASSWORD_KEY,
+    // This server's backups, which the copy's next server does not have.
+    SCHEDULED_BACKUP_STATUS_KEY
 ];
 
 /**

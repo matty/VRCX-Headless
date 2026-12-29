@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Offer the server's scheduled backups in Settings
+
+A server that runs for weeks copies its database only when it starts, so its
+newest backup can be weeks old. It can now also make backups on a schedule,
+and how often and how many are a person's choice, made in the app: Settings >
+Advanced gets a group for it, below the other database groups.
+
+The group is the fork's (ScheduledBackupSettings.vue, an overlay file) and
+shows nothing in local mode, which has no server. This is the line that puts
+it on the page: the tab's list of groups is upstream's, with no place to add
+one.
+
+Patch-Topic: fork-hooks
+Patch-Name: scheduled-backups-setting
+---
+ src/views/Settings/components/Tabs/AdvancedTab.vue | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/views/Settings/components/Tabs/AdvancedTab.vue b/src/views/Settings/components/Tabs/AdvancedTab.vue
+index 43c6dbba9d3ab02a7dada1338a89b99391f43d73..a850940d200d817df7aaa0ea61461730a47e5cca 100644
+--- a/src/views/Settings/components/Tabs/AdvancedTab.vue
++++ b/src/views/Settings/components/Tabs/AdvancedTab.vue
+@@ -306,6 +306,8 @@
+             </SettingsItem>
+         </SettingsGroup>
+ 
++        <ScheduledBackupSettings />
++
+         <Dialog
+             :open="isPurgeDialogVisible"
+             @update:open="
+@@ -460,6 +462,7 @@
+     import PhotonSettings from '../PhotonSettings.vue';
+     import RegistryBackupDialog from '../../../Tools/dialogs/RegistryBackupDialog.vue';
+     import ReturnToLocalMode from '../ReturnToLocalMode.vue';
++    import ScheduledBackupSettings from '../ScheduledBackupSettings.vue'; // fork
+     import SettingsGroup from '../SettingsGroup.vue';
+     import SettingsItem from '../SettingsItem.vue';
+     import { isHostWindows } from '../../../../shared/utils/hostOs.js';

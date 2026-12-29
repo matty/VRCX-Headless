@@ -25,6 +25,24 @@
         "anyway": "Go back anyway",
         "failed": "Could not go back to local mode."
     },
+    "scheduled_backups": {
+        "title": "Database backups",
+        "description": "The server can save copies of its database while it runs. They stay on the server, in the \"backups\" folder beside the database. They hold your VRChat session and saved passwords, so keep that folder private.",
+        "enabled": "Back up on a schedule",
+        "enabled_hint": "On top of the copies the server makes when it starts. Turning this off keeps the backups already made.",
+        "hours": "How often",
+        "every_1": "Every hour",
+        "every_6": "Every 6 hours",
+        "every_12": "Every 12 hours",
+        "every_24": "Every day",
+        "every_168": "Every week",
+        "keep": "Backups to keep",
+        "keep_hint": "Each new backup deletes the oldest ones above this number.",
+        "last": "Last backup",
+        "none": "None yet",
+        "failed": "The backup on {date} failed. The server's log says why, and it tries again after an hour.",
+        "failed_no_space": "The backup on {date} failed: the server's disk is too full. It tries again after an hour."
+    },
     "tray_menu": {
         "go_to": "Go to",
         "folders": "Folders",

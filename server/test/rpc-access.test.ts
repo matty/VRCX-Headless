@@ -30,12 +30,14 @@ import { asText } from '../../shared/protocol/text.ts';
  * Keys the server writes that clients may also read. The last game session's
  * length and end are upstream's game state, which a desktop's session sets on
  * the server, measured to the device's time; a client's own write is dropped.
+ * How the scheduled backups went is shown in Settings.
  */
 const SHARED_SERVER_WRITTEN_KEYS = [
     'lastUserLoggedIn',
     'VRCX_databaseVersion',
     'VRCX_lastGameSessionMs',
-    'VRCX_lastGameOfflineAt'
+    'VRCX_lastGameOfflineAt',
+    'VRCXHeadless_scheduledBackupStatus'
 ];
 
 const ENDPOINT = { endpointDomain: 'https://api.vrchat.cloud/api/1' };

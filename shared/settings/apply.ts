@@ -34,6 +34,9 @@ export type SettingsHelpers = {
     defaultMaxTableSize: number;
     sharedFeedFiltersDefaults: unknown;
     normalizeTrayDotRules: (raw: unknown) => unknown;
+    normalizeBackupHours: (value: unknown) => number;
+    clampBackupKeep: (value: unknown) => number;
+    parseBackupStatus: (raw: unknown) => unknown;
     /** Where the process can tell; the server cannot, and keeps the field it has. */
     systemIsDarkMode?: () => boolean;
 };
@@ -186,7 +189,10 @@ const RULES: Record<string, Rule> = {
     vrcx_traydotrules: (_value, raw, { helpers }) => helpers.normalizeTrayDotRules(raw),
     // As the store's clampTempAutoAcceptHours: anything that is not a number reads as the default.
     vrcxheadless_tempautoaccepthours: (value) =>
-        Number.isNaN(parseInt(String(value), 10)) ? 12 : clampInt(value, 1, 72)
+        Number.isNaN(parseInt(String(value), 10)) ? 12 : clampInt(value, 1, 72),
+    vrcxheadless_scheduledbackuphours: (value, _raw, { helpers }) => helpers.normalizeBackupHours(value),
+    vrcxheadless_scheduledbackupkeep: (value, _raw, { helpers }) => helpers.clampBackupKeep(value),
+    vrcxheadless_scheduledbackupstatus: (_value, raw, { helpers }) => helpers.parseBackupStatus(raw)
 };
 
 type FieldSet = (store: Record<string, any>, value: any) => void;
@@ -400,6 +406,14 @@ export const INITIALISER_LINES: Record<string, { file: string; lines: readonly s
             "hours.value = clampTempAutoAcceptHours(await configRepository.getInt('VRCXHeadless_tempAutoAcceptHours', 12));",
             'export const TEMP_AUTO_ACCEPT_HOURS_MIN = 1;',
             'export const TEMP_AUTO_ACCEPT_HOURS_MAX = 72;'
+        ]
+    },
+    scheduledBackups: {
+        file: 'stores/settings/scheduledBackups.js',
+        lines: [
+            "normalizeBackupHours(await configRepository.getInt('VRCXHeadless_scheduledBackupHours', 24));",
+            "clampBackupKeep(await configRepository.getInt('VRCXHeadless_scheduledBackupKeep', 7));",
+            "parseBackupStatus( await configRepository.getString('VRCXHeadless_scheduledBackupStatus', 'null') );"
         ]
     },
     searchLimit: {
