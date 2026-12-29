@@ -176,7 +176,7 @@ export function restoreNow(): Promise<void> {
 }
 
 let accountInitialised = false;
-const signedInWithFriends = () => watchState.isLoggedIn && watchState.isFriendsLoaded;
+export const signedInWithFriends = () => watchState.isLoggedIn && watchState.isFriendsLoaded;
 let accountInitialisedWatch: Promise<void> | null = null;
 
 /**

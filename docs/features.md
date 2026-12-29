@@ -28,6 +28,7 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 - **Shared backup of your VRChat settings**, taken automatically by the PC that has them.
 - **A readable log**: sign-ins, connections and what went wrong, one line each. [More](guide/troubleshooting.md#reading-the-log)
 - **Database backups** at every start. [More](guide/database.md#backups)
+- **Friends list backups**, if you turn them on: a daily spreadsheet file of your friends with your memos and notes, whenever something changed. [More](guide/database.md#friends-list-backups)
 - **Update from the app**: a notice when the server needs updating and, once set up, a button that does it, in the status bar and in Settings, with a way back if the new version does not start. [More](guide/updating.md)
 - **Automatic browser client updates**, without restarting the server.
 - **Fast with years of history**: indexed searches, a compressed web app and replies.

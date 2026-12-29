@@ -106,16 +106,18 @@ export function resolveBackupCount({
 }: { flags?: Record<string, unknown>; env?: Record<string, string | undefined> } = {}): number {
     const flagValue = flags['db-backups'];
     const raw = typeof flagValue === 'string' ? flagValue : env.VRCX_DB_BACKUPS;
+    return parseBackupCount(raw, DEFAULT_BACKUP_COUNT, 'VRCX_DB_BACKUPS/--db-backups');
+}
+
+/** @param setting What the count was read from, named in the warning */
+export function parseBackupCount(raw: string | undefined, fallback: number, setting: string): number {
     if (raw === undefined || raw === null || raw === '') {
-        return DEFAULT_BACKUP_COUNT;
+        return fallback;
     }
     const text = String(raw).trim();
     if (!/^\d+$/.test(text)) {
-        log.warn(
-            `Ignoring invalid backup count ${JSON.stringify(text)} ` +
-                `(VRCX_DB_BACKUPS/--db-backups); using ${DEFAULT_BACKUP_COUNT}.`
-        );
-        return DEFAULT_BACKUP_COUNT;
+        log.warn(`Ignoring invalid backup count ${JSON.stringify(text)} (${setting}); using ${fallback}.`);
+        return fallback;
     }
     return Number(text);
 }

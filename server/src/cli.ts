@@ -30,6 +30,7 @@ import {
     setTempAutoAcceptUserIds
 } from '../../vrcx-patched/src/shared/utils/tempAutoAccept.js';
 import { setNoticePublisher, watchDialogNotices } from './commit/notices.ts';
+import { resolveFriendsBackupCount, startFriendsBackups } from './features/friends-backup.ts';
 import { createTempAutoAccept, installTempAutoAccept } from './features/temp-auto-accept.ts';
 import { installNotificationRelay } from './sync/notification-relay.ts';
 import { backupDatabaseBeforeStartup, resolveBackupCount } from './db/backup.ts';
@@ -74,6 +75,7 @@ import {
     restoreNow,
     restoreSession,
     scheduleSessionRestoreRetries,
+    signedInWithFriends,
     startUpdateLoopOnce,
     superviseSession,
     waitForPipelineConnected,
@@ -187,6 +189,9 @@ Environment:
   VRCX_DB_BACKUPS      Gzip-compressed startup safety copies of the database
                        to keep (default 5; 0 disables) - see \`backups/\` next
                        to it
+  VRCX_FRIENDS_BACKUPS Turns on daily friends list backups (CSV) and sets how
+                       many to keep per account (default 0, off) - see
+                       \`backups/friends/\`
   VRCX_LOG_LEVEL       debug | info | warn | error   (default: info)
   VRCHAT_PASSWORD      Password for a non-interactive login
   VRCHAT_2FA_CODE      Two-factor code for a non-interactive login
@@ -734,6 +739,7 @@ async function main() {
         let stopSupervisor: () => void = noop;
         let stopConnectionLog: () => void = noop;
         let stopDevicePruning: () => void = noop;
+        let stopFriendsBackups: () => void | Promise<void> = noop;
         let stoppingRetries: Promise<() => void> = Promise.resolve(noop);
         // `PUT /api/import` (db/import.ts) stages a database and stops the
         // server so the next start swaps it in.
@@ -954,6 +960,10 @@ async function main() {
                 });
             }
 
+            stopFriendsBackups = startFriendsBackups(handle, {
+                keep: resolveFriendsBackupCount(),
+                isReady: signedInWithFriends
+            });
             markReady();
             // The figures `/api/health` answers, for an operator reading the log rather than the endpoint:
             // every minute at debug (`VRCX_LOG_LEVEL=debug`), and once an hour at info, so a default
@@ -1021,6 +1031,7 @@ async function main() {
         closeWebSocket();
         stopSupervisor();
         stopDevicePruning();
+        await stopFriendsBackups();
         deviceIngest.stop();
         installTempAutoAccept(null);
         setNoticePublisher(null);
