@@ -16,6 +16,7 @@ import './newui.css';
 
 /** Route name to the loader of its rebuilt page: loaded the first time it is shown, never with the switch off. */
 export const NEW_UI_PAGES = {
+    login: () => import('./views/NewLogin.vue'),
     feed: () => import('./views/NewFeed.vue')
 };
 

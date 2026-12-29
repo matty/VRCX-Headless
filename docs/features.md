@@ -10,6 +10,7 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 - **Browser client**: the whole VRCX interface from any device, updated live. It resumes after a short disconnect and catches up quietly after a long one.
 - **Phone layout**: one panel at a time with a tab bar, full-screen dialogs, a working back gesture, and an app icon on the home screen over HTTPS. With the New UI on, tables become easy-to-read lists, the menu opens from the bottom, and sheets close with a pull down. [More](guide/browser.md)
 - **Desktop app** for Windows and Linux: local by default like upstream, or connected to your server. [More](guide/desktop-app.md)
+- **A first start that asks**: a new install of the desktop app runs on this computer or connects to a server, and finds one that already runs on the same PC. [More](guide/desktop-app.md#first-start)
 - **Move your data in and out**: send a local database to a server, or take a copy back. [More](guide/database.md)
 - **Shared settings**: a change on one device applies on the others, and two devices cannot silently overwrite each other's lists.
 - **Several servers**: a server switcher in the desktop app, with a default.
@@ -46,7 +47,7 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 
 ## Pages and tools
 
-- **New UI (preview, off by default)**: a near-black or light redesign with your own accent colour, instances shown as rooms and the game log as a timeline. Turn it on per device in Settings > Interface.
+- **New UI (preview)**: a near-black or light redesign with your own accent colour, instances shown as rooms and the game log as a timeline. On in new installs of the desktop app, off elsewhere; switch it per device in Settings > Interface.
 - **Current Instance** (Tools): everyone in your instance, on any device, with how long each stayed.
 - **Event Timeline** (Tools): your groups' events on one timeline to scroll, zoom, search and filter, with the DJ set times from an event's description in your own time. Also a widget for your dashboards.
 - **Recap** (Tools): your week, month or year: time played, worlds, people met, new friends. **Year recap** opens by itself at the start of a new year.

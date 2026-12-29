@@ -13,13 +13,13 @@
 
 ## Modes and settings
 
-| Term                    | Meaning                                                                                                                |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Local mode**          | The desktop app without a server: the database and the VRChat sign-in are on the PC, as in upstream VRCX. The default. |
-| **Headless mode**       | The desktop app connected to a server, which owns both.                                                                |
-| **New UI**              | The optional redesign, turned on per device in Settings > Interface.                                                   |
-| **Shared setting**      | A setting stored on the server, the same on every device.                                                              |
-| **Per-device override** | A different value for a shared setting on one device only.                                                             |
+| Term                    | Meaning                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Local mode**          | The desktop app without a server: the database and the VRChat sign-in are on the PC, as in upstream VRCX. |
+| **Headless mode**       | The desktop app connected to a server, which owns both.                                                   |
+| **New UI**              | The optional redesign, turned on per device in Settings > Interface.                                      |
+| **Shared setting**      | A setting stored on the server, the same on every device.                                                 |
+| **Per-device override** | A different value for a shared setting on one device only.                                                |
 
 ## Signing in
 

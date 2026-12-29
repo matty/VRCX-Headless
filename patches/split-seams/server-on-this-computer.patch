@@ -36,7 +36,7 @@ index 6df7ac3d810eef79c116b946368ac89c33613aa9..89273a700d63329172eed442d97a8d11
          'client-desktop/splash.js',
          'client-desktop/tray-menu.html',
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index f41840a84926e61d02b28f0f7c9d280fe52273de..6865416f9eb70f020bf3558836e88391c08d155d 100644
+index df4953a794aaefad8d3d1bb15249adb03a0545a9..b4bf8e4161532bd8bfad689e840dd4a7305d383a 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
 @@ -53,6 +53,11 @@ contextBridge.exposeInMainWorld('vrcxDesktopAgent', {
