@@ -17,7 +17,7 @@ import type { WebSocketServer } from 'ws';
 import { ConnectQuery } from '../../../shared/protocol/messages.ts';
 import { CLOSE_CODES, PROTOCOL } from '../../../shared/protocol/version.ts';
 import { readSessionClaims, readSessionToken } from '../http-auth.ts';
-import { log } from '../log.ts';
+import { log, warnSparingly } from '../log.ts';
 import { refuseCookieRequest, type OriginContext } from '../request-origin.ts';
 import type { SyncHub } from './hub.ts';
 
@@ -101,7 +101,7 @@ export async function handleSyncUpgrade(
     // Nothing listens on the raw socket until `ws` takes it over: a reset while the session is checked would
     // otherwise be an unhandled error that stops the server.
     const onSocketError = (err: Error) => {
-        log.debug('Sync socket failed before its upgrade', { message: err.message });
+        log.debug('Sync socket failed before its upgrade', { err });
         socket.destroy();
     };
     socket.on('error', onSocketError);
@@ -133,6 +133,11 @@ export async function handleSyncUpgrade(
             // Gone while its session was checked: its `close` may have passed already.
             return;
         }
+        warnSparingly('sync-protocol', 'Refused a client of another version; it must update or reload', {
+            client: query.client,
+            clientProtocol: query.protocol,
+            serverProtocol: PROTOCOL
+        });
         const mismatched = mismatchedFor(deps.hub);
         mismatched.total += 1;
         mismatched.byJti.set(claims.jti, (mismatched.byJti.get(claims.jti) ?? 0) + 1);
@@ -150,7 +155,7 @@ export async function handleSyncUpgrade(
             socket.off('error', onSocketError);
             // Never handed to a ClientSession, whose handler it would otherwise have: a bad frame while the close
             // completes is an `error` event.
-            ws.on('error', (err) => log.debug('Sync socket closed for its protocol failed', { message: err.message }));
+            ws.on('error', (err) => log.debug('Sync socket closed for its protocol failed', { err }));
             const reason = JSON.stringify({
                 client: query.protocol > PROTOCOL ? 'newer' : 'older',
                 serverVersion: deps.serverVersion

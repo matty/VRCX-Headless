@@ -97,7 +97,7 @@ export class CloseRules {
         const run = this.#checking.then(() => this.#check());
         this.#checking = run.catch((err) =>
             log.warn('Could not check the device session close rules', {
-                message: err instanceof Error ? err.message : String(err)
+                err
             })
         );
         return run;

@@ -46,7 +46,7 @@ import { buildConfigSnapshot } from './http/config-snapshot.ts';
 import { getFreshEntity, getStoredEntity } from './entity-cache.ts';
 import { recapTarget } from './features/recap.ts';
 import { tempAutoAcceptTarget } from './features/temp-auto-accept.ts';
-import { log } from './log.ts';
+import { log, warnSparingly } from './log.ts';
 import {
     buildExecutePolicy,
     checkConfigValue,
@@ -60,6 +60,7 @@ import {
     noteIgnoredConfigWrite,
     readConfigForClient
 } from './rpc-access.ts';
+import { currentCaller } from './rpc-caller.ts';
 import { decodeRpcValue } from '../../shared/protocol/codec.ts';
 import { classifyDbCall, dbManifestEntry, emptyDbValue } from '../../shared/protocol/db-manifest.ts';
 import { checkDbArguments, limitDbArguments, refuseDbMethod, resolveInitUserTables } from './http/rpc-db-policy.ts';
@@ -74,7 +75,7 @@ import {
     StaleBaseError,
     type ConfigVersionReader
 } from './db/config-versions.ts';
-import { Gateway } from './db/gateway.ts';
+import { Gateway, ShutdownError } from './db/gateway.ts';
 import { runInScope, Scope, settled } from './db/scopes.ts';
 import { isWrappedUserWrite } from './db/user-writes.ts';
 import { noteFavouritesWrite } from './ingest/favourites-refresh.ts';
@@ -114,7 +115,7 @@ const targets: Record<string, (handle: import('./db/database.ts').DatabaseHandle
                 // A failed bundle install must not fail the version answer
                 // the client actually asked for.
                 log.warn('Web client bundle update failed', {
-                    message: err instanceof Error ? err.message : String(err)
+                    err
                 });
             });
             return info;
@@ -203,6 +204,8 @@ export async function dispatchRpc(
     options: DispatchOptions = {}
 ): Promise<RpcDispatchReply> {
     const { target, method, args } = request ?? {};
+    const settle = (run: (scope: Scope) => unknown, how?: SettleOptions) =>
+        settleCall(`${asText(target)}.${asText(method)}`, run, how);
 
     // Own keys only: `target in targets` is also true for every name on
     // Object.prototype (`constructor`, `toString`, ...), and calling one of
@@ -393,6 +396,8 @@ export async function dispatchRpc(
     return target === 'db' ? afterDbWrite(method, reply) : reply;
 }
 
+type SettleOptions = { waitForStatements?: boolean; committed?: boolean };
+
 /** What the server does after a client's database call has stored what it wrote. */
 function afterDbWrite<T extends { ok: boolean }>(method: string, reply: T): T {
     if (reply.ok) {
@@ -402,7 +407,7 @@ function afterDbWrite<T extends { ok: boolean }>(method: string, reply: T): T {
 }
 
 /**
- * Runs a call in a scope of its own, in the interactive lane, and shapes its
+ * Runs `call` (its name, for the log) in a scope of its own, in the interactive lane, and shapes its
  * outcome as a reply. With `waitForStatements` (the `db` and `config`
  * targets, whose methods are database writes and reads), the reply waits for
  * every statement the call issued: many facade methods do not await theirs,
@@ -412,17 +417,20 @@ function afterDbWrite<T extends { ok: boolean }>(method: string, reply: T): T {
  * one, which the request record also holds. The other targets' statements are side effects (a cache
  * record, a cookie save) that must not change or delay their answer.
  */
-async function settle(
+async function settleCall(
+    call: string,
     run: (scope: Scope) => unknown,
-    { waitForStatements = false, committed = false }: { waitForStatements?: boolean; committed?: boolean } = {}
+    { waitForStatements = false, committed = false }: SettleOptions = {}
 ): Promise<RpcDispatchReply> {
     const scope = new Scope('interactive');
     scope.reportsFailures = waitForStatements;
     let reply: RpcDispatchReply;
+    let failure: unknown = null;
     try {
         const result = await runInScope(scope, () => run(scope));
         reply = { ok: true, result: result === undefined ? null : result };
     } catch (err) {
+        failure = err;
         reply =
             err instanceof StaleBaseError
                 ? { ok: false, error: errorText(err), code: err.code, current: err.current }
@@ -430,6 +438,9 @@ async function settle(
     } finally {
         // What the call leaves running from here on is not part of it.
         scope.closed = true;
+    }
+    if (failure !== null) {
+        noteFailedCall(call, failure);
     }
     if (!waitForStatements) {
         return reply;
@@ -440,13 +451,26 @@ async function settle(
             // The call's transaction has committed, with its request record saying ok: a statement the method
             // left running past its COMMIT was not part of it, and the reply stays what was stored.
             log.warn('A statement a stored write left running failed after it committed', {
-                message: errorText(failed)
+                err: failed
             });
             return reply;
         }
+        noteFailedCall(call, failed);
         return { ok: false, error: errorText(failed) };
     }
     return reply;
+}
+
+/**
+ * Logs a client's call that failed, since the client may show nothing. Never
+ * its arguments, which can hold passwords. A stale edit and a statement refused
+ * at shutdown are expected, and answered as such.
+ */
+function noteFailedCall(call: string, err: unknown) {
+    if (err instanceof StaleBaseError || err instanceof ShutdownError) {
+        return;
+    }
+    warnSparingly(`rpc ${call} ${errorText(err)}`, 'A client request failed', { call, client: currentCaller(), err });
 }
 
 function errorText(err: unknown): string {

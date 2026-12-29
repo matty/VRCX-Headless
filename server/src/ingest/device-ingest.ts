@@ -366,7 +366,7 @@ export function createDeviceIngest(options: DeviceIngestOptions): DeviceIngest {
             at: item?.[1] ?? null,
             type: item?.[2] ?? null,
             attempts,
-            message: errorText(err)
+            err
         });
         try {
             await runAsServer(() =>
@@ -547,7 +547,7 @@ export function createDeviceIngest(options: DeviceIngestOptions): DeviceIngest {
             log.warn('A device line was not stored; trying again', {
                 deviceId: device.id,
                 n: event.n,
-                message: errorText(outcome.err)
+                err: outcome.err
             });
             // oxlint-disable-next-line eslint/no-await-in-loop -- one line at a time, from the context before it
             await setTimeout(retryDelays[retry]);

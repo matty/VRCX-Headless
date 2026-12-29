@@ -62,7 +62,7 @@ export function createFavouritesRefresh(
                     .catch((err) =>
                         log.warn('Could not reload favourites after a client changed them', {
                             loader: name,
-                            message: err instanceof Error ? err.message : String(err)
+                            err
                         })
                     )
             );

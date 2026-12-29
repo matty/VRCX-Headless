@@ -36,7 +36,7 @@ import { recordFromResponse as recordEntityFromResponse } from '../entity-cache.
 import { recordFromResponse as recordUserFromResponse } from '../user-cache.ts';
 import { runAsSeparateCaller } from '../db/scopes.ts';
 import { observeResponse } from '../ingest/rest-observer.ts';
-import { log } from '../log.ts';
+import { log, warnSparingly } from '../log.ts';
 import { currentCaller, SERVER_CALLER } from '../rpc-caller.ts';
 import type { ExecutePolicy } from '../rpc-access.ts';
 import { NO_SAVED_PASSWORD, PASSWORD_PLACEHOLDER } from '../saved-credentials.ts';
@@ -255,6 +255,40 @@ export function describeFetchError(err: any): string {
 }
 
 /**
+ * A request as the log may show it. Only VRChat's paths: another host's can be a secret in itself, as a webhook's is,
+ * and any query can hold one.
+ */
+function describeRequest(options: Record<string, any>) {
+    const url = URL.parse(asText(options?.url));
+    return {
+        host: url?.host ?? 'an invalid address',
+        method: String(options?.method ?? 'GET').toUpperCase(),
+        path: url !== null && url.origin === vrchatApiOrigin() ? url.pathname : undefined,
+        caller: currentCaller()
+    };
+}
+
+/**
+ * Logs what a server answered: every answer at `debug`, and as warnings, at most once a minute each, those that say
+ * something is wrong rather than that a thing is gone or private.
+ */
+function logAnswer(options: Record<string, any>, { Item1: status }: ExecuteResult, ms: number) {
+    if (status === -1) {
+        // Refused before it was sent; the caller is told why.
+        return;
+    }
+    const { host, ...request } = describeRequest(options);
+    log.debug('Request answered', { host, ...request, status, ms: Math.round(ms) });
+    if (status === 429) {
+        warnSparingly(`${host} 429`, `${host} says there are too many requests`, request);
+    } else if (status >= 500) {
+        warnSparingly(`${host} ${status}`, `${host} answered with a server error`, { status, ...request });
+    } else if (status === 401 && request.path !== undefined) {
+        warnSparingly(`${host} 401`, 'VRChat says the server is not signed in', request);
+    }
+}
+
+/**
  * The account a session's `auth/user` named: the VRChat API origin and the
  * user id. `switched` is set when a new login cookie changed the session to
  * another account.
@@ -379,6 +413,7 @@ export class WebApiShim {
         rpcPolicy?: ExecutePolicy,
         shared?: SharedRequest
     ): Promise<ExecuteResult> {
+        const startedAt = performance.now();
         try {
             const upload = UPLOAD_FLAGS.find((flag) => options?.[flag]);
             if (upload) {
@@ -389,6 +424,7 @@ export class WebApiShim {
                 };
             }
             const { result, finalUrl, stayedOnOrigin, sessionNotSent } = await this.#send(options, rpcPolicy, shared);
+            logAnswer(options, result, performance.now() - startedAt);
             if (!sessionNotSent) {
                 this.#noteSessionUser(options, result, finalUrl);
             }
@@ -401,6 +437,8 @@ export class WebApiShim {
                 serverApplies: () => shared?.serverJoined === true
             });
         } catch (err) {
+            const { host, ...request } = describeRequest(options);
+            warnSparingly(`unreachable ${host}`, `No answer from ${host}`, { err, ...request });
             // Mirrors the catch-all at Dotnet/WebApi.cs:499.
             return { Item1: -1, Item2: describeFetchError(err) };
         }
@@ -644,7 +682,7 @@ export class WebApiShim {
             if (location && response.status >= 300 && response.status < 400 && redirects < MAX_REDIRECTS) {
                 redirects += 1;
                 url = new URL(location, url).href;
-                log.debug(`Following redirect to ${url}`);
+                log.debug('Following a redirect', describeRequest({ ...options, url }));
                 continue;
             }
 

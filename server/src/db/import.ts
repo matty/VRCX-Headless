@@ -374,7 +374,7 @@ export async function applyPendingImport(databasePath: string, { keep = 1 }: { k
             owned = readConfigKeys(databasePath, SERVER_OWNED_CONFIG_KEYS);
         } catch (err) {
             log.warn('Could not read the server secrets from the current database', {
-                message: err instanceof Error ? err.message : String(err)
+                err
             });
         }
         try {
@@ -385,7 +385,7 @@ export async function applyPendingImport(databasePath: string, { keep = 1 }: { k
             rotateSessionSecret = true;
             owned.delete(SESSION_SECRET_CONFIG_KEY);
             log.warn('Could not read the revoked sessions from the current database; every device must sign in again', {
-                message: err instanceof Error ? err.message : String(err)
+                err
             });
         }
         // An import replaces everything, so the backup is not optional even

@@ -142,7 +142,7 @@ async function collectDevices(deps: HealthDeps): Promise<{ devices: DeviceHealth
         const { devices, seat } = await deps.devices();
         return { devices, seat };
     } catch (err) {
-        log.warn('Device health not collected', { message: err instanceof Error ? err.message : String(err) });
+        log.warn('Device health not collected', { err });
         return { devices: [], seat: null };
     }
 }

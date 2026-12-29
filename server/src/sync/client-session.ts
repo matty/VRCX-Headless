@@ -99,7 +99,7 @@ export class ClientSession {
         socket.on('close', () => this.#cleanUp());
         // A protocol error (such as a frame over the size limit) ends the connection; unheard, it would end the server.
         socket.on('error', (err: Error) => {
-            log.warn('Sync client socket error; dropping it', { client: this.clientId, message: err?.message });
+            log.warn('Sync client socket error; dropping it', { client: this.clientId, err });
             this.socket.terminate();
             this.#cleanUp();
         });

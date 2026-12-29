@@ -52,7 +52,7 @@ export async function handleExport(
         if (!(err instanceof ExportError)) {
             throw err;
         }
-        log.warn('Database export refused', { message: err.message });
+        log.warn('Database export refused', { err });
         sendJson(res, err.status, { ok: false, error: err.message });
         return;
     }

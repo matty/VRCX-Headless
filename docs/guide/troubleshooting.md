@@ -8,7 +8,21 @@ docker compose logs --tail=100 vrcx
 
 Without Docker, that is `vrcx-headless logs`.
 
-For more detail set `VRCX_LOG_LEVEL: debug`.
+### Reading the log
+
+Each event is one line: the time (UTC), how serious it is, what happened, then details as `name=value`. After an error comes what caused it.
+
+```
+2026-12-29T10:00:02.120Z INFO  Signed in to VRChat user="Example User" userId=usr_…
+2026-12-29T10:00:02.410Z INFO  Connected to VRChat's event stream
+2026-12-29T10:41:13.007Z WARN  Lost VRChat's event stream; connecting again code=1006
+```
+
+- `ERROR`: something failed that should not have. The lines starting with `at` below it say where; include them in a bug report.
+- `WARN`: something went wrong that the server retries or works around. A problem that keeps repeating is logged at most once a minute; `alsoSinceLastLine` says how many more there were.
+- `INFO`: normal events, such as sign-ins, clients and desktops connecting, backups and updates.
+
+For more detail, every request to VRChat included, set `VRCX_LOG_LEVEL: debug`. `warn` leaves only problems and the lines for start and stop.
 
 ## Server
 

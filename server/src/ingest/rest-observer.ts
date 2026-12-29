@@ -250,7 +250,7 @@ export function observeResponse(
         });
         return { kind, items };
     } catch (err) {
-        log.warn('Could not observe a VRChat answer', { message: err instanceof Error ? err.message : String(err) });
+        log.warn('Could not observe a VRChat answer', { err });
         return null;
     }
 }
@@ -284,7 +284,7 @@ function applyForClient(kind: ObservedKind, items: unknown[], currentUserId: str
                 } catch (err) {
                     log.warn('Could not apply an answer a client fetched', {
                         kind,
-                        message: err instanceof Error ? err.message : String(err)
+                        err
                     });
                 }
             },

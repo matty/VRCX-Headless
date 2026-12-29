@@ -327,7 +327,7 @@ export async function closeAfterFailedStart(
         await handle.close();
     } catch (err) {
         log.error('Could not close the database after a failed start', {
-            message: err instanceof Error ? err.message : String(err)
+            err
         });
     }
     release(databasePath);

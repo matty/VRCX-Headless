@@ -155,7 +155,7 @@ export function createTempAutoAccept(deps: TempAutoAcceptDeps) {
 
     function expire() {
         void queue(settleExpiry).catch((err) =>
-            log.error('Could not switch the temporary auto-accept list off', { message: String(err?.message ?? err) })
+            log.error('Could not switch the temporary auto-accept list off', { err })
         );
     }
 

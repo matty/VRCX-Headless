@@ -33,7 +33,7 @@ export function createBootRestore(channel: DeviceChannel, ingest: () => DeviceIn
         } catch (err) {
             log.warn('Could not rebuild the instance of a device session left open', {
                 deviceId: device.id,
-                message: err instanceof Error ? err.message : String(err)
+                err
             });
         }
     };

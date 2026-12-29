@@ -42,8 +42,9 @@ import {
     validateSession
 } from './http-auth.ts';
 import { LoginThrottle } from './login-throttle.ts';
-import { log } from './log.ts';
+import { log, warnSparingly } from './log.ts';
 import {
+    clientAddress,
     forwardedProto,
     publicOriginFromEnv,
     refuseCookieRequest,
@@ -285,12 +286,17 @@ export function sendFile(res: http.ServerResponse, filePath: string, headers: ht
     file.once('open', () => res.writeHead(200, headers));
     pipeline(file, res, (err) => {
         if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
-            log.warn('Could not serve a file', { path: filePath, message: err.message });
+            log.warn('Could not serve a file', { path: filePath, err });
         }
     });
 }
 
 /** Thrown by `readJsonBody` for a body over its limit; answered with 413. */
+/** A request's path for the log, without its query, which can hold a sign-in code. */
+function pathOf(req: http.IncomingMessage): string {
+    return (req.url ?? '/').split('?')[0];
+}
+
 class BodyTooLargeError extends Error {
     statusCode: any;
 
@@ -464,12 +470,14 @@ const USED_CODE_ERROR = 'This code has already been used. Wait for your app to s
  * Checks a sign-in's TOTP code under the server's attempt limit
  * (`login-throttle.ts`). Answers the request itself when the code is not taken.
  *
+ * @param from The caller's address, for the log
  * @returns Whether the code is right and may be taken
  */
 async function checkLoginCode(
     handle: import('./db/database.ts').DatabaseHandle,
     res: http.ServerResponse,
-    code: string
+    code: string,
+    from: string
 ): Promise<boolean> {
     let throttle = loginThrottles.get(handle);
     if (throttle === undefined) {
@@ -479,6 +487,7 @@ async function checkLoginCode(
     const waitMs = throttle.retryAfterMs();
     if (waitMs > 0) {
         const seconds = Math.ceil(waitMs / 1000);
+        warnSparingly('login-throttled', 'Sign-in refused: too many wrong codes', { from, waitSeconds: seconds });
         sendJson(
             res,
             429,
@@ -496,14 +505,17 @@ async function checkLoginCode(
         throw err;
     }
     if (outcome === 'wrong') {
+        log.warn('Sign-in refused: wrong code', { from });
         sendJson(res, 401, { ok: false, error: 'Invalid code' });
         return false;
     }
     takeBack();
     if (outcome === 'used') {
+        log.warn('Sign-in refused: this code was already used', { from });
         sendJson(res, 401, { ok: false, error: USED_CODE_ERROR });
         return false;
     }
+    log.info('Signed in to this server', { from });
     return true;
 }
 
@@ -513,7 +525,8 @@ async function confirmTotpEnrolment(
     req: http.IncomingMessage,
     res: http.ServerResponse,
     secure: boolean,
-    includeToken: boolean
+    includeToken: boolean,
+    from: string
 ) {
     const refuse = () =>
         sendJson(res, 403, { ok: false, error: 'Already configured — use the setup-totp CLI command to rotate' });
@@ -537,6 +550,7 @@ async function confirmTotpEnrolment(
     }
     // This code signs in below, so it is used up.
     takeTotpCode(handle, body.secret, body.code);
+    log.info('2FA for this server was set up', { from });
     await sendNewSession(handle, res, secure, includeToken);
 }
 
@@ -615,7 +629,7 @@ async function handleOidcRoute(
             });
             res.end();
         } catch (err) {
-            log.error('OIDC start failed', { message: err.message });
+            log.error('OIDC start failed', { err });
             sendOidcError(res, 502, 'could not reach the sign-in provider');
         }
         return true;
@@ -625,6 +639,7 @@ async function handleOidcRoute(
     if (req.method === 'GET' && url.pathname === '/api/web/oidc/callback') {
         const clear = oidcStateCookie('', 0, secure);
         if (url.searchParams.get('error')) {
+            log.warn('OIDC sign-in refused by the provider', { reason: url.searchParams.get('error').slice(0, 100) });
             sendOidcError(res, 403, 'the provider refused the sign-in', {
                 'Set-Cookie': clear
             });
@@ -645,7 +660,7 @@ async function handleOidcRoute(
             });
             res.end();
         } catch (err) {
-            log.warn('OIDC sign-in refused', { message: err.message });
+            log.warn('OIDC sign-in refused', { err });
             sendOidcError(
                 res,
                 err instanceof OidcDenied ? 403 : 400,
@@ -661,7 +676,7 @@ async function handleOidcRoute(
         try {
             sendJson(res, 200, { ok: true, ...(await startDeviceLogin(oidc)) });
         } catch (err) {
-            log.error('OIDC device start failed', { message: err.message });
+            log.error('OIDC device start failed', { err });
             sendJson(res, 502, { ok: false, error: err.message });
         }
         return true;
@@ -684,7 +699,7 @@ async function handleOidcRoute(
             const token = await createSession(handle);
             sendJson(res, 200, { ok: true, status: 'ok', token });
         } catch (err) {
-            log.warn('OIDC device sign-in refused', { message: err.message });
+            log.warn('OIDC device sign-in refused', { err });
             sendJson(res, err instanceof OidcDenied ? 403 : 400, {
                 ok: false,
                 error: err instanceof OidcDenied ? 'this account is not allowed here' : err.message
@@ -820,7 +835,7 @@ export async function createHttpServer(
     const startReliability = () =>
         reliability.start().catch((err) => {
             log.error('Could not set up the request record; recorded RPC calls will fail', {
-                message: err instanceof Error ? err.message : String(err)
+                err
             });
         });
     const gate: Promise<void> | null =
@@ -848,13 +863,13 @@ export async function createHttpServer(
         }
         handleRequest(handle, req, res, isSecureRequest(req), requestOptions).catch((err) => {
             if (err instanceof BodyTooLargeError) {
-                log.warn('Request body too large', { path: req.url });
+                log.warn('Request body too large', { method: req.method, path: pathOf(req) });
                 if (!res.headersSent) {
                     sendJson(res, 413, { ok: false, error: err.message }, { Connection: 'close' });
                 }
                 return;
             }
-            log.error('HTTP request handler error', { message: err.message });
+            log.error('A request failed', { method: req.method, path: pathOf(req), err });
             if (!res.headersSent) {
                 sendJson(res, 500, { ok: false, error: 'Internal error' });
             }
@@ -911,7 +926,7 @@ export async function createHttpServer(
 
     const dispatchUpgrade = (req, socket, head) => {
         handleUpgrade(req, socket, head).catch((err) => {
-            log.error('WS upgrade handler error', { message: err.message });
+            log.error('A WebSocket could not be opened', { path: pathOf(req), err });
             try {
                 socket.destroy();
             } catch {
@@ -1037,6 +1052,7 @@ async function handleRequest(
 ) {
     const url = new URL(req.url, 'http://localhost');
     const oidc = options.oidc ?? null;
+    const from = clientAddress(req, options.originContext?.(req).trustProxy ?? false);
 
     // A browser's state-changing cookie request must come from this server's
     // own pages, as JSON (request-origin.ts). Bearer requests are exempt.
@@ -1090,7 +1106,7 @@ async function handleRequest(
             sendJson(res, 400, { ok: false, error: 'code is required' });
             return;
         }
-        if (!(await checkLoginCode(handle, res, body.code))) {
+        if (!(await checkLoginCode(handle, res, body.code, from))) {
             return;
         }
         await sendNewSession(handle, res, secure, true);
@@ -1108,7 +1124,7 @@ async function handleRequest(
             sendJson(res, 400, { ok: false, error: 'code is required' });
             return;
         }
-        if (!(await checkLoginCode(handle, res, body.code))) {
+        if (!(await checkLoginCode(handle, res, body.code, from))) {
             return;
         }
         await sendNewSession(handle, res, secure, false);
@@ -1142,7 +1158,7 @@ async function handleRequest(
 
     // `/api/web/totp/confirm` is its cookie-only mirror — see /api/web/login above.
     if (req.method === 'POST' && (url.pathname === '/api/totp/confirm' || url.pathname === '/api/web/totp/confirm')) {
-        await confirmTotpEnrolment(handle, req, res, secure, url.pathname === '/api/totp/confirm');
+        await confirmTotpEnrolment(handle, req, res, secure, url.pathname === '/api/totp/confirm', from);
         return;
     }
 
@@ -1201,7 +1217,7 @@ async function handleRequest(
             if (!(err instanceof ImportError)) {
                 throw err;
             }
-            log.warn('Database import rejected', { message: err.message });
+            log.warn('Database import rejected', { err });
             sendJson(res, err.status, { ok: false, error: err.message }, { Connection: 'close' });
             // The rest of a rejected upload is not worth reading.
             res.once('finish', () => req.destroy());
@@ -1269,7 +1285,7 @@ async function handleRequest(
             // so a "nothing newer" answer costs no extra GitHub API call.
             void checkForWebBundleUpdate().catch((err) => {
                 log.warn('Web client bundle update failed', {
-                    message: err instanceof Error ? err.message : String(err)
+                    err
                 });
             });
             sendJson(res, 200, { ...info, webClient: readServedWebBundle() });
