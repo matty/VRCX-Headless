@@ -19,6 +19,11 @@ import {
     TABLE_MAX_SIZE_MIN,
     THEME_CONFIG
 } from '../../vrcx-patched/src/shared/constants/index.js';
+import {
+    clampBackupKeep,
+    normalizeBackupHours,
+    parseBackupStatus
+} from '../../vrcx-patched/src/shared/utils/scheduledBackups.js';
 import { normalizeTrayDotRules } from '../../vrcx-patched/src/shared/utils/trayDot.js';
 
 import type { SettingsHelpers } from '../../shared/settings/apply.ts';
@@ -37,5 +42,8 @@ export const UPSTREAM_SETTINGS_HELPERS: SettingsHelpers = {
     defaultSearchLimit: DEFAULT_SEARCH_LIMIT,
     defaultMaxTableSize: DEFAULT_MAX_TABLE_SIZE,
     sharedFeedFiltersDefaults,
-    normalizeTrayDotRules
+    normalizeTrayDotRules,
+    normalizeBackupHours,
+    clampBackupKeep,
+    parseBackupStatus
 };

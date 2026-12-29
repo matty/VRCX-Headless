@@ -243,7 +243,7 @@ A `bodyUnavailable` reply to a change with a read twin (`shared/link/read-twins.
 
 **`request.status`.** Target `request`, method `status`, arguments `[id, heldFor]` (schemas in `shared/protocol/rpc.ts`). It answers `running` while a run is in progress, `done` with the stored success, status and error, `interrupted` for a `pending` record with nothing running, and, with no record, `none` while `heldFor` is under 23 hours and `expired` from then on. The record is kept 24 hours and pruned hourly; a missing record proves nothing ran only while any attempt's record would still be kept, less an hour for adjustments to the server's clock. `heldFor` is a duration, so the two machines' clocks need not agree. On `none` or `expired` the server records the id as `refused`, so a copy of the request still in transit, held by a proxy say, is refused with `idMismatch` when it arrives and "not saved" stays true. A request that arrives while a status question about its id is being answered waits for the answer, and a wrapped write whose id was refused meanwhile fails its record's insert and rolls back, so an id is never both refused and run.
 
-**Start-up backups** empty `rpc_request` in each snapshot copy (`server/src/db/backup.ts`): a restored backup must not answer a repeat with a reply from before the restore, and replies should not sit in a file kept for days.
+**Backups** empty `rpc_request` in each snapshot copy (`emptyRequestRecord` in `server/src/db/backup.ts`): a restored backup must not answer a repeat with a reply from before the restore, and replies should not sit in a file kept for days.
 
 ## Health
 

@@ -16,13 +16,15 @@
  * that only this user can open, removed when the request ends however it ends;
  * {@link removeLeftoverExports} clears what a killed server left behind.
  */
-import { createReadStream, existsSync, mkdtempSync, readdirSync, rmSync, statfsSync, statSync } from 'node:fs';
+import { createReadStream, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { Worker } from 'node:worker_threads';
 
+import { SCHEDULED_BACKUP_STATUS_KEY } from '../../../shared/protocol/settings-keys.ts';
 import { log } from '../log.ts';
 import { PRIMARY_PASSWORD_KEY, SAVED_CREDENTIALS_KEY, SERVER_ONLY_CONFIG_KEYS } from '../rpc-access.ts';
+import { reserveCopySpace } from './copy-space.ts';
 import { configRowKey } from './import.ts';
 
 /**
@@ -33,7 +35,9 @@ import { configRowKey } from './import.ts';
 export const EXPORT_DROPPED_CONFIG_KEYS: readonly string[] = [
     ...SERVER_ONLY_CONFIG_KEYS,
     SAVED_CREDENTIALS_KEY,
-    PRIMARY_PASSWORD_KEY
+    PRIMARY_PASSWORD_KEY,
+    // This server's backups, which the copy's next server does not have.
+    SCHEDULED_BACKUP_STATUS_KEY
 ];
 
 /**
@@ -103,16 +107,6 @@ function exportFolderPrefix(databasePath: string): string {
     return `${path.basename(databasePath)}.export-`;
 }
 
-/** The two copies together can take twice the database, its write-ahead log included. */
-function assertFreeSpace(databasePath: string): void {
-    const wal = `${databasePath}-wal`;
-    const needed = 2 * (statSync(databasePath).size + (existsSync(wal) ? statSync(wal).size : 0));
-    const { bavail, bsize } = statfsSync(path.dirname(databasePath));
-    if (bavail * bsize < needed) {
-        throw new ExportError(507, NO_SPACE);
-    }
-}
-
 function runWorker(job: ExportJob, signal: AbortSignal): Promise<ExportWorkerReply> {
     return new Promise((resolve, reject) => {
         // No loader hook, as the writer worker: it imports nothing of upstream's.
@@ -157,9 +151,18 @@ export function startExport(databasePath: string): ExportRun {
     if (exportInProgress) {
         throw new ExportError(409, 'Another copy of the database is being made. Try again when it is done.');
     }
-    assertFreeSpace(databasePath);
-    // mkdtemp makes the folder with mode 0700.
-    const folder = mkdtempSync(path.join(path.dirname(databasePath), exportFolderPrefix(databasePath)));
+    const releaseSpace = reserveCopySpace(databasePath, path.dirname(databasePath));
+    if (releaseSpace === null) {
+        throw new ExportError(507, NO_SPACE);
+    }
+    let folder: string;
+    try {
+        // mkdtemp makes the folder with mode 0700.
+        folder = mkdtempSync(path.join(path.dirname(databasePath), exportFolderPrefix(databasePath)));
+    } catch (err) {
+        releaseSpace();
+        throw err;
+    }
     exportInProgress = true;
     const abort = new AbortController();
     const result = path.join(folder, 'VRCX.sqlite3');
@@ -206,6 +209,7 @@ export function startExport(databasePath: string): ExportRun {
                         err
                     });
                 } finally {
+                    releaseSpace();
                     exportInProgress = false;
                 }
             })();
