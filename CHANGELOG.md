@@ -2,6 +2,18 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.35.0 (2026-12-29)
+
+The server container must be redeployed for this release.
+
+### Requires a server redeploy
+
+- Make the server's log show what is happening and why things fail ([#151](https://github.com/matty/VRCX-Headless/pull/151)) by [@matty](https://github.com/matty)
+
+### Client-only changes
+
+- Ask a new desktop install where VRCX runs ([#152](https://github.com/matty/VRCX-Headless/pull/152)) by [@matty](https://github.com/matty)
+
 ## v20261114.34.0 (2026-12-28)
 
 The server container must be redeployed for this release.
