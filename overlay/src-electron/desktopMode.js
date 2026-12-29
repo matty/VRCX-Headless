@@ -7,14 +7,28 @@
  * - `headless`: a headless server owns both and this client relays to it (`serverConnection.js`).
  *
  * The mode is `VRCX_DesktopMode` in VRCX.json. An install without the key keeps
- * what it was: headless if it has a server on record, otherwise local. The
+ * what it was: headless if it has a server on record, otherwise local. A new
+ * install, with no database either, is asked first (`firstRun.js`). The
  * renderer gets it as `--vrcx-mode=` (see `rendererArguments`) and cannot
  * change it; changing it relaunches the app. `headlessTransfer.js` moves an
  * install to headless mode, `returnToLocal.js` back.
  */
-const { applyIncoming, discardIncoming, hasIncoming, localDatabasePath } = require('./localDatabase');
+const {
+    applyIncoming,
+    describeLocalDatabase,
+    discardIncoming,
+    hasIncoming,
+    localDatabasePath
+} = require('./localDatabase');
+
+const { FRAME_STORAGE_KEY } = require('./windowFrame');
 
 const MODE_KEY = 'VRCX_DesktopMode';
+
+/** Whether this start is a new install's first: nothing is stored yet that says which way it runs. */
+let firstRun = false;
+
+const isFirstRun = () => firstRun;
 
 /** @typedef {'local' | 'headless'} DesktopMode */
 
@@ -38,7 +52,8 @@ function getDesktopMode(storage) {
     } catch {
         // A corrupt list is no server on record.
     }
-    return 'local';
+    // Not chosen yet: with no server to connect to, headless mode shows the screen that asks.
+    return firstRun ? 'headless' : 'local';
 }
 
 /**
@@ -111,6 +126,15 @@ function finishReturnToLocal(storage, vrcxPath) {
  * @param {string} vrcxPath VRCX's data folder
  */
 function initLocalNative(interopApi, storage, vrcxPath) {
+    firstRun = false;
+    firstRun =
+        !storage.Get(MODE_KEY) &&
+        getDesktopMode(storage) === 'local' &&
+        !describeLocalDatabase(localDatabasePath(storage, vrcxPath)).exists;
+    if (firstRun && !storage.Get(FRAME_STORAGE_KEY)) {
+        // New installs start with the New UI, and a window's frame is fixed when it is created.
+        storage.Set(FRAME_STORAGE_KEY, 'true');
+    }
     if (getDesktopMode(storage) !== 'local' || !finishReturnToLocal(storage, vrcxPath)) {
         return;
     }
@@ -165,6 +189,7 @@ function rendererArguments(storage) {
 module.exports = {
     MODE_KEY,
     getDesktopMode,
+    isFirstRun,
     setDesktopMode,
     initLocalNative,
     takeReturnFailure,

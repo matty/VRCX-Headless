@@ -396,7 +396,15 @@ describe('the New UI against upstream', () => {
         ['components/dialogs/GroupDialog/GroupMemberModerationDialog.vue', 'w-80 shrink-0'],
         ['components/dialogs/GroupDialog/GroupRolesDialog.vue', 'w-80 shrink-0'],
         ['components/dialogs/GroupDialog/GroupDialogMembersTab.vue', 'sticky'],
-        ['components/dialogs/AvatarDialog/AvatarDialog.vue', 'w-[80%] ml-20']
+        ['components/dialogs/AvatarDialog/AvatarDialog.vue', 'w-[80%] ml-20'],
+        ['views/Login/Login.vue', 'class="my-auto flex w-full max-w-sm flex-col"'],
+        ['views/Login/Login.vue', "'sm:max-w-3xl': hasSavedCredentials"],
+        ['views/Login/Login.vue', 'class="flex min-w-0 flex-col p-4 sm:flex-1"'],
+        ['views/Login/Login.vue', 'class="shrink-0 border-t '],
+        ['views/Login/Login.vue', '<h2 '],
+        // The copyright and legal text, which the sign-in keeps
+        ['views/Login/Login.vue', 'class="flex max-w-3xl flex-col gap-1 pt-12 pb-8 text-center text-xs'],
+        ['views/Login/Login.vue', "t('view.settings.general.legal_notice.disclaimer1')"]
     ])('%s still has %s', (file, text) => {
         expect(read(file)).toContain(text);
     });
@@ -433,9 +441,7 @@ describe('the New UI against upstream', () => {
             ...read('plugins/router.js').matchAll(
                 /name: '([a-z-]+)',?\s*component:|path: '[^']*', name: '([a-z-]+)', component:/g
             )
-        ]
-            .map((match) => match[1] ?? match[2])
-            .filter((name) => name !== 'login');
+        ].map((match) => match[1] ?? match[2]);
         expect(names.length).toBeGreaterThan(20);
         expect(new Set(names)).toEqual(new Set([...Object.keys(NEW_UI_PAGES), ...Object.keys(FRAMED_PAGES)]));
     });

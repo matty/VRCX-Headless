@@ -4138,3 +4138,45 @@ html[data-ui='new'].dark .x-container {
         height: calc(100svh - var(--vrcx-mobile-bottom-chrome) - 24px);
     }
 }
+
+/* Signing in to VRChat: a panel like the connection screens' (client-desktop/setup.html), and a second one for the
+   accounts that were saved. The legal text stays under it. */
+[data-new-ui-page='login'] .my-auto:not(.sm\:max-w-3xl) {
+    max-width: 440px;
+}
+
+[data-new-ui-page='login'] .my-auto > .flex {
+    gap: 12px;
+}
+
+[data-new-ui-page='login'] .my-auto > .flex > .p-4 {
+    border-radius: 6px;
+    background: var(--card);
+}
+
+[data-new-ui-page='login'] .my-auto > .flex > .border-t {
+    display: none;
+}
+
+[data-new-ui-page='login'] h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 40px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    text-align: left;
+}
+
+[data-new-ui-page='login'] .p-4:first-child > h2::before {
+    content: '';
+    width: 40px;
+    height: 40px;
+    background: url('../../images/VRCX.png') center / contain no-repeat;
+}
+
+[data-new-ui-page='login'] .max-w-3xl.text-xs {
+    max-width: 640px;
+    text-wrap: pretty;
+}

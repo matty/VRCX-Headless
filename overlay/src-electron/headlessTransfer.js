@@ -28,6 +28,7 @@ const path = require('node:path');
 const { app, ipcMain } = require('electron');
 
 const { getDesktopMode, setDesktopMode } = require('./desktopMode');
+const firstRun = require('./firstRun');
 const localServer = require('./localServer');
 const returnToLocal = require('./returnToLocal');
 const progress = require('./transferProgress');
@@ -212,6 +213,7 @@ function install(hostDeps, connection) {
     progress.install(host.getMainWindow);
     returnToLocal.install(hostDeps, connection);
     localServer.install(hostDeps, connection, { refusal, beginTransfer, joinServer });
+    firstRun.install(hostDeps, localServer.installedUrl);
 
     app.whenReady().then(() => {
         if (app.hasSingleInstanceLock()) {

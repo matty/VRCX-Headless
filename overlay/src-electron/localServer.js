@@ -328,4 +328,4 @@ function install(hostDeps, connection, moves) {
     ipcMain.handle('vrcx-local-server-cancel', () => host.loadRealApp());
 }
 
-module.exports = { install, installerCommand, installerFailure, installerName };
+module.exports = { install, installedUrl, installerCommand, installerFailure, installerName };

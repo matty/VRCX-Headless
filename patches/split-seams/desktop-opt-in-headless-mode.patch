@@ -24,12 +24,16 @@ exists at all, and the preload is the only place a sandboxed renderer can learn 
 mode synchronously. The preload also exposes getLocalUpdateInfo, so local mode (no
 server to ask) can run the Settings update check through the main process.
 
+A new install is asked which of the two it wants before anything is stored
+(firstRun.js), so the preload also carries that question: people with a server
+already running were put in local mode and had to find the switch themselves.
+
 Patch-Topic: split-seams
 Patch-Name: desktop-opt-in-headless-mode
 ---
  src-electron/main.js    | 21 +++++++++++++++++++--
- src-electron/preload.js | 16 ++++++++++++++++
- 2 files changed, 35 insertions(+), 2 deletions(-)
+ src-electron/preload.js | 19 +++++++++++++++++++
+ 2 files changed, 38 insertions(+), 2 deletions(-)
 
 diff --git a/src-electron/main.js b/src-electron/main.js
 index 4a1ab98abf05f799ac179354522409d70bd0b8b3..ffedc985cce1cb38d8b7f82df707bb1209868da4 100644
@@ -85,10 +89,10 @@ index 4a1ab98abf05f799ac179354522409d70bd0b8b3..ffedc985cce1cb38d8b7f82df707bb12
              loadRealApp();
          } else {
 diff --git a/src-electron/preload.js b/src-electron/preload.js
-index 183cadd07e99166774f1ea704543077cd66aca86..b524fa7ee7273fcdb689d56a809848595bda85aa 100644
+index 183cadd07e99166774f1ea704543077cd66aca86..ff7d0a1a128ca2b987c94c98dd0d0733e672010a 100644
 --- a/src-electron/preload.js
 +++ b/src-electron/preload.js
-@@ -44,6 +44,22 @@ contextBridge.exposeInMainWorld('interopApi', {
+@@ -44,6 +44,25 @@ contextBridge.exposeInMainWorld('interopApi', {
  // server — see src-electron/main.js's own doc comment on why (CORS from a
  // renderer to a remote origin).
  contextBridge.exposeInMainWorld('vrcxDesktopAgent', {
@@ -105,6 +109,9 @@ index 183cadd07e99166774f1ea704543077cd66aca86..b524fa7ee7273fcdb689d56a80984859
 +    returnWithServerData: () => ipcRenderer.invoke('vrcx-return-with-server-data'),
 +    returnKeepingLocal: () => ipcRenderer.invoke('vrcx-return-keep-local'),
 +    cancelReturn: () => ipcRenderer.invoke('vrcx-return-cancel'),
++    // A new install's first question, and the way back to it from the VRChat sign-in (firstRun.js).
++    getFirstRun: () => ipcRenderer.invoke('vrcx-first-run'),
++    chooseServer: () => ipcRenderer.invoke('vrcx-choose-server'),
 +    getLocalUpdateInfo: () => ipcRenderer.invoke('vrcx-local-update-info'),
 +    onTransferProgress: (callback) =>
 +        registerManagedListener('vrcx-transfer-progress', (_event, state) => callback(state)),

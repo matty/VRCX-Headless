@@ -29,6 +29,7 @@ require.cache[require.resolve('electron')] = {
 } as any;
 
 const desktopMode = require('../../vrcx-patched/src-electron/desktopMode.js');
+const firstRun = require('../../vrcx-patched/src-electron/firstRun.js');
 const headlessTransfer = require('../../vrcx-patched/src-electron/headlessTransfer.js');
 
 function fakeStorage(initial: Record<string, string> = {}) {
@@ -74,7 +75,11 @@ describe('mode hooks', () => {
         };
         desktopMode.initLocalNative(interop, fakeStorage({ VRCX_DesktopMode: 'headless' }), tmpdir());
         expect(init.SQLite).not.toHaveBeenCalled();
-        desktopMode.initLocalNative(interop, fakeStorage(), path.join(tmpdir(), 'vrcx-no-such-folder'));
+        desktopMode.initLocalNative(
+            interop,
+            fakeStorage({ VRCX_DesktopMode: 'local' }),
+            path.join(tmpdir(), 'vrcx-no-such-folder')
+        );
         expect(init.SQLite).toHaveBeenCalledOnce();
         expect(init.WebApi).toHaveBeenCalledOnce();
         // What the app calls `SQLite` from here on runs off the main thread, and is finished on the way out.
@@ -94,6 +99,78 @@ describe('mode hooks', () => {
 
     it('hands the renderer the mode', () => {
         expect(desktopMode.rendererArguments(fakeStorage())).toEqual(['--vrcx-mode=local']);
+    });
+});
+
+describe('the first start of a new install', () => {
+    const FRAME = 'VRCXHeadless_CustomFrame';
+    const native = { getDotNetObject: vi.fn() };
+    let dir: string;
+
+    beforeEach(() => {
+        native.getDotNetObject.mockReset().mockReturnValue({ Init: vi.fn(), Drain: vi.fn() });
+        dir = mkdtempSync(path.join(tmpdir(), 'vrcx-first-run-'));
+    });
+
+    afterEach(() => {
+        rmSync(dir, { recursive: true, force: true });
+        // The module remembers it for the process.
+        desktopMode.initLocalNative(native, fakeStorage({ VRCX_DesktopMode: 'headless' }), tmpdir());
+    });
+
+    it('opens no database and shows the connection screen until the person has chosen', async () => {
+        const storage = fakeStorage();
+        desktopMode.initLocalNative(native, storage, dir);
+        expect(native.getDotNetObject).not.toHaveBeenCalled();
+        expect(desktopMode.isFirstRun()).toBe(true);
+        expect(storage.values.get(FRAME)).toBe('true');
+        const connection = { connectDefaultServer: vi.fn().mockResolvedValue(false) };
+        expect(await desktopMode.connectForMode(connection, storage)).toBe(false);
+        expect(desktopMode.rendererArguments(storage)).toEqual(['--vrcx-mode=headless']);
+
+        desktopMode.setDesktopMode(storage, 'local');
+        expect(desktopMode.getDesktopMode(storage)).toBe('local');
+    });
+
+    it('is not asked of an install with a database, a mode or a server', () => {
+        const before = process.listeners('exit');
+        writeFileSync(path.join(dir, 'VRCX.sqlite3'), '');
+        const withDatabase = fakeStorage();
+        desktopMode.initLocalNative({ ...native, createdObjects: {} }, withDatabase, dir);
+        expect(desktopMode.isFirstRun()).toBe(false);
+        expect(desktopMode.getDesktopMode(withDatabase)).toBe('local');
+        expect(withDatabase.values.has(FRAME)).toBe(false);
+        rmSync(path.join(dir, 'VRCX.sqlite3'));
+        for (const stored of [{ VRCX_DesktopMode: 'headless' }, { VRCX_Servers: '[{"url":"https://a"}]' }]) {
+            desktopMode.initLocalNative(native, fakeStorage(stored), dir);
+            expect(desktopMode.isFirstRun()).toBe(false);
+        }
+        for (const listener of process.listeners('exit').filter((one) => !before.includes(one))) {
+            process.removeListener('exit', listener);
+        }
+    });
+
+    it('finds the server on this computer, and nothing else that answers', async () => {
+        let body: any = { ok: true, enabled: false, totp: true };
+        const server = http.createServer((_req, res) => res.end(JSON.stringify(body)));
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        const url = `http://127.0.0.1:${(server.address() as any).port}`;
+        try {
+            expect(await firstRun.findServer(`${url}/`)).toBe(url);
+            body = { hello: 'world' };
+            expect(await firstRun.findServer(url)).not.toBe(url);
+        } finally {
+            server.close();
+        }
+    });
+
+    it('leads back to the question from the sign-in of local mode', () => {
+        const storage = fakeStorage({ VRCX_DesktopMode: 'local' });
+        const restartApp = vi.fn();
+        firstRun.install({ getVRCXStorage: () => storage, restartApp }, () => null);
+        handlers.get('vrcx-choose-server')?.();
+        expect(desktopMode.getDesktopMode(storage)).toBe('headless');
+        expect(restartApp).toHaveBeenCalledOnce();
     });
 });
 

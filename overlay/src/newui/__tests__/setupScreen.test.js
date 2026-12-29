@@ -78,6 +78,9 @@ async function openPage(agent) {
         switchServer: vi.fn().mockResolvedValue({ ok: true }),
         checkTotpSetupNeeded: vi.fn().mockResolvedValue({ ok: true, needed: false }),
         oidcConfig: vi.fn().mockResolvedValue({ enabled: false }),
+        getFirstRun: vi.fn().mockResolvedValue({ firstRun: true, serverUrl: null }),
+        getReturnInfo: vi.fn().mockResolvedValue({ exists: false, modified: null }),
+        returnKeepingLocal: vi.fn().mockResolvedValue({ ok: true }),
         connectToServer: vi.fn().mockResolvedValue({ ok: false, error: 'Wrong code.' }),
         ...agent
     };
@@ -90,6 +93,7 @@ async function openPage(agent) {
 const button = (text) => [...document.querySelectorAll('button')].find((el) => el.textContent.includes(text));
 
 afterEach(() => {
+    localStorage.clear();
     delete window.vrcxDesktopAgent;
     document.body.replaceChildren();
 });
@@ -137,5 +141,67 @@ describe('the connection screens of the desktop client', () => {
         button('Test').click();
         await vi.waitFor(() => expect(document.querySelector('[role=alert]').textContent).toBe('No answer.'));
         expect(button('Home')).toBeDefined();
+    });
+});
+
+describe('the first question of a new install', () => {
+    const noServers = { listServers: vi.fn().mockResolvedValue([]) };
+    const newUiChoice = () => localStorage.getItem('VRCXHeadless_newUi');
+    const found = { firstRun: true, serverUrl: 'http://127.0.0.1:9000' };
+
+    it('starts on this computer, with the New UI', async () => {
+        const agent = await openPage(noServers);
+        expect(document.querySelector('h1').textContent).toBe('Welcome to VRCX');
+        expect(newUiChoice()).toBe('true');
+        expect(document.querySelector('.primary').textContent).toBe('Use this computer');
+        button('Use this computer').click();
+        expect(agent.returnKeepingLocal).toHaveBeenCalled();
+    });
+
+    it('says why it could not start, and lets the person try again', async () => {
+        await openPage({
+            ...noServers,
+            returnKeepingLocal: vi.fn().mockResolvedValue({ ok: false, error: 'Not now.' })
+        });
+        button('Use this computer').click();
+        await vi.waitFor(() => expect(document.querySelector('.error:not([hidden])')?.textContent).toBe('Not now.'));
+        expect(button('Use this computer').disabled).toBe(false);
+    });
+
+    it('offers a server that already runs here first, without asking for its address', async () => {
+        const agent = await openPage({ ...noServers, getFirstRun: vi.fn().mockResolvedValue(found) });
+        expect(document.querySelector('.found').textContent).toContain('127.0.0.1:9000');
+        expect(document.querySelector('.primary').textContent).toBe('Connect');
+        button('Connect').click();
+        await vi.waitFor(() => expect(document.querySelector('input[name=otp]')).not.toBeNull());
+        expect(agent.checkTotpSetupNeeded).toHaveBeenCalledWith(found.serverUrl);
+    });
+
+    it('comes back to the question from the address, and when the server found does not answer', async () => {
+        await openPage({
+            ...noServers,
+            getFirstRun: vi.fn().mockResolvedValue(found),
+            checkTotpSetupNeeded: vi.fn().mockResolvedValue({ ok: false, error: 'No answer.' })
+        });
+        button('Use another address').click();
+        expect(document.querySelector('h1').textContent).toBe('Connect to a server');
+        button('Back').click();
+        await vi.waitFor(() => expect(button('Use another address')).toBeDefined());
+        button('Connect').click();
+        await vi.waitFor(() => expect(document.querySelector('.error:not([hidden])')?.textContent).toBe('No answer.'));
+    });
+
+    it('leaves the look alone once it was chosen, and on an install that is not new', async () => {
+        localStorage.setItem('VRCXHeadless_newUi', 'false');
+        await openPage(noServers);
+        expect(newUiChoice()).toBe('false');
+        localStorage.clear();
+        await openPage({
+            ...noServers,
+            getFirstRun: vi.fn().mockResolvedValue({ firstRun: false, serverUrl: null }),
+            getReturnInfo: vi.fn().mockResolvedValue({ exists: true, modified: '2026-12-01T12:00:00Z' })
+        });
+        expect(newUiChoice()).toBeNull();
+        expect(document.body.textContent).toContain('Opens the database already here');
     });
 });

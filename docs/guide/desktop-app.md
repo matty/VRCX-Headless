@@ -2,6 +2,15 @@
 
 Get it from the [latest release](https://github.com/matty/VRCX-Headless/releases/latest): a `Setup` file for Windows, an `AppImage` for Linux, each for x64 and arm64. Windows may warn about an unknown publisher, because the installer is self-signed.
 
+## First start
+
+A new install asks where VRCX runs:
+
+- **On this computer**: sign in to VRChat and start. This is local mode.
+- **On a server**: connect to one that is already running. If one runs on this PC, it is found and offered first. Otherwise enter its address.
+
+A PC that already has a VRCX database is not asked and opens it, in local mode. Chose the wrong one? Before you sign in to VRChat, **Connect to a server** at the top right leads back to the question. Later, switch as below.
+
 ## Local or headless
 
 |                          | Local mode (default) | Headless mode  |
@@ -42,7 +51,7 @@ It is a server like any other: [on Windows](install-windows.md) it is a service,
 
 ## Servers
 
-The connection screen opens when there is no working session: at first use, after you log out, or after 180 days without opening the app. Enter the server's address and the current code. If the server has no code yet, you set it up here.
+The connection screen opens when there is no working session: after you log out, or after 180 days without opening the app. Enter the server's address and the current code. If the server has no code yet, you set it up here.
 
 With several servers, pick one from the list, and use **Set default** to choose the one that opens at launch. A self-signed certificate can be imported here too.
 

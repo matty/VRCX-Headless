@@ -21,6 +21,7 @@
                 --primary-foreground: #151515;
                 --sidebar: #080808;
                 --destructive: #ff6467;
+                --status-online: #8fe04a;
             }
             @media (prefers-color-scheme: light) {
                 :root {
@@ -36,6 +37,7 @@
                     --primary-foreground: #ffffff;
                     --sidebar: #e0e0e0;
                     --destructive: #c10007;
+                    --status-online: #4b8a00;
                 }
             }
             * {
@@ -77,6 +79,72 @@
                 width: 100%;
                 max-width: 440px;
                 margin: auto;
+            }
+            .screen.wide {
+                max-width: 760px;
+            }
+            /* The first question: its two answers side by side, or one below the other in a narrow window. */
+            .choices {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+            .choice {
+                flex: 1 1 320px;
+                min-width: 0;
+                padding: 20px;
+            }
+            .choice h2 {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin: 0;
+                font-size: 18px;
+                font-weight: 700;
+                line-height: 24px;
+            }
+            .choice h2 svg {
+                width: 20px;
+                height: 20px;
+                color: var(--muted-foreground);
+            }
+            /* What follows the facts stands at the foot, so the buttons of both sides are level. */
+            .choice dl {
+                flex: 1;
+                margin: 0;
+                font-size: 13px;
+            }
+            .choice dl > div {
+                display: flex;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 10px 0;
+            }
+            .choice dl > div + div {
+                border-top: 1px solid var(--border);
+            }
+            .choice dd {
+                margin: 0;
+                text-align: right;
+            }
+            .found {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0 8px;
+                font-size: 13px;
+                font-variant-numeric: tabular-nums;
+            }
+            .found::before {
+                content: '';
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: var(--status-online);
+            }
+            strong {
+                color: var(--foreground);
+                font-weight: 600;
             }
             .heading {
                 display: flex;

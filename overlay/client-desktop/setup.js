@@ -26,7 +26,8 @@ const root = document.getElementById('root');
 const ICONS = {
     server: '<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
     open: '<path d="m9 18 6-6-6-6"/>',
-    add: '<path d="M5 12h14M12 5v14"/>'
+    add: '<path d="M5 12h14M12 5v14"/>',
+    computer: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>'
 };
 
 /** @param {keyof typeof ICONS} name */
@@ -90,6 +91,7 @@ function showScreen(title, detail, ...panels) {
     const screen = create('main', 'screen');
     screen.append(heading, ...panels);
     root.replaceChildren(screen);
+    return screen;
 }
 
 /**
@@ -103,8 +105,8 @@ function createField(text, input) {
 }
 
 /**
- * "Change server" everywhere routes back through the picker (or the bare
- * URL form, if there's only ever been one server) instead of hardcoding a
+ * "Change server" everywhere routes back through the picker (or the first
+ * question, if there is no server yet) instead of hardcoding a
  * single previous URL — with multiple stored servers, jumping straight back
  * to whichever one was just being set up isn't necessarily what "change"
  * means anymore.
@@ -135,12 +137,13 @@ function createCodeInput() {
 }
 
 /**
- * What this screen offers besides connecting, under both the server list and
- * the URL form.
+ * What these screens offer besides connecting.
+ *
+ * @param {...HTMLElement} rows
  */
-function createOptions() {
+function createOptions(...rows) {
     const options = create('section', 'panel options');
-    options.append(createLocalModeOption(), createCaCertOption());
+    options.append(...rows);
     return options;
 }
 
@@ -236,28 +239,37 @@ function createLocalModeOption() {
     ).row;
 }
 
+/**
+ * Restarts the app in local mode.
+ *
+ * @param {HTMLButtonElement} button The one pressed
+ * @param {HTMLElement} errorText
+ * @param {string} fallback Said when the main process gives no reason
+ */
+function startLocalMode(button, errorText, fallback) {
+    button.disabled = true;
+    const failed = (message) => {
+        errorText.textContent = message ?? fallback;
+        errorText.hidden = false;
+        button.disabled = false;
+    };
+    window.vrcxDesktopAgent
+        .returnKeepingLocal()
+        .then((result) => {
+            if (!result.ok) {
+                failed(result.error);
+            }
+            // On success the main process restarts the app.
+        })
+        .catch((err) => failed(err.message));
+}
+
 function renderLocalMode() {
     const database = create('p');
     const errorText = createError();
     const button = createButton(
         'Restart in local mode',
-        () => {
-            button.disabled = true;
-            const failed = (message) => {
-                errorText.textContent = message ?? 'Could not go back to local mode.';
-                errorText.hidden = false;
-                button.disabled = false;
-            };
-            window.vrcxDesktopAgent
-                .returnKeepingLocal()
-                .then((result) => {
-                    if (!result.ok) {
-                        failed(result.error);
-                    }
-                    // On success the main process restarts the app.
-                })
-                .catch((err) => failed(err.message));
-        },
+        () => startLocalMode(button, errorText, 'Could not go back to local mode.'),
         'primary'
     );
 
@@ -292,15 +304,12 @@ function renderUrlForm(url, error) {
     urlInput.value = url ?? '';
 
     const button = createButton('Continue', undefined, 'primary');
-    const actions = createActions(button);
-    // Only a way back when there is a list to go back to.
-    window.vrcxDesktopAgent
-        .listServers()
-        .then((servers) => servers.length > 0 && actions.prepend(createChangeServerButton('Back')))
-        .catch(() => {});
-
     const form = create('form', 'panel');
-    form.append(createField('Server URL', urlInput), createError(error), actions);
+    form.append(
+        createField('Server URL', urlInput),
+        createError(error),
+        createActions(createChangeServerButton('Back'), button)
+    );
 
     form.addEventListener('submit', (submitEvent) => {
         submitEvent.preventDefault();
@@ -327,7 +336,12 @@ function renderUrlForm(url, error) {
             });
     });
 
-    showScreen('Connect to a server', 'Enter the address of your VRCX Headless server', form, createOptions());
+    showScreen(
+        'Connect to a server',
+        'Enter the address of your VRCX Headless server',
+        form,
+        createOptions(createCaCertOption())
+    );
     urlInput.focus();
 }
 
@@ -628,13 +642,119 @@ function renderPicker(servers, error) {
 
     const panel = create('section', 'panel');
     panel.append(createError(error), list, addButton);
-    showScreen('Connect to a server', 'Pick one of your saved servers', panel, createOptions());
+    const options = createOptions(createLocalModeOption(), createCaCertOption());
+    showScreen('Connect to a server', 'Pick one of your saved servers', panel, options);
+}
+
+/**
+ * One side of the first question.
+ *
+ * @param {keyof typeof ICONS} icon
+ * @param {string} title
+ * @param {string} text
+ * @param {[string, string][]} facts The same questions on both sides, so that they can be compared
+ */
+function createChoice(icon, title, text, facts) {
+    const heading = create('h2');
+    heading.append(createIcon(icon), title);
+    const list = create('dl');
+    for (const [name, value] of facts) {
+        const row = create('div');
+        row.append(create('dt', 'muted', name), create('dd', '', value));
+        list.append(row);
+    }
+    const side = create('section', 'panel choice');
+    side.append(heading, create('p', 'muted', text), list);
+    return side;
+}
+
+/** @param {boolean} firstRun */
+function startWithNewUi(firstRun) {
+    // The app's own pages share this storage (src/newui/newUi.js). A choice already made stays.
+    const key = 'VRCXHeadless_newUi';
+    try {
+        if (firstRun && localStorage.getItem(key) === null) {
+            localStorage.setItem(key, 'true');
+        }
+    } catch {
+        // Storage blocked: the app opens with the old look.
+    }
+}
+
+/**
+ * With no server on record, which every new install is: run on this computer, or connect to a server. One that
+ * already runs here is offered first.
+ *
+ * @param {string} [error]
+ */
+async function renderChoice(error) {
+    const [{ firstRun, serverUrl }, database] = await Promise.all([
+        window.vrcxDesktopAgent.getFirstRun().catch(() => ({ firstRun: false, serverUrl: null })),
+        window.vrcxDesktopAgent.getReturnInfo().catch(() => ({ exists: false, modified: null }))
+    ]);
+    startWithNewUi(firstRun);
+
+    const local = createChoice(
+        'computer',
+        'On this computer',
+        database.exists
+            ? `Opens the database already here, last used ${new Date(database.modified).toLocaleDateString()}.`
+            : 'Sign in to VRChat and start.',
+        [
+            ['Records', 'While VRCX is open'],
+            ['Your data', 'On this computer'],
+            ['Other devices', 'Not in sync']
+        ]
+    );
+    const localError = createError();
+    const localButton = createButton(
+        'Use this computer',
+        () => startLocalMode(localButton, localError, 'Could not start on this computer.'),
+        serverUrl ? '' : 'primary'
+    );
+    local.append(localError, localButton);
+
+    const server = createChoice('server', 'On a server', 'Connect to one that is already running.', [
+        ['Records', 'All the time'],
+        ['Your data', 'On the server'],
+        ['Other devices', 'In sync']
+    ]);
+    server.append(createError(error));
+    if (serverUrl) {
+        const found = create('p', 'found');
+        found.append(create('strong', '', 'Found on this computer'), create('span', 'muted', new URL(serverUrl).host));
+        const connect = createButton(
+            'Connect',
+            () => {
+                connect.disabled = true;
+                attemptServer(serverUrl, (message) => renderChoice(message));
+            },
+            'primary'
+        );
+        server.append(
+            found,
+            createActions(
+                connect,
+                createButton('Use another address', () => renderUrlForm())
+            )
+        );
+    } else {
+        server.append(createButton('Connect to a server', () => renderUrlForm()));
+    }
+
+    const choices = create('div', 'choices');
+    choices.append(local, server);
+    const hint = create('p', 'muted small', 'No server yet? Start on this computer, and set one up later from ');
+    hint.append(create('strong', '', 'Local'), ' in the status bar.');
+    showScreen('Welcome to VRCX', 'Choose where it runs. You can change this later.', choices, hint).classList.add(
+        'wide'
+    );
 }
 
 /**
  * Entry point: a picker when at least one server is already known (whether
  * this is a normal relaunch or the default server just failed to reconnect
- * at boot), otherwise the bare URL form for a genuinely first-run install.
+ * at boot), otherwise the question where VRCX should run.
  * A pending sign-in hint (just logged out, or "Sign in" picked in the status
  * panel) skips the picker and opens that entry's login form directly.
  */
@@ -646,7 +766,7 @@ function renderEntry() {
             } else if (servers.length > 0) {
                 renderPicker(servers);
             } else {
-                renderUrlForm();
+                return renderChoice();
             }
         })
         .catch(() => renderUrlForm());
