@@ -220,12 +220,23 @@ export function summaryWindows(state: AwayState, now: number): Span[] {
     return [...spans, ...quietOf(state, spans)];
 }
 
-/** The outages worth a line in the summary; one still running has no end. */
-export function outagesOf(state: AwayState, now: number): { from: number; to: number | null; kind: OutageKind }[] {
-    const spans = liveSpans(state, now);
+/**
+ * The outages worth a line in the summary; one still running has no end.
+ *
+ * @param spans The absences the summary is about
+ * @param times When the things it lists happened: an outage outside the absences is told only with what was found after
+ *   it
+ */
+export function outagesOf(
+    state: Pick<AwayState, 'outages' | 'down'>,
+    spans: readonly Span[],
+    times: readonly number[],
+    now: number
+): { from: number; to: number | null; kind: OutageKind }[] {
     const during = (from: number, to: number) => spans.some((span) => from < span.to && to > span.from);
-    const outages: { from: number; to: number | null; kind: OutageKind }[] = state.outages.filter(({ from, to }) =>
-        during(from, to)
+    const found = times.filter((at) => !isWithin(spans, at));
+    const outages: { from: number; to: number | null; kind: OutageKind }[] = state.outages.filter(
+        ({ from, to }) => during(from, to) || found.some((at) => isWithin([{ from, to: to + SETTLE_MS }], at))
     );
     const { down } = state;
     if (down && now - down.from >= MENTION_OUTAGE_MS + down.slack && during(down.from, now)) {
@@ -268,9 +279,13 @@ export function forget(state: AwayState): boolean {
 export function prune(state: AwayState, now: number): boolean {
     const spans = state.spans.filter((span) => now - span.to < KEEP_MS);
     const expired = spans.length < state.spans.length;
-    if (expired && spans.length === 0) {
-        const told = new Set(quietOf(state, state.spans));
-        state.quiet = state.quiet.filter((span) => !told.has(span));
+    if (expired) {
+        const gone = state.spans.filter((span) => !spans.includes(span));
+        const told = new Set(quietOf(state, gone));
+        // One that reaches into a later absence is still needed from there on.
+        const next = spans[0]?.from ?? state.lastUse;
+        const rest = (span: Span): Span => ({ from: Math.max(span.from, next), to: span.to });
+        state.quiet = state.quiet.map((span) => (told.has(span) ? rest(span) : span)).filter(isLeft);
     }
     state.spans = spans;
     const oldest = Math.min(state.lastUse, ...state.spans.map(({ from }) => from), ...state.quiet.map((q) => q.from));

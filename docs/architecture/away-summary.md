@@ -27,7 +27,7 @@ The first start, an upgrade and another account signing in start from now with n
 
 The server cannot record what happens while it is stopped, asleep, or without its VRChat connection. When it is back, it finds new and lost friends and new names by comparing the friend list, and stores them with the time it found them. That happens without an alert, possibly while somebody is using VRCX.
 
-So an outage and the 2 minutes after it are kept as a stretch of their own. What was found in it counts as not seen, even when the mark has passed it, and is told with the absence around it or with the next one. An outage of 2 minutes or more is named on the card.
+So an outage and the 2 minutes after it are kept as a stretch of their own. What was found in it counts as not seen, even when the mark has passed it, and is told with the absence around it or with the next one. An outage of 2 minutes or more is named on the card if it fell in the absence, or if something listed was found after it.
 
 A crash does not lose the start of the absence, because the mark was stored when the last absence ended and every 5 minutes since. After a crash the outage may therefore seem to start up to 5 minutes early.
 

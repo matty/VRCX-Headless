@@ -430,6 +430,36 @@ describe('an outage', () => {
         expect((await second.card()).items).toMatchObject([{ name: 'Oskarvind' }]);
     });
 
+    it('goes with the absence it was told with, though a later one stays', async () => {
+        const server = await startServer();
+        const useFor = async (hours: number) => {
+            for (let i = 0; i < hours * 2; i++) {
+                await server.pass(30 * MINUTE);
+                await server.used();
+            }
+        };
+        server.setConnected(false);
+        for (let i = 0; i < 10; i++) {
+            await server.pass(MINUTE);
+            await server.used();
+        }
+        server.setConnected(true);
+        friendLog('Unfriend', 'usr_osk', 'Oskarvind', clock.now + 1000);
+        await server.pass(MINUTE);
+        await server.used();
+        await useFor(1);
+        await server.pass(2 * HOUR);
+        await server.used();
+        await useFor(20);
+        friendLog('Friend', 'usr_lumi', 'Lumipaw', clock.now + HOUR);
+        await server.pass(2 * HOUR);
+        await server.used();
+        expect((await server.card()).items.map((item) => item.name)).toEqual(['Lumipaw', 'Oskarvind']);
+        await useFor(3);
+        expect(await server.card()).toMatchObject({ outages: [], items: [{ name: 'Lumipaw' }] });
+        expect((await server.card()).items).toHaveLength(1);
+    });
+
     it('while somebody uses VRCX waits for the next absence', async () => {
         const server = await startServer();
         server.setConnected(false);
@@ -448,6 +478,8 @@ describe('an outage', () => {
         await server.used();
         const card = await server.card();
         expect(card.items).toMatchObject([{ name: 'Oskarvind' }]);
+        // And says which outage it was found after.
+        expect(card.outages).toEqual([{ from: START, to: START + 10 * MINUTE, kind: 'vrchat' }]);
         await server.dismiss(card.asOf);
         await server.pass(2 * HOUR);
         await server.used();

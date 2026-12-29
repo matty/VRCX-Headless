@@ -185,7 +185,8 @@ export function createAwaySummary(deps: AwaySummaryDeps) {
         const windows = summaryWindows(state, at);
         const playing =
             state.playingFrom === null ? state.playing : [...state.playing, { from: state.playingFrom, to: at }];
-        const outages = outagesOf(state, at);
+        // As they are now: the state may change while the tables are read.
+        const known = { outages: [...state.outages], down: state.down };
         const items = await readAwayItems(sources, windows, playing);
         if (items.length === 0) {
             return { revision: answered, card: null };
@@ -200,7 +201,12 @@ export function createAwaySummary(deps: AwaySummaryDeps) {
                 since: Math.min(...spans.map(({ from }) => from)),
                 until: Math.max(...spans.map(({ to }) => to)),
                 asOf: at,
-                outages,
+                outages: outagesOf(
+                    known,
+                    spans,
+                    items.map((item) => item.at),
+                    at
+                ),
                 counts,
                 // Favourites are named first, so none of them may be the one left out.
                 items: [...items.filter((item) => item.favorite), ...items.filter((item) => !item.favorite)].slice(
