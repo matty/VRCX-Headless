@@ -150,8 +150,20 @@ test('opens by itself in January, once, and plays again from Settings', async ({
         window.location.hash = '#/settings';
     });
     await page.getByRole('tab', { name: 'Interface' }).click();
+    let letGo = () => {};
+    const held = new Promise<void>((done) => (letGo = done));
+    await page.route('**/api/rpc', async (route) => {
+        if (route.request().postData()?.includes('"recap"')) {
+            await held;
+        }
+        await route.continue();
+    });
     await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page.getByText('Getting ready…')).toBeVisible();
+    await expect(shownChapter(page)).toHaveCount(0);
+    letGo();
     await expect(shownChapter(page)).toContainText('2026 is through here', { timeout: 30_000 });
+    await expect(page.getByText('Getting ready…')).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(recap).toBeHidden();
     expect(errors).toEqual([]);

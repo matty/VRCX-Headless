@@ -633,6 +633,18 @@
         "title": "Your {year} in VRChat",
         "portal": "{name}, {year} is through here",
         "enter": "Step into your year",
+        "opening": {
+            "reading": "Getting ready…",
+            "reading_detail": "Reading everything VRCX recorded in {year}",
+            "slow": "Still getting ready…",
+            "slow_detail": "A long history takes a while to read. Nothing is stuck.",
+            "failed": "Could not load your year",
+            "failed_detail": "VRCX could not read {year} just now.",
+            "empty": "Nothing to show",
+            "empty_detail": "VRCX recorded nothing in {year}.",
+            "retry": "Try again",
+            "close": "Close"
+        },
         "hours_before": "You spent",
         "hours_after": "hour in VRChat | hours in VRChat",
         "hours_in_days": "That is {days} days, day and night.",
@@ -672,8 +684,6 @@
             "play_label": "Your {year} in VRChat",
             "play_description": "The last finished year, from what VRCX has recorded.",
             "play": "Play",
-            "empty": "VRCX recorded nothing in {year}.",
-            "failed": "Could not load the year. Try again.",
             "offer": "Show the recap when a new year starts",
             "offer_description": "Once, the first time you open VRCX in the new year."
         }

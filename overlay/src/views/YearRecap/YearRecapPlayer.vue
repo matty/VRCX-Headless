@@ -166,7 +166,8 @@
     import { X } from 'lucide-vue-next';
 
     import { useUserStore } from '../../stores';
-    import { createStage, lightsFor } from './stage';
+    import { coverApp } from './cover';
+    import { createStage, lightsFor, portalIn } from './stage';
     import { chaptersOf, closestOf, daysIn, daysOf, hoursIn, INK, orbitsOf, topWorldsOf } from './yearRecap';
 
     import './yearRecap.css';
@@ -176,9 +177,11 @@
         /** The year's midnights. */
         days: { type: Array, required: true },
         /** @type {import('vue').PropType<import('../../services/recap.js').Recap>} */
-        recap: { type: Object, required: true }
+        recap: { type: Object, required: true },
+        /** Whether the getting-ready screen is up: the opening then starts from its ring. */
+        isAwaited: { type: Boolean, default: false }
     });
-    const emit = defineEmits(['close']);
+    const emit = defineEmits(['opened', 'close']);
 
     const WORLD_SIZES = ['7.6cqw, 13cqh', '5.2cqw, 9cqh', '4.2cqw, 7.2cqh', '3.5cqw, 6cqh', '2.8cqw, 5cqh'];
     const WHEEL_PAUSE_MS = 1100;
@@ -271,17 +274,16 @@
     let stage;
     let isClosing = false;
     let observer;
-    /** @type {Element[]} */
-    let covered = [];
-    /** @type {Element | null} */
-    let focusedBefore = null;
+    let uncoverApp;
 
     /** A round opening, growing from a point or closing on it. */
     function animateHole(isClosed) {
         const [w, h] = [root.value.clientWidth, root.value.clientHeight];
+        const portal = portalIn(w, h);
+        const [y, from] = !isClosed && props.isAwaited ? [portal.y, portal.radius] : [h / 2, 0];
         const frames = [
-            { clipPath: `circle(0px at ${w / 2}px ${h / 2}px)` },
-            { clipPath: `circle(${Math.hypot(w, h) / 2}px at ${w / 2}px ${h / 2}px)` }
+            { clipPath: `circle(${from}px at ${w / 2}px ${y}px)` },
+            { clipPath: `circle(${Math.hypot(w / 2, Math.max(y, h - y))}px at ${w / 2}px ${y}px)` }
         ];
         return root.value.animate(isClosed ? frames.reverse() : frames, {
             duration: isCalm ? 0 : isClosed ? 600 : 1100,
@@ -363,12 +365,7 @@
     }
 
     onMounted(async () => {
-        focusedBefore = document.activeElement;
-        // The window's own buttons stay usable.
-        covered = [...document.body.children].filter(
-            (element) => element !== root.value && !element.matches('[inert], [class^="window-"]')
-        );
-        covered.forEach((element) => element.toggleAttribute('inert', true));
+        uncoverApp = coverApp(root.value);
         window.addEventListener('keydown', onKeyDown, true);
         // Numbers are drawn from the font, so it has to be there first; without it the next one in line does.
         await Promise.race([
@@ -402,7 +399,10 @@
         root.value.focus({ preventScroll: true });
         const opening = animateHole(false);
         opening.finished.then(
-            () => opening.cancel(),
+            () => {
+                opening.cancel();
+                emit('opened');
+            },
             () => {}
         );
     });
@@ -411,9 +411,6 @@
         window.removeEventListener('keydown', onKeyDown, true);
         observer?.disconnect();
         stage?.destroy();
-        covered.forEach((element) => element.toggleAttribute('inert', false));
-        if (focusedBefore instanceof HTMLElement) {
-            focusedBefore.focus({ preventScroll: true });
-        }
+        uncoverApp?.();
     });
 </script>

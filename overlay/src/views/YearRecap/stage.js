@@ -30,6 +30,13 @@ export function lightsFor(people) {
     return { count, isOneEach: count === people };
 }
 
+/** The portal's middle, from the top, and its edge. The getting-ready ring is put there too (yearRecap.css). */
+export function portalIn(width, height) {
+    const isNarrow = width / height < 1;
+    const size = Math.min(width * (isNarrow ? 0.72 : 0.5), height * 0.5);
+    return { y: height * (isNarrow ? 0.46 : 0.5), size, radius: size * 0.6 };
+}
+
 /** A small generator with a fixed seed, so the lights sit the same way in every showing. */
 function makeRandom() {
     let seed = 7;
@@ -270,8 +277,8 @@ export function createStage({ root, canvas, chapters, days, orbits, lights, isCa
         const scale = canvas.width / w;
         const from = chapters[state.now];
         const to = chapters[state.next < 0 ? state.now : state.next];
-        const portal = [w / 2, h * (isNarrow() ? 0.54 : 0.5)];
-        const portalSize = Math.min(w * (isNarrow() ? 0.72 : 0.5), h * 0.5);
+        const { y: portalTop, size: portalSize } = portalIn(w, h);
+        const portal = [w / 2, h - portalTop];
         const ringBox = ring ? boxOf(ring) : { left: 0, top: 0, width: 1, height: 1 };
 
         gl.viewport(0, 0, canvas.width, canvas.height);

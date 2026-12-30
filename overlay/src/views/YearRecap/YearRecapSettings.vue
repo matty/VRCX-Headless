@@ -1,8 +1,9 @@
 <template>
     <SettingsGroup :title="t('year_recap.settings.header')">
-        <SettingsItem :label="t('year_recap.settings.play_label', { year })" :description="description">
-            <Button size="sm" variant="outline" :disabled="isLoading" @click="play">
-                <Spinner v-if="isLoading" />
+        <SettingsItem
+            :label="t('year_recap.settings.play_label', { year })"
+            :description="t('year_recap.settings.play_description')">
+            <Button size="sm" variant="outline" @click="playYear(year)">
                 {{ t('year_recap.settings.play') }}
             </Button>
         </SettingsItem>
@@ -19,11 +20,10 @@
 </template>
 
 <script setup>
-    import { computed, onMounted, onUnmounted, ref } from 'vue';
+    import { onMounted, onUnmounted, ref } from 'vue';
     import { useI18n } from 'vue-i18n';
 
     import { Button } from '../../components/ui/button';
-    import { Spinner } from '../../components/ui/spinner';
     import { Switch } from '../../components/ui/switch';
     import { finishedYear } from './yearRecap';
     import { createOfferSwitch, isOfferEnabled, playYear } from './yearRecapState';
@@ -33,27 +33,8 @@
 
     const { t } = useI18n();
 
-    const year = String(finishedYear(new Date()));
-    const isLoading = ref(false);
+    const year = finishedYear(new Date());
     const isEnabled = ref(true);
-    /** @type {import('vue').Ref<'' | 'empty' | 'failed'>} */
-    const problem = ref('');
-    const description = computed(() =>
-        problem.value ? t(`year_recap.settings.${problem.value}`, { year }) : t('year_recap.settings.play_description')
-    );
-
-    async function play() {
-        isLoading.value = true;
-        problem.value = '';
-        try {
-            problem.value = (await playYear()) ? '' : 'empty';
-        } catch (err) {
-            console.error('Year recap: could not load the year', err);
-            problem.value = 'failed';
-        } finally {
-            isLoading.value = false;
-        }
-    }
 
     const setEnabled = createOfferSwitch((value) => {
         isEnabled.value = value;

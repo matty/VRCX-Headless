@@ -22,6 +22,13 @@ const RETRY_MS = 30 * 60 * 1000;
 /** @type {import('vue').ShallowRef<PlayedYear | null>} What is playing */
 export const playing = shallowRef(null);
 
+/**
+ * The getting-ready screen: up from the press on Play until the player has opened, or saying why it cannot.
+ *
+ * @type {import('vue').ShallowRef<{ year: number; problem: '' | 'empty' | 'failed' } | null>}
+ */
+export const opening = shallowRef(null);
+
 /** @returns {Promise<PlayedYear | null>} Nothing when VRCX recorded nothing that year */
 async function load(year) {
     const range = yearRange(year);
@@ -29,17 +36,45 @@ async function load(year) {
     return hasYear(recap) ? { year, days: range.days, recap } : null;
 }
 
-/** @returns {Promise<boolean>} Whether there was a year to play */
+/** Shows the getting-ready screen at once, and plays the year when it has been read. */
 export async function playYear(year = finishedYear(new Date())) {
-    const played = await load(year);
-    if (played && watchState.isLoggedIn) {
-        playing.value = played;
+    const asked = { year, problem: /** @type {const} */ ('') };
+    opening.value = asked;
+    /** @type {'empty' | 'failed'} */
+    let problem = 'empty';
+    let played = null;
+    try {
+        played = await load(year);
+    } catch (err) {
+        console.error('Year recap: could not load the year', err);
+        problem = 'failed';
     }
-    return played !== null;
+    // Closed, signed out or asked again while it was loading.
+    if (opening.value !== asked) {
+        return;
+    }
+    if (played) {
+        playing.value = played;
+    } else {
+        opening.value = { year, problem };
+    }
+}
+
+export function stopOpening() {
+    opening.value = null;
+}
+
+/** The player could not be loaded. */
+export function failOpening() {
+    playing.value = null;
+    if (opening.value) {
+        opening.value = { year: opening.value.year, problem: 'failed' };
+    }
 }
 
 export function stopPlaying() {
     playing.value = null;
+    stopOpening();
 }
 
 export const isOfferEnabled = () => configRepository.getBool(ENABLED_KEY, true);
@@ -63,6 +98,7 @@ function isGoodMoment() {
         watchState.isLoggedIn &&
         watchState.isFriendsLoaded &&
         !playing.value &&
+        !opening.value &&
         !document.hidden &&
         document.hasFocus() &&
         !useGameStore().isGameRunning

@@ -1,5 +1,12 @@
 <template>
-    <YearRecapPlayer v-if="playing" :key="playing.year" v-bind="playing" @close="stopPlaying" />
+    <YearRecapOpening v-if="opening" v-bind="opening" @close="stopPlaying" @retry="playYear(opening.year)" />
+    <YearRecapPlayer
+        v-if="playing"
+        :key="playing.year"
+        v-bind="playing"
+        :is-awaited="!!opening"
+        @opened="stopOpening"
+        @close="stopPlaying" />
 </template>
 
 <script setup>
@@ -8,13 +15,28 @@
 
     import { useGameStore } from '../../stores';
     import { watchState } from '../../services/watchState';
-    import { offerYear, playing, stopPlaying } from './yearRecapState';
+    import { failOpening, offerYear, opening, playing, playYear, stopOpening, stopPlaying } from './yearRecapState';
+
+    import YearRecapOpening from './YearRecapOpening.vue';
 
     /** After sign-in, for the page to be there first. */
     const SETTLE_MS = 2500;
 
-    const YearRecapPlayer = defineAsyncComponent(() => import('./YearRecapPlayer.vue'));
+    const loadPlayer = () => import('./YearRecapPlayer.vue');
+    const YearRecapPlayer = defineAsyncComponent(() =>
+        loadPlayer().catch((err) => {
+            failOpening();
+            throw err;
+        })
+    );
     const gameStore = useGameStore();
+
+    // While the year is read, not after it. If this fails, it is tried again, and reported, when there is a year to play.
+    watch(opening, (now) => {
+        if (now && !now.problem) {
+            loadPlayer().catch(() => {});
+        }
+    });
 
     let timer;
     function offerSoon() {
