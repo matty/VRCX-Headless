@@ -116,16 +116,84 @@ describe('by itself', () => {
 });
 
 describe('from Settings', () => {
-    it('plays the finished year again, whatever was shown', async () => {
+    /** A read that ends when told to. */
+    function slowRead() {
+        const read = {};
+        mocks.getRecap.mockImplementationOnce(() => new Promise((done, fail) => Object.assign(read, { done, fail })));
+        return read;
+    }
+
+    it('gets ready at once, and plays the finished year again, whatever was shown', async () => {
         mocks.config.set('VRCXHeadless_yearRecapSeen', 2026);
-        expect(await state.playYear()).toBe(true);
+        const read = slowRead();
+        const played = state.playYear();
+        expect(state.opening.value).toEqual({ year: 2026, problem: '' });
+        expect(state.playing.value).toBeNull();
+        read.done(RECAP);
+        await played;
         expect(state.playing.value).toMatchObject({ year: 2026 });
         expect(mocks.getRecap.mock.calls[0][0].days).toHaveLength(365);
+        // It stays until the player has opened over it.
+        expect(state.opening.value).not.toBeNull();
+        state.stopOpening();
+        expect(state.playing.value).not.toBeNull();
     });
 
     it('says when there is nothing to play', async () => {
         mocks.getRecap.mockResolvedValue({ ...RECAP, visits: 0 });
-        expect(await state.playYear()).toBe(false);
+        await state.playYear();
+        expect(state.opening.value).toEqual({ year: 2026, problem: 'empty' });
         expect(state.playing.value).toBeNull();
+    });
+
+    it('says when it failed, and can be tried again', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        mocks.getRecap.mockRejectedValueOnce(new Error('offline'));
+        await state.playYear();
+        expect(state.opening.value).toEqual({ year: 2026, problem: 'failed' });
+        const again = state.playYear(2026);
+        expect(state.opening.value).toEqual({ year: 2026, problem: '' });
+        await again;
+        expect(state.playing.value).not.toBeNull();
+    });
+
+    it.each(['done', 'fail'])('stays closed when it was closed while loading: %s', async (end) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const read = slowRead();
+        const played = state.playYear();
+        state.stopPlaying();
+        read[end](RECAP);
+        await played;
+        expect(state.playing.value).toBeNull();
+        expect(state.opening.value).toBeNull();
+    });
+
+    it('ignores the first read when it was closed and asked for again', async () => {
+        const first = slowRead();
+        const second = slowRead();
+        const plays = [state.playYear()];
+        state.stopPlaying();
+        plays.push(state.playYear());
+        first.done({ ...RECAP, visits: 0 });
+        await plays[0];
+        expect(state.opening.value).toEqual({ year: 2026, problem: '' });
+        second.done(RECAP);
+        await plays[1];
+        expect(state.playing.value).toMatchObject({ recap: RECAP });
+    });
+
+    it('says it failed when the player cannot be loaded', async () => {
+        await state.playYear();
+        state.failOpening();
+        expect(state.playing.value).toBeNull();
+        expect(state.opening.value).toEqual({ year: 2026, problem: 'failed' });
+    });
+
+    it('is not interrupted by the one that opens by itself', async () => {
+        slowRead();
+        void state.playYear();
+        await state.offerYear();
+        expect(mocks.getRecap).toHaveBeenCalledTimes(1);
+        expect(mocks.config.has('VRCXHeadless_yearRecapSeen')).toBe(false);
     });
 });

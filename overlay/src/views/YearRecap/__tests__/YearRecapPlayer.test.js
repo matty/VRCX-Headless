@@ -206,6 +206,7 @@ describe('the year recap', () => {
         });
         await open();
         expect(focus).toHaveBeenCalledTimes(1);
+        expect(wrapper.emitted('opened')).toHaveLength(1);
         focus.mockRestore();
         const [app, buttons] = [document.querySelector('#root'), document.querySelector('.window-buttons')];
         expect(app.hasAttribute('inert')).toBe(true);

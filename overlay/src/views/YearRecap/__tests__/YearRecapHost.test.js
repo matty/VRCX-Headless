@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ offerYear: vi.fn(), stopPlaying: vi.fn() }));
 vi.mock('../yearRecapState', async () => {
     const { shallowRef } = await import('vue');
-    return { ...mocks, playing: shallowRef(null) };
+    return { ...mocks, playing: shallowRef(null), opening: shallowRef(null) };
 });
 vi.mock('../../../stores', () => ({ useGameStore: () => ({ isGameRunning: false }) }));
 vi.mock('../../../services/watchState', () => ({ watchState: { isFriendsLoaded: true } }));

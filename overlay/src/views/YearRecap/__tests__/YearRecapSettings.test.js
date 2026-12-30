@@ -19,20 +19,10 @@ beforeEach(() => {
     mocks.isOfferEnabled.mockResolvedValue(false);
 });
 
-it('plays the year, and says why when it cannot', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+it('plays the last finished year', async () => {
     const wrapper = mount(YearRecapSettings);
-    const play = async () => {
-        await wrapper.find('button').trigger('click');
-        await flushPromises();
-        return wrapper.text();
-    };
-    mocks.playYear.mockResolvedValueOnce(false);
-    expect(await play()).toContain('year_recap.settings.empty');
-    mocks.playYear.mockRejectedValueOnce(new Error('offline'));
-    expect(await play()).toContain('year_recap.settings.failed');
-    mocks.playYear.mockResolvedValueOnce(true);
-    expect(await play()).toContain('year_recap.settings.play_description');
+    await wrapper.find('button').trigger('click');
+    expect(mocks.playYear).toHaveBeenCalledWith(new Date().getFullYear() - 1);
 });
 
 it('shows the stored switch and saves a new one', async () => {
