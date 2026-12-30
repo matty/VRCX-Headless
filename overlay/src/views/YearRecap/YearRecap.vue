@@ -22,13 +22,21 @@
     /** After sign-in, for the page to be there first. */
     const SETTLE_MS = 2500;
 
+    const loadPlayer = () => import('./YearRecapPlayer.vue');
     const YearRecapPlayer = defineAsyncComponent(() =>
-        import('./YearRecapPlayer.vue').catch((err) => {
+        loadPlayer().catch((err) => {
             failOpening();
             throw err;
         })
     );
     const gameStore = useGameStore();
+
+    // While the year is read, not after it. If this fails, it is tried again, and reported, when there is a year to play.
+    watch(opening, (now) => {
+        if (now && !now.problem) {
+            loadPlayer().catch(() => {});
+        }
+    });
 
     let timer;
     function offerSoon() {
