@@ -19,7 +19,22 @@
             @close-toast="emit('close')" />
         <template v-else>
             <div class="flex items-center gap-3 py-2.5 pr-2.5 pl-3">
-                <span class="relative grid size-10 shrink-0 place-items-center rounded-[6px] bg-secondary">
+                <span
+                    v-if="details.boop"
+                    :data-boop-slot="details.boop.id"
+                    class="relative grid size-14 shrink-0 place-items-center">
+                    <BoopPicture
+                        :class="{ 'opacity-0': inFlight.has(details.boop.id) }"
+                        :notification="details.boop"
+                        :size="56" />
+                    <img
+                        v-if="picture"
+                        :src="picture"
+                        alt=""
+                        class="absolute -right-1.5 -bottom-1 size-5.5 rounded-[4px] border-2 border-popover object-cover"
+                        @error="brokenPicture = picture" />
+                </span>
+                <span v-else class="relative grid size-10 shrink-0 place-items-center rounded-[6px] bg-secondary">
                     <img
                         v-if="picture"
                         :src="picture"
@@ -48,10 +63,10 @@
                             >{{ details.title }}</span
                         >
                         <span
-                            v-if="card.ids.length > 1"
-                            :aria-label="t('new_ui.popups.repeated', { count: card.ids.length })"
+                            v-if="count > 1"
+                            :aria-label="t('new_ui.popups.repeated', { count })"
                             class="mt-0.5 shrink-0 rounded-sm bg-foreground px-1.5 text-xs leading-4 font-semibold text-background tabular-nums"
-                            >×{{ card.ids.length }}</span
+                            >×{{ count }}</span
                         >
                     </div>
                     <component :is="descriptionSlot" v-if="descriptionSlot" />
@@ -62,6 +77,9 @@
                         {{ details.line }}
                     </div>
                 </div>
+                <Button v-if="details.reply" size="sm" variant="secondary" class="text-[13px]" @click.stop="reply">{{
+                    details.reply.name
+                }}</Button>
                 <button
                     v-if="card.toast.dismissible !== false"
                     type="button"
@@ -133,7 +151,10 @@
     import { Button } from '@/components/ui/button';
     import { useI18n } from 'vue-i18n';
 
+    import { inFlight } from '../boops';
     import { isComponent, textOf } from '../notificationStack';
+
+    import BoopPicture from './BoopPicture.vue';
 
     /** The length of the ring: 2πr. */
     const RING = 81.68;
@@ -200,6 +221,13 @@
             }
         }))
     ]);
+    /** How often it has come: the same toast again, or boops from one friend, which share a toast. */
+    const count = computed(() => props.card.toast.boops ?? props.card.ids.length);
+
+    function reply() {
+        props.details.reply.run();
+        emit('done');
+    }
     const hasMore = computed(() => actions.value.length > 0 || props.details.facts.length > 0);
     // What it asks for must not wait for the pointer.
     const isOpen = computed(() => props.open || own.value.length > 0);

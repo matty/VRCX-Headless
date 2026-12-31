@@ -36,6 +36,7 @@
                 </div>
             </TransitionGroup>
         </div>
+        <BoopStage />
     </section>
 </template>
 
@@ -52,6 +53,7 @@
     import { createNotificationStack } from '../notificationStack';
     import { useNotificationDetails } from '../useNotificationDetails';
 
+    import BoopStage from './BoopStage.vue';
     import NotificationCard from './NotificationCard.vue';
 
     const POSITIONS = ['top-center', 'top-left', 'top-right', 'bottom-center', 'bottom-left', 'bottom-right'];

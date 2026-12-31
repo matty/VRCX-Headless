@@ -60,6 +60,7 @@ What the fork adds to [VRCX](https://github.com/vrcx-team/VRCX#readme), which ot
 - **One-click invites** (New UI): join a friend, ask for an invite or send one from the buttons on their profile.
 - **Invite friends from any device**: a friend's right-click menu can invite them to your instance from the browser too, or while you play on another device.
 - **Pop-up notifications that wait for you** (New UI): the countdown stops while you read, and a card opens for details and buttons.
+- **Boops that play** (New UI): a friend's boop flies over the page with its animated emoji while you use the app. Otherwise it waits in your notifications, with a button that plays it. When it plays is in Settings > Notifications.
 - **Toast history**: a tab in the Notification Center with every pop-up since the app started.
 - **What the server did for you** shows as a toast on every device, such as an automatic invite.
 - **Server status** in the status bar: switch servers, sign in or out, see which desktop's game is followed and release its seat.

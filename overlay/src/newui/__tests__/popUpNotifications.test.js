@@ -23,6 +23,9 @@ vi.mock('../useNotificationDetails', () => ({
     })
 }));
 
+// Boops have a test of their own, with the stores.
+vi.mock('../components/BoopStage.vue', () => ({ default: { template: '<i />' } }));
+
 import NotificationStack from '../components/NotificationStack.vue';
 
 let wrapper;

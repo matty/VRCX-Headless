@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Play boops from the notifications and from the friend who sent them
+
+A boop comes with an emoji, often an animated one, but all the app made of it
+was a line of text: in the Notification Center its emoji did not show at all,
+and in the table a click opened the sheet of frames as one picture. With the
+New UI on, a boop plays over the page while you use the app, and otherwise
+waits in the notifications with a button that plays it.
+
+What plays it is in src/newui/ (overlay). These are the places it cannot reach
+from there: the button in both lists of notifications, the setting in the
+Notifications tab, which has no slot for one, and the friend's id on their row
+in the friends panel, so that the emoji can fly out of their picture.
+
+Patch-Topic: fork-hooks
+Patch-Name: new-ui-boops
+---
+ src/views/Notifications/columns.jsx                     | 3 +++
+ src/views/Settings/components/Tabs/NotificationsTab.vue | 2 ++
+ src/views/Sidebar/components/FriendsSidebar.vue         | 1 +
+ src/views/Sidebar/components/NotificationItem.vue       | 2 ++
+ 4 files changed, 8 insertions(+)
+
+diff --git a/src/views/Notifications/columns.jsx b/src/views/Notifications/columns.jsx
+index 3b50f23dfa3ea71c5a55dea1fda18138130d5455..231ce28b5fb8e0910d7aa6afb721401a9e2f1dc8 100644
+--- a/src/views/Notifications/columns.jsx
++++ b/src/views/Notifications/columns.jsx
+@@ -35,6 +35,8 @@ import { showWorldDialog } from '../../coordinators/worldCoordinator';
+ import { showGroupDialog, showGroupMemberModerationDialog } from '../../coordinators/groupCoordinator';
+ 
+ import Emoji from '../../components/Emoji.vue';
++import NotificationBoop from '../../newui/components/NotificationBoop.vue'; // fork
++import { isNewUi } from '../../newui/newUi'; // fork
+ 
+ const { t, te } = i18n.global;
+ 
+@@ -346,6 +348,7 @@ export const createColumns = ({
+             cell: ({ row }) => {
+                 const original = row.original;
+                 if (original.type === 'boop') {
++                    if (isNewUi.value) return <NotificationBoop notification={original} size={30} />; // fork
+                     const imageUrl = original.details?.imageUrl || original.imageUrl;
+                     if (!imageUrl || imageUrl.startsWith('default_')) {
+                         return null;
+diff --git a/src/views/Settings/components/Tabs/NotificationsTab.vue b/src/views/Settings/components/Tabs/NotificationsTab.vue
+index 92095a47ee09aefc4a484762a0d339947a044f9a..661a85ddaad5174f675124b2add2a3beefcc40ac 100644
+--- a/src/views/Settings/components/Tabs/NotificationsTab.vue
++++ b/src/views/Settings/components/Tabs/NotificationsTab.vue
+@@ -22,6 +22,7 @@
+         </SettingsGroup>
+ 
+         <AwaySummarySettings /><!-- fork -->
++        <BoopSettings /><!-- fork -->
+ 
+         <SettingsGroup :title="t('view.settings.notifications.notifications.desktop_notifications.header')">
+             <SettingsItem :label="t('view.settings.notifications.notifications.desktop_notifications.when_to_display')">
+@@ -279,6 +280,7 @@
+     import { useNotificationStore, useNotificationsSettingsStore, useUserStore } from '@/stores';
+ 
+     import AwaySummarySettings from '../../../../newui/components/AwaySummarySettings.vue'; // fork
++    import BoopSettings from '../../../../newui/components/BoopSettings.vue'; // fork
+     import FeedFiltersDialog from '../../dialogs/FeedFiltersDialog.vue';
+     import SettingsGroup from '../SettingsGroup.vue';
+     import SettingsItem from '../SettingsItem.vue';
+diff --git a/src/views/Sidebar/components/FriendsSidebar.vue b/src/views/Sidebar/components/FriendsSidebar.vue
+index fc0908c7ea0b4b96769bb439345c6f99f4e120b1..f1fc8b6849d0c0a859567133a2f66efcd30990c9 100644
+--- a/src/views/Sidebar/components/FriendsSidebar.vue
++++ b/src/views/Sidebar/components/FriendsSidebar.vue
+@@ -154,6 +154,7 @@
+                                 <ContextMenu>
+                                     <ContextMenuTrigger as-child>
+                                         <FriendItem
++                                            :data-friend="item.row.friend.id"
+                                             :friend="item.row.friend"
+                                             :style="item.row.itemStyle"
+                                             :is-group-by-instance="item.row.isGroupByInstance"
+diff --git a/src/views/Sidebar/components/NotificationItem.vue b/src/views/Sidebar/components/NotificationItem.vue
+index eb051791d2318f37f13327fb2903fb036e0daff0..ca88ec25c186530aad75b2410bac5101b8356014 100644
+--- a/src/views/Sidebar/components/NotificationItem.vue
++++ b/src/views/Sidebar/components/NotificationItem.vue
+@@ -58,6 +58,7 @@
+                         </span>
+                     </TooltipWrapper>
+                     <div class="flex items-center gap-1">
++                        <NotificationBoop :notification="notification" /><!-- fork -->
+                         <template v-if="!isNotificationExpired(notification)">
+                             <NotificationJoin
+                                 v-if="isCard && isInvite"
+@@ -293,6 +294,7 @@
+     import { useUserDisplay } from '../../../composables/useUserDisplay';
+ 
+     import Location from '../../../components/Location.vue';
++    import NotificationBoop from '../../../newui/components/NotificationBoop.vue'; // fork
+     import { isNewUi } from '../../../newui/newUi'; // fork
+     import { notificationSentence, shortAnswer } from '../../../newui/notificationWords'; // fork
+ 

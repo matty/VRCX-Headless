@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
     onList: false,
     openDialog: vi.fn(),
     showUserDialog: vi.fn(),
+    showSendBoopDialog: vi.fn(),
     setEnabled: vi.fn(),
     copy: vi.fn()
 }));
@@ -17,7 +18,9 @@ vi.mock('vue-i18n', () => ({
 vi.mock('../../stores', () => ({
     useUserStore: () => ({
         cachedUsers: new Map([['usr_1', { id: 'usr_1', displayName: 'Mika', thumbnailUrl: 'mika.png' }]]),
-        cachedUserIdsByDisplayName: new Map()
+        cachedUserIdsByDisplayName: new Map(),
+        currentUser: { isBoopingEnabled: true },
+        showSendBoopDialog: mocks.showSendBoopDialog
     }),
     useNotificationStore: () => ({
         notificationTable: {
@@ -148,5 +151,13 @@ describe('what a card adds to its toast', () => {
         );
         // The same toast, now its outcome.
         expect(describeToast({ type: 'success', title: 'Your change was saved.', saving }).progress).toBeNull();
+    });
+
+    it("answers a boop through VRChat's own boop dialog", () => {
+        const boop = { id: 'not_1', senderUserId: 'usr_1' };
+        const card = describeToast({ type: 'default', title: 'Mika', description: 'booped you', boop });
+        expect(card).toMatchObject({ boop, title: 'Mika', line: 'booped you', picture: 'mika.png' });
+        card.reply.run();
+        expect(mocks.showSendBoopDialog).toHaveBeenCalledWith('usr_1');
     });
 });

@@ -188,6 +188,18 @@
             "hint": "{action}: {name}",
             "cannot_invite": "You can't invite people to the instance you are in"
         },
+        "boops": {
+            "title": "Boops",
+            "play": "Play",
+            "back": "Boop back",
+            "settings": {
+                "when": "Play boops over the page",
+                "description": "One that doesn't play waits in your notifications, where you can play it. Kept on this device.",
+                "focused": "While I'm using VRCX",
+                "visible": "While VRCX is on screen",
+                "never": "Never"
+            }
+        },
         "popups": {
             "label": "Pop-up notifications",
             "close": "Close",
