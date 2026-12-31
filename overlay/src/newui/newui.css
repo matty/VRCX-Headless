@@ -2295,6 +2295,20 @@ html[data-ui='new'].dark .x-container {
     color: var(--muted-foreground);
 }
 
+/* Plays a boop: its emoji, then the word. */
+[data-ui='new'] .notice-boop {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+/* VRChat's text says the same as the line over it, and its emoji is on the button. */
+[data-ui='new'] [data-notice]:has(.notice-boop) [data-slot='item-description'] {
+    display: none;
+}
+
 /* Without a ground, its word lines up with the text over it. */
 [data-ui='new'] [data-notice] > .flex.h-full button:first-child:has(.lucide-x) {
     margin-left: -13px;

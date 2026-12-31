@@ -20,6 +20,8 @@ import { useRooms } from './useRooms';
  *     icon: 'send' | null;
  *     progress: number | null;
  *     actions: { name: string; run: () => void }[];
+ *     boop?: any;
+ *     reply?: { name: string; run: () => void };
  * }} Details
  */
 
@@ -132,6 +134,25 @@ export function useNotificationDetails() {
     }
 
     /**
+     * A friend's boop, which `components/BoopStage.vue` raised. The answer goes through VRChat's own boop dialog.
+     *
+     * @param {any} boop The notification
+     * @returns {Partial<Details>}
+     */
+    function describeBoop(boop) {
+        const { senderUserId } = boop;
+        const user = userStore.cachedUsers.get(senderUserId);
+        return {
+            boop,
+            picture: user ? userImage(user, true) : '',
+            actions: [{ name: t('new_ui.popups.open_profile'), run: () => showUserDialog(senderUserId) }],
+            ...(userStore.currentUser?.isBoopingEnabled && {
+                reply: { name: t('new_ui.boops.back'), run: () => userStore.showSendBoopDialog(senderUserId) }
+            })
+        };
+    }
+
+    /**
      * A change the server has not answered yet (`client-web/shims/link-actions.ts`).
      *
      * @param {{ waiting: number; attempt: number; waitedMs: number; limitMs: number }} saving
@@ -173,7 +194,8 @@ export function useNotificationDetails() {
             actions: [],
             ...details,
             ...(act ? describeAct(act, placeOf.get(toast) ?? null) : {}),
-            ...(tone === 'loading' && toast.saving ? describeSaving(toast.saving) : {})
+            ...(tone === 'loading' && toast.saving ? describeSaving(toast.saving) : {}),
+            ...(toast.boop ? describeBoop(toast.boop) : {})
         };
         if (tone !== 'loading' && (canCopy || said.facts.length > 0 || card.ids.length > 1)) {
             const time = formatDateFilter(new Date(card.firstAt).toJSON(), 'time');
