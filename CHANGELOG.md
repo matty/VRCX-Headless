@@ -2,6 +2,14 @@
 
 Fork-only changes, newest first. Upstream VRCX changes are not listed here.
 
+## v20261114.36.2 (2026-12-31)
+
+No server changes: this release is client-only and needs no redeploy.
+
+### Client-only changes
+
+- Play boops over the page, and from the notifications ([#160](https://github.com/matty/VRCX-Headless/pull/160)) by [@matty](https://github.com/matty)
+
 ## v20261114.36.1 (2026-12-30)
 
 No server changes: this release is client-only and needs no redeploy.
