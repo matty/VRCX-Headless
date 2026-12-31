@@ -21,6 +21,7 @@
     import { flight, middleOf, placed, squash } from '../boopMoves';
     import { NO_EMOJI, runTimeOf } from '../boopEmoji';
     import { useNotificationStore, useUserStore } from '../../stores';
+    import { isResyncing } from '../../shared/utils/resyncState';
     import { useBoopEmoji } from '../useBoopEmoji';
 
     import BoopEmoji from './BoopEmoji.vue';
@@ -75,7 +76,8 @@
             const notification = id && notificationStore.notificationTable.data.findLast((other) => other.id === id);
             if (notification) {
                 receiveBoop(notification, {
-                    isBusy: userStore.currentUser.status === 'busy',
+                    // What a reconnect catches up on is not news either.
+                    isQuiet: userStore.currentUser.status === 'busy' || isResyncing(),
                     showCard,
                     hasCard: (senderId) => Boolean(cardOf(senderId))
                 });
@@ -210,6 +212,9 @@
             showCard(notification);
             carded.add(play);
             await wait(CARD_MS);
+            if (!isCurrent()) {
+                return;
+            }
             const slot = document.querySelector(`[data-boop-slot="${CSS.escape(notification.id)}"]`);
             end = slot && middleOf(slot);
         }

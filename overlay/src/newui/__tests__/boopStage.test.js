@@ -20,6 +20,7 @@ vi.mock('../../api', () => ({ queryRequest: { fetch: vi.fn() } }));
 
 import { playBoop, playing } from '../boops';
 import { setBoopMode } from '../boopMode';
+import { withResync } from '../../shared/utils/resyncState';
 
 import BoopStage from '../components/BoopStage.vue';
 
@@ -136,6 +137,15 @@ describe('a boop that arrives', () => {
         expect(cards()).toHaveLength(0);
     });
 
+    it('waits in the notifications when a reconnect catches up on it', async () => {
+        const notification = boop();
+        await withResync(() => arrive(notification));
+        await arrive(notification);
+        await settle(5000);
+        expect(playing.value).toBe(null);
+        expect(cards()).toHaveLength(0);
+    });
+
     it("is counted on its sender's card, and gets a card at once while another plays", async () => {
         await arrive(boop());
         await arrive(boop({ senderUserId: 'usr_kael', senderUsername: 'Kael' }));
@@ -163,5 +173,22 @@ describe('a boop played from the notifications', () => {
         playBoop(boop({ senderUserId: 'usr_kael' }), document.body);
         await settle(5000);
         expect(cards().map(({ title }) => title)).toEqual(['Mika']);
+    });
+
+    it('is not moved by the one it interrupts, once that has its card', async () => {
+        const animate = vi.fn(() => ({ finished: Promise.resolve() }));
+        Object.assign(Element.prototype, { animate });
+        try {
+            await arrive(boop());
+            await settle(600);
+            expect(cards()).toHaveLength(1);
+            playBoop(boop({ senderUserId: 'usr_kael' }), document.body);
+            await settle();
+            const moves = animate.mock.calls.length;
+            await settle(300);
+            expect(animate).toHaveBeenCalledTimes(moves);
+        } finally {
+            delete (/** @type {any} */ (Element.prototype).animate);
+        }
     });
 });

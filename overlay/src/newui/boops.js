@@ -63,9 +63,9 @@ function isFirstTime(id) {
 
 /**
  * @param {any} notification One the store has just taken in
- * @param {{ isBusy: boolean; showCard: (notification: any) => void; hasCard: (senderId: string) => boolean }} context
+ * @param {{ isQuiet: boolean; showCard: (notification: any) => void; hasCard: (senderId: string) => boolean }} context
  */
-export function receiveBoop(notification, { isBusy, showCard, hasCard }) {
+export function receiveBoop(notification, { isQuiet, showCard, hasCard }) {
     if (notification?.type !== 'boop' || notification.seen) {
         return;
     }
@@ -74,7 +74,7 @@ export function receiveBoop(notification, { isBusy, showCard, hasCard }) {
         return;
     }
     // Do Not Disturb keeps upstream's notifications quiet too.
-    if (isBusy || !isWatching()) {
+    if (isQuiet || !isWatching()) {
         return;
     }
     // While one plays, or its sender's card is still up, the card says enough.
