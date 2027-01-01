@@ -479,6 +479,12 @@ describe('timeouts and refusals', () => {
         expect(sent.map((s) => s.timeoutMs)).toEqual([null, null, 30_000]);
     });
 
+    it('gives a recap two minutes, as a slow server needs for a long history', async () => {
+        const { link, sent } = setUp(() => ok());
+        await link.rpc('recap', 'get', [{ from: 0, to: 1 }]);
+        expect(sent.map((s) => s.timeoutMs)).toEqual([120_000]);
+    });
+
     it('sends nothing in versionMismatch, and stops retrying when the link enters it', async () => {
         const { link, transport, sent } = setUp(() => ({ kind: 'refused' }));
         await link.start();

@@ -83,8 +83,8 @@ const WRITES: Record<string, string> = {
         'createOptimisticSetting: the stored switch is read back and shown after a failed write',
     'views/YearRecap/yearRecapState.js#write':
         'createOptimisticSetting: the stored switch is read back and shown after a failed write',
-    'views/YearRecap/yearRecapState.js#offerYear':
-        'not shown as a setting: which year was offered. The recap stays closed, and is offered again later',
+    'views/YearRecap/yearRecapState.js#markShown':
+        'not shown as a setting: which year was shown. Logged, and the recap opens by itself again at the next start',
     'stores/currentInstance.js#publish':
         'not a person’s edit: the snapshot publisher logs a failed write and the next change writes it again'
 };

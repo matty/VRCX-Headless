@@ -34,6 +34,8 @@ export const LOST_REPLY = 'lostReply';
 
 export const RPC_TIMINGS = {
     attemptTimeoutMs: 30_000,
+    /** For a recap: a year of a large database takes a slow server longer. The desktop allows no more than this. */
+    recapTimeoutMs: 120_000,
     /** How long a call is retried, from its first attempt. */
     windowMs: 60_000,
     backoffFirstMs: 500,
@@ -238,7 +240,11 @@ export function createLinkRpc({
         const body = stringifyRpc({ target, method, args, ...extra });
         const headers = { 'X-Vrcx-Client': clientId, 'X-Vrcx-Request': id };
         const timeoutMs =
-            target === 'db' && DB_MAINTENANCE_METHODS.includes(method) ? null : RPC_TIMINGS.attemptTimeoutMs;
+            target === 'db' && DB_MAINTENANCE_METHODS.includes(method)
+                ? null
+                : target === 'recap'
+                  ? RPC_TIMINGS.recapTimeoutMs
+                  : RPC_TIMINGS.attemptTimeoutMs;
         const firstAttemptAt = now();
         let delay = RPC_TIMINGS.backoffFirstMs;
         let mayHaveRun = false;

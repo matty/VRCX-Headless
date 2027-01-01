@@ -72,7 +72,7 @@ How the layout works is in [Phone layout](phone-layout.md).
   - Those, and visits cut off by a crash, count without a time, and the page says how many.
   - Two accounts in one database share their worlds and people, as the game log does not say who played.
   - New friends are only those still on the friend list.
-- **Year recap** opens by itself in January and February only, from the recap of 2026 on, and once per database. For a second account, play it from Settings > Interface.
+- **Year recap** opens by itself in January and February only, from the recap of 2026 on, and once per database. While VRChat runs, it waits for a click in VRCX. For a second account, play it from Settings > Interface.
 - **While you were away** ([how it works](architecture/away-summary.md)):
   - Invites sent while the server was off or without VRChat may be missing. New and lost friends and new names from then show the time they were found.
   - Answered or withdrawn friend requests are not listed: VRChat only tells which ones wait.

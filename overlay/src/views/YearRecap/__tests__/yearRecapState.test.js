@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ getRecap: vi.fn(), config: new Map(), game: { isGameRunning: false } }));
+vi.mock('../YearRecapPlayer.vue', () => ({ default: {} }));
 vi.mock('../../../services/recap.js', () => ({ getRecap: mocks.getRecap }));
 vi.mock('../../../plugins/i18n', () => ({ i18n: { global: { t: (key) => key } } }));
 vi.mock('../../../stores', () => ({ useGameStore: () => mocks.game }));
@@ -19,6 +20,7 @@ beforeEach(async () => {
     vi.useFakeTimers({ now: new Date(2027, 0, 2, 12), toFake: ['Date'] });
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     mocks.config.clear();
+    localStorage.clear();
     mocks.game.isGameRunning = false;
     mocks.getRecap.mockReset().mockResolvedValue(RECAP);
     vi.resetModules();
@@ -37,6 +39,8 @@ describe('by itself', () => {
     it('opens once for a new year', async () => {
         await state.offerYear();
         expect(state.playing.value).toMatchObject({ year: 2026, recap: RECAP });
+        await state.markShown(2026);
+        expect(mocks.config.get('VRCXHeadless_yearRecapSeen')).toBe(2026);
         state.stopPlaying();
         await state.offerYear();
         expect(state.playing.value).toBeNull();
@@ -70,6 +74,79 @@ describe('by itself', () => {
         mocks.game.isGameRunning = false;
         await state.offerYear();
         expect(state.playing.value).not.toBeNull();
+        // What was read is kept: a long history would otherwise never be read to its end.
+        expect(mocks.getRecap).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens while VRChat is running once VRCX is clicked', async () => {
+        mocks.game.isGameRunning = true;
+        state.noteClick();
+        vi.setSystemTime(new Date(2027, 0, 2, 12, 1));
+        await state.offerYear();
+        expect(state.playing.value).toBeNull();
+        state.noteClick();
+        await state.offerYear();
+        expect(state.playing.value).not.toBeNull();
+    });
+
+    it('opens at midnight, and not before', async () => {
+        vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 59));
+        await state.offerYear();
+        expect(state.playing.value).toBeNull();
+        vi.setSystemTime(new Date(2027, 0, 1));
+        await state.offerYear();
+        expect(state.playing.value).toMatchObject({ year: 2026 });
+    });
+
+    it('is not used up by a player that fails, and gives up after three', async () => {
+        for (let hour = 13; hour < 16; hour++) {
+            await state.offerYear();
+            expect(state.playing.value).not.toBeNull();
+            state.failOpening();
+            expect(mocks.config.has('VRCXHeadless_yearRecapSeen')).toBe(false);
+            await state.offerYear();
+            expect(state.playing.value).toBeNull();
+            vi.setSystemTime(new Date(2027, 0, 2, hour));
+        }
+        await state.offerYear();
+        expect(state.playing.value).toBeNull();
+        // Other devices still may.
+        expect(mocks.config.has('VRCXHeadless_yearRecapSeen')).toBe(false);
+    });
+
+    it('does not open when the player cannot be loaded', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.doMock('../YearRecapPlayer.vue', () => {
+            throw new Error('gone');
+        });
+        vi.resetModules();
+        state = await import('../yearRecapState');
+        Object.assign((await import('../../../services/watchState')).watchState, { isFriendsLoaded: true });
+        await state.offerYear();
+        vi.doMock('../YearRecapPlayer.vue', () => ({ default: {} }));
+        expect(mocks.getRecap).toHaveBeenCalledTimes(1);
+        expect(state.playing.value).toBeNull();
+        expect(localStorage.length).toBe(0);
+        expect(mocks.config.has('VRCXHeadless_yearRecapSeen')).toBe(false);
+    });
+
+    it('drops what was read for someone who signed out meanwhile', async () => {
+        mocks.getRecap.mockImplementationOnce(async () => {
+            state.stopPlaying();
+            return RECAP;
+        });
+        await state.offerYear();
+        expect(state.playing.value).toBeNull();
+        await state.offerYear();
+        expect(mocks.getRecap).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not open after it was played from Settings', async () => {
+        await state.playYear();
+        await state.markShown(2026);
+        state.stopPlaying();
+        await state.offerYear();
+        expect(state.playing.value).toBeNull();
     });
 
     it('asks to be called again while a dialog is open, and opens once it has closed', async () => {

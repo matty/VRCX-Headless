@@ -208,7 +208,7 @@ The link makes every RPC (`shared/link/rpc.ts`); the server answers through `ser
 | Rule                | Value                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Request id          | a random UUID per call in `X-Vrcx-Request`, kept across its retries; the client id goes in `X-Vrcx-Client`        |
-| Timeout per attempt | 30 s; none for the database `maintenance` methods                                                                 |
+| Timeout per attempt | 30 s; 2 minutes for a recap; none for the database `maintenance` methods                                          |
 | Retried on          | a network error, a timeout, a 5xx                                                                                 |
 | Retry window        | 60 s from the first attempt; back-off 0.5 s doubling to 5 s                                                       |
 | Not retried         | other replies, and a reply `code` on any reply under 500 (a 5xx with a `code`, `notStarted` included, is retried) |

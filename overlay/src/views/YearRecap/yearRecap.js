@@ -3,7 +3,7 @@
  * plays it is YearRecapPlayer.vue; this file has no DOM and no stores, so its rules can be tested on their own.
  */
 
-/** The last year whose recap was offered. Shared by the account's devices, so it opens on one of them, once. */
+/** The last year whose recap was shown. Shared by the account's devices, so it opens on one of them, once. */
 export const SEEN_KEY = 'VRCXHeadless_yearRecapSeen';
 export const ENABLED_KEY = 'VRCXHeadless_yearRecap';
 

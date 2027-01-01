@@ -104,6 +104,25 @@ async function connect(page: Page) {
 
 const shownChapter = (page: Page) => page.locator('.year-recap section.is-on');
 
+test('opens at midnight for someone who never looks away', async ({ page }) => {
+    // Nobody has been shown it yet: this runs before the test that uses it up, and must not use it up itself.
+    await page.route('**/api/rpc', async (route) => {
+        await (route.request().postData()?.includes('yearRecapSeen')
+            ? route.fulfill({ json: { ok: true, result: null } })
+            : route.continue());
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.setSystemTime(new Date('2026-12-31T23:59:00'));
+    await connect(page);
+    await expect(page.getByText(FRIENDS[0].displayName).first()).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(5000);
+    const recap = page.getByRole('dialog', { name: 'Your 2026 in VRChat' });
+    await expect(recap).toBeHidden();
+    await page.clock.setSystemTime(new Date('2027-01-01T00:00:01'));
+    // No focus, click or reload: only the check made every minute.
+    await expect(recap).toBeVisible({ timeout: 90_000 });
+});
+
 test('opens by itself in January, once, and plays again from Settings', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => /YearRecap|Year recap/.test(err.stack) && errors.push(err.message));
