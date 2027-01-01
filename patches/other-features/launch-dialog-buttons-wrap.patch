@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Wrap the Launch dialog's buttons when they don't fit
+
+In French, Polish, Russian, Thai and Vietnamese the row of buttons is wider
+than the dialog once Desktop is the remembered mode. The button that switches
+back to VR was out of sight, with no scrollbar to reach it (upstream issue
+1985).
+
+The class is on upstream's own markup, so no overlay file can add it.
+
+Patch-Topic: other-features
+Patch-Name: launch-dialog-buttons-wrap
+---
+ src/components/dialogs/LaunchDialog.vue | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/components/dialogs/LaunchDialog.vue b/src/components/dialogs/LaunchDialog.vue
+index ee058e6e9c84981842d85c3766a822779071a4e8..39d332c453a49e789089c848945bd4cce8f518a9 100644
+--- a/src/components/dialogs/LaunchDialog.vue
++++ b/src/components/dialogs/LaunchDialog.vue
+@@ -71,7 +71,7 @@
+                     </FieldContent>
+                 </Field>
+             </FieldGroup>
+-            <DialogFooter>
++            <DialogFooter class="sm:flex-wrap">
+                 <TooltipWrapper side="top" :content="t('dialog.launch.launch_options')">
+                     <Button
+                         class="mr-auto"

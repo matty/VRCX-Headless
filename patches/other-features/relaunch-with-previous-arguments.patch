@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Relaunch VRChat with the arguments it was running with
+
+After a crash VRChat was started again without the previous game's arguments,
+so a game run with --profile=1 came back on the first profile, and another
+account could join the instance (upstream issue 645). Upstream's fix reads
+them only in its CefSharp build, which we don't ship; here they were always
+empty and the saved Launch Options were used. Launch Options now shows the
+last arguments as well.
+
+The overlay's GameArguments.cs reads them, on Windows and under Proton. The
+call has to sit where the native class sees the running process, which has no
+alias layer.
+
+Patch-Topic: other-features
+Patch-Name: relaunch-with-previous-arguments
+---
+ Dotnet/AppApi/Electron/GameHandler.cs | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/Dotnet/AppApi/Electron/GameHandler.cs b/Dotnet/AppApi/Electron/GameHandler.cs
+index 843be40a558760df713f89d70cfcfde3ba68607f..2fef39f8057de08c43e6839bb4a5eec253d5e0d6 100644
+--- a/Dotnet/AppApi/Electron/GameHandler.cs
++++ b/Dotnet/AppApi/Electron/GameHandler.cs
+@@ -11,6 +11,8 @@ namespace VRCX
+ {
+     public partial class AppApiElectron
+     {
++        private readonly GameArguments _gameArguments = new(); // fork
++
+         public override void OnProcessStateChanged(MonitoredProcess monitoredProcess)
+         {
+             // unused
+@@ -42,6 +44,7 @@ namespace VRCX
+         {
+             var processes = Process.GetProcessesByName(GetVrChatProcessName());
+             var isGameRunning = processes.Length > 0;
++            VrcLaunchArguments = _gameArguments.Follow(isGameRunning ? processes[0].Id : 0); // fork
+             foreach (var process in processes)
+                 process.Dispose();
+ 

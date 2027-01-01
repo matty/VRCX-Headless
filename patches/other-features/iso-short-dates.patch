@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: VRCX-Headless <vrcx-headless@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: Show short dates as ISO when ISO dates are forced
+
+With "Force ISO Date Format" on, only the long date was ISO. Tables and
+other short dates became day/month, whatever the system's own order
+(upstream issue 1126). They are now MM-DD HH:MM and YYYY-MM-DD.
+
+The formats are in an overlay module; the function that picks one is
+upstream's.
+
+Patch-Topic: other-features
+Patch-Name: iso-short-dates
+---
+ src/coordinators/dateCoordinator.js | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/coordinators/dateCoordinator.js b/src/coordinators/dateCoordinator.js
+index cb477ce39bddfca1f6fa5b3521ebf23324da491c..b28ada7bad54abaaa45abbe3482e5920b8314ee1 100644
+--- a/src/coordinators/dateCoordinator.js
++++ b/src/coordinators/dateCoordinator.js
+@@ -1,5 +1,6 @@
+ import { useAppearanceSettingsStore } from '../stores';
+ import { formatDate } from '../shared/utils/dateFormatters'; // fork
++import { formatIsoDate } from '../shared/utils/isoDates'; // fork
+ 
+ function padZero(num) {
+     return String(num).padStart(2, '0');
+@@ -82,6 +83,11 @@ function formatDateFilter(dateStr, format) {
+         dateFormat = dateFormat.slice(0, 4);
+     }
+ 
++    const isoDate = isoFormat && formatIsoDate(dt, format); // fork
++    if (isoDate) {
++        return isoDate;
++    }
++
+     if (isoFormat && format === 'long') {
+         return toIsoLong(dt);
+     } else if (format === 'long') {
