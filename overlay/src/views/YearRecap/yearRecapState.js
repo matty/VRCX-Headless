@@ -3,11 +3,13 @@
  * new year, on the first of the account's devices that is looked at, and counts as shown only once it is on the screen.
  */
 import { shallowRef } from 'vue';
+import { toast } from 'vue-sonner';
 
 import { getRecap } from '../../services/recap.js';
 import { createOptimisticSetting } from '../../shared/utils/optimisticSetting';
 import { useGameStore } from '../../stores';
 import configRepository from '../../services/config';
+import { i18n } from '../../plugins/i18n';
 import { watchState } from '../../services/watchState';
 import { ENABLED_KEY, finishedYear, hasYear, isSeason, SEEN_KEY, yearRange } from './yearRecap';
 
@@ -15,6 +17,8 @@ import { ENABLED_KEY, finishedYear, hasYear, isSeason, SEEN_KEY, yearRange } fro
 const EMPTY_RETRY_MS = 30 * 60 * 1000;
 /** And after a failure, which may be a server that was restarting. */
 const FAILED_RETRY_MS = 5 * 60 * 1000;
+/** A read that takes longer says that it is going on. */
+const QUIET_MS = 1000;
 /** While VRChat runs, a click in VRCX says for this long that it is VRCX the person is looking at. */
 const CLICK_MS = 15 * 1000;
 /** How often it may open by itself without ever getting onto the screen, so a crash is not met at every start. */
@@ -133,6 +137,26 @@ let ready = null;
 /** Goes up when what is being read is no longer wanted. */
 let reading = 0;
 
+/**
+ * Says that the year is being prepared, as nobody asked for what is about to open.
+ *
+ * @returns {() => void} Call when it has been read, or could not be
+ */
+function showPreparing(year) {
+    /** @type {string | number | undefined} */
+    let id;
+    const timer = setTimeout(() => {
+        const t = i18n.global.t;
+        id = toast.loading(t('year_recap.preparing', { year }), { description: t('year_recap.preparing_detail') });
+    }, QUIET_MS);
+    return () => {
+        clearTimeout(timer);
+        if (id !== undefined) {
+            toast.dismiss(id);
+        }
+    };
+}
+
 /** Notes that the recap is on the screen, whoever opened it, so that it does not open by itself after that. */
 export async function markShown(year) {
     settledYear = year;
@@ -190,7 +214,8 @@ export async function offerYear() {
         if (ready?.year !== year) {
             const asked = reading;
             // With the player, so one that cannot be loaded is found before anything opens.
-            const [played] = await Promise.all([load(year), loadPlayer()]);
+            const hidePreparing = showPreparing(year);
+            const [played] = await Promise.all([load(year), loadPlayer()]).finally(hidePreparing);
             if (asked !== reading) {
                 return false;
             }

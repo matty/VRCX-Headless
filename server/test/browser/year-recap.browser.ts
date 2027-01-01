@@ -119,8 +119,21 @@ test('opens at midnight for someone who never looks away', async ({ page }) => {
     const recap = page.getByRole('dialog', { name: 'Your 2026 in VRChat' });
     await expect(recap).toBeHidden();
     await page.clock.setSystemTime(new Date('2027-01-01T00:00:01'));
+    // A long history: the read is held back, and says that it is going on.
+    let letGo = () => {};
+    const held = new Promise<void>((done) => (letGo = done));
+    await page.route('**/api/rpc', async (route) => {
+        if (route.request().postData()?.includes('"recap"')) {
+            await held;
+        }
+        await route.fallback();
+    });
     // No focus, click or reload: only the check made every minute.
-    await expect(recap).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText('Preparing your 2026 recap…').first()).toBeVisible({ timeout: 90_000 });
+    await expect(recap).toBeHidden();
+    await page.screenshot({ path: test.info().outputPath('preparing.png') });
+    letGo();
+    await expect(recap).toBeVisible({ timeout: 30_000 });
 });
 
 test('opens by itself in January, once, and plays again from Settings', async ({ page }) => {

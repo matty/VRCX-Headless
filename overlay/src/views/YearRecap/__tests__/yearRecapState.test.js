@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ getRecap: vi.fn(), config: new Map(), game: { isGameRunning: false } }));
+const mocks = vi.hoisted(() => ({
+    getRecap: vi.fn(),
+    config: new Map(),
+    game: { isGameRunning: false },
+    toast: { loading: vi.fn(() => 'preparing'), dismiss: vi.fn() }
+}));
+vi.mock('vue-sonner', () => ({ toast: mocks.toast }));
 vi.mock('../YearRecapPlayer.vue', () => ({ default: {} }));
 vi.mock('../../../services/recap.js', () => ({ getRecap: mocks.getRecap }));
 vi.mock('../../../plugins/i18n', () => ({ i18n: { global: { t: (key) => key } } }));
@@ -17,7 +23,7 @@ let state;
 let watchState;
 
 beforeEach(async () => {
-    vi.useFakeTimers({ now: new Date(2027, 0, 2, 12), toFake: ['Date'] });
+    vi.useFakeTimers({ now: new Date(2027, 0, 2, 12), toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     mocks.config.clear();
     localStorage.clear();
@@ -147,6 +153,33 @@ describe('by itself', () => {
         state.stopPlaying();
         await state.offerYear();
         expect(state.playing.value).toBeNull();
+    });
+
+    it('says that it is preparing a long history, until it has been read', async () => {
+        mocks.toast.loading.mockClear();
+        mocks.toast.dismiss.mockClear();
+        await state.offerYear();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(mocks.toast.loading).not.toHaveBeenCalled();
+        state.stopPlaying();
+
+        for (const end of ['done', 'fail']) {
+            vi.spyOn(console, 'error').mockImplementation(() => {});
+            const read = {};
+            mocks.getRecap.mockImplementationOnce(
+                () => new Promise((done, fail) => Object.assign(read, { done, fail }))
+            );
+            const offered = state.offerYear();
+            await vi.advanceTimersByTimeAsync(1500);
+            expect(mocks.toast.loading).toHaveBeenLastCalledWith('year_recap.preparing', expect.anything());
+            expect(mocks.toast.dismiss).not.toHaveBeenCalled();
+            read[end](RECAP);
+            await offered;
+            expect(mocks.toast.dismiss).toHaveBeenCalledWith('preparing');
+            expect(state.playing.value === null).toBe(end === 'fail');
+            state.stopPlaying();
+            mocks.toast.dismiss.mockClear();
+        }
     });
 
     it('asks to be called again while a dialog is open, and opens once it has closed', async () => {

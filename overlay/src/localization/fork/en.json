@@ -319,6 +319,8 @@
             "previous": "Previous period",
             "next": "Next period",
             "loading": "Loading the recap",
+            "preparing": "Preparing your recap…",
+            "preparing_detail": "There is a lot to read. This can take a while.",
             "failed": "Could not load the recap.",
             "retry": "Try again",
             "empty": "VRCX recorded nothing in this period. Visits and people come from the game log, which the desktop app reads while VRChat runs.",
@@ -645,6 +647,8 @@
         "title": "Your {year} in VRChat",
         "portal": "{name}, {year} is through here",
         "enter": "Step into your year",
+        "preparing": "Preparing your {year} recap…",
+        "preparing_detail": "There is a lot to read. It opens when it is ready.",
         "opening": {
             "reading": "Getting ready…",
             "reading_detail": "Reading everything VRCX recorded in {year}",

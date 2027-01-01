@@ -50,12 +50,34 @@
             <span class="text-muted-foreground">{{ t('view.recap.failed') }}</span>
             <Button variant="outline" size="sm" @click="load">{{ t('view.recap.retry') }}</Button>
         </div>
-        <div v-else-if="!recap" class="flex justify-center p-10" role="status" :aria-label="t('view.recap.loading')">
+        <div
+            v-else-if="!recap"
+            class="flex flex-col items-center gap-3 p-10 text-center text-sm"
+            role="status"
+            :aria-label="isSlow ? undefined : t('view.recap.loading')">
             <Spinner class="size-6" />
+            <div v-if="isSlow">
+                <p class="font-semibold">{{ t('view.recap.preparing') }}</p>
+                <p class="text-muted-foreground">{{ t('view.recap.preparing_detail') }}</p>
+            </div>
         </div>
 
+        <div
+            v-if="recap && !hasFailed && isSlow"
+            role="status"
+            class="flex items-center gap-3 rounded-xl bg-(--profile-card) px-4 py-3 text-sm">
+            <Spinner class="size-4 shrink-0" />
+            <span>
+                <span class="font-semibold">{{ t('view.recap.preparing') }}</span>
+                <span class="ml-2 text-muted-foreground">{{ t('view.recap.preparing_detail') }}</span>
+            </span>
+        </div>
         <!-- The period before stays, faded, until the new numbers are there, so stepping through does not flicker. -->
-        <div v-else class="flex flex-col gap-3" :class="{ 'opacity-50': isLoading }" :aria-busy="isLoading">
+        <div
+            v-if="recap && !hasFailed"
+            class="flex flex-col gap-3"
+            :class="{ 'opacity-50': isLoading }"
+            :aria-busy="isLoading">
             <div v-if="isEmpty" class="rounded-xl bg-(--profile-card) p-6 text-sm text-muted-foreground">
                 {{ t('view.recap.empty') }}
             </div>
@@ -148,6 +170,8 @@
     const recap = shallowRef(null);
     const isLoading = ref(false);
     const hasFailed = ref(false);
+    /** Whether the read takes long enough to say so. */
+    const isSlow = ref(false);
 
     const range = computed(() => periodAt(period.value, anchor.value, weekStartsOn.value));
     const isFirst = computed(
@@ -209,10 +233,16 @@
         return count > rows.length ? t('view.recap.more', { count: number(count - rows.length) }) : '';
     }
 
+    /** A read that is over sooner says nothing. */
+    const QUIET_MS = 1000;
+
     let latest = 0;
+    let slowTimer;
     async function load() {
         const request = ++latest;
         isLoading.value = true;
+        clearTimeout(slowTimer);
+        slowTimer = setTimeout(() => (isSlow.value = true), QUIET_MS);
         try {
             const answer = await getRecap({ from: range.value.from.getTime(), to: range.value.to.getTime() });
             if (request === latest) {
@@ -227,6 +257,8 @@
         } finally {
             if (request === latest) {
                 isLoading.value = false;
+                clearTimeout(slowTimer);
+                isSlow.value = false;
             }
         }
     }
