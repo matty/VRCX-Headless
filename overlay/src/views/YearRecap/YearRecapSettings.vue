@@ -33,7 +33,7 @@
 
     const { t } = useI18n();
 
-    const year = finishedYear(new Date());
+    const year = ref(finishedYear(new Date()));
     const isEnabled = ref(true);
 
     const setEnabled = createOfferSwitch((value) => {
@@ -41,6 +41,7 @@
     });
 
     async function showStored() {
+        year.value = finishedYear(new Date());
         isEnabled.value = await isOfferEnabled();
     }
     // Another device may have changed it since this page was last looked at.

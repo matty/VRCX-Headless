@@ -122,6 +122,31 @@ describe('the Recap page', () => {
         expect(wrapper.html()).not.toContain('view.recap.');
     });
 
+    it('says that it is preparing when there is a lot to read, and not otherwise', async () => {
+        vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+        let done;
+        const slow = (range) => new Promise((resolve) => (done = () => resolve(answer(range, FULL))));
+        mocks.getRecap.mockImplementationOnce(slow);
+        const wrapper = open();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(wrapper.text()).not.toContain('Preparing');
+        await vi.advanceTimersByTimeAsync(600);
+        expect(wrapper.find('[role="status"]').text()).toContain('Preparing your recap…');
+        done();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(wrapper.text()).not.toContain('Preparing');
+
+        // Another period: the numbers before stay under it.
+        mocks.getRecap.mockImplementationOnce(slow);
+        await button(wrapper, 'Previous period').trigger('click');
+        await vi.advanceTimersByTimeAsync(1100);
+        expect(wrapper.find('[role="status"]').text()).toContain('Preparing your recap…');
+        expect(wrapper.text()).toContain('Quiet Pier');
+        done();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(wrapper.find('[role="status"]').exists()).toBe(false);
+    });
+
     it('opens the world and the people it lists, but nobody for a name without an id', async () => {
         const wrapper = open();
         await flushPromises();

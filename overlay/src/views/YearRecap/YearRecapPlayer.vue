@@ -181,7 +181,8 @@
         /** Whether the getting-ready screen is up: the opening then starts from its ring. */
         isAwaited: { type: Boolean, default: false }
     });
-    const emit = defineEmits(['opened', 'close']);
+    /** `shown`: it is on the screen; `opened`: and its opening has ended. */
+    const emit = defineEmits(['shown', 'opened', 'close']);
 
     const WORLD_SIZES = ['7.6cqw, 13cqh', '5.2cqw, 9cqh', '4.2cqw, 7.2cqh', '3.5cqw, 6cqh', '2.8cqw, 5cqh'];
     const WHEEL_PAUSE_MS = 1100;
@@ -398,6 +399,7 @@
         // Not before: what is hidden takes no focus.
         root.value.focus({ preventScroll: true });
         const opening = animateHole(false);
+        emit('shown');
         opening.finished.then(
             () => {
                 opening.cancel();
